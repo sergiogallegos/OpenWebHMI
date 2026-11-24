@@ -5,7 +5,7 @@ use futures_util::{SinkExt, StreamExt};
 use openwebhmi_auth::{Role, SessionManager, UserStore};
 use openwebhmi_gateway::{project::DriverHandles, server};
 use openwebhmi_project_store::{ArtifactKind, ProjectStore};
-use openwebhmi_protocol::{ClientMessage, ServerMessage};
+use openwebhmi_protocol::{ClientMessage, ServerMessage, TagValue};
 use openwebhmi_tag_engine::TagStore;
 use tempfile::tempdir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -116,6 +116,8 @@ async fn project_backup_exports_downloads_restores_over_http_side_channel() {
         download_listener,
         source_store.clone(),
         auth.clone(),
+        None,
+        server::DEFAULT_BACKUP_MAX_BYTES,
     ));
 
     let (mut ws, _) = connect_async(format!("ws://{ws_addr}/?token={token}"))
@@ -151,12 +153,32 @@ async fn project_backup_exports_downloads_restores_over_http_side_channel() {
         restore_listener,
         target_store.clone(),
         auth,
+        None,
+        server::DEFAULT_BACKUP_MAX_BYTES,
     ));
+    seed_project(&target_store);
+    target_store
+        .save_artifact("demo", ArtifactKind::Tags, serde_json::json!([]))
+        .unwrap();
+    let before_restore = target_store.load("demo").unwrap();
+    let mismatch = http_post(
+        restore_addr,
+        "/api/projects/another-project/restore?mode=replace",
+        &token,
+        &archive,
+        "400",
+    )
+    .await;
+    assert_eq!(mismatch, b"project id mismatch");
+    assert_eq!(target_store.load("demo").unwrap(), before_restore);
+    assert!(target_store.load("another-project").is_err());
+
     let restore_body = http_post(
         restore_addr,
         "/api/projects/demo/restore?mode=replace",
         &token,
         &archive,
+        "200",
     )
     .await;
     assert!(
@@ -173,6 +195,199 @@ async fn project_backup_exports_downloads_restores_over_http_side_channel() {
     ws_server.abort();
     download_server.abort();
     restore_server.abort();
+}
+
+#[tokio::test]
+async fn backup_restore_rejects_bodies_over_the_configured_limit() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let sessions = SessionManager::new(b"backup-test-secret".to_vec(), Duration::from_secs(60));
+    let auth = server::AuthContext::new(UserStore::memory().unwrap(), sessions);
+    let server = tokio::spawn(server::serve_backup_http(listener, store, auth, None, 4));
+
+    let response = http_post(addr, "/api/projects/demo/restore", "", b"12345", "413").await;
+    assert_eq!(response, b"Payload Too Large");
+    server.abort();
+}
+
+#[tokio::test]
+async fn backup_restore_checks_authorization_before_requiring_a_body() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let sessions = SessionManager::new(b"backup-test-secret".to_vec(), Duration::from_secs(60));
+    let operator = sessions
+        .issue("operator-id", "operator", &[Role::Operator])
+        .unwrap();
+    let auth = server::AuthContext::new(UserStore::memory().unwrap(), sessions);
+    let server = tokio::spawn(server::serve_backup_http(listener, store, auth, None, 4));
+
+    for (authorization, status, message) in [
+        (String::new(), "401", "authentication required"),
+        (
+            format!("Authorization: Bearer {operator}\r\n"),
+            "403",
+            "permission denied",
+        ),
+    ] {
+        let request = format!(
+            "POST /api/projects/demo/restore HTTP/1.1\r\nHost: {addr}\r\n{authorization}Content-Length: 4\r\n\r\n"
+        );
+        let response = http_round_trip(addr, request.as_bytes(), status).await;
+        assert_eq!(response, message.as_bytes());
+    }
+    server.abort();
+}
+
+#[tokio::test]
+async fn authenticated_tag_writes_require_a_current_open_view_grant() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    seed_project(&store);
+    store
+        .save_artifact(
+            "demo",
+            ArtifactKind::Tags,
+            serde_json::json!([
+                { "path": "rockwell-1/first", "driver": "rockwell-1", "address": "first" },
+                { "path": "rockwell-1/second", "driver": "rockwell-1", "address": "second" }
+            ]),
+        )
+        .unwrap();
+    save_write_view(&store, "first", "Operator", "rockwell-1/first");
+    save_write_view(&store, "second", "Operator", "rockwell-1/second");
+    save_write_view(&store, "restricted", "Administrator", "rockwell-1/second");
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let sessions = SessionManager::new(b"view-test-secret".to_vec(), Duration::from_secs(60));
+    let token = sessions
+        .issue("operator-id", "operator", &[Role::Operator])
+        .unwrap();
+    let auth = server::AuthContext::new(UserStore::memory().unwrap(), sessions)
+        .with_write_project("demo".into());
+    let gateway = tokio::spawn(server::serve_with_project_store_driver_handles_and_auth(
+        listener,
+        TagStore::new(),
+        Some(store.clone()),
+        DriverHandles::new(),
+        auth,
+    ));
+    let (mut ws, _) = connect_async(format!("ws://{addr}/?token={token}"))
+        .await
+        .unwrap();
+
+    send(
+        &mut ws,
+        ClientMessage::TagWrite {
+            path: "rockwell-1/first".into(),
+            value: TagValue::Bool(true),
+        },
+    )
+    .await;
+    assert!(
+        matches!(next(&mut ws).await, ServerMessage::Error { code, .. } if code == "auth.forbidden")
+    );
+
+    for (view, expected) in [("restricted", "auth.forbidden"), ("first", "")] {
+        send(
+            &mut ws,
+            ClientMessage::ViewOpen {
+                project_id: "demo".into(),
+                view_id: view.into(),
+            },
+        )
+        .await;
+        match next(&mut ws).await {
+            ServerMessage::Error { code, .. } => assert_eq!(code, expected),
+            ServerMessage::ViewDefinition { view_id, .. } if expected.is_empty() => {
+                assert_eq!(view_id, view)
+            }
+            response => panic!("unexpected view result: {response:?}"),
+        }
+    }
+    for (path, expected) in [
+        ("rockwell-1/second", "auth.forbidden"),
+        ("rockwell-1/first", "tag.write.unknown_driver"),
+    ] {
+        send(
+            &mut ws,
+            ClientMessage::TagWrite {
+                path: path.into(),
+                value: TagValue::Bool(true),
+            },
+        )
+        .await;
+        assert!(
+            matches!(next(&mut ws).await, ServerMessage::Error { code, .. } if code == expected)
+        );
+    }
+
+    save_write_view(&store, "first", "Administrator", "rockwell-1/first");
+    send(
+        &mut ws,
+        ClientMessage::TagWrite {
+            path: "rockwell-1/first".into(),
+            value: TagValue::Bool(true),
+        },
+    )
+    .await;
+    assert!(
+        matches!(next(&mut ws).await, ServerMessage::Error { code, .. } if code == "auth.forbidden")
+    );
+
+    save_write_view(&store, "first", "Operator", "rockwell-1/first");
+    send(
+        &mut ws,
+        ClientMessage::TagWrite {
+            path: "rockwell-1/first".into(),
+            value: TagValue::Bool(true),
+        },
+    )
+    .await;
+    assert!(
+        matches!(next(&mut ws).await, ServerMessage::Error { code, .. } if code == "tag.write.unknown_driver")
+    );
+
+    send(
+        &mut ws,
+        ClientMessage::ViewClose {
+            project_id: "demo".into(),
+            view_id: "first".into(),
+        },
+    )
+    .await;
+    send(
+        &mut ws,
+        ClientMessage::TagWrite {
+            path: "rockwell-1/first".into(),
+            value: TagValue::Bool(true),
+        },
+    )
+    .await;
+    assert!(
+        matches!(next(&mut ws).await, ServerMessage::Error { code, .. } if code == "auth.forbidden")
+    );
+    gateway.abort();
+}
+
+fn save_write_view(store: &ProjectStore, id: &str, role: &str, path: &str) {
+    store.save_artifact("demo", ArtifactKind::View { id: id.into() }, serde_json::json!({
+        "id": id,
+        "title": id,
+        "schema_version": 1,
+        "allowedRoles": [role],
+        "root": {
+            "id": "layout", "kind": "Container", "props": {}, "bindings": [],
+            "children": [
+                { "id": "input", "kind": "NumericInput", "props": { "tagPath": path }, "bindings": [], "children": [] },
+                { "id": "display", "kind": "ValueDisplay", "props": { "tagPath": "rockwell-1/second" }, "bindings": [], "children": [] }
+            ]
+        }
+    })).unwrap();
 }
 
 async fn send(
@@ -236,20 +451,26 @@ fn seed_project(store: &ProjectStore) {
 
 async fn http_get(addr: SocketAddr, path: &str) -> Vec<u8> {
     let request = format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\n\r\n");
-    http_round_trip(addr, request.as_bytes()).await
+    http_round_trip(addr, request.as_bytes(), "200").await
 }
 
-async fn http_post(addr: SocketAddr, path: &str, token: &str, body: &[u8]) -> Vec<u8> {
+async fn http_post(
+    addr: SocketAddr,
+    path: &str,
+    token: &str,
+    body: &[u8],
+    status: &str,
+) -> Vec<u8> {
     let mut request = format!(
         "POST {path} HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {token}\r\nContent-Length: {}\r\n\r\n",
         body.len()
     )
     .into_bytes();
     request.extend_from_slice(body);
-    http_round_trip(addr, &request).await
+    http_round_trip(addr, &request, status).await
 }
 
-async fn http_round_trip(addr: SocketAddr, request: &[u8]) -> Vec<u8> {
+async fn http_round_trip(addr: SocketAddr, request: &[u8], expected_status: &str) -> Vec<u8> {
     let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
     stream.write_all(request).await.unwrap();
     stream.shutdown().await.unwrap();
@@ -260,6 +481,10 @@ async fn http_round_trip(addr: SocketAddr, request: &[u8]) -> Vec<u8> {
         .position(|window| window == b"\r\n\r\n")
         .unwrap();
     let status = std::str::from_utf8(&response[..split]).unwrap();
-    assert!(status.starts_with("HTTP/1.1 200"), "{status}");
+    assert_eq!(
+        status.split_ascii_whitespace().nth(1),
+        Some(expected_status),
+        "{status}"
+    );
     response[split + 4..].to_vec()
 }

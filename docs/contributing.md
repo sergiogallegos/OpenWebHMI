@@ -145,7 +145,7 @@ A PR is ready when:
 
 ### 4.1 Prerequisites
 
-- **Rust** 1.99.1 (pinned in `rust-toolchain.toml`; edition 2024)
+- **Rust** 1.100.0 (pinned in `rust-toolchain.toml`; edition 2024)
 - **Node** 24.22.1 LTS from `.node-version` and **pnpm** 12.14.0 from `package.json`
 - **Python** 3.11+ (for scripting host work; not needed for gateway core)
 - **Tauri prerequisites** (see https://tauri.app/start/prerequisites/) for optional desktop-shell work
@@ -171,10 +171,10 @@ cargo build --workspace   # available once Phase 0 crates land
 
 ```bash
 # Terminal 1: simulated EtherNet/IP target
-pnpm --filter @openwebhmi/sim-rockwell start
+cargo run -p sim-rockwell -- --bind 127.0.0.1 --port 44818
 
 # Terminal 2: gateway
-cargo run -p openwebhmi-gateway -- --config dev/gateway.toml
+cargo run -p openwebhmi-gateway -- --dev-insecure --project examples/projects/phase1-demo/project.toml
 
 # Terminal 3: web runtime
 pnpm --filter @openwebhmi/runtime-web dev
@@ -182,6 +182,9 @@ pnpm --filter @openwebhmi/runtime-web dev
 # Terminal 4 (optional): designer
 pnpm --filter @openwebhmi/designer tauri dev
 ```
+
+`--dev-insecure` generates a new signing secret for each local demo run. Set
+`OPENWEBHMI_JWT_SECRET` for a gateway that needs to keep sessions across restarts.
 
 ### 4.4 Tests
 

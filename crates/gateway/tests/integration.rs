@@ -4,20 +4,344 @@ use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
 use openwebhmi_alarm_engine::{AlarmCondition, AlarmDefinition, AlarmJournal, spawn_alarm_engine};
+use openwebhmi_audit_log::{AuditEvent, AuditLog};
 use openwebhmi_auth::{Role, SessionManager, UserStore};
 use openwebhmi_gateway::{server, sim_provider};
-use openwebhmi_project_store::{ScriptConfig, ScriptTriggerConfig};
+use openwebhmi_project_store::{ProjectStore, ScriptConfig, ScriptTriggerConfig};
 use openwebhmi_protocol::{ClientMessage, Quality, ServerMessage, TagPath, TagValue};
 use openwebhmi_scripting::{MemorySink, ScriptEvent, ScriptHost, ScriptHostOptions, ScriptStatus};
 use openwebhmi_tag_engine::TagStore;
 use tempfile::TempDir;
-use tokio::net::TcpListener;
+use tokio::io::AsyncReadExt;
+use tokio::net::{TcpListener, TcpStream};
+use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::timeout;
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::protocol::frame::Frame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::{CloseCode, Data, OpCode};
+use tokio_util::sync::CancellationToken;
 
 type TestWs =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+#[tokio::test]
+async fn websocket_connection_limit_releases_a_slot_after_close() {
+    let limits = server::WebSocketLimits {
+        max_connections: 1,
+        ..server::WebSocketLimits::default()
+    };
+    let (address, shutdown, gateway) =
+        start_limited_gateway(limits, TagStore::new(), None, None).await;
+    let url = format!("ws://{address}");
+    let (mut first, _) = connect_async(&url).await.unwrap();
+    assert!(connect_async(&url).await.is_err());
+
+    first.close(None).await.unwrap();
+    assert!(
+        timeout(Duration::from_secs(2), first.next())
+            .await
+            .unwrap()
+            .is_none_or(|item| item.map_or(true, |message| message.is_close()))
+    );
+    let (mut replacement, _) = connect_async(&url).await.unwrap();
+    send_client(&mut replacement, ClientMessage::Ping).await;
+    assert_eq!(
+        next_message(&mut replacement, Duration::from_secs(2)).await,
+        ServerMessage::Pong
+    );
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn websocket_bounds_single_frames_and_fragmented_messages() {
+    let limits = server::WebSocketLimits {
+        max_message_bytes: 128,
+        ..server::WebSocketLimits::default()
+    };
+    let (address, shutdown, gateway) =
+        start_limited_gateway(limits, TagStore::new(), None, None).await;
+    let ping = serde_json::to_string(&ClientMessage::Ping).unwrap();
+
+    for fragmented in [false, true] {
+        let (mut ws, _) = connect_async(format!("ws://{address}")).await.unwrap();
+        let at_limit = format!("{ping:<128}");
+        ws.send(Message::Text(at_limit.into())).await.unwrap();
+        assert_eq!(
+            next_message(&mut ws, Duration::from_secs(2)).await,
+            ServerMessage::Pong
+        );
+        if fragmented {
+            ws.send(Message::Frame(Frame::message(
+                format!("{ping:<64}"),
+                OpCode::Data(Data::Text),
+                false,
+            )))
+            .await
+            .unwrap();
+            ws.send(Message::Frame(Frame::message(
+                " ".repeat(65),
+                OpCode::Data(Data::Continue),
+                true,
+            )))
+            .await
+            .unwrap();
+        } else {
+            ws.send(Message::Text(format!("{ping:<129}").into()))
+                .await
+                .unwrap();
+        }
+        let closed = timeout(Duration::from_secs(2), ws.next()).await.unwrap();
+        assert!(
+            matches!(closed, Some(Ok(Message::Close(Some(frame)))) if frame.code == CloseCode::Size)
+        );
+    }
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn websocket_subscription_limit_counts_unique_paths_and_project_subscriptions() {
+    let limits = server::WebSocketLimits {
+        max_subscriptions_per_connection: 2,
+        ..server::WebSocketLimits::default()
+    };
+    let directory = TempDir::new().unwrap();
+    let projects = ProjectStore::open(directory.path()).unwrap();
+    let tags = TagStore::new();
+    for path in ["temperature", "pressure", "level"] {
+        tags.publish(path, TagValue::Real(1.0), Quality::Good);
+    }
+    let (address, shutdown, gateway) =
+        start_limited_gateway(limits, tags, Some(projects), None).await;
+    let (mut ws, _) = connect_async(format!("ws://{address}")).await.unwrap();
+    send_client(
+        &mut ws,
+        ClientMessage::ProjectSubscribe {
+            project_id: "test".into(),
+        },
+    )
+    .await;
+    let subscribe = |paths: &[&str]| ClientMessage::TagSubscribe {
+        paths: paths.iter().map(|path| TagPath::new(*path)).collect(),
+    };
+    let reply_timeout = Duration::from_secs(2);
+    send_client(&mut ws, subscribe(&["temperature", "temperature"])).await;
+    assert!(
+        matches!(next_message(&mut ws, reply_timeout).await, ServerMessage::TagUpdate { path, .. } if path.as_str() == "temperature")
+    );
+
+    send_client(
+        &mut ws,
+        ClientMessage::ProjectUnsubscribe {
+            project_id: "test".into(),
+        },
+    )
+    .await;
+    send_client(&mut ws, subscribe(&["pressure", "level"])).await;
+    assert!(
+        matches!(next_message(&mut ws, reply_timeout).await, ServerMessage::Error { code, .. } if code == "subscription.limit")
+    );
+    send_client(&mut ws, subscribe(&["level"])).await;
+    assert!(
+        matches!(next_message(&mut ws, reply_timeout).await, ServerMessage::TagUpdate { path, .. } if path.as_str() == "level")
+    );
+    send_client(
+        &mut ws,
+        ClientMessage::ProjectSubscribe {
+            project_id: "test".into(),
+        },
+    )
+    .await;
+    assert!(
+        matches!(next_message(&mut ws, reply_timeout).await, ServerMessage::Error { code, .. } if code == "subscription.limit")
+    );
+
+    send_client(
+        &mut ws,
+        ClientMessage::TagUnsubscribe {
+            paths: vec![TagPath::new("temperature")],
+        },
+    )
+    .await;
+    send_client(&mut ws, subscribe(&["pressure"])).await;
+    assert!(
+        matches!(next_message(&mut ws, reply_timeout).await, ServerMessage::TagUpdate { path, .. } if path.as_str() == "pressure")
+    );
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn websocket_handshake_deadline_applies_before_and_after_upgrade() {
+    let limits = server::WebSocketLimits {
+        max_connections: 3,
+        handshake_timeout_secs: 10,
+        ..server::WebSocketLimits::default()
+    };
+    let sessions = SessionManager::new(b"test-secret".to_vec(), Duration::from_secs(60));
+    let token = sessions
+        .issue("operator-id", "operator", &[Role::Operator])
+        .unwrap();
+    let auth = server::AuthContext::new(UserStore::memory().unwrap(), sessions);
+    let (address, shutdown, gateway) =
+        start_limited_gateway(limits, TagStore::new(), None, Some(auth)).await;
+
+    let mut waiting_for_upgrade = TcpStream::connect(address).await.unwrap();
+    let (mut anonymous, _) = connect_async(format!("ws://{address}")).await.unwrap();
+    let (mut authenticated, _) = connect_async(format!("ws://{address}/?token={token}"))
+        .await
+        .unwrap();
+    send_client(&mut anonymous, ClientMessage::Ping).await;
+    assert_eq!(
+        next_message(&mut anonymous, Duration::from_secs(2)).await,
+        ServerMessage::Pong
+    );
+
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(11)).await;
+    tokio::time::resume();
+    assert_eq!(
+        timeout(Duration::from_secs(2), waiting_for_upgrade.read(&mut [0]))
+            .await
+            .unwrap()
+            .unwrap(),
+        0
+    );
+    let closed = timeout(Duration::from_secs(2), anonymous.next())
+        .await
+        .unwrap();
+    assert!(closed.is_none_or(|item| item.is_err()));
+    send_client(&mut authenticated, ClientMessage::Ping).await;
+    assert_eq!(
+        next_message(&mut authenticated, Duration::from_secs(2)).await,
+        ServerMessage::Pong
+    );
+
+    send_client(&mut authenticated, ClientMessage::AuthLogout).await;
+    assert!(matches!(
+        next_message(&mut authenticated, Duration::from_secs(2)).await,
+        ServerMessage::AuthResult {
+            session_token: None,
+            error: None,
+            ..
+        }
+    ));
+    send_client(&mut authenticated, ClientMessage::Ping).await;
+    assert_eq!(
+        next_message(&mut authenticated, Duration::from_secs(2)).await,
+        ServerMessage::Pong
+    );
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(11)).await;
+    tokio::time::resume();
+    let closed = timeout(Duration::from_secs(2), authenticated.next())
+        .await
+        .unwrap();
+    assert!(closed.is_none_or(|item| item.is_err()));
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn websocket_login_lockout_carries_across_connections_and_records_an_audit_event() {
+    let limits = server::WebSocketLimits {
+        login_max_attempts: 1,
+        login_lockout_secs: 10,
+        ..server::WebSocketLimits::default()
+    };
+    let users = UserStore::memory().unwrap();
+    users
+        .create_user("test-operator", "test-password", vec![Role::Operator])
+        .unwrap();
+    let sessions = SessionManager::new(b"test-secret".to_vec(), Duration::from_secs(60));
+    let audit = AuditLog::memory().unwrap();
+    let mut events = audit.subscribe();
+    server::set_default_audit_log(audit);
+    let auth = server::AuthContext::new(users, sessions);
+    let (address, shutdown, gateway) =
+        start_limited_gateway(limits, TagStore::new(), None, Some(auth)).await;
+    let url = format!("ws://{address}");
+    let (mut first, _) = connect_async(&url).await.unwrap();
+    let (mut second, _) = connect_async(&url).await.unwrap();
+    let login = |password: &str| ClientMessage::AuthLogin {
+        username: "test-operator".into(),
+        password: password.into(),
+    };
+    let reply_timeout = Duration::from_secs(5);
+    send_client(&mut first, login("test-password-typo")).await;
+    assert!(
+        matches!(next_message(&mut first, reply_timeout).await, ServerMessage::AuthResult { session_token: None, error: Some(error), .. } if error == "invalid username or password")
+    );
+    send_client(&mut second, login("test-password")).await;
+    assert!(
+        matches!(next_message(&mut second, reply_timeout).await, ServerMessage::AuthResult { session_token: None, error: Some(error), .. } if error.contains("too many failed login attempts"))
+    );
+
+    let event = timeout(reply_timeout, async {
+        loop {
+            let entry = events.recv().await.unwrap();
+            if matches!(entry.kind, AuditEvent::AuthLogin { ref username, success: false, ref reason } if username == "test-operator" && reason.as_deref() == Some("temporary login lockout started")) {
+                break entry;
+            }
+        }
+    }).await.unwrap();
+    assert_eq!(event.source_ip.as_deref(), Some("127.0.0.1"));
+
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(10)).await;
+    tokio::time::resume();
+    send_client(&mut second, login("test-password")).await;
+    assert!(matches!(
+        next_message(&mut second, reply_timeout).await,
+        ServerMessage::AuthResult {
+            session_token: Some(_),
+            error: None,
+            ..
+        }
+    ));
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
+}
+
+async fn start_limited_gateway(
+    limits: server::WebSocketLimits,
+    store: TagStore,
+    project_store: Option<ProjectStore>,
+    auth: Option<server::AuthContext>,
+) -> (
+    SocketAddr,
+    CancellationToken,
+    JoinHandle<anyhow::Result<()>>,
+) {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let shutdown = CancellationToken::new();
+    let server_shutdown = shutdown.clone();
+    let gateway = tokio::spawn(async move {
+        let mut tasks = JoinSet::new();
+        server::serve_websocket(
+            listener,
+            server::WebSocketServerConfig {
+                store,
+                project_store,
+                driver_handles: Default::default(),
+                auth,
+                tls: None,
+                limits,
+            },
+            server_shutdown,
+            &mut tasks,
+        )
+        .await?;
+        while let Some(result) = tasks.join_next().await {
+            result?;
+        }
+        Ok(())
+    });
+    (address, shutdown, gateway)
+}
 
 #[tokio::test]
 async fn websocket_gateway_handles_subscription_ping_parse_errors_and_unsubscribe() {

@@ -97,7 +97,9 @@ cargo build --workspace</code></pre>
 
       <h3>2 · Start the gateway with the demo project</h3>
       <pre><code>cargo run -p openwebhmi-gateway -- \
+  --dev-insecure \
   --project examples/projects/phase1-demo/project.toml</code></pre>
+      <p>The gateway generates a fresh signing secret each time this local demo starts.</p>
 
       <h3>3 · Open the web runtime</h3>
       <pre><code>pnpm --filter @openwebhmi/runtime-web dev

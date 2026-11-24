@@ -3,9 +3,9 @@ id: CODEX-BC
 title: Identifier sanitization at the ProjectStore boundary — close path-traversal / arbitrary file R/W
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-11-24 codex [GPT-6]
 ---
 
 # CODEX-BC — Identifier sanitization at the ProjectStore boundary (Tier-1 SECURITY)
@@ -94,6 +94,16 @@ Every path derived from a client- or archive-supplied identifier is provably con
 - **No `unwrap`/`expect`/`panic` on the reachable path.** These paths are remotely reachable; return `anyhow::Result` errors, don't panic. Canonicalization failures are errors to surface, not `unwrap`s.
 
 ## Codex log
+
+### 2026-11-24 08:21 codex [GPT-6] — started
+
+Tracing artifact and script path resolution and the gateway restore boundary.
+
+### 2026-11-24 08:42 codex [GPT-6] — implementation verified locally
+
+ProjectStore validates project and artifact identifiers before resolving paths. It checks existing path components against the canonical store root and resolves registered script sources beneath the project's scripts directory. Backup import validates manifest identifiers before replacement, and HTTP restore checks the requested project against the manifest before applying the archive.
+
+The six regression cases failed on an isolated copy of the original source and passed with the fix. They used disposable projects, with writes confined to the test fixtures. The Windows Rust 1.99.1 workspace build, Clippy, tests, docs and format checks passed. An initial test run timed out while launching script workers through the Windows `python3` alias. Setting `OPENWEBHMI_PYTHON` to Python 3.12.10 resolved it, and the gateway script-event test passed three consecutive runs. The implementation is in the working tree.
 
 ## Claude review
 

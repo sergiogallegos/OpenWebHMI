@@ -3,9 +3,9 @@ id: CODEX-BF
 title: Server-authoritative tag-write authorization — replace client-steerable view ACL
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-11-24 codex [GPT-6]
 ---
 
 # CODEX-BF — Server-authoritative tag-write authorization (Tier-1 SECURITY)
@@ -94,6 +94,14 @@ A tag write is authorized against a server-computed policy — which views expos
 - **Ask "why this and not the alternative?"** If Option A (view-membership) can't express a needed policy (e.g. a tag writable from no view but still legitimately writable by an admin script), note it — that's the signal the model needs Option B or an explicit exemption, and it's better surfaced in review than worked around silently.
 
 ## Codex log
+
+### 2026-11-24 09:44 codex [GPT-6] — open-view write policy
+
+The maintainer chose to grant authenticated operator writes only through currently open views. The gateway derives the grant from the stored view roles and explicit write controls for project-configured tags. Opening views in a different project replaces the previous project's open views. The binary limits writes to the project supplying its drivers. Project-store artifact revisions invalidate cached grants, including after project removal. Project scripts continue using their separate audited write sink and existing tests.
+
+### 2026-11-24 09:48 codex [GPT-6] — implementation verified locally
+
+The no-open-view and cross-view assertions failed independently on the original code using disposable fixtures without a connected driver. Both passed with the fix, along with role checks, policy refresh and close behavior. An authenticated session opened the demo home view, wrote its configured Setpoint and observed the value from a loopback Rockwell simulator. Windows Rust 1.100.0 workspace build, Clippy, 182 tests, docs and formatting passed with Python 3.12.10. The implementation is in the working tree.
 
 ## Claude review
 

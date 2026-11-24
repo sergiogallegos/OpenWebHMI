@@ -2,7 +2,9 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::io::ErrorKind;
+use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -48,6 +50,18 @@ pub enum ArtifactKind {
     },
 }
 
+impl ArtifactKind {
+    /// Check the identifier on artifacts selected by ID.
+    pub fn validate_identifier(&self) -> anyhow::Result<()> {
+        match self {
+            Self::View { id } | Self::Script { id } | Self::ScriptSource { id } => {
+                validate_identifier("artifact", id)
+            }
+            Self::ProjectMeta | Self::Tags | Self::Alarms | Self::Theme => Ok(()),
+        }
+    }
+}
+
 /// Persistent project store.
 #[derive(Clone)]
 pub struct ProjectStore {
@@ -58,6 +72,7 @@ struct StoreInner {
     root: PathBuf,
     conn: Mutex<Connection>,
     changes: broadcast::Sender<ProjectChange>,
+    artifact_revision: AtomicU64,
 }
 
 impl ProjectStore {
@@ -65,6 +80,9 @@ impl ProjectStore {
     pub fn open(root: impl AsRef<Path>) -> anyhow::Result<Self> {
         let root = root.as_ref().to_path_buf();
         fs::create_dir_all(&root).with_context(|| format!("failed to create {:?}", root))?;
+        let root = root
+            .canonicalize()
+            .with_context(|| format!("failed to resolve store root {root:?}"))?;
         let db_path = root.join("_index.sqlite");
         let conn = Connection::open(&db_path)
             .with_context(|| format!("failed to open sqlite index {:?}", db_path))?;
@@ -81,6 +99,7 @@ impl ProjectStore {
                 root,
                 conn: Mutex::new(conn),
                 changes,
+                artifact_revision: AtomicU64::new(0),
             }),
         })
     }
@@ -101,10 +120,20 @@ impl ProjectStore {
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
     }
 
+    /// Check that an identifier can be used to select a project directory.
+    pub fn validate_project_id(project_id: &str) -> anyhow::Result<()> {
+        validate_identifier("project", project_id)
+    }
+
+    /// Process-local revision that changes whenever stored artifacts may have changed.
+    pub fn artifact_revision(&self) -> u64 {
+        self.inner.artifact_revision.load(Ordering::Acquire)
+    }
+
     /// Load a full project.
     pub fn load(&self, project_id: &str) -> anyhow::Result<Project> {
-        let project_dir = self.project_dir(project_id);
-        let meta_path = project_dir.join("project.toml");
+        let project_dir = self.project_dir(project_id)?;
+        let meta_path = self.checked_path(project_dir.join("project.toml"))?;
         let meta_text = fs::read_to_string(&meta_path)
             .with_context(|| format!("failed to read {:?}", meta_path))?;
         let meta: ProjectMetaFile = toml::from_str(&meta_text)
@@ -116,18 +145,19 @@ impl ProjectStore {
             .map(|driver| driver.into_driver_config())
             .collect::<anyhow::Result<Vec<_>>>()?;
 
-        let mut tags = read_tags_file(project_dir.join("tags/tags.json"))?;
+        let mut tags = read_tags_file(self.checked_path(project_dir.join("tags/tags.json"))?)?;
         tags.extend(meta.tags);
-        let alarms = read_alarms_file(project_dir.join("alarms/alarms.json"))?;
-        let theme = read_theme_file(project_dir.join("theme/theme.json"))?;
-        let scripts = read_scripts_file(project_dir.join("scripts/scripts.json"), &project_dir)?;
+        let alarms = read_alarms_file(self.checked_path(project_dir.join("alarms/alarms.json"))?)?;
+        let theme = read_theme_file(self.checked_path(project_dir.join("theme/theme.json"))?)?;
+        let scripts = self.read_scripts(&project_dir)?;
 
         let mut views = Vec::new();
-        let views_dir = project_dir.join("views");
+        let views_dir = self.checked_path(project_dir.join("views"))?;
         if views_dir.exists() {
             for entry in fs::read_dir(&views_dir)? {
                 let path = entry?.path();
                 if path.extension().and_then(|ext| ext.to_str()) == Some("json") {
+                    let path = self.checked_path(path)?;
                     let view = serde_json::from_str::<View>(&fs::read_to_string(&path)?)?;
                     views.push(view);
                 }
@@ -136,7 +166,7 @@ impl ProjectStore {
         }
 
         let version = self.version(project_id)?.unwrap_or(0);
-        let project = Project {
+        let mut project = Project {
             id: project_id.to_string(),
             schema_version: meta.schema_version,
             name: meta.name,
@@ -149,6 +179,13 @@ impl ProjectStore {
             views,
         };
         validate_project(&project)?;
+        for script in &mut project.scripts {
+            let source_path = self.checked_script_path(&project_dir, &script.path)?;
+            script.path = source_path
+                .into_os_string()
+                .into_string()
+                .map_err(|_| anyhow::anyhow!("script '{}' source path is not UTF-8", script.id))?;
+        }
         Ok(project)
     }
 
@@ -159,8 +196,15 @@ impl ProjectStore {
         kind: ArtifactKind,
         body: serde_json::Value,
     ) -> anyhow::Result<u64> {
-        ensure_layout(&self.project_dir(project_id))?;
         let path = self.artifact_path(project_id, &kind)?;
+        let project_dir = self.project_dir(project_id)?;
+        let layout = ["views", "tags", "alarms", "scripts", "assets"]
+            .into_iter()
+            .map(|child| self.checked_path(project_dir.join(child)))
+            .collect::<anyhow::Result<Vec<_>>>()?;
+        for directory in layout {
+            fs::create_dir_all(directory)?;
+        }
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -176,7 +220,9 @@ impl ProjectStore {
                 .to_vec(),
             _ => serde_json::to_vec_pretty(&body)?,
         };
-        atomic_write(&path, &bytes)?;
+        let write = self.atomic_write(&path, &bytes);
+        self.inner.artifact_revision.fetch_add(1, Ordering::Release);
+        write?;
         let version = self.bump_version(project_id)?;
         let action = if existed {
             ChangeAction::Updated
@@ -217,7 +263,9 @@ impl ProjectStore {
     pub fn delete_artifact(&self, project_id: &str, kind: ArtifactKind) -> anyhow::Result<()> {
         let path = self.artifact_path(project_id, &kind)?;
         if path.exists() {
-            fs::remove_file(&path)?;
+            let removal = fs::remove_file(&path);
+            self.inner.artifact_revision.fetch_add(1, Ordering::Release);
+            removal?;
             let version = self.bump_version(project_id)?;
             self.broadcast(ProjectChange {
                 project_id: project_id.to_string(),
@@ -231,9 +279,11 @@ impl ProjectStore {
 
     /// Delete all on-disk artifacts and index metadata for a project.
     pub fn delete_project(&self, project_id: &str) -> anyhow::Result<()> {
-        let project_dir = self.project_dir(project_id);
+        let project_dir = self.project_dir(project_id)?;
         if project_dir.exists() {
-            fs::remove_dir_all(project_dir)?;
+            let removal = fs::remove_dir_all(project_dir);
+            self.inner.artifact_revision.fetch_add(1, Ordering::Release);
+            removal?;
         }
         self.lock_conn()?
             .execute("DELETE FROM projects WHERE id = ?1", params![project_id])?;
@@ -249,16 +299,18 @@ impl ProjectStore {
     }
 
     fn artifact_path(&self, project_id: &str, kind: &ArtifactKind) -> anyhow::Result<PathBuf> {
-        let dir = self.project_dir(project_id);
-        Ok(match kind {
+        kind.validate_identifier()?;
+        let dir = self.project_dir(project_id)?;
+        let path = match kind {
             ArtifactKind::ProjectMeta => dir.join("project.toml"),
             ArtifactKind::View { id } => dir.join("views").join(format!("{id}.json")),
             ArtifactKind::Tags => dir.join("tags/tags.json"),
             ArtifactKind::Alarms => dir.join("alarms/alarms.json"),
             ArtifactKind::Theme => dir.join("theme/theme.json"),
             ArtifactKind::Script { id } => dir.join("scripts").join(format!("{id}.json")),
-            ArtifactKind::ScriptSource { id } => self.script_source_path(project_id, id)?,
-        })
+            ArtifactKind::ScriptSource { id } => return self.script_source_path(project_id, id),
+        };
+        self.checked_path(path)
     }
 
     fn script_source_path(&self, project_id: &str, script_id: &str) -> anyhow::Result<PathBuf> {
@@ -268,18 +320,97 @@ impl ProjectStore {
             .iter()
             .find(|script| script.id == script_id)
             .ok_or_else(|| anyhow::anyhow!("script '{script_id}' is not registered"))?;
-        let path = Path::new(&script.path);
-        Ok(if path.is_absolute() {
-            path.to_path_buf()
-        } else if path.starts_with("scripts") {
-            self.project_dir(project_id).join(path)
-        } else {
-            self.project_dir(project_id).join("scripts").join(path)
-        })
+        Ok(PathBuf::from(&script.path))
     }
 
-    fn project_dir(&self, project_id: &str) -> PathBuf {
-        self.inner.root.join(project_id)
+    fn checked_script_path(&self, project_dir: &Path, path: &str) -> anyhow::Result<PathBuf> {
+        let parts = path.split(['/', '\\']).collect::<Vec<_>>();
+        let relative = parts.strip_prefix(&["scripts"]).unwrap_or(&parts);
+        if relative.is_empty()
+            || relative.iter().any(|component| {
+                component.is_empty()
+                    || component.contains([':', '\0'])
+                    || component.ends_with(['.', ' '])
+                    || (cfg!(windows) && is_windows_device_name(component))
+            })
+        {
+            bail!("invalid script path {path:?}: expected a relative path under scripts");
+        }
+
+        let relative = relative.iter().collect::<PathBuf>();
+        let project_dir = self.resolve_path(project_dir)?;
+        let scripts_dir = resolve_confined(&project_dir, Path::new("scripts"))?;
+        resolve_confined(&scripts_dir, &relative)?;
+        Ok(scripts_dir.join(relative))
+    }
+
+    fn project_dir(&self, project_id: &str) -> anyhow::Result<PathBuf> {
+        Self::validate_project_id(project_id)?;
+        self.checked_path(self.inner.root.join(project_id))
+    }
+
+    fn checked_path(&self, path: PathBuf) -> anyhow::Result<PathBuf> {
+        self.resolve_path(&path)?;
+        Ok(path)
+    }
+
+    fn resolve_path(&self, path: &Path) -> anyhow::Result<PathBuf> {
+        let root = &self.inner.root;
+        resolve_confined(root, path.strip_prefix(root)?)
+    }
+
+    fn read_scripts(&self, project_dir: &Path) -> anyhow::Result<Vec<ScriptConfig>> {
+        let scripts_dir = self.checked_path(project_dir.join("scripts"))?;
+        let manifest_path = self.checked_path(scripts_dir.join("scripts.json"))?;
+        let mut scripts = if manifest_path.exists() {
+            let value =
+                serde_json::from_str::<serde_json::Value>(&fs::read_to_string(manifest_path)?)?;
+            let scripts_value = if value.is_array() {
+                value
+            } else {
+                value
+                    .get("scripts")
+                    .cloned()
+                    .unwrap_or_else(|| serde_json::json!([]))
+            };
+            serde_json::from_value::<Vec<ScriptConfig>>(scripts_value)?
+        } else {
+            Vec::new()
+        };
+        if scripts_dir.exists() {
+            for entry in fs::read_dir(&scripts_dir)? {
+                let path = entry?.path();
+                if path.file_name().and_then(|name| name.to_str()) != Some("scripts.json")
+                    && path.extension().and_then(|ext| ext.to_str()) == Some("json")
+                {
+                    let path = self.checked_path(path)?;
+                    let script = serde_json::from_str::<ScriptConfig>(&fs::read_to_string(path)?)?;
+                    if let Some(existing) = scripts.iter_mut().find(|item| item.id == script.id) {
+                        *existing = script;
+                    } else {
+                        scripts.push(script);
+                    }
+                }
+            }
+        }
+        scripts.sort_by(|a, b| a.id.cmp(&b.id));
+        Ok(scripts)
+    }
+
+    fn atomic_write(&self, path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
+        let tmp = self.checked_path(path.with_extension(format!(
+            "{}tmp",
+            path.extension()
+                .and_then(|ext| ext.to_str())
+                .map(|ext| format!("{ext}."))
+                .unwrap_or_default()
+        )))?;
+        fs::write(&tmp, bytes)?;
+        if path.exists() {
+            let _ = fs::remove_file(path);
+        }
+        fs::rename(&tmp, path)?;
+        Ok(())
     }
 
     fn version(&self, project_id: &str) -> anyhow::Result<Option<u64>> {
@@ -400,12 +531,64 @@ pub fn validate_project(project: &Project) -> anyhow::Result<()> {
     Ok(())
 }
 
-fn ensure_layout(project_dir: &Path) -> anyhow::Result<()> {
-    fs::create_dir_all(project_dir)?;
-    for child in ["views", "tags", "alarms", "scripts", "assets"] {
-        fs::create_dir_all(project_dir.join(child))?;
+fn validate_identifier(kind: &str, id: &str) -> anyhow::Result<()> {
+    if id.is_empty()
+        || id.len() > 128
+        || !id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+        || (cfg!(windows) && is_windows_device_name(id))
+    {
+        bail!(
+            "invalid {kind} identifier {id:?}: use 1–128 ASCII letters, digits, hyphens or underscores and avoid reserved device names"
+        );
     }
     Ok(())
+}
+
+fn is_windows_device_name(name: &str) -> bool {
+    let stem = name
+        .split('.')
+        .next()
+        .unwrap_or(name)
+        .trim_end_matches(' ')
+        .to_ascii_uppercase();
+    matches!(
+        stem.as_str(),
+        "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+    ) || stem
+        .strip_prefix("COM")
+        .or_else(|| stem.strip_prefix("LPT"))
+        .is_some_and(|suffix| {
+            matches!(
+                suffix,
+                "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+            )
+        })
+}
+
+fn resolve_confined(root: &Path, relative: &Path) -> anyhow::Result<PathBuf> {
+    let mut resolved = root.to_path_buf();
+    for component in relative.components() {
+        let Component::Normal(name) = component else {
+            bail!("invalid relative store path {relative:?}");
+        };
+        resolved.push(name);
+        // A new artifact may have missing parents, but existing components can redirect the path.
+        match fs::symlink_metadata(&resolved) {
+            Ok(_) => {
+                resolved = resolved
+                    .canonicalize()
+                    .with_context(|| format!("failed to resolve store path {resolved:?}"))?;
+                if resolved == root || !resolved.starts_with(root) {
+                    bail!("store path {relative:?} resolves outside {root:?}");
+                }
+            }
+            Err(err) if err.kind() == ErrorKind::NotFound => {}
+            Err(err) => return Err(err).with_context(|| format!("failed to inspect {resolved:?}")),
+        }
+    }
+    Ok(resolved)
 }
 
 fn read_tags_file(path: PathBuf) -> anyhow::Result<Vec<TagConfig>> {
@@ -447,73 +630,9 @@ fn read_theme_file(path: PathBuf) -> anyhow::Result<Option<Theme>> {
     Ok(Some(serde_json::from_str(&fs::read_to_string(path)?)?))
 }
 
-fn read_scripts_file(path: PathBuf, project_dir: &Path) -> anyhow::Result<Vec<ScriptConfig>> {
-    let mut scripts = if path.exists() {
-        let value = serde_json::from_str::<serde_json::Value>(&fs::read_to_string(path)?)?;
-        let scripts_value = if value.is_array() {
-            value
-        } else {
-            value
-                .get("scripts")
-                .cloned()
-                .unwrap_or_else(|| serde_json::json!([]))
-        };
-        serde_json::from_value::<Vec<ScriptConfig>>(scripts_value)?
-    } else {
-        Vec::new()
-    };
-    let scripts_dir = project_dir.join("scripts");
-    if scripts_dir.exists() {
-        for entry in fs::read_dir(&scripts_dir)? {
-            let path = entry?.path();
-            if path.file_name().and_then(|name| name.to_str()) == Some("scripts.json") {
-                continue;
-            }
-            if path.extension().and_then(|ext| ext.to_str()) == Some("json") {
-                let script = serde_json::from_str::<ScriptConfig>(&fs::read_to_string(&path)?)?;
-                if let Some(existing) = scripts.iter_mut().find(|item| item.id == script.id) {
-                    *existing = script;
-                } else {
-                    scripts.push(script);
-                }
-            }
-        }
-    }
-    scripts.sort_by(|a, b| a.id.cmp(&b.id));
-    for script in &mut scripts {
-        let script_path = Path::new(&script.path);
-        if script_path.is_relative() {
-            script.path = if script_path.starts_with("scripts") {
-                project_dir.join(script_path)
-            } else {
-                project_dir.join("scripts").join(script_path)
-            }
-            .to_string_lossy()
-            .into_owned();
-        }
-    }
-    Ok(scripts)
-}
-
 fn serde_json_to_toml(body: &serde_json::Value) -> anyhow::Result<String> {
     let value = toml::Value::try_from(body.clone())?;
     Ok(toml::to_string_pretty(&value)?)
-}
-
-fn atomic_write(path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-    let tmp = path.with_extension(format!(
-        "{}tmp",
-        path.extension()
-            .and_then(|ext| ext.to_str())
-            .map(|ext| format!("{ext}."))
-            .unwrap_or_default()
-    ));
-    fs::write(&tmp, bytes)?;
-    if path.exists() {
-        let _ = fs::remove_file(path);
-    }
-    fs::rename(&tmp, path)?;
-    Ok(())
 }
 
 fn now_epoch_seconds() -> i64 {

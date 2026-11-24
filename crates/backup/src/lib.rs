@@ -197,6 +197,28 @@ pub fn import_project(
     archive: &[u8],
     options: RestoreOptions,
 ) -> anyhow::Result<BackupManifest> {
+    let (manifest, entries) = read_project_archive(archive)?;
+    restore_project(store, manifest, &entries, archive.len(), options)
+}
+
+/// Restore only if the manifest identifies `expected_project_id`.
+///
+/// A mismatch returns `Ok(None)` without applying any part of the archive.
+pub fn import_project_for(
+    store: &ProjectStore,
+    archive: &[u8],
+    expected_project_id: &str,
+    options: RestoreOptions,
+) -> anyhow::Result<Option<BackupManifest>> {
+    ProjectStore::validate_project_id(expected_project_id)?;
+    let (manifest, entries) = read_project_archive(archive)?;
+    if manifest.project_id != expected_project_id {
+        return Ok(None);
+    }
+    restore_project(store, manifest, &entries, archive.len(), options).map(Some)
+}
+
+fn read_project_archive(archive: &[u8]) -> anyhow::Result<(BackupManifest, Vec<ArchiveEntry>)> {
     let entries = read_archive(archive)?;
     let manifest_bytes = entries
         .iter()
@@ -209,13 +231,26 @@ pub fn import_project(
             manifest.schema_version
         );
     }
+    ProjectStore::validate_project_id(&manifest.project_id)?;
+    for artifact in &manifest.artifacts {
+        validate_archive_path(&artifact.path)?;
+        artifact.kind.validate_identifier()?;
+    }
+    Ok((manifest, entries))
+}
 
+fn restore_project(
+    store: &ProjectStore,
+    manifest: BackupManifest,
+    entries: &[ArchiveEntry],
+    archive_size: usize,
+    options: RestoreOptions,
+) -> anyhow::Result<BackupManifest> {
     if options.mode == ImportMode::Replace {
         store.delete_project(&manifest.project_id)?;
     }
 
     for artifact in &manifest.artifacts {
-        validate_archive_path(&artifact.path)?;
         let entry = entries
             .iter()
             .find(|entry| entry.path == artifact.path)
@@ -224,7 +259,7 @@ pub fn import_project(
         store.save_artifact(&manifest.project_id, artifact.kind.clone(), body)?;
     }
 
-    restore_sqlite_entries(&entries, &manifest, &options);
+    restore_sqlite_entries(entries, &manifest, &options);
 
     if let Some(audit_log) = options.audit_log {
         let _ = audit_log.append(
@@ -234,7 +269,7 @@ pub fn import_project(
             AuditEvent::ProjectImport {
                 project_id: manifest.project_id.clone(),
                 mode: format!("{:?}", options.mode),
-                archive_size_bytes: archive.len() as u64,
+                archive_size_bytes: archive_size as u64,
             },
         );
     }

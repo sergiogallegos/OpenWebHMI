@@ -255,8 +255,11 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 - Per-project role bindings and per-view ACLs.
 - Gateway accepts `Authorization`-equivalent WebSocket query tokens (`?token=<jwt>`) after `auth.login`; every non-login, non-ping message is checked server-side.
 - First run creates `admin` and logs a generated password once with `ROTATE THIS IMMEDIATELY`; `--admin-password` is for scripted bootstrap.
-- JWT signing secret comes from `--jwt-secret` / `OPENWEBHMI_JWT_SECRET`. Rotation is v1-manual: set a new secret, restart the gateway, and expect existing sessions to re-login.
+- Gateway startup requires a JWT signing secret from `--jwt-secret` or `OPENWEBHMI_JWT_SECRET`. Local development can opt into an ephemeral secret with `--dev-insecure`. To rotate a configured secret, set a new value and restart the gateway. Existing sessions must sign in again.
+- By default, five password failures within 60 seconds start a 60-second lockout for the source IP and username pair. The gateway records the start of the lockout in the audit log and clears prior failures on successful verification. Configure the threshold with `--login-max-attempts` and both durations with `--login-lockout-secs`. The gateway uses the TCP peer address and stores this state in memory.
+- The WebSocket listener defaults to 50 concurrent connections (`--max-connections`), including handshakes. It accepts incoming messages and frames of up to 4 MiB (`--max-message-bytes`) and up to 2,048 active subscriptions of all kinds per connection (`--max-subscriptions-per-connection`). With authentication enabled, a client has 30 seconds to complete TLS, the WebSocket upgrade, and sign-in (`--handshake-timeout-secs`). A valid session token in the upgrade request counts as sign-in.
 - TLS-only on production deployments (TLS terminated by gateway via `rustls`). `--tls-cert` and `--tls-key` must be supplied together; keep private key files readable only by the gateway process. `scripts/dev-self-signed-cert.sh` exists for local smoke tests only.
+- The backup endpoint shares the WebSocket TLS configuration. Restore checks the Administrator bearer token from the request headers before reading the archive. `--backup-max-bytes` limits the compressed restore request and defaults to 256 MiB.
 - v2+: OIDC / SSO, AD/LDAP, audit log export.
 
 ### 4.10 Designer / IDE (`apps/designer`)
@@ -307,7 +310,7 @@ A React SPA loaded from the gateway HTTP endpoint. On boot:
 4. Render component tree; subscribe to bound tags.
 5. As user navigates, mount/unmount views → subscribe/unsubscribe tags.
 
-Operator inputs become `tag.write` commands. The target contract authorizes the actual tag/action on the server and separates write result from observed PLC state. The current connection-view ACL is a known gap tracked by CODEX-BF.
+Operator inputs become `tag.write` commands. The gateway requires the session to have write permission and an open view that admits its roles and explicitly exposes the configured tag through a write control. Closing the view removes that grant. Project artifact changes invalidate the cached policy before the next write. A requested write and the observed PLC state are separate.
 
 ### 4.12 Component Library (`packages/component-library`)
 
@@ -380,7 +383,7 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 - **Gateway is the trust boundary.** All PLC writes go through gateway authorization — no client talks to a PLC directly.
 - **Drivers are trusted code** (in-process). Community drivers must be vetted before being recommended.
 - **Scripts are semi-trusted.** Run in worker subprocesses; resource limits (CPU, memory, network) enforced by the host. They have full `system.*` access — they're authored by the project owner, not arbitrary users.
-- **Operators are untrusted.** Authenticated; every write checked against role + view ACL.
+- **Operators are untrusted.** The gateway checks the session's write permission and the stored policy for its open views before routing an operator write. Project scripts use their separate audited write path.
 - **Wire transport:** TLS via rustls in production. WSS + HTTPS only.
 
 ## 8. Out of scope for v1.0
@@ -402,7 +405,7 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 
 Tracked in `wiki/architecture/` as they arise. Initial list:
 
-- Tag-write authorization: per-tag ACLs vs view-only ACLs.
+- Per-tag ACLs remain a possible extension to the open-view write policy.
 - Git is optional source collaboration; gateway publication metadata remains authoritative (DX/DR).
 - Component plugin trust: signed packages vs informal allowlist.
 - Disconnected source editing/validation is accepted in the [agent authoring plan](planning/agent-authoring.md). Local preview and revision-checked remote submission need DX/DY/DZ/DR implementation; browser filesystem APIs are not required.

@@ -84,6 +84,62 @@ fn save_list_load_and_read_artifacts() {
 }
 
 #[test]
+fn invalid_project_identifiers_are_rejected() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    for id in [".hidden", "two.parts", "two words", &"p".repeat(129), ""] {
+        let error = store
+            .read_artifact(id, ArtifactKind::ProjectMeta)
+            .unwrap_err();
+        assert!(error.to_string().contains("invalid project identifier"));
+    }
+    assert!(store.list().unwrap().is_empty());
+}
+
+#[test]
+fn invalid_artifact_identifiers_are_rejected_before_creating_layout() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    for kind in [
+        ArtifactKind::View {
+            id: ".hidden".into(),
+        },
+        ArtifactKind::Script {
+            id: "two.parts".into(),
+        },
+        ArtifactKind::ScriptSource {
+            id: "two words".into(),
+        },
+    ] {
+        let error = store.save_artifact("demo", kind, json!({})).unwrap_err();
+        assert!(error.to_string().contains("invalid artifact identifier"));
+        assert!(!dir.path().join("demo").exists());
+    }
+}
+
+#[test]
+fn load_rejects_invalid_script_configuration_paths() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    store
+        .save_artifact("demo", ArtifactKind::ProjectMeta, meta_body())
+        .unwrap();
+
+    let source_path = dir.path().join("demo/scripts/local.py");
+    for path in [source_path, "nested/../local.py".into()] {
+        let config = json!({ "id": "local", "path": path, "enabled": true, "triggers": [] });
+        std::fs::write(
+            dir.path().join("demo/scripts/local.json"),
+            config.to_string(),
+        )
+        .unwrap();
+
+        let error = store.load("demo").unwrap_err();
+        assert!(error.to_string().contains("invalid script path"));
+    }
+}
+
+#[test]
 fn script_source_artifact_round_trips_as_raw_python() {
     let dir = tempdir().unwrap();
     let store = ProjectStore::open(dir.path()).unwrap();

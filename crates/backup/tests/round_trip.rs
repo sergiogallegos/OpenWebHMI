@@ -283,6 +283,47 @@ fn malicious_archive_path_is_rejected() {
 }
 
 #[test]
+fn replace_rejects_invalid_project_identifier_in_manifest() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    seed_project(&store);
+    let archive = archive_with_manifest_edit(&store, |manifest| {
+        manifest.project_id = ".hidden".into();
+    });
+
+    let error =
+        openwebhmi_backup::import_project(&store, &archive, RestoreOptions::default()).unwrap_err();
+    assert!(error.to_string().contains("invalid project identifier"));
+    assert!(!dir.path().join(".hidden").exists());
+}
+
+#[test]
+fn replace_rejects_invalid_artifact_identifier_before_deleting_project() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    seed_project(&store);
+    let archive = archive_with_manifest_edit(&store, |manifest| {
+        let view = manifest
+            .artifacts
+            .iter_mut()
+            .find(|artifact| matches!(artifact.kind, ArtifactKind::View { .. }))
+            .unwrap();
+        view.kind = ArtifactKind::View {
+            id: ".hidden".into(),
+        };
+    });
+    store
+        .save_artifact("demo", ArtifactKind::Tags, serde_json::json!([]))
+        .unwrap();
+    let before_restore = store.load("demo").unwrap();
+
+    let error =
+        openwebhmi_backup::import_project(&store, &archive, RestoreOptions::default()).unwrap_err();
+    assert!(error.to_string().contains("invalid artifact identifier"));
+    assert_eq!(store.load("demo").unwrap(), before_restore);
+}
+
+#[test]
 fn replace_mode_removes_target_orphan_artifacts() {
     let source_dir = tempfile::tempdir().unwrap();
     let target_dir = tempfile::tempdir().unwrap();
@@ -380,6 +421,31 @@ fn alarm_transition(alarm_id: &str, ts_ms: u64) -> AlarmTransition {
 fn make_malicious_archive() -> Vec<u8> {
     let mut tar = Vec::new();
     append_test_tar_file(&mut tar, "../evil", b"owned");
+    tar.extend([0u8; 1024]);
+    let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
+    encoder.write_all(&tar).unwrap();
+    encoder.finish().unwrap()
+}
+
+fn archive_with_manifest_edit(
+    store: &ProjectStore,
+    edit: impl FnOnce(&mut BackupManifest),
+) -> Vec<u8> {
+    let archive =
+        openwebhmi_backup::export_project(store, "demo", BackupOptions::default()).unwrap();
+    let mut entries = read_archive_entries(&archive);
+    let (_, manifest_bytes) = entries
+        .iter_mut()
+        .find(|(path, _)| path == "manifest.json")
+        .unwrap();
+    let mut manifest: BackupManifest = serde_json::from_slice(manifest_bytes).unwrap();
+    edit(&mut manifest);
+    *manifest_bytes = serde_json::to_vec(&manifest).unwrap();
+
+    let mut tar = Vec::new();
+    for (path, bytes) in entries {
+        append_test_tar_file(&mut tar, &path, &bytes);
+    }
     tar.extend([0u8; 1024]);
     let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
     encoder.write_all(&tar).unwrap();

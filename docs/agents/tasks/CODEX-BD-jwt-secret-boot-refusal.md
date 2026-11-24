@@ -3,9 +3,9 @@ id: CODEX-BD
 title: Refuse to boot without an explicit JWT signing secret — remove the hardcoded fallback
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-11-24 codex [GPT-6]
 ---
 
 # CODEX-BD — Refuse to boot without an explicit JWT signing secret (Tier-1 SECURITY)
@@ -84,6 +84,16 @@ Booting the gateway with neither `--jwt-secret` nor `OPENWEBHMI_JWT_SECRET` set,
 - **`--dev-insecure` interaction with `--jwt-secret`.** If both are supplied, the explicit secret wins (dev-insecure is a fallback, not an override). Decide and document; don't leave it ambiguous.
 
 ## Codex log
+
+### 2026-11-24 08:48 codex [GPT-6] — started
+
+Added a startup regression test and updated secret provisioning to reject missing credentials before starting services. The development flag uses `SysRng` from the already locked workspace `rand` package. The explicit secret takes precedence.
+
+### 2026-11-24 09:30 codex [GPT-6] — implementation verified locally
+
+The missing-secret regression failed against the original startup code and passed with the fix. The built gateway exited with code 1 and created no database in a disposable working directory when started without a secret. Unit tests covered empty configuration, distinct development secrets and explicit-secret precedence. CLI help named the secret environment variable and hid its value. The retired fallback value appears only in the historical brief and append-only agent log.
+
+Windows Rust and Cargo 1.100.0 passed the locked workspace build, Clippy, 179 tests, documentation and formatting checks. Python-backed tests ran with Python 3.12.10. The gateway script-event test passed three consecutive runs. Node 24.22.1 and pnpm 12.14.0 passed workspace typecheck, 128 tests and builds. The built website download page contains the local development flag. License validation and its self-test passed in an isolated LF copy. The implementation is in the working tree.
 
 ## Claude review
 

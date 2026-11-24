@@ -3,9 +3,9 @@ id: CODEX-BG
 title: Auth + connection hardening — login rate-limit/lockout, connection caps, message/subscription limits
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-11-24 codex [GPT-6]
 ---
 
 # CODEX-BG — Auth + connection hardening (Tier-1 SECURITY)
@@ -93,6 +93,16 @@ Repeated failed logins from an IP/username trigger a temporary lockout after N a
 - **Handshake timeout vs slow legit clients.** Set the default generously enough that a real login round-trip (including a bcrypt verify under load) completes comfortably. Too tight and legitimate logins drop; document the default's rationale.
 
 ## Codex log
+
+### 2026-11-24 10:13 codex [GPT-6] — started
+
+Continued Phase 4 hardening on top of the locally verified BC–BF changes. Applied the same admission and handshake limits to plain and TLS WebSockets.
+
+### 2026-11-24 10:20 codex [GPT-6] — implementation verified locally
+
+Password lockout is scoped to the TCP peer IP and username. The gateway reserves verification slots before dispatching bcrypt, records the start of a lockout in the audit journal, and keeps at most 4,096 login failure windows in memory. The six CLI settings default to 50 connections, 4 MiB per incoming frame or message, 2,048 active subscriptions per connection, five login failures, a 60-second failure window and lockout, and a 30-second TCP-to-sign-in deadline. Tag subscription batches are checked before any member is installed.
+
+Windows Rust 1.100.0 build, Clippy, 190 workspace tests, docs, and formatting passed with Python 3.12.10. Gateway script-event forwarding passed three consecutive runs. A trusted loopback WSS smoke verified connection refusal, close code 1009, and slot reuse. The lockout, timeout, and subscription checks ran on the hardened build. Pre-fix regression verification remains open. The implementation is in the working tree.
 
 ## Claude review
 

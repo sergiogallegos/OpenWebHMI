@@ -89,6 +89,9 @@ Store project files in `/var/lib/openwebhmi/projects`. Store historian data in `
 
 ## systemd
 
+Create `/etc/openwebhmi/gateway.env` with `OPENWEBHMI_JWT_SECRET` set to a unique
+signing secret. Keep the file readable only by root.
+
 Install the sample unit:
 
 ```sh

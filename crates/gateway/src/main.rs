@@ -15,6 +15,7 @@ use openwebhmi_project_store::ProjectStore;
 use openwebhmi_protocol::ArtifactKind;
 use openwebhmi_scripting::{ScriptHost, ScriptHostOptions};
 use openwebhmi_tag_engine::TagStore;
+use rand::{TryRng, rngs::SysRng};
 use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
@@ -34,9 +35,14 @@ struct Args {
     /// Address the WebSocket gateway binds.
     #[arg(long, default_value = "127.0.0.1:8080")]
     bind: SocketAddr,
-    /// Optional HTTP address for backup/restore archive transfer.
+    #[command(flatten)]
+    websocket_limits: server::WebSocketLimits,
+    /// Optional address for the authenticated backup and restore endpoint.
     #[arg(long)]
     backup_bind: Option<SocketAddr>,
+    /// Maximum compressed backup archive size accepted for restore, in bytes.
+    #[arg(long, default_value_t = server::DEFAULT_BACKUP_MAX_BYTES)]
+    backup_max_bytes: usize,
     /// Log level used when RUST_LOG is not set.
     #[arg(long, default_value = "info")]
     log_level: String,
@@ -55,9 +61,12 @@ struct Args {
     /// Audit event retention window in days.
     #[arg(long, default_value_t = 90)]
     audit_retention_days: u64,
-    /// JWT signing secret. Defaults to OPENWEBHMI_JWT_SECRET or a dev-only fallback.
-    #[arg(long, env = "OPENWEBHMI_JWT_SECRET")]
+    /// JWT signing secret. Required unless --dev-insecure is passed.
+    #[arg(long, env = "OPENWEBHMI_JWT_SECRET", hide_env_values = true)]
     jwt_secret: Option<String>,
+    /// Generate an ephemeral JWT signing secret for local development only.
+    #[arg(long)]
+    dev_insecure: bool,
     /// Initial admin password. If omitted on first run, a generated one is logged once.
     #[arg(long)]
     admin_password: Option<String>,
@@ -102,6 +111,8 @@ async fn run_gateway(
     signal: impl std::future::Future<Output = std::io::Result<()>>,
 ) -> anyhow::Result<()> {
     init_tracing(&args.log_level)?;
+    let mut auth = init_auth(&args)?;
+    let tls = tls_config(&args)?;
 
     let mut tasks = JoinSet::new();
     let store = TagStore::new();
@@ -110,7 +121,6 @@ async fn run_gateway(
         shutdown.clone(),
         sim_provider::run(store.clone()),
     );
-    let auth = init_auth(&args)?;
     let audit_log = AuditLog::open(&args.audit_db, args.audit_retention_days)
         .with_context(|| format!("failed to open audit db {:?}", args.audit_db))?;
     server::set_default_audit_log(audit_log.clone());
@@ -128,6 +138,7 @@ async fn run_gateway(
     let mut _script_host = None;
     let driver_handles = if let Some(path) = args.project.as_ref() {
         let project = project::load(path)?;
+        auth = auth.with_write_project(project.id.clone());
         spawn_history_recorder(
             &mut tasks,
             shutdown.clone(),
@@ -157,15 +168,23 @@ async fn run_gateway(
         project::DriverHandles::new()
     };
 
-    // TODO Phase 3 auth/TLS: this Phase 0 endpoint is intentionally unauthenticated WS.
+    // The authenticated backup channel shares the WebSocket TLS configuration.
     let backup_project_store = project_store.clone();
     let backup_auth = auth.clone();
     if let (Some(bind), Some(project_store)) = (args.backup_bind, backup_project_store) {
+        let backup_tls = tls.clone().map(TlsAcceptor::from);
+        let backup_max_bytes = args.backup_max_bytes;
         spawn_cancellable(&mut tasks, shutdown.clone(), async move {
             match tokio::net::TcpListener::bind(bind).await {
                 Ok(listener) => {
-                    if let Err(err) =
-                        server::serve_backup_http(listener, project_store, backup_auth).await
+                    if let Err(err) = server::serve_backup_http(
+                        listener,
+                        project_store,
+                        backup_auth,
+                        backup_tls,
+                        backup_max_bytes,
+                    )
+                    .await
                     {
                         warn!(error = %err, "backup HTTP side-channel stopped");
                     }
@@ -177,13 +196,14 @@ async fn run_gateway(
 
     let result = tokio::select! {
         result = run_server(
-            ServerRunConfig {
-                bind: args.bind,
+            args.bind,
+            server::WebSocketServerConfig {
                 store,
                 project_store,
                 driver_handles,
-                auth,
-                tls: tls_config(&args)?,
+                auth: Some(auth),
+                tls: tls.map(TlsAcceptor::from),
+                limits: args.websocket_limits,
             },
             shutdown.clone(),
             &mut tasks,
@@ -204,15 +224,6 @@ async fn run_gateway(
     };
     drain_tasks(&mut tasks).await;
     result
-}
-
-struct ServerRunConfig {
-    bind: SocketAddr,
-    store: TagStore,
-    project_store: Option<ProjectStore>,
-    driver_handles: project::DriverHandles,
-    auth: server::AuthContext,
-    tls: Option<Arc<ServerConfig>>,
 }
 
 /// Cancel-safe: dropping this helper future cancels the select, and callers
@@ -477,96 +488,19 @@ fn spawn_history_recorder(
 /// per-connection handlers already registered in the service JoinSet receive
 /// the shared shutdown token and drain through `drain_tasks`.
 async fn run_server(
-    config: ServerRunConfig,
+    bind: SocketAddr,
+    config: server::WebSocketServerConfig,
     shutdown: CancellationToken,
     tasks: &mut JoinSet<()>,
 ) -> anyhow::Result<()> {
-    let ServerRunConfig {
-        bind,
-        store,
-        project_store,
-        driver_handles,
-        auth,
-        tls,
-    } = config;
-    if let Some(tls) = tls {
-        let listener = tokio::net::TcpListener::bind(bind)
-            .await
-            .with_context(|| format!("failed to bind gateway listener at {bind}"))?;
-        let local_addr = listener.local_addr().context("failed to read local addr")?;
-        info!(%local_addr, "gateway listening with TLS");
-        let acceptor = TlsAcceptor::from(tls);
-        loop {
-            let (stream, peer_addr) = listener.accept().await.context("accept failed")?;
-            let acceptor = acceptor.clone();
-            let store = store.clone();
-            let project_store = project_store.clone();
-            let driver_handles = driver_handles.clone();
-            let auth = auth.clone();
-            let shutdown = shutdown.clone();
-            tasks.spawn(async move {
-                match acceptor.accept(stream).await {
-                    Ok(stream) => {
-                        if let Err(err) = server::handle_connection(
-                            stream,
-                            peer_addr,
-                            store,
-                            project_store,
-                            driver_handles,
-                            Some(auth),
-                            shutdown,
-                        )
-                        .await
-                        {
-                            warn!(%peer_addr, error = %err, "TLS websocket handler failed");
-                        }
-                    }
-                    Err(err) => warn!(%peer_addr, error = %err, "TLS accept failed"),
-                }
-            });
-            while let Some(result) = tasks.try_join_next() {
-                if let Err(err) = result {
-                    warn!(error = %err, "TLS websocket task failed");
-                }
-            }
-        }
-    }
-
-    match project_store {
-        Some(project_store) => {
-            let listener = tokio::net::TcpListener::bind(bind)
-                .await
-                .with_context(|| format!("failed to bind gateway listener at {bind}"))?;
-            server::serve_with_project_store_driver_handles_auth_and_shutdown(
-                listener,
-                store,
-                Some(project_store),
-                driver_handles,
-                auth,
-                shutdown,
-                tasks,
-            )
-            .await
-        }
-        None => {
-            let listener = tokio::net::TcpListener::bind(bind)
-                .await
-                .with_context(|| format!("failed to bind gateway listener at {bind}"))?;
-            server::serve_with_project_store_driver_handles_auth_and_shutdown(
-                listener,
-                store,
-                None,
-                driver_handles,
-                auth,
-                shutdown,
-                tasks,
-            )
-            .await
-        }
-    }
+    let listener = tokio::net::TcpListener::bind(bind)
+        .await
+        .with_context(|| format!("failed to bind gateway listener at {bind}"))?;
+    server::serve_websocket(listener, config, shutdown, tasks).await
 }
 
 fn init_auth(args: &Args) -> anyhow::Result<server::AuthContext> {
+    let secret = resolve_jwt_secret(args.jwt_secret.as_deref(), args.dev_insecure)?;
     let users = UserStore::open(&args.auth_db)
         .with_context(|| format!("failed to open auth db {:?}", args.auth_db))?;
     let bootstrap = users.bootstrap_admin(args.admin_password.as_deref())?;
@@ -578,14 +512,27 @@ fn init_auth(args: &Args) -> anyhow::Result<server::AuthContext> {
         );
     }
 
-    let secret = args.jwt_secret.clone().unwrap_or_else(|| {
-        warn!("OPENWEBHMI_JWT_SECRET/--jwt-secret not set; using dev-only signing secret");
-        "openwebhmi-dev-secret-rotate-immediately".to_string()
-    });
     Ok(server::AuthContext::new(
         users,
-        SessionManager::new(secret.into_bytes(), Duration::from_secs(8 * 60 * 60)),
+        SessionManager::new(secret, Duration::from_secs(8 * 60 * 60)),
     ))
+}
+
+fn resolve_jwt_secret(secret: Option<&str>, dev_insecure: bool) -> anyhow::Result<Vec<u8>> {
+    if let Some(secret) = secret.filter(|secret| !secret.is_empty()) {
+        return Ok(secret.as_bytes().to_vec());
+    }
+    if !dev_insecure {
+        anyhow::bail!(
+            "JWT signing secret is required. Set OPENWEBHMI_JWT_SECRET or pass --jwt-secret. For local development, pass --dev-insecure."
+        );
+    }
+    let mut secret = vec![0; 32];
+    SysRng.try_fill_bytes(&mut secret)?;
+    warn!(
+        "--dev-insecure generated an ephemeral JWT signing secret. DO NOT USE IN PRODUCTION. Tokens become invalid on restart."
+    );
+    Ok(secret)
 }
 
 fn tls_config(args: &Args) -> anyhow::Result<Option<Arc<ServerConfig>>> {
@@ -642,6 +589,79 @@ mod tests {
 
     use super::*;
 
+    #[test]
+    fn websocket_limits_parse_defaults_and_overrides() {
+        let defaults = Args::try_parse_from(["gateway"]).unwrap().websocket_limits;
+        assert_eq!(defaults.max_connections, 50);
+        assert_eq!(defaults.max_message_bytes, 4 * 1024 * 1024);
+        assert_eq!(defaults.max_subscriptions_per_connection, 2048);
+        assert_eq!(defaults.login_max_attempts, 5);
+        assert_eq!(defaults.login_lockout_secs, 60);
+        assert_eq!(defaults.handshake_timeout_secs, 30);
+
+        let limits = Args::try_parse_from([
+            "gateway",
+            "--max-connections=2",
+            "--max-message-bytes=1024",
+            "--max-subscriptions-per-connection=3",
+            "--login-max-attempts=4",
+            "--login-lockout-secs=5",
+            "--handshake-timeout-secs=6",
+        ])
+        .unwrap()
+        .websocket_limits;
+        assert_eq!(limits.max_connections, 2);
+        assert_eq!(limits.max_message_bytes, 1024);
+        assert_eq!(limits.max_subscriptions_per_connection, 3);
+        assert_eq!(limits.login_max_attempts, 4);
+        assert_eq!(limits.login_lockout_secs, 5);
+        assert_eq!(limits.handshake_timeout_secs, 6);
+        assert!(Args::try_parse_from(["gateway", "--handshake-timeout-secs=0"]).is_err());
+    }
+
+    #[test]
+    fn missing_jwt_secret_fails_before_auth_database_is_opened() {
+        let tempdir = tempfile::tempdir().unwrap();
+        let mut args = test_args(
+            tempdir.path(),
+            SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0),
+        );
+        args.jwt_secret = None;
+
+        let error = init_auth(&args)
+            .err()
+            .expect("a signing secret is required");
+        let message = error.to_string();
+        for option in ["OPENWEBHMI_JWT_SECRET", "--jwt-secret", "--dev-insecure"] {
+            assert!(message.contains(option));
+        }
+        assert!(!args.auth_db.exists());
+    }
+
+    #[test]
+    fn jwt_secret_resolution_rejects_empty_configuration() {
+        assert!(resolve_jwt_secret(Some(""), false).is_err());
+    }
+
+    #[test]
+    fn dev_insecure_generates_a_fresh_secret() {
+        let first = resolve_jwt_secret(None, true).unwrap();
+        let second = resolve_jwt_secret(None, true).unwrap();
+
+        assert_eq!(first.len(), 32);
+        assert_ne!(first, second);
+    }
+
+    #[test]
+    fn explicit_jwt_secret_takes_precedence_over_dev_insecure() {
+        for dev_insecure in [false, true] {
+            assert_eq!(
+                resolve_jwt_secret(Some("test-secret"), dev_insecure).unwrap(),
+                b"test-secret"
+            );
+        }
+    }
+
     #[tokio::test]
     async fn shutdown_token_drains_gateway_tasks() {
         let tempdir = tempfile::tempdir().unwrap();
@@ -650,7 +670,9 @@ mod tests {
         let args = Args {
             legal: false,
             bind: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0),
+            websocket_limits: server::WebSocketLimits::default(),
             backup_bind: None,
+            backup_max_bytes: server::DEFAULT_BACKUP_MAX_BYTES,
             log_level: "off".to_string(),
             project: None,
             project_store: None,
@@ -658,6 +680,7 @@ mod tests {
             audit_db: tempdir.path().join("audit.sqlite"),
             audit_retention_days: 90,
             jwt_secret: Some("test-secret".to_string()),
+            dev_insecure: false,
             admin_password: Some("admin-password".to_string()),
             tls_cert: None,
             tls_key: None,
@@ -764,18 +787,20 @@ mod tests {
                     && frame.reason.as_str() == "gateway shutting down"
         ));
 
-        gateway.abort();
         tokio::time::timeout(SHUTDOWN_GRACE + Duration::from_secs(1), gateway)
             .await
-            .expect("gateway task should stop after abort")
-            .expect_err("gateway accept loop should be aborted after websocket close assertion");
+            .expect("gateway task should stop after shutdown")
+            .expect("gateway task should not panic")
+            .expect("gateway should shut down cleanly");
     }
 
     fn test_args(root: &std::path::Path, bind: SocketAddr) -> Args {
         Args {
             legal: false,
             bind,
+            websocket_limits: server::WebSocketLimits::default(),
             backup_bind: None,
+            backup_max_bytes: server::DEFAULT_BACKUP_MAX_BYTES,
             log_level: "off".to_string(),
             project: None,
             project_store: None,
@@ -783,6 +808,7 @@ mod tests {
             audit_db: root.join("audit.sqlite"),
             audit_retention_days: 90,
             jwt_secret: Some("test-secret".to_string()),
+            dev_insecure: false,
             admin_password: Some("admin-password".to_string()),
             tls_cert: None,
             tls_key: None,

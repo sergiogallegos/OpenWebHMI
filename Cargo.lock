@@ -3560,7 +3560,6 @@ dependencies = [
 name = "openwebhmi-auth"
 version = "0.0.1"
 dependencies = [
- "anyhow",
  "base64 0.23.1",
  "bcrypt",
  "jsonwebtoken",
@@ -3729,6 +3728,7 @@ dependencies = [
  "openwebhmi-protocol",
  "openwebhmi-scripting",
  "openwebhmi-tag-engine",
+ "rand 0.10.3",
  "rustls-pemfile",
  "serde",
  "serde_json",
@@ -3769,7 +3769,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.21",
  "tokio",
  "toml 1.1.8+spec-1.1.0",
 ]

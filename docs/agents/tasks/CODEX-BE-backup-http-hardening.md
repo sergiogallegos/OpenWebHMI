@@ -3,9 +3,9 @@ id: CODEX-BE
 title: Backup HTTP side-channel hardening — pre-auth body cap, header-first auth, TLS parity
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-11-24 codex [GPT-6]
 ---
 
 # CODEX-BE — Backup HTTP side-channel hardening (Tier-1 SECURITY)
@@ -93,6 +93,14 @@ An unauthenticated POST to the backup endpoint with an oversized `Content-Length
 ### 2026-09-27 14:22 codex [GPT-6] — accepted scope reconciliation
 
 Retain this immediate security fix; do not wait for DP Axum migration. DP must port these regression contracts to the maintained server framework with TLS parity and header-first auth.
+
+### 2026-11-24 09:34 codex [GPT-6] — started
+
+The backup listener shares the WebSocket TLS configuration when TLS is enabled. The restore request cap defaults to 256 MiB and is configurable with `--backup-max-bytes`.
+
+### 2026-11-24 09:48 codex [GPT-6] — implementation verified locally
+
+The small-cap and header-first authorization regressions failed on the original code and passed with the fix. A loopback check used a disposable certificate and verified the gateway's HTTPS restore endpoint returned the expected authentication response. Windows Rust 1.100.0 workspace build, Clippy, 182 tests, docs and formatting passed with Python 3.12.10. The implementation is in the working tree.
 
 ## Claude review
 
