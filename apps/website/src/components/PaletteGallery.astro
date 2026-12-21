@@ -1,7 +1,22 @@
 ---
 import palettes from "../../../../packages/component-library/src/project-palettes.json";
 
-const styles = ["Process", "OpenWebHMI", "Fern", "Sun", "Tide"] as const;
+const descriptions = {
+  Process: "Follow the inspection line, check the rolling yield and locate a blocked outfeed.",
+  Sky: "Compare the camera image with cycle checks and the shift yield dial.",
+  Tide: "Read shift yield at a distance and compare it with the last 35 inspections.",
+  Fern: "View part history, equipment feedback and quality together under top navigation.",
+  Cobalt: "Match the last five part IDs to the simulated vision station.",
+  Lime: "Scan station tiles, a rolling yield trend and shift totals.",
+  Steel: "Check the conveyor schematic and drive signals beside the yield dial.",
+  Slate: "Compare production totals, equipment feedback and part results in three columns.",
+  Glacier: "Review cycle checks and reach the controls on the right edge.",
+  Harbor: "Trace parts through the line with page controls beneath the work area.",
+  Reef: "Review equipment tiles, part records and yield with rounded navigation controls.",
+  Sun: "Compare the part log and rolling yield above the equipment row.",
+  OpenWebHMI: "Check inspection counts, recent rejects and equipment status in the default layout.",
+} satisfies Record<keyof typeof palettes, string>;
+const styles = Object.keys(descriptions) as (keyof typeof palettes)[];
 const modes = ["Light", "Light fault", "Dark", "Dark fault"];
 ---
 <div class="gallery">
@@ -18,7 +33,7 @@ const modes = ["Light", "Light fault", "Dark", "Dark fault"];
     })}
   </div>
   <div class="process">
-    <p><strong>Process · ISA-101-informed design</strong> uses a neutral background, blue readings and labeled alarms. Project requirements and operator testing determine conformance.</p>
+    <p><strong>Process</strong> uses ISA-101 guidance. A site review and operator testing are still required.</p>
     <div class="choices" role="group" aria-label="Process appearance">
       {modes.map((mode, index) => (
         <label><input type="radio" name="process-mode" value={mode} checked={index === 0} />{mode}</label>
@@ -28,10 +43,16 @@ const modes = ["Light", "Light fault", "Dark", "Dark fault"];
   {styles.map((name) => (name === "Process" ? modes : [name === "Tide" ? "Dark" : "Light"]).map((mode) => {
     const source = "/screenshots/palette-" + name.toLowerCase() + "-" + mode.toLowerCase().replace(" ", "-") + ".png";
     return (
-      <a href={source} class="screen" data-name={name} data-mode={mode}>
-        <img src={source} width="1440" height="738" loading="lazy" alt={`Assembly Cell in ${name}, ${mode.toLowerCase()} mode. Seven accepted parts, one rejected, 88 percent first-pass yield. ${mode.includes("fault") ? "Fault indicator and one alarm." : "Running."}`} />
-        <span>{name} · {mode} · Open full size ↗</span>
-      </a>
+      <div class="screen" data-name={name} data-mode={mode}>
+        <div class="caption">
+          <span>{descriptions[name]}</span>
+          <a href={`/play/?theme=${name}&mode=${mode.toLowerCase().split(" ")[0]}`}>Try {name} in the demo →</a>
+        </div>
+        <a href={source}>
+          <img src={source} width="1440" height="900" loading="lazy" alt={`Automated Cell 1 in ${name}, ${mode.toLowerCase()}. ${mode.includes("fault") ? "Outfeed blocked with one active alarm." : "Simulated inspection running."}`} />
+          <span>{name} · {mode} · Open full size ↗</span>
+        </a>
+      </div>
     );
   }))}
 </div>
@@ -64,15 +85,31 @@ const modes = ["Light", "Light fault", "Dark", "Dark fault"];
   .process p { max-width: 80ch; margin: 18px 0; }
   .process label { font-size: .9rem; }
   .screen, .process { display: none; }
-  .screen { margin-top: 20px; }
+  .caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; margin: 18px 0 12px; }
+  .caption a { font-weight: 600; }
+  .gallery > .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(138px,1fr)); }
+  .gallery > .choices label { padding: 10px; gap: 7px; font-size: .92rem; }
+  @media(max-width:650px) {
+    .gallery > .choices { display:flex; flex-wrap:nowrap; overflow-x:auto; padding:4px; }
+    .gallery > .choices label { flex:none; }
+    .process label { padding:8px; }
+  }
   .screen img { display: block; width: 100%; height: auto; border: 1px solid var(--border-strong); border-radius: 8px; margin-bottom: 10px; }
   .gallery:has([value="Process"]:checked) .process,
   .gallery:has([value="Process"]:checked):has([value="Light"]:checked) [data-name="Process"][data-mode="Light"],
   .gallery:has([value="Process"]:checked):has([value="Dark"]:checked) [data-name="Process"][data-mode="Dark"],
   .gallery:has([value="Process"]:checked):has([value="Light fault"]:checked) [data-mode="Light fault"],
   .gallery:has([value="Process"]:checked):has([value="Dark fault"]:checked) [data-mode="Dark fault"],
-  .gallery:has([value="OpenWebHMI"]:checked) [data-name="OpenWebHMI"],
+  .gallery:has([value="Sky"]:checked) [data-name="Sky"],
+  .gallery:has([value="Tide"]:checked) [data-name="Tide"],
   .gallery:has([value="Fern"]:checked) [data-name="Fern"],
+  .gallery:has([value="Cobalt"]:checked) [data-name="Cobalt"],
+  .gallery:has([value="Lime"]:checked) [data-name="Lime"],
+  .gallery:has([value="Steel"]:checked) [data-name="Steel"],
+  .gallery:has([value="Slate"]:checked) [data-name="Slate"],
+  .gallery:has([value="Glacier"]:checked) [data-name="Glacier"],
+  .gallery:has([value="Harbor"]:checked) [data-name="Harbor"],
+  .gallery:has([value="Reef"]:checked) [data-name="Reef"],
   .gallery:has([value="Sun"]:checked) [data-name="Sun"],
-  .gallery:has([value="Tide"]:checked) [data-name="Tide"] { display: block; }
+  .gallery:has([value="OpenWebHMI"]:checked) [data-name="OpenWebHMI"] { display: block; }
 </style>

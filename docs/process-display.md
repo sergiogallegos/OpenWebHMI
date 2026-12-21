@@ -1,6 +1,6 @@
 # Process palette and display review
 
-**Process** is an optional presentation preset for authoring industrial displays. OpenWebHMI remains the default for examples and new projects. See the [five-style comparison](https://openwebhmi.com/#palettes) for the same production screen with eight simulated cycles.
+**Process** is an optional presentation preset for authoring industrial displays. OpenWebHMI remains the default for examples and new projects. See the [layout comparison](https://openwebhmi.com/#palettes) and [live simulation](https://openwebhmi.com/play/?theme=Process&mode=light) for Automated Cell 1.
 
 The [ISA-101 series](https://www.isa.org/standards/isa-101-series-of-standards) covers HMI philosophy, implementation, operation and maintenance. The [process display design paper, §§8.1 and 9](https://literature.rockwellautomation.com/idc/groups/literature/documents/wp/proces-wp023_-en-p.pdf#page=18) describes practical visual conventions. The hex values below are OpenWebHMI design choices. Selecting Process does not establish compliance, certification or approval for plant operation.
 
@@ -40,6 +40,28 @@ The preset styles the shared machine layout and specific industrial components. 
 3. Check overview, detail and alarm navigation, bad or missing feedback, communications loss, acknowledgment and recovery. Confirm any limits and alarm priorities against the approved design.
 4. Record operator evaluation, training, review owner and version. Recheck after changes. To claim conformance, evaluate the complete application against the applicable standard and documented site requirements.
 
+## Demo layouts and project scope
+
+The demo keeps one state machine for all layouts. The selector changes the arrangement and visual emphasis of existing signals. It never changes the controller, issues a machine command or clears a fault. OpenWebHMI light is the default. To share a starting view use `/play/?theme=Tide&mode=dark`. The screenshot of a fault illustrates a scenario. Select **Simulate jam** to reproduce it in the running demo.
+
+| Style | Operator focus |
+|---|---|
+| OpenWebHMI | Shift counts and equipment feedback |
+| Process | Line schematic, rolling yield, explicit blocked outfeed |
+| Sky | Cycle checks and camera with bottom navigation |
+| Lime | Station tiles and yield dial |
+| Steel | Conveyor schematic beside the shift dial |
+| Slate | Three-column overview with part trace |
+| Glacier | Right-side navigation and check sequence |
+| Harbor | Conveyor and part history with bottom navigation |
+| Tide | Large yield dial and rolling trend |
+| Reef | Modular station tiles with rounded navigation |
+| Cobalt | Camera, trace and cycle checks |
+| Fern | Top navigation with equipment and quality history |
+| Sun | Shift totals above part trace and signal tiles |
+
+The shared machine frame supplies preset navigation and control styling. The inspection schematic, chart, camera and panel arrangement belong to Automated Cell 1. Applying a palette to another machine keeps its authored widgets and bindings. Runtime recognizes unmodified catalog color pairs. Custom colors use the standard frame unless the explicit Process presentation is retained. Review any existing screen at its installed resolution.
+
 ## Reproduce gallery captures
 
-Start from `examples/authoring/assembly.json` in a scratch directory. Generate a fresh project and preview for each palette with the [authoring CLI](agent-projects.md). Use light mode for OpenWebHMI, Fern and Sun, dark mode for Tide and both modes for Process. In Designer at 1440 × 900 choose Start, advance eight cycles and select Production. Capture the machine frame only. For Process also capture the same frame after Simulate fault. Verify seven accepted parts, one rejected part, 88% yield and a labeled fault with one active alarm in each fault capture.
+Run `pnpm --dir apps/website build` and serve the generated website locally. Open the demo at 1440 × 948. Capture the 1440 × 900 machine frame below the website controls. Keep the simulation running. Capture each preset in light mode except Tide in dark mode. Capture Process in both modes, each running and with a simulated jam. Check the alarm count, blocked outfeed and recovery. Verify the images in the homepage gallery and use each demo link to check its preset.

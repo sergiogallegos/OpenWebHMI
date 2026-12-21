@@ -93,6 +93,10 @@ Added an original homepage device illustration with Automated Cell 1 simulation 
 
 Homepage palette comparison shows five styles and four Process views. Checked selector behavior and image loading in Chrome at 1440, 768 and 390 pixels. Local build only.
 
+### 2026-12-20 22:33  codex [GPT-6]
+
+Homepage compares 13 Automated Cell 1 layouts, links to matching demo themes and shows four Process states. Verified 16 gallery views at desktop, tablet and phone sizes in Chrome. Local build only.
+
 ## Claude review
 
 ## Verdict

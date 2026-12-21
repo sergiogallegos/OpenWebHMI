@@ -29,7 +29,7 @@ describe("runtime theme loading", () => {
 
 it("scopes a project palette to the loaded theme and clears it on exit", () => {
   applyRuntimeTheme(projectPalettes.Tide);
-  expect(document.documentElement.dataset.projectTheme).toBe("active");
+  expect(document.documentElement.dataset.projectTheme).toBe("Tide");
   expect(document.documentElement.style.getPropertyValue("--background")).toBe(
     "#092335",
   );
@@ -44,6 +44,6 @@ it("activates process rules from a saved theme and clears them on switch", () =>
   applyRuntimeTheme({ ...projectPalettes.OpenWebHMI, presentation: "process" });
   expect(document.documentElement.dataset.projectTheme).toBe("Process");
   applyRuntimeTheme(projectPalettes.Fern);
-  expect(document.documentElement.dataset.projectTheme).toBe("active");
+  expect(document.documentElement.dataset.projectTheme).toBe("Fern");
   removeRuntimeTheme();
 });

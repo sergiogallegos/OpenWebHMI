@@ -65,7 +65,7 @@ the build-script change alone does not prove offline editor operation.
 21. Start `examples/sim-modbus` with `cargo run -p sim-modbus -- --bind 127.0.0.1:5502`.
 22. Configure a Modbus TCP driver pointed at `127.0.0.1:5502`, subscribe to `1/holding/100:2:f32` and `1/coils/0`, and confirm the runtime shows `12.5` plus a `true` coil value.
 23. Start `examples/sim-opcua` with `cargo run -p sim-opcua -- --bind 127.0.0.1:4855`.
-24. Configure an OPC UA driver pointed at `opc.tcp://127.0.0.1:4855/`, subscribe to the simulator `Pressure` node using the namespace index reported by the simulator/tests, and confirm live updates plus a write round-trip in the runtime.
+24. Configure an OPC UA driver pointed at `opc.tcp://127.0.0.1:4855/` using both explicit anonymous simulator settings in the [driver guide](../../docs/gateway-drivers.md), subscribe to the simulator `Pressure` node using the namespace index reported by the simulator/tests, and confirm live updates plus a write round-trip in the runtime.
 25. Start `examples/sim-mqtt` with `cargo run -p sim-mqtt -- --bind 127.0.0.1:1883`.
 26. Configure an MQTT driver pointed at `127.0.0.1:1883`, subscribe to `factory/line1/temperature`, `factory/line1/count`, `factory/line1/json`, and `spB/v1.0/group/DDATA/edge/device/Pressure`, and confirm generic plus Sparkplug B values update in the runtime.
 27. Reconfigure the same MQTT driver with `transport="websocket"` and `host="ws://127.0.0.1:1884/mqtt"` (the simulator logs the WebSocket address on start), then confirm `factory/line1/temperature` continues updating.
@@ -106,6 +106,8 @@ the build-script change alone does not prove offline editor operation.
 61. Follow the [screen revisions smoke](../../docs/screen-revisions.md) with an isolated gateway. Verify draft isolation, rejection of stale edits, administrator publication and rollback in a second Runtime window.
 62. Select [Process](../../docs/process-display.md) in a scratch machine. Compare normal production and a simulated fault in light and dark modes. Check the alarm label and count, then restore OpenWebHMI and verify that Process styling clears.
 63. Run the [mixed gateway simulator check](../../docs/gateway-drivers.md). Confirm a bad OPC UA node leaves healthy readings live and Modbus continues after the OPC UA server stops.
+
+64. In the [interactive demo](https://openwebhmi.com/play/) switch from Process to Sky, Fern and Tide. Verify live updates, alarm retention, navigation placement and command access on the target panel. Check light and dark modes and the back link. See [layout coverage](../../docs/process-display.md).
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

@@ -9,7 +9,7 @@ Updated 2026-12-20. Task files record review status. A public preview can be ava
 | Priority | Work | Evidence and next action |
 |---|---|---|
 | P0 | Operator demo · EL | [Browser simulation](https://openwebhmi.com/play/) and [guide](https://openwebhmi.com/demo/) shipped in 3136cbc and eb7e86a. Review the standalone scope separately from CY. |
-| P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. CD retains accessibility and pack coverage. |
+| P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. The interactive demo has 13 operator layouts. CD retains accessibility and pack coverage. |
 | P0 | Controller validation · DA, CR | Loopback evidence only. Await authorized hardware access for read-only comparison against the [mapping](../rockwell-cell.md). |
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Next verify external identities and long-duration recovery. OPC UA follows Rockwell hardware validation, then Modbus, MQTT and ADS. |

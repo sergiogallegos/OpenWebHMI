@@ -34,6 +34,10 @@ Submitted with the palette and branding diff. All 12 presets have light and dark
 
 Added optional Process as palette 13 in both modes, shared display rules, export, persistence and Runtime coverage. See docs/process-display.md for ISA-101 scope and site review. No conformance claim. Typecheck, builds and three frontend test runs passed (207 each).
 
+### 2026-12-20 22:33  codex [GPT-6]
+
+Preset frames now vary navigation, icons and control styles. Runtime recognizes unmodified preset pairs without changing saved projects. Custom pairs keep generic styling unless marked Process. Automated Cell 1 supplies its own inspection layouts. These do not insert widgets in customer projects. No ISA conformance claim.
+
 ## Claude review
 
 ## Verdict

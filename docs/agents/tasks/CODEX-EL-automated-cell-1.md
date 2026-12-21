@@ -46,6 +46,10 @@ Updated the operator demo at maintainer request. Fixed the header, navigation, s
 
 3136cbc and eb7e86a delivered the public operator simulation, offline ZIP, walkthrough, feedback form and brochure. The maintainer requested a rolling quality panel in place of the original diagram. Public Chrome, download and CI checks passed. Bundled platform acceptance remains with CY.
 
+### 2026-12-20 22:33  codex [GPT-6]
+
+Added website return and all 13 catalog presets with light and dark modes to the simulator and offline ZIP. Verified theme changes preserve screen and jam state. Added live inspection overviews for the twelve alternate styles. Typecheck, builds and three frontend test runs passed (209 tests each).
+
 ## Claude review
 
 ## Verdict

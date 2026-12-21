@@ -19,7 +19,7 @@ The [machine-readable catalog](../packages/component-library/src/graphics.json) 
 
 ## Agent workflow
 
-Choose from 13 project palettes. For a neutral industrial display, follow the [Process palette and operator review guide](process-display.md). OpenWebHMI remains the default.
+Compare 13 operator layouts in [Automated Cell 1](https://openwebhmi.com/play/). Use the theme menu to change the displayed instruments without resetting the simulation. Choose from 13 project palettes. For a neutral industrial display, follow the [Process palette and operator review guide](process-display.md). OpenWebHMI remains the default.
 
 From the repository root, use Python 3.11+.
 

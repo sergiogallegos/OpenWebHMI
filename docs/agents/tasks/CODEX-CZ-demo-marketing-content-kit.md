@@ -81,6 +81,10 @@ Captured the mobile overview in Chrome at 390 × 844 with scale 2. Documented th
 
 Captured eight original 1440 × 738 machine frames using the assembly simulation. Added inventory and reproduction steps to docs/process-display.md. No physical equipment or external publication.
 
+### 2026-12-20 22:33  codex [GPT-6]
+
+Replaced Assembly Cell thumbnails with 16 first-party 1440 × 900 Automated Cell 1 simulation captures. Reviewed navigation, data and controls. Device widths were emulated in Chrome. Physical panel verification pending.
+
 ## Claude review
 
 ## Verdict

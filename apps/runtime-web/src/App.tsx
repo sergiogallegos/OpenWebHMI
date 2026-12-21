@@ -1,6 +1,7 @@
-import type {
-  MachineAction,
-  SessionIdentity,
+import {
+  projectPalettes,
+  type MachineAction,
+  type SessionIdentity,
 } from "@openwebhmi/component-library";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -209,8 +210,14 @@ export function applyRuntimeTheme(theme: Theme | null) {
     style.id = "openwebhmi-project-theme";
     document.head.prepend(style);
   }
-  document.documentElement.dataset.projectTheme = theme.presentation === "process" ? "Process" : "active";
-  style.textContent = themeToCss(theme);
+  // Older offline packages pin their theme bytes in the project revision.
+  const css = themeToCss(theme);
+  const preset = Object.entries(projectPalettes).find(
+    ([, candidate]) => !candidate.presentation && themeToCss(candidate) === css,
+  );
+  document.documentElement.dataset.projectTheme =
+    theme.presentation === "process" ? "Process" : preset?.[0] ?? "active";
+  style.textContent = css;
   const storedMode = window.localStorage?.getItem("openwebhmi.themeMode");
   const mode =
     storedMode === "dark" || storedMode === "light" ? storedMode : theme.mode;

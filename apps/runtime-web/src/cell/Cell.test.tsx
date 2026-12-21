@@ -1,3 +1,4 @@
+import { projectPalettes } from "@openwebhmi/component-library";
 import {
   render,
   screen,
@@ -84,6 +85,9 @@ it("runs the JSON layout and preserves commands across page changes", () => {
   window.history.replaceState(null, "", "?screen=layout");
   try {
     render(<Cell />);
+    expect(
+      screen.getByRole("combobox", { name: "Project theme" }),
+    ).toBeTruthy();
     expect(screen.queryByText("Gateway connected")).toBeNull();
     expect(screen.getAllByText("Offline simulation")).toHaveLength(2);
     const stop = screen.getByRole("button", { name: "Stop" });
@@ -192,4 +196,62 @@ it("tracks recent quality separately from shift totals and resets scrolling on n
   screen.getByRole("region", { name: "Overview" }).scrollTop = 100;
   fireEvent.click(screen.getByRole("button", { name: "History" }));
   expect(screen.getByRole("region", { name: "History" }).scrollTop).toBe(0);
+});
+
+it("previews every catalog theme without clearing a jam or changing screens", () => {
+  render(<Cell />);
+  expect(
+    screen
+      .getByRole("link", { name: "Back to OpenWebHMI" })
+      .getAttribute("href"),
+  ).toBe("/");
+  fireEvent.click(screen.getByRole("button", { name: "Simulate jam" }));
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
+  const menu = screen.getByRole("combobox", {
+    name: "Project theme",
+  }) as HTMLSelectElement;
+  expect(menu.value).toBe("OpenWebHMI");
+  expect(Array.from(menu.options, (option) => option.value)).toEqual(
+    Object.keys(projectPalettes),
+  );
+  for (const [name, theme] of Object.entries(projectPalettes)) {
+    fireEvent.change(menu, { target: { value: name } });
+    for (const mode of ["light", "dark"] as const) {
+      fireEvent.change(screen.getByLabelText("Theme mode"), {
+        target: { value: mode },
+      });
+      const scope = screen
+        .getByText("AC-1284")
+        .closest<HTMLElement>("[data-project-theme]");
+      expect(scope?.dataset.projectTheme).toBe(name);
+      expect(scope?.dataset.theme).toBe(mode);
+      expect(scope?.style.getPropertyValue("--surface")).toBe(
+        theme[mode].surface,
+      );
+    }
+  }
+  expect(screen.getByRole("button", { name: "Clear jam" })).toBeTruthy();
+});
+
+it("changes the inspection workspace and keeps live data while switching styles", () => {
+  vi.useFakeTimers();
+  render(<Cell />);
+  const choose = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Project theme"), {
+      target: { value },
+    });
+  choose("Process");
+  expect(screen.getByLabelText("Inspection line schematic")).toBeTruthy();
+  act(() => vi.advanceTimersByTime(4000));
+  expect(screen.getByLabelText("Inspected").textContent).toBe("1285");
+  fireEvent.click(screen.getByRole("button", { name: "Simulate jam" }));
+  expect(screen.getByText("Blocked")).toBeTruthy();
+  choose("Tide");
+  expect(screen.getByLabelText("Shift yield dial")).toBeTruthy();
+  choose("Cobalt");
+  expect(screen.getByText("Vision station")).toBeTruthy();
+  expect(screen.getAllByText("AC-1285").length).toBeGreaterThan(0);
+  choose("OpenWebHMI");
+  expect(screen.getByLabelText("Inspected").textContent).toBe("1285");
+  expect(screen.getByRole("button", { name: "Clear jam" })).toBeTruthy();
 });

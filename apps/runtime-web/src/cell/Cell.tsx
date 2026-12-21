@@ -1,7 +1,14 @@
 import { useState, useEffect, useReducer } from "react";
-import type { ComponentNode, View } from "@openwebhmi/protocol";
+import type { CSSProperties, ReactNode } from "react";
+import {
+  themeProperties,
+  type ThemeMode,
+  type ComponentNode,
+  type View,
+} from "@openwebhmi/protocol";
 import {
   MachineFrame,
+  projectPalettes,
   MachineCommand,
   type BoundValue,
 } from "@openwebhmi/component-library";
@@ -11,6 +18,7 @@ import home from "../../../../examples/projects/automated-cell-1/views/home.json
 import history from "../../../../examples/projects/automated-cell-1/views/history.json";
 import { ViewRenderer } from "../ViewRenderer";
 import { LegalSource } from "../modules/LegalSource";
+import { InspectionOverview, overviewIcons } from "./InspectionOverview";
 import { InspectionFrame } from "./InspectionFrame";
 import { Configuration, defaultProfile, feedback } from "./Configuration";
 
@@ -132,10 +140,76 @@ function RecentQuality({ records }: { records: typeof initial.records }) {
   );
 }
 
+interface DemoPreviewProps {
+  children: ReactNode;
+  name: string;
+  setName: (name: string) => void;
+}
+function DemoPreview({ children, name, setName }: DemoPreviewProps) {
+  const [mode, setMode] = useState<ThemeMode>(() => {
+    const mode = new URLSearchParams(location.search).get("mode");
+    return mode === "light" || mode === "dark"
+      ? mode
+      : projectPalettes[name].mode;
+  });
+  const theme = projectPalettes[name];
+  const home = location.protocol === "file:" ? "https://openwebhmi.com/" : "/";
+  return (
+    <main
+      className="demo-preview"
+      data-project-theme={name}
+      data-theme={mode}
+      style={themeProperties(theme[mode]) as CSSProperties}
+    >
+      <div
+        className="demo-tools"
+        role="group"
+        aria-label="Demo navigation and appearance"
+      >
+        <a href={home} aria-label="Back to OpenWebHMI">
+          ← <span>OpenWebHMI</span>
+          <span>Home</span>
+        </a>
+        <label>
+          <span>Theme</span>
+          <select
+            aria-label="Project theme"
+            value={name}
+            onChange={(event) => setName(event.currentTarget.value)}
+          >
+            {Object.keys(projectPalettes).map((key) => (
+              <option key={key} value={key}>
+                {key}
+              </option>
+            ))}
+          </select>
+        </label>
+        <select
+          aria-label="Theme mode"
+          value={mode}
+          onChange={(event) =>
+            setMode(event.currentTarget.value === "dark" ? "dark" : "light")
+          }
+        >
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </div>
+      {children}
+    </main>
+  );
+}
+
 interface CellProps {
   local?: boolean;
 }
 export function Cell({ local = false }: CellProps) {
+  const [palette, setPalette] = useState(() => {
+    const requested = new URLSearchParams(location.search).get("theme");
+    return requested && Object.hasOwn(projectPalettes, requested)
+      ? requested
+      : "OpenWebHMI";
+  });
   const [profile, setProfile] = useState(defaultProfile);
   const [{ state, capturedAt }, dispatch] = useReducer(
     (
@@ -218,140 +292,155 @@ export function Cell({ local = false }: CellProps) {
   };
   if (new URLSearchParams(window.location.search).get("screen") === "layout") {
     return (
-      <>
+      <DemoPreview name={palette} setName={setPalette}>
         <ViewRenderer {...runtime} view={machine as View} />
         <LegalSource />
-      </>
+      </DemoPreview>
     );
   }
   const scenario = fault === "jam" ? "Clear jam" : "Simulate jam";
   const latest = records[0];
   const pages = Object.keys(icons) as Page[];
   return (
-    <MachineFrame
-      title="Automated Cell 1"
-      badge="Offline simulation"
-      shift="Shift A"
-      clock={latest.time}
-      pages={pages}
-      icons={icons}
-      active={pages.indexOf(page)}
-      onSelect={(index) => setPage(pages[index])}
-      alarms={fault ? "1" : "0"}
-      status={status}
-      message={message}
-      indicators={<ViewRenderer {...runtime} view={operator} />}
-      commands={
-        <>
-          <ViewRenderer {...runtime} view={controls} />
-          <MachineCommand.Render
-            props={{
-              ...MachineCommand.defaultProps,
-              label: "Reset",
-              action: actionId("Reset"),
-              blockedReason: blockedReason(state, "Reset"),
-            }}
-            bindings={{
-              permitted: signal(enabled(state, "Reset")),
-              actual: signal(false),
-            }}
-            context={{
-              mode: "runtime",
-              connected: true,
-              machineActions: actions,
-              onWriteTag: runtime.onWriteTag,
-            }}
-          />
-          <i />
-          <button
-            className="scenario"
-            disabled={!enabled(state, scenario)}
-            onClick={() => send(scenario)}
-          >
-            {scenario}
-          </button>
-        </>
-      }
-      footer={
-        <>
-          <span className="healthy">Local simulator</span>
-          <span>Mode · {mode}</span>
-          <span>{fault ? "1 active alarm" : "No active alarms"}</span>
-          <a
-            className="cell-feedback"
-            href={feedback}
-            target="_blank"
-            rel="noreferrer"
-          >
-            Give feedback ↗
-          </a>
-          <ViewRenderer {...runtime} view={session} />
-        </>
-      }
-      extra={
-        <details>
-          <summary>License and source</summary>
-          <LegalSource />
-        </details>
-      }
-    >
-      {(page === "Overview" || page === "History") && (
-        <div className={page === "Overview" ? "metrics" : "records"}>
-          <ViewRenderer
-            {...runtime}
-            view={(page === "Overview" ? home : history) as View}
-          />
-        </div>
-      )}
-      {page === "Overview" && (
-        <div className="layout">
-          <article>
-            <h3>
-              Inspection quality <small>Rotor R4</small>
-            </h3>
-            <RecentQuality records={records} />
-            <ViewRenderer {...runtime} view={result} />
-          </article>
-          <article>
-            <h3>Equipment</h3>
-            <ViewRenderer {...runtime} view={equipment} />
-            <button className="details" onClick={() => setPage("Diagnostics")}>
-              View diagnostics →
-            </button>
-          </article>
-        </div>
-      )}
-      {page === "History" && (
-        <p>
-          Last 35 simulated inspections · Select a column to sort. Reload to
-          restore the sample shift.
-        </p>
-      )}
-      {page === "Camera" && <ViewRenderer {...runtime} view={camera} />}
-      {page === "Diagnostics" && (
-        <>
-          <ViewRenderer {...runtime} view={diagnostics as View} />
-          <ViewRenderer {...runtime} view={monitor} />
-        </>
-      )}
-      {page === "Configuration" && (
-        <Configuration local={local} profile={profile} update={setProfile} />
-      )}
-      {page === "Alarms" && (
-        <article>
-          <h3>
-            Active alarms <small>{fault ? 1 : 0} active</small>
-          </h3>
-          <div className="signal">
-            {fault ? "A01 · Outfeed obstruction" : "No active alarms"}
-          </div>
-          <p>
-            {fault
-              ? message
-              : "Use Simulate jam to exercise the fault sequence."}
-          </p>
-        </article>
-      )}
-    </MachineFrame>
+    <DemoPreview name={palette} setName={setPalette}>
+      <section className="cell-simulation">
+        <MachineFrame
+          title="Automated Cell 1"
+          badge="Offline simulation"
+          shift="Shift A"
+          clock={latest.time}
+          pages={pages}
+          icons={palette === "OpenWebHMI" ? icons : overviewIcons(palette)}
+          active={pages.indexOf(page)}
+          onSelect={(index) => setPage(pages[index])}
+          alarms={fault ? "1" : "0"}
+          status={status}
+          message={message}
+          indicators={<ViewRenderer {...runtime} view={operator} />}
+          commands={
+            <>
+              <ViewRenderer {...runtime} view={controls} />
+              <MachineCommand.Render
+                props={{
+                  ...MachineCommand.defaultProps,
+                  label: "Reset",
+                  action: actionId("Reset"),
+                  blockedReason: blockedReason(state, "Reset"),
+                }}
+                bindings={{
+                  permitted: signal(enabled(state, "Reset")),
+                  actual: signal(false),
+                }}
+                context={{
+                  mode: "runtime",
+                  connected: true,
+                  machineActions: actions,
+                  onWriteTag: runtime.onWriteTag,
+                }}
+              />
+              <i />
+              <button
+                className="scenario"
+                disabled={!enabled(state, scenario)}
+                onClick={() => send(scenario)}
+              >
+                {scenario}
+              </button>
+            </>
+          }
+          footer={
+            <>
+              <span className="healthy">Local simulator</span>
+              <span>Mode · {mode}</span>
+              <span>{fault ? "1 active alarm" : "No active alarms"}</span>
+              <a
+                className="cell-feedback"
+                href={feedback}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Give feedback ↗
+              </a>
+              <ViewRenderer {...runtime} view={session} />
+            </>
+          }
+          extra={
+            <details>
+              <summary>License and source</summary>
+              <LegalSource />
+            </details>
+          }
+        >
+          {page === "Overview" && palette !== "OpenWebHMI" && (
+            <InspectionOverview palette={palette} state={state} />
+          )}
+          {((page === "Overview" && palette === "OpenWebHMI") ||
+            page === "History") && (
+            <div className={page === "Overview" ? "metrics" : "records"}>
+              <ViewRenderer
+                {...runtime}
+                view={(page === "Overview" ? home : history) as View}
+              />
+            </div>
+          )}
+          {page === "Overview" && palette === "OpenWebHMI" && (
+            <div className="layout">
+              <article>
+                <h3>
+                  Inspection quality <small>Rotor R4</small>
+                </h3>
+                <RecentQuality records={records} />
+                <ViewRenderer {...runtime} view={result} />
+              </article>
+              <article>
+                <h3>Equipment</h3>
+                <ViewRenderer {...runtime} view={equipment} />
+                <button
+                  className="details"
+                  onClick={() => setPage("Diagnostics")}
+                >
+                  View diagnostics →
+                </button>
+              </article>
+            </div>
+          )}
+          {page === "History" && (
+            <p>
+              Last 35 simulated inspections · Select a column to sort. Reload to
+              restore the sample shift.
+            </p>
+          )}
+          {page === "Camera" && <ViewRenderer {...runtime} view={camera} />}
+          {page === "Diagnostics" && (
+            <>
+              <ViewRenderer {...runtime} view={diagnostics as View} />
+              <ViewRenderer {...runtime} view={monitor} />
+            </>
+          )}
+          {page === "Configuration" && (
+            <Configuration
+              local={local}
+              profile={profile}
+              update={setProfile}
+            />
+          )}
+          {page === "Alarms" && (
+            <article>
+              <h3>
+                Active alarms <small>{fault ? 1 : 0} active</small>
+              </h3>
+              <div className="signal">
+                {fault ? "A01 · Outfeed obstruction" : "No active alarms"}
+              </div>
+              <p>
+                {fault
+                  ? message
+                  : "Use Simulate jam to exercise the fault sequence."}
+              </p>
+            </article>
+          )}
+        </MachineFrame>
+      </section>
+    </DemoPreview>
   );
 }

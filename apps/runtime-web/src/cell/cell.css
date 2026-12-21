@@ -12,10 +12,117 @@ body {
     sans-serif;
   font-variant-numeric: tabular-nums;
 }
-#root > .machine-frame {
-  height: 100dvh;
-  min-height: 0;
+.demo-tools {
+  color-scheme: dark;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #101e35;
+  color: #e0edff;
+  padding: 6px 2%;
+  font:
+    550 14px system-ui,
+    sans-serif;
+}
+.demo-tools a {
+  margin-right: auto;
+  color: white;
+  text-decoration: none;
+  padding-block: 9px;
+}
+.demo-tools a:hover {
+  text-decoration: underline;
+}
+.demo-tools label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.demo-tools select {
   font: inherit;
+  background: #223651;
+  color: white;
+  border: 1px solid #5e7592;
+  border-radius: 6px;
+  min-height: 36px;
+  padding-inline: 8px;
+  cursor: pointer;
+}
+.demo-tools a span:last-child {
+  display: none;
+}
+@media (max-width: 510px) {
+  .demo-tools {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .demo-tools select {
+    padding-inline: 3px;
+  }
+  .demo-tools label span,
+  .demo-tools a span:first-child {
+    display: none;
+  }
+  .demo-tools a span:last-child {
+    display: inline;
+  }
+}
+.demo-preview {
+  color-scheme: light;
+  background: var(--background);
+  color: var(--text-primary);
+}
+.demo-preview > footer a {
+  color: var(--text-primary);
+}
+.demo-preview[data-theme="dark"] {
+  color-scheme: dark;
+}
+.demo-preview :is(article, .records) {
+  background: var(--surface);
+  border-color: var(--frame-line);
+  border-radius: var(--border-radius);
+}
+.demo-preview :is(.setup-fields, details, .quality-summary, h3 small) {
+  color: var(--text-secondary);
+}
+.demo-preview
+  :is(
+    .quality-summary strong,
+    .quality-label,
+    .quality-label b,
+    .setup-fields input,
+    .setup-fields textarea,
+    .setup-fields code
+  ) {
+  color: var(--text-primary);
+}
+.demo-preview
+  :is(.setup-fields input, .setup-fields textarea, .setup-fields code) {
+  background: var(--background);
+}
+.demo-preview
+  :is(
+    .cell-feedback,
+    .cell-setup a,
+    .setup-fields summary,
+    details a,
+    footer a
+  ) {
+  color: var(--text-primary);
+  text-decoration: underline;
+}
+.demo-preview .setup-fields .setup-go {
+  background: var(--primary-color);
+  color: var(--on-primary);
+}
+.demo-preview[data-theme="dark"] .setup-fields [role="alert"] {
+  color: #ffb5ae;
+}
+.demo-preview[data-project-theme="Process"]
+  .quality-strip
+  span:not([data-result="Reject"]) {
+  background: var(--text-secondary);
 }
 .signal,
 h3 {
@@ -119,7 +226,7 @@ summary {
   }
 }
 
-#root > .machine-frame .command-reason {
+#root > .demo-preview > .cell-simulation > .machine-frame .command-reason {
   display: none !important;
 }
 
@@ -298,7 +405,7 @@ summary {
   background: #c5352c;
 }
 
-#root > .machine-frame {
+#root > .demo-preview > .cell-simulation > .machine-frame {
   .layout {
     flex: 1 0 auto;
   }

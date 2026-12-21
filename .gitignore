@@ -58,6 +58,7 @@ logs/
 
 # Locally generated copy of the website brochure
 /output/pdf/OpenWebHMI-brochure.pdf
+/output/linkedin/
 /apps/website/public/play/
 /apps/website/public/OpenWebHMI-demo.zip
 /apps/website/.demo/

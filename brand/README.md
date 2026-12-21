@@ -49,3 +49,7 @@ compatibility uses are allowed under [`TRADEMARKS.md`](../TRADEMARKS.md).
 Forks may exercise the software rights in [`LICENSE-POLICY.md`](../LICENSE-POLICY.md)
 but must use distinct branding unless separate permission applies. Do not imply
 official status, certification, sponsorship, partnership, or endorsement.
+
+## Profile covers
+
+[Light](social/OpenWebHMI-Light.png) and [Midnight](social/OpenWebHMI-Midnight.png) are 1584 × 396 PNGs. The left side allows space for a profile portrait. The panel, laptop and phone show simulations of Automated Cell 1.

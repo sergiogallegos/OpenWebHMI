@@ -490,3 +490,227 @@ body:has(#root > main > section > .machine-frame) {
 [data-project-theme] #root > main :is(header, footer) a {
   color: var(--text-primary);
 }
+
+/* Keep the controls and status in the frame as the page content scrolls. */
+[data-project-theme]:not(
+    [data-project-theme="active"],
+    [data-project-theme="OpenWebHMI"]
+  )
+  .machine-frame {
+  > .machine-content {
+    padding: 16px 1.6%;
+    gap: 14px;
+  }
+  .heading h2 {
+    font-size: 23px;
+  }
+  .commands {
+    padding: 12px 1.6%;
+  }
+  .strip {
+    padding: 10px 1.6%;
+  }
+}
+:is(
+    [data-project-theme="Sky"],
+    [data-project-theme="Lime"],
+    [data-project-theme="Steel"],
+    [data-project-theme="Harbor"],
+    [data-project-theme="Tide"],
+    [data-project-theme="Slate"],
+    [data-project-theme="Sun"]
+  )
+  .machine-frame
+  > header {
+  background: var(--secondary-color);
+  color: var(--on-secondary);
+  border-bottom: 3px solid var(--accent);
+  strong svg {
+    color: inherit;
+  }
+  b {
+    background: transparent;
+    color: inherit;
+    border-color: currentColor;
+  }
+}
+[data-project-theme="Sky"] .machine-frame > header,
+[data-project-theme="Lime"] .machine-frame > header {
+  background: var(--surface);
+  color: var(--text-primary);
+  strong {
+    align-self: stretch;
+    background: var(--primary-color);
+    color: var(--on-primary);
+    margin-left: -18px;
+    padding-inline: 22px;
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+  }
+}
+[data-project-theme="Process"] .machine-frame {
+  > header {
+    background: var(--secondary-color);
+    border-bottom: 2px solid var(--text-secondary);
+  }
+  > header time {
+    color: var(--accent);
+  }
+  > nav button {
+    border-bottom: 1px solid var(--frame-line);
+    margin-bottom: 0;
+    min-height: 60px;
+  }
+  > .strip {
+    border-top: 2px solid var(--text-secondary);
+  }
+  > .commands button {
+    border-width: 2px;
+  }
+}
+@media (min-width: 961px) {
+  :is(
+      [data-project-theme="Steel"],
+      [data-project-theme="Glacier"],
+      [data-project-theme="Tide"],
+      [data-project-theme="Lime"],
+      [data-project-theme="Reef"]
+    )
+    :is(#root .machine-frame, .machine-frame) {
+    grid-template-columns: 126px minmax(0, 1fr);
+    > nav {
+      padding: 0;
+      display: block;
+      grid-row: 2/4;
+    }
+    > nav button {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+      font-size: 13px;
+      position: relative;
+      padding: 5px 1px;
+      margin: 0;
+      width: 100%;
+      min-height: 74px;
+      border-radius: 0;
+      border-bottom: 1px solid var(--frame-line);
+    }
+    > nav sup {
+      position: absolute;
+      top: 3px;
+      right: 8px;
+    }
+    > nav svg {
+      width: 25px;
+      height: 25px;
+      stroke-width: 1.5;
+    }
+  }
+  [data-project-theme="Glacier"] :is(#root .machine-frame, .machine-frame) {
+    grid-template-columns: minmax(0, 1fr) 126px;
+    > nav {
+      grid-column: 2;
+    }
+    > header {
+      border-bottom: 3px solid var(--accent);
+    }
+  }
+  [data-project-theme="Reef"] :is(#root .machine-frame, .machine-frame) {
+    > nav {
+      padding: 10px;
+      background: var(--background);
+    }
+    > nav button {
+      border-radius: 18px;
+      margin-bottom: 8px;
+      color: var(--text-primary);
+      background: var(--surface);
+    }
+    > nav [aria-current] {
+      border: 2px solid var(--primary-color);
+    }
+  }
+  :is(
+      [data-project-theme="Sky"],
+      [data-project-theme="Harbor"],
+      [data-project-theme="Fern"]
+    )
+    :is(#root .machine-frame, .machine-frame) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto auto auto auto;
+    > header {
+      min-height: 60px;
+    }
+    > nav {
+      grid-row: 4;
+      display: flex;
+      padding: 4px;
+      gap: 4px;
+      border-top: 1px solid var(--frame-line);
+    }
+    > nav button {
+      flex: 1;
+      justify-content: center;
+      padding: 0 4px;
+      gap: 7px;
+      margin: 0;
+      min-height: 46px;
+    }
+    > .commands {
+      grid-row: 3;
+    }
+    > .strip {
+      grid-row: 5;
+    }
+    > details {
+      grid-row: 6;
+    }
+  }
+  [data-project-theme="Fern"] :is(#root .machine-frame, .machine-frame) {
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    > nav {
+      grid-row: 2;
+    }
+    > .commands {
+      grid-row: 4;
+    }
+  }
+  [data-project-theme="Slate"] .machine-frame {
+    > nav button {
+      border: 1px solid var(--frame-line);
+      box-shadow: inset 0 1px 0 #ffffff45;
+      background: linear-gradient(#ffffff25, transparent);
+    }
+    > nav [aria-current] {
+      background: var(--accent);
+      color: #152239;
+    }
+  }
+  [data-project-theme="Cobalt"] .machine-frame {
+    > nav button {
+      border: 1px solid var(--frame-line);
+      min-height: 56px;
+    }
+    > header {
+      border-bottom: 3px solid var(--primary-color);
+    }
+    > nav svg {
+      stroke-width: 2.25;
+    }
+  }
+  [data-project-theme="Sun"] .machine-frame > nav button {
+    border-left: 4px solid var(--accent);
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 810px) {
+  :is([data-project-theme="Sky"], [data-project-theme="Lime"])
+    .machine-frame
+    > header
+    strong {
+    margin-left: -10px;
+    padding-inline: 10px;
+  }
+}

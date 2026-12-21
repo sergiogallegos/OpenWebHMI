@@ -8,7 +8,7 @@ or camera is needed. OpenWebHMI remains pre-alpha.
 
 ## Try without installing
 
-[Open the interactive demo](https://openwebhmi.com/play/) or [download the ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip), extract it and open `index.html` beside its legal folder. Try Stop → Manual → Single cycle. [Report feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml) without private machine details.
+[Open the interactive demo](https://openwebhmi.com/play/) or [download the ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip), extract it and open `index.html` beside its legal folder. Try Stop → Manual → Single cycle. Select a project theme and light or dark mode in the top bar. Switching themes preserves the active page, counters and faults. Reload to restore OpenWebHMI light. The back arrow opens the main website and requires connectivity from the offline ZIP. [Report feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml) without private machine details.
 
 Configuration offers an agent prompt in both versions. Only the local development server on loopback offers profile editing and the [authenticated monitor handoff](../../../docs/rockwell-cell.md#configuration-tab). Save your profile before leaving the simulation.
 
