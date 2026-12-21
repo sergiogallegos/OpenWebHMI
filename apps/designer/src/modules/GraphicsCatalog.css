@@ -1,0 +1,134 @@
+.graphics {
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  background: #f5f7fa;
+  min-height: 100dvh;
+  padding: 24px 4%;
+  color: #162337;
+}
+.graphics * {
+  box-sizing: border-box;
+}
+.graphics > header,
+.graphics-grid,
+.graphics-controls {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  margin: 0 auto 20px;
+  max-width: 1280px;
+}
+.graphics > header {
+  align-items: center;
+}
+.graphics :is(h1, h2, h3, p) {
+  margin: 0 0 10px;
+}
+.graphics h3 {
+  margin-top: 20px;
+}
+.graphics article > small {
+  color: #0050cc;
+  font-weight: 650;
+}
+.graphics :is(aside, article) {
+  background: white;
+  border: 1px solid #dce4ef;
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 0;
+}
+.graphics aside {
+  width: 306px;
+  position: sticky;
+  top: 12px;
+  align-self: start;
+}
+.graphics nav[aria-label="Graphics"] {
+  overflow: auto;
+  max-height: 60dvh;
+}
+.graphics article {
+  flex: 1;
+}
+.graphics-sample:empty::after {
+  content: "Configure this graphic in a view to display it.";
+}
+.graphics :is(aside, header, .graphics-controls) :is(button, input, select) {
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid #cedae7;
+  border-radius: 6px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.graphics aside :is(input, select, button) {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 7px;
+}
+.graphics aside button {
+  border: none;
+  margin-bottom: 2px;
+}
+.graphics aside button:hover {
+  background: #e6efff;
+}
+.graphics aside button[aria-current],
+.graphics > header button {
+  background: #0050cc;
+  color: white;
+}
+.graphics-controls > * {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+}
+.graphics-sample {
+  padding: 24px;
+  background: var(--background);
+  color: var(--text-primary);
+  overflow: auto;
+  border-radius: var(--border-radius);
+  margin-bottom: 12px;
+}
+.graphics code,
+.graphics pre {
+  padding: 6px 10px;
+  background: #eef4fc;
+  margin-right: 6px;
+  display: inline-block;
+  overflow: auto;
+  max-width: 100%;
+}
+.graphics article > table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.graphics article > table :is(th, td) {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid #dce4ef;
+  overflow-wrap: anywhere;
+}
+.graphics article > details {
+  margin-top: 20px;
+  cursor: pointer;
+}
+@media (max-width: 740px) {
+  .graphics-grid,
+  .graphics-controls {
+    flex-direction: column;
+  }
+  .graphics aside {
+    position: static;
+    width: 100%;
+  }
+  .graphics nav[aria-label="Graphics"] {
+    max-height: 170px;
+  }
+}

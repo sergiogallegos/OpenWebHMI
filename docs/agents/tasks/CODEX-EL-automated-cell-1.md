@@ -3,7 +3,7 @@ id: CODEX-EL
 title: Automated Cell 1 offline operator demo
 owner: codex
 phase: 5
-status: in-progress
+status: submitted
 created: 2026-12-20
 last-update: 2026-12-20 codex [GPT-6]
 ---
@@ -41,6 +41,10 @@ Added the browser simulation, offline ZIP, GitHub feedback form, fifteen capture
 ### 2026-12-20 17:43  codex [GPT-6]
 
 Updated the operator demo at maintainer request. Fixed the header, navigation, status and controls around a scrolling panel. Replaced the diagram with recent inspection quality in simulation and three equipment states in the generated monitor. Confirmed the original scrolling failure in Chrome and verified all six screens at five sizes after the change. Checked the website, ZIP and authenticated loopback monitor, refreshed captures and reviewed eight PDF pages. All 187 frontend tests and four mapping tests passed three times. Workspace typecheck and frontend builds passed with chunk size warnings. Physical hardware, clean pinned install and publication remain pending.
+
+### 2026-12-20 19:43  codex [GPT-6]
+
+3136cbc and eb7e86a delivered the public operator simulation, offline ZIP, walkthrough, feedback form and brochure. The maintainer requested a rolling quality panel in place of the original diagram. Public Chrome, download and CI checks passed. Bundled platform acceptance remains with CY.
 
 ## Claude review
 

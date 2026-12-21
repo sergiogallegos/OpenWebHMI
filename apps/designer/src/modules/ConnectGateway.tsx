@@ -1,3 +1,4 @@
+import { GraphicsCatalog } from "./GraphicsCatalog";
 import { useState } from "react";
 import { MachineWizard } from "./MachineWizard";
 import { LegalSource } from "./LegalSource";
@@ -17,6 +18,9 @@ export function ConnectGateway({
   error,
   onConnect,
 }: ConnectGatewayProps) {
+  const [catalog, setCatalog] = useState(() =>
+    new URLSearchParams(window.location.search).has("graphics"),
+  );
   const [wizard, setWizard] = useState(() =>
     new URLSearchParams(window.location.search).has("machine"),
   );
@@ -24,6 +28,7 @@ export function ConnectGateway({
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
 
+  if (catalog) return <GraphicsCatalog close={() => setCatalog(false)} />;
   if (wizard) return <MachineWizard close={() => setWizard(false)} />;
   return (
     <main style={styles.page}>
@@ -75,6 +80,14 @@ export function ConnectGateway({
           onClick={() => setWizard(true)}
         >
           New machine
+        </button>
+        <button
+          type="button"
+          disabled={connecting}
+          style={{ ...styles.button, background: "white", color: "#1f4e79" }}
+          onClick={() => setCatalog(true)}
+        >
+          Graphics catalog
         </button>
         {error ? (
           <div role="alert" style={styles.error}>

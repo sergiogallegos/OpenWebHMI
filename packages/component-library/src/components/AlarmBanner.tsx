@@ -143,7 +143,7 @@ const styles = {
     padding: 8,
     border: "1px solid #cbd2d9",
     borderRadius: 8,
-    background: "#ffffff",
+    background: "var(--surface, #ffffff)",
     fontFamily: baseFont,
   },
   pill: {
@@ -158,7 +158,7 @@ const styles = {
     cursor: "pointer",
   },
   empty: {
-    color: "#697586",
+    color: "var(--text-secondary, #697586)",
     fontSize: 13,
   },
 };

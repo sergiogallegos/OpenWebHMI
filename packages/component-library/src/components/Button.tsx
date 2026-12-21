@@ -80,11 +80,11 @@ function normalizeWriteValue(value: TagValue | TagValue[]): TagValue {
 function buttonStyle(style: ButtonProps["style"]) {
   switch (style) {
     case "danger":
-      return { background: "var(--error, #dc2626)", borderColor: "var(--error, #b91c1c)", color: "#ffffff" };
+      return { background: "var(--error, #dc2626)", borderColor: "var(--error, #b91c1c)", color: "var(--on-error, #ffffff)" };
     case "secondary":
       return { background: "var(--surface, #ffffff)", borderColor: "var(--secondary-color, #9aa5b1)", color: "var(--text-primary, #1f2933)" };
     default:
-      return { background: "var(--primary-color, #1f4e79)", borderColor: "var(--primary-color, #163a5a)", color: "#ffffff" };
+      return { background: "var(--primary-color, #1f4e79)", borderColor: "var(--primary-color, #163a5a)", color: "var(--on-primary, #ffffff)" };
   }
 }
 
@@ -94,7 +94,7 @@ const styles = {
     minWidth: 96,
     padding: "8px 14px",
     border: "1px solid",
-    borderRadius: 6,
+    borderRadius: "var(--border-radius, 6px)",
     fontFamily: baseFont,
     fontWeight: 700,
     cursor: "pointer",

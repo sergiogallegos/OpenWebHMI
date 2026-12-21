@@ -46,6 +46,10 @@ These bounds are *the* design constraint. If anything in this repo implies bigge
 
 > **Status: pre-alpha.** The architecture, roadmap, and feature scope are committed. Code is being written. Don't deploy this anywhere that matters yet.
 
+## Graphics and project branding
+
+Open **Graphics catalog** in Designer to search components by operator goal. Use **New machine** to preview project palettes and add an approved logo. See the [agent workflow and contribution guide](docs/graphics-catalog.md) and [project palettes](docs/theme-editor.md).
+
 ## Try Automated Cell 1
 
 [Launch the simulation](https://openwebhmi.com/play/) · [Offline ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) · [Give feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml)

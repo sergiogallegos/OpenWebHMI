@@ -3,9 +3,9 @@ id: CODEX-DE
 title: Website demo hub and shipped-product visual story
 owner: codex
 phase: 5
-status: open
+status: in-progress
 created: 2026-09-01
-last-update: 2026-09-01 codex [gpt-5]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-DE — Website demo hub and visual story
@@ -80,6 +80,10 @@ story using reproducible media and instructions generated from shipped behavior.
   profile change; website copy must not imply seamless automatic simulation fallback.
 
 ## Codex log
+
+### 2026-12-20 19:43  codex [GPT-6]
+
+3136cbc and eb7e86a delivered the public walkthrough and browser launch. Full release linkage, versioned media and deployment evidence remain open.
 
 ## Claude review
 

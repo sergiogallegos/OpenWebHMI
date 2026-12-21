@@ -353,8 +353,8 @@ const styles = {
     padding: 12,
     border: "1px solid #cbd2d9",
     borderRadius: 8,
-    background: "#ffffff",
-    color: "#1f2933",
+    background: "var(--surface, #ffffff)",
+    color: "var(--text-primary, #1f2933)",
     fontFamily: baseFont,
   },
   header: {
@@ -369,7 +369,7 @@ const styles = {
   },
   meta: {
     marginTop: 3,
-    color: "#697586",
+    color: "var(--text-secondary, #697586)",
     fontSize: 12,
   },
   filters: {
@@ -385,8 +385,8 @@ const styles = {
     borderWidth: 1,
     borderColor: "#cbd2d9",
     borderRadius: 999,
-    background: "#ffffff",
-    color: "#52606d",
+    background: "var(--surface, #ffffff)",
+    color: "var(--text-secondary, #52606d)",
     font: "inherit",
     fontSize: 12,
   },
@@ -407,13 +407,13 @@ const styles = {
     borderWidth: 1,
     borderColor: "#d9e2ec",
     borderRadius: 6,
-    background: "#ffffff",
-    color: "#52606d",
+    background: "var(--surface, #ffffff)",
+    color: "var(--text-secondary, #52606d)",
     fontSize: 12,
   },
   sortActive: {
-    borderColor: "#1f4e79",
-    color: "#1f4e79",
+    borderColor: "var(--primary-color, #1f4e79)",
+    color: "var(--text-primary, #1f4e79)",
   },
   table: {
     display: "grid",
@@ -428,7 +428,7 @@ const styles = {
     padding: "8px 10px",
     border: 0,
     borderTop: "1px solid #eef2f7",
-    background: "#ffffff",
+    background: "var(--surface, #ffffff)",
     color: "inherit",
     textAlign: "left" as const,
     font: "inherit",
@@ -436,13 +436,13 @@ const styles = {
   },
   headRow: {
     borderTop: 0,
-    color: "#52606d",
+    color: "var(--text-secondary, #52606d)",
     fontSize: 12,
     fontWeight: 700,
     textTransform: "uppercase" as const,
   },
   selected: {
-    background: "#eef6ff",
+    background: "var(--background, #eef6ff)",
   },
   cleared: {
     opacity: 0.58,
@@ -450,7 +450,7 @@ const styles = {
   path: {
     display: "block",
     marginTop: 2,
-    color: "#697586",
+    color: "var(--text-secondary, #697586)",
     fontSize: 11,
   },
   value: {
@@ -472,7 +472,7 @@ const styles = {
     padding: 18,
     border: "1px dashed #cbd2d9",
     borderRadius: 6,
-    color: "#697586",
+    color: "var(--text-secondary, #697586)",
     textAlign: "center" as const,
   },
   ackPanel: {
@@ -483,7 +483,7 @@ const styles = {
     padding: 10,
     border: "1px solid #d9e2ec",
     borderRadius: 6,
-    background: "#f8fafc",
+    background: "var(--background, #f8fafc)",
   },
   note: {
     minHeight: 32,
@@ -496,8 +496,8 @@ const styles = {
     padding: "4px 10px",
     border: "1px solid #1f4e79",
     borderRadius: 6,
-    background: "#1f4e79",
-    color: "#ffffff",
+    background: "var(--primary-color, #1f4e79)",
+    color: "var(--on-primary, #ffffff)",
     fontWeight: 700,
   },
   secondary: {
@@ -505,6 +505,6 @@ const styles = {
     padding: "4px 10px",
     border: "1px solid #cbd2d9",
     borderRadius: 6,
-    background: "#ffffff",
+    background: "var(--surface, #ffffff)",
   },
 };

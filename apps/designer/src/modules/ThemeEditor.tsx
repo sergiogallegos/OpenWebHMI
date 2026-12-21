@@ -1,3 +1,5 @@
+import { projectPalettes } from "@openwebhmi/component-library";
+import { ProjectPalette } from "./ProjectPalette";
 import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_THEME,
@@ -33,11 +35,27 @@ const fontOptions = [
   "ui-monospace, SFMono-Regular, Menlo, monospace",
 ];
 
-export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProps) {
-  const savedTheme = useMemo(() => theme ?? DEFAULT_THEME, [theme]);
+export function ThemeEditor({
+  theme,
+  saving,
+  onSave,
+  onCancel,
+}: ThemeEditorProps) {
+  const savedTheme = useMemo(
+    () => theme ?? projectPalettes.OpenWebHMI,
+    [theme],
+  );
   const [draft, setDraft] = useState<Theme>(savedTheme);
   const active = draft.mode === "dark" ? draft.dark : draft.light;
 
+  const palette =
+    Object.keys(projectPalettes).find((name) =>
+      (["light", "dark"] as const).every((mode) =>
+        Object.entries(projectPalettes[name][mode]).every(
+          ([key, value]) => draft[mode][key as keyof ThemeVariables] === value,
+        ),
+      ),
+    ) ?? "";
   useEffect(() => {
     setDraft(savedTheme);
     applyTheme(savedTheme);
@@ -50,9 +68,11 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
   const updateMode = (mode: ThemeMode) => {
     const next = { ...draft, mode };
     setDraft(next);
-    window.localStorage.setItem("openwebhmi.themeMode", mode);
   };
-  const updateActive = <K extends keyof ThemeVariables>(key: K, value: ThemeVariables[K]) => {
+  const updateActive = <K extends keyof ThemeVariables>(
+    key: K,
+    value: ThemeVariables[K],
+  ) => {
     setDraft((current) => ({
       ...current,
       [current.mode]: {
@@ -73,10 +93,7 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
               aria-label="Widget pack"
               value={draft.pack ?? ""}
               onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  pack: event.currentTarget.value || null,
-                }))
+                setDraft({ ...draft, pack: event.currentTarget.value || null })
               }
               style={styles.packSelect}
             >
@@ -88,14 +105,20 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
             <button
               type="button"
               onClick={() => updateMode("light")}
-              style={{ ...styles.segment, ...(draft.mode === "light" ? styles.segmentActive : null) }}
+              style={{
+                ...styles.segment,
+                ...(draft.mode === "light" ? styles.segmentActive : null),
+              }}
             >
               Light
             </button>
             <button
               type="button"
               onClick={() => updateMode("dark")}
-              style={{ ...styles.segment, ...(draft.mode === "dark" ? styles.segmentActive : null) }}
+              style={{
+                ...styles.segment,
+                ...(draft.mode === "dark" ? styles.segmentActive : null),
+              }}
             >
               Dark
             </button>
@@ -103,6 +126,19 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
         </div>
       </header>
 
+      <div style={{ marginBottom: 14 }}>
+        <ProjectPalette
+          name={palette}
+          mode={draft.mode}
+          onChoose={(name) =>
+            setDraft({ ...projectPalettes[name], pack: draft.pack })
+          }
+        />
+        <small>
+          Choosing a palette replaces both modes. Save to apply it to this
+          project.
+        </small>
+      </div>
       <div style={styles.grid}>
         {colorFields.map(([key, label]) => (
           <label key={key} style={styles.field}>
@@ -112,11 +148,15 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
                 aria-label={label}
                 type="color"
                 value={active[key]}
-                onChange={(event) => updateActive(key, event.currentTarget.value)}
+                onChange={(event) =>
+                  updateActive(key, event.currentTarget.value)
+                }
               />
               <input
                 value={active[key]}
-                onChange={(event) => updateActive(key, event.currentTarget.value)}
+                onChange={(event) =>
+                  updateActive(key, event.currentTarget.value)
+                }
                 style={styles.textInput}
               />
             </span>
@@ -125,7 +165,11 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
         <label style={styles.fieldWide}>
           <span style={styles.label}>Font</span>
           <select
-            value={fontOptions.includes(active.font_family) ? active.font_family : "custom"}
+            value={
+              fontOptions.includes(active.font_family)
+                ? active.font_family
+                : "custom"
+            }
             onChange={(event) => {
               if (event.currentTarget.value !== "custom") {
                 updateActive("font_family", event.currentTarget.value);
@@ -142,30 +186,36 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
           </select>
           <input
             value={active.font_family}
-            onChange={(event) => updateActive("font_family", event.currentTarget.value)}
+            onChange={(event) =>
+              updateActive("font_family", event.currentTarget.value)
+            }
             style={styles.textInput}
           />
         </label>
-        {(["font_size_base", "spacing_unit", "border_radius"] as const).map((key) => (
-          <label key={key} style={styles.field}>
-            <span style={styles.label}>{key.replaceAll("_", " ")}</span>
-            <input
-              type="number"
-              min={0}
-              value={active[key]}
-              onChange={(event) => updateActive(key, Number(event.currentTarget.value))}
-              style={styles.textInput}
-            />
-          </label>
-        ))}
+        {(["font_size_base", "spacing_unit", "border_radius"] as const).map(
+          (key) => (
+            <label key={key} style={styles.field}>
+              <span style={styles.label}>{key.replaceAll("_", " ")}</span>
+              <input
+                type="number"
+                min={0}
+                value={active[key]}
+                onChange={(event) =>
+                  updateActive(key, Number(event.currentTarget.value))
+                }
+                style={styles.textInput}
+              />
+            </label>
+          ),
+        )}
       </div>
 
       <footer style={styles.actions}>
         <button
           type="button"
           onClick={() => {
-            if (window.confirm("Reset theme to defaults?")) {
-              setDraft(DEFAULT_THEME);
+            if (window.confirm("Reset both palettes to OpenWebHMI?")) {
+              setDraft({ ...projectPalettes.OpenWebHMI, pack: draft.pack });
             }
           }}
           style={styles.secondary}
@@ -183,7 +233,12 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
         >
           Cancel
         </button>
-        <button type="button" disabled={saving} onClick={() => onSave(draft)} style={styles.primary}>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={() => onSave(draft)}
+          style={styles.primary}
+        >
           Save
         </button>
       </footer>
@@ -192,22 +247,94 @@ export function ThemeEditor({ theme, saving, onSave, onCancel }: ThemeEditorProp
 }
 
 const styles = {
-  panel: { padding: 16, overflow: "auto", background: "var(--surface, #ffffff)" },
-  header: { display: "flex", justifyContent: "space-between", gap: 12, marginBottom: 12 },
+  panel: {
+    color: "var(--text-primary, #1f2933)",
+    padding: 16,
+    overflow: "auto",
+    background: "var(--surface, #ffffff)",
+  },
+  header: {
+    display: "flex",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 12,
+  },
   heading: { margin: 0, fontSize: 18 },
-  headerControls: { display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" as const },
-  packLabel: { display: "flex", alignItems: "center", gap: 6, color: "var(--text-secondary, #52606d)", fontSize: 12 },
-  packSelect: { minHeight: 30, border: "1px solid #cbd2d9", borderRadius: 6, background: "#fff", padding: "3px 8px" },
+  headerControls: {
+    display: "flex",
+    alignItems: "center",
+    gap: 10,
+    flexWrap: "wrap" as const,
+  },
+  packLabel: {
+    display: "flex",
+    alignItems: "center",
+    gap: 6,
+    color: "var(--text-secondary, #52606d)",
+    fontSize: 12,
+  },
+  packSelect: {
+    minHeight: 30,
+    border: "1px solid #cbd2d9",
+    borderRadius: 6,
+    background: "#fff",
+    padding: "3px 8px",
+  },
   modeGroup: { display: "flex", gap: 4 },
-  segment: { minHeight: 30, padding: "4px 10px", border: "1px solid #cbd2d9", background: "#fff" },
-  segmentActive: { background: "var(--primary-color, #1f4e79)", color: "#fff" },
-  grid: { display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 },
+  segment: {
+    minHeight: 30,
+    padding: "4px 10px",
+    border: "1px solid #cbd2d9",
+    background: "#fff",
+  },
+  segmentActive: {
+    background: "var(--primary-color, #1f4e79)",
+    color: "var(--on-primary, #fff)",
+  },
+  grid: {
+    display: "grid",
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+    gap: 12,
+  },
   field: { display: "grid", gap: 5, minWidth: 0 },
   fieldWide: { display: "grid", gap: 5, gridColumn: "1 / -1" },
-  label: { color: "var(--text-secondary, #52606d)", fontSize: 12, textTransform: "uppercase" as const },
-  colorRow: { display: "grid", gridTemplateColumns: "44px minmax(0, 1fr)", gap: 6 },
-  textInput: { minHeight: 32, boxSizing: "border-box" as const, border: "1px solid #cbd2d9", borderRadius: 6, padding: "4px 8px" },
-  actions: { display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 14 },
-  primary: { minHeight: 34, padding: "6px 12px", border: "1px solid var(--primary-color, #1f4e79)", borderRadius: 6, background: "var(--primary-color, #1f4e79)", color: "#fff", fontWeight: 700 },
-  secondary: { minHeight: 34, padding: "6px 12px", border: "1px solid #cbd2d9", borderRadius: 6, background: "#fff" },
+  label: {
+    color: "var(--text-secondary, #52606d)",
+    fontSize: 12,
+    textTransform: "uppercase" as const,
+  },
+  colorRow: {
+    display: "grid",
+    gridTemplateColumns: "44px minmax(0, 1fr)",
+    gap: 6,
+  },
+  textInput: {
+    minHeight: 32,
+    boxSizing: "border-box" as const,
+    border: "1px solid #cbd2d9",
+    borderRadius: 6,
+    padding: "4px 8px",
+  },
+  actions: {
+    display: "flex",
+    justifyContent: "flex-end",
+    gap: 8,
+    marginTop: 14,
+  },
+  primary: {
+    minHeight: 34,
+    padding: "6px 12px",
+    border: "1px solid var(--primary-color, #1f4e79)",
+    borderRadius: 6,
+    background: "var(--primary-color, #1f4e79)",
+    color: "var(--on-primary, #fff)",
+    fontWeight: 700,
+  },
+  secondary: {
+    minHeight: 34,
+    padding: "6px 12px",
+    border: "1px solid #cbd2d9",
+    borderRadius: 6,
+    background: "#fff",
+  },
 };

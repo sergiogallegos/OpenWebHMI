@@ -73,3 +73,4 @@ export { MachineStatusBar, OperatorMessage, ModeSelector, DeviceCard, KpiCard, R
 
 export { ViewRenderer, collectTagPaths } from "./ViewRenderer";
 export { InspectionConveyor, Conveyor } from "./components/InspectionConveyor";
+export { graphicsCatalog, projectPalettes } from "./catalog";

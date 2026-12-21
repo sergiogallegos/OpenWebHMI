@@ -1,6 +1,11 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { ViewRenderer, type BoundValue } from "@openwebhmi/component-library";
-import type { View } from "@openwebhmi/protocol";
+import { ProjectPalette, paletteStyle } from "./ProjectPalette";
+import {
+  ViewRenderer,
+  projectPalettes,
+  type BoundValue,
+} from "@openwebhmi/component-library";
+import type { Theme, View } from "@openwebhmi/protocol";
 import {
   initial,
   snapshot,
@@ -11,6 +16,8 @@ import {
   templates,
   generateMachine,
   validateProfile,
+  validLogo,
+  maxLogoBytes,
   pageNames,
   channels,
   channelNames,
@@ -59,10 +66,12 @@ function previewValue(value: string | number | boolean): BoundValue {
 function Preview({
   profile,
   view,
+  theme,
   simulate,
 }: {
   profile: MachineProfile;
   view: View;
+  theme: Theme;
   simulate: boolean;
 }) {
   const [state, send] = useReducer(transition, initial);
@@ -95,7 +104,11 @@ function Preview({
   return (
     <>
       <div className="mw-panel" ref={panel}>
-        <div style={{ width: profile.width, zoom: scale }}>
+        <div
+          data-project-theme={profile.palette ?? "OpenWebHMI"}
+          data-theme={theme.mode}
+          style={{ width: profile.width, zoom: scale, ...paletteStyle(theme) }}
+        >
           <ViewRenderer
             view={view}
             projectId={profile.id}
@@ -151,6 +164,10 @@ export function MachineWizard({ close }: { close: () => void }) {
   const [step, setStep] = useState(0);
   const [simulate, setSimulate] = useState(false);
   const [notice, setNotice] = useState("");
+  const paletteName = profile.palette ?? "OpenWebHMI";
+  const mode =
+    profile.paletteMode ?? projectPalettes[paletteName]?.mode ?? "light";
+  const embedded = profile.logo?.startsWith("data:");
   const error = validateProfile(profile);
   const output = error ? undefined : generateMachine(profile);
   const live = profile.controller === "Rockwell";
@@ -238,6 +255,92 @@ export function MachineWizard({ close }: { close: () => void }) {
                       onChange={(event) => edit({ name: event.target.value })}
                     />
                   </label>
+                  <ProjectPalette
+                    name={paletteName}
+                    mode={mode}
+                    onChoose={(palette) =>
+                      edit({
+                        palette,
+                        paletteMode: projectPalettes[palette].mode,
+                      })
+                    }
+                  />
+                  <label>
+                    Palette mode
+                    <select
+                      value={mode}
+                      onChange={(event) =>
+                        edit({
+                          paletteMode:
+                            event.target.value === "dark" ? "dark" : "light",
+                        })
+                      }
+                    >
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </label>
+                  {embedded ? (
+                    <button type="button" onClick={() => edit({ logo: "" })}>
+                      Remove embedded logo
+                    </button>
+                  ) : (
+                    <>
+                      <label>
+                        Logo path (optional)
+                        <input
+                          placeholder="/assets/logo.png"
+                          value={profile.logo ?? ""}
+                          onChange={(event) =>
+                            edit({ logo: event.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        Embed a PNG logo
+                        <input
+                          type="file"
+                          accept="image/png"
+                          onChange={async (event) => {
+                            const file = event.currentTarget.files?.[0];
+                            event.currentTarget.value = "";
+                            if (!file) return;
+                            const message =
+                              "Choose a PNG up to 48 KiB and 2048 pixels per side.";
+                            if (file.size > maxLogoBytes) {
+                              setNotice(message);
+                              return;
+                            }
+                            try {
+                              const bytes = new Uint8Array(
+                                await file.arrayBuffer(),
+                              );
+                              const logo =
+                                "data:image/png;base64," +
+                                btoa(String.fromCharCode(...bytes));
+                              if (!validLogo(logo)) {
+                                setNotice(message);
+                                return;
+                              }
+                              const image = new Image();
+                              image.src = logo;
+                              await image.decode();
+                              setProfile((current) => ({ ...current, logo }));
+                              setNotice(
+                                "Logo embedded in this profile and view.",
+                              );
+                            } catch {
+                              setNotice(message);
+                            }
+                          }}
+                        />
+                      </label>
+                      <small>
+                        Use an approved PNG up to 48 KiB or host a local path.
+                        Leave both blank for OpenWebHMI.
+                      </small>
+                    </>
+                  )}
                   <label>
                     Project ID
                     <input
@@ -501,6 +604,21 @@ export function MachineWizard({ close }: { close: () => void }) {
                   >
                     Download project.toml
                   </button>
+                  <button
+                    onClick={() =>
+                      download(
+                        "theme.json",
+                        JSON.stringify(output.theme, null, 2),
+                      )
+                    }
+                  >
+                    Download theme.json
+                  </button>
+                  <p>
+                    Place theme.json in <code>{profile.id}/theme/</code>.
+                    Embedded PNGs travel with the view. Host path-based images
+                    on the runtime origin.
+                  </p>
                   <p>
                     Place project.toml in <code>{profile.id}/</code> and
                     machine.json in <code>{profile.id}/views/</code>. Files
@@ -536,6 +654,7 @@ export function MachineWizard({ close }: { close: () => void }) {
               <Preview
                 key={JSON.stringify([profile, simulate])}
                 view={output.view}
+                theme={output.theme}
                 profile={profile}
                 simulate={simulate}
               />

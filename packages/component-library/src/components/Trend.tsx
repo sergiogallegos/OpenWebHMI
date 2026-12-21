@@ -162,21 +162,21 @@ export const Trend: ComponentDefinition<TrendProps> = {
       >
         {loading ? <div role="status" style={styles.loading}>loading...</div> : null}
         <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Trend chart" style={styles.svg}>
-          <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="#ffffff" />
+          <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="var(--surface, #ffffff)" />
           {gridLines(domain).map((line) => (
             <g key={line.y}>
               <line x1={PADDING.left} x2={WIDTH - PADDING.right} y1={line.y} y2={line.y} stroke="#e5e7eb" />
-              <text x="8" y={line.y + 4} fill="#52606d" fontSize="11">
+              <text x="8" y={line.y + 4} fill="var(--text-secondary, #52606d)" fontSize="11">
                 {line.label}
               </text>
             </g>
           ))}
           <line x1={PADDING.left} x2={WIDTH - PADDING.right} y1={HEIGHT - PADDING.bottom} y2={HEIGHT - PADDING.bottom} stroke="#9aa5b1" />
           <line x1={PADDING.left} x2={PADDING.left} y1={PADDING.top} y2={HEIGHT - PADDING.bottom} stroke="#9aa5b1" />
-          <text x={PADDING.left} y={HEIGHT - 8} fill="#52606d" fontSize="11">
+          <text x={PADDING.left} y={HEIGHT - 8} fill="var(--text-secondary, #52606d)" fontSize="11">
             {formatAxisTime(domain.xMin)}
           </text>
-          <text x={WIDTH - PADDING.right - 58} y={HEIGHT - 8} fill="#52606d" fontSize="11">
+          <text x={WIDTH - PADDING.right - 58} y={HEIGHT - 8} fill="var(--text-secondary, #52606d)" fontSize="11">
             {formatAxisTime(domain.xMax)}
           </text>
           {paths.map((path) => (
@@ -328,12 +328,12 @@ const styles = {
     padding: 12,
     border: "1px solid #cbd2d9",
     borderRadius: 8,
-    background: "#ffffff",
-    color: "#1f2933",
+    background: "var(--surface, #ffffff)",
+    color: "var(--text-primary, #1f2933)",
     fontFamily: baseFont,
   },
   loading: {
-    color: "#697586",
+    color: "var(--text-secondary, #697586)",
     fontSize: 13,
   },
   svg: {
@@ -355,8 +355,8 @@ const styles = {
     padding: "4px 8px",
     border: "1px solid #d9e2ec",
     borderRadius: 6,
-    background: "#ffffff",
-    color: "#1f2933",
+    background: "var(--surface, #ffffff)",
+    color: "var(--text-primary, #1f2933)",
     font: "inherit",
     fontSize: 12,
   },

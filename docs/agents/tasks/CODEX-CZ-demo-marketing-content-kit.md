@@ -3,9 +3,9 @@ id: CODEX-CZ
 title: Demo marketing capture pipeline and public content kit
 owner: codex
 phase: 5
-status: open
+status: in-progress
 created: 2026-09-01
-last-update: 2026-09-01 codex [gpt-5]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-CZ — Demo marketing content kit
@@ -68,6 +68,10 @@ social posts, and presentation material.
 - Fabricating advanced-module visuals before those modules ship.
 
 ## Codex log
+
+### 2026-12-20 19:43  codex [GPT-6]
+
+3136cbc delivered captures and a downloadable brochure. Versioned capture automation, degraded-state coverage and recorded video evidence remain open.
 
 ## Claude review
 

@@ -151,11 +151,11 @@ function formatCell(value: unknown, type: DataGridColumn["type"]): string {
 }
 
 const styles = {
-  shell: { display: "grid", gap: 8, minWidth: 280, padding: 8, border: "1px solid #cbd2d9", borderRadius: 8, background: "#ffffff", fontFamily: baseFont },
+  shell: { color:"var(--text-primary, #1f2933)", display: "grid", gap: 8, minWidth: 280, padding: 8, border: "1px solid #cbd2d9", borderRadius: 8, background: "var(--surface, #ffffff)", fontFamily: baseFont },
   table: { width: "100%", borderCollapse: "collapse" as const, fontSize: 13 },
   th: { padding: 0, borderBottom: "1px solid #cbd2d9", textAlign: "left" as const },
-  headerButton: { width: "100%", padding: "7px 8px", border: 0, background: "#f8fafc", textAlign: "left" as const, fontWeight: 700 },
+  headerButton: { color:"inherit", width: "100%", padding: "7px 8px", border: 0, background: "var(--background, #f8fafc)", textAlign: "left" as const, fontWeight: 700 },
   td: { padding: "7px 8px", borderBottom: "1px solid #eef2f7" },
   pager: { display: "flex", gap: 8, alignItems: "center", justifyContent: "flex-end", fontSize: 12 },
-  empty: { color: "#697586", fontSize: 13 },
+  empty: { color: "var(--text-secondary, #697586)", fontSize: 13 },
 };

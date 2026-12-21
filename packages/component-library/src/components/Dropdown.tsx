@@ -102,8 +102,8 @@ const styles = {
     padding: "6px 8px",
     border: "1px solid #9aa5b1",
     borderRadius: 6,
-    background: "#ffffff",
-    color: "#1f2933",
+    background: "var(--surface, #ffffff)",
+    color: "var(--text-primary, #1f2933)",
     fontFamily: baseFont,
   },
 };

@@ -3,9 +3,9 @@ id: CODEX-CD
 title: Component theming + accessibility — CSS-variable adoption, configurable labels, keyboard/switch semantics
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-CD — Component theming + accessibility
@@ -107,6 +107,10 @@ last-update: 2026-07-12 claude [Fable 5]
 - **Honesty discipline.** The Codex log lists exactly which components were re-themed, the hex→token map, which got configurable labels, and whether the material pack was refactored to share or patched twice — no "done everywhere" hand-waves.
 
 ## Codex log
+
+### 2026-12-20 19:43  codex [GPT-6]
+
+The palette diff applies theme variables to core graphics. Remaining work includes keyboard and switch behavior, accessible names, alarm semantics and alternate pack verification.
 
 ## Claude review
 

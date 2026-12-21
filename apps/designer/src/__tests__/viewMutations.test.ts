@@ -160,3 +160,37 @@ describe("machine profiles", () => {
     }
   });
 });
+
+it("exports a local project logo and rejects unknown palettes and external logo URLs", () => {
+  const profile = {
+    ...starter,
+    logo: "/assets/cell.png",
+    palette: "Fern",
+    paletteMode: "dark" as const,
+  };
+  expect(generateMachine(profile).view.root.props).toMatchObject({
+    logo: profile.logo,
+  });
+  expect(() => generateMachine({ ...profile, palette: "unknown" })).toThrow();
+  for (const logo of [
+    "//host/logo.png",
+    "/../logo.png",
+    "https://example.org/mark.png",
+    "/assets/company.svg",
+  ])
+    expect(() => generateMachine({ ...profile, logo })).toThrow();
+});
+
+it("keeps a small embedded PNG in the exported machine and rejects invalid data URLs", () => {
+  const logo =
+    "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
+  expect(generateMachine({ ...starter, logo }).view.root.props).toMatchObject({
+    logo,
+  });
+  for (const value of [
+    logo.replace("png", "svg+xml"),
+    "data:image/png;base64,broken",
+    logo + "A".repeat(65536),
+  ])
+    expect(() => generateMachine({ ...starter, logo: value })).toThrow();
+});

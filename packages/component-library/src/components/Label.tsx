@@ -34,7 +34,7 @@ export const Label: ComponentDefinition<LabelProps> = {
           padding: "2px 4px",
           borderRadius: 4,
           fontFamily: baseFont,
-          color: props.color,
+          color: props.color === "#1f2933" ? "var(--text-primary, #1f2933)" : props.color,
           fontSize: props.fontSize,
           ...badQualityStyle(bound),
           ...designerStyle(context.mode === "designer" ? context.isSelected : false),

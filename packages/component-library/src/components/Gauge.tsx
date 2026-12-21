@@ -71,16 +71,16 @@ export const Gauge: ComponentDefinition<GaugeProps> = {
             y1="100"
             x2={needle.x}
             y2={needle.y}
-            stroke={bad ? "#7b8794" : "#1f2933"}
+            stroke={bad ? "#7b8794" : "var(--text-primary, #1f2933)"}
             strokeWidth="4"
             strokeDasharray={bad ? "5 4" : undefined}
             strokeLinecap="round"
           />
-          <circle cx="100" cy="100" r="6" fill={bad ? "#7b8794" : "#1f2933"} />
-          <text x="100" y="128" textAnchor="middle" fill="#1f2933" fontSize="20" fontWeight="700">
+          <circle cx="100" cy="100" r="6" fill={bad ? "#7b8794" : "var(--text-primary, #1f2933)"} />
+          <text x="100" y="128" textAnchor="middle" fill="var(--text-primary, #1f2933)" fontSize="20" fontWeight="700">
             {formatNumber(value)}
           </text>
-          <text x="100" y="143" textAnchor="middle" fill="#697586" fontSize="12">
+          <text x="100" y="143" textAnchor="middle" fill="var(--text-secondary, #697586)" fontSize="12">
             {props.units}
           </text>
         </svg>
@@ -147,7 +147,7 @@ const styles = {
     boxSizing: "border-box" as const,
     border: "1px solid #cbd2d9",
     borderRadius: 8,
-    background: "#ffffff",
+    background: "var(--surface, #ffffff)",
     fontFamily: baseFont,
   },
   svg: {

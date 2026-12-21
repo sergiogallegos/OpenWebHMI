@@ -46,8 +46,8 @@ export const ValueDisplay: ComponentDefinition<ValueDisplayProps> = {
           padding: "6px 8px",
           border: "1px solid #cbd2d9",
           borderRadius: 6,
-          background: "#ffffff",
-          color: "#1f2933",
+          background: "var(--surface, #ffffff)",
+          color: "var(--text-primary, #1f2933)",
           fontFamily: baseFont,
           fontVariantNumeric: "tabular-nums",
           ...badQualityStyle(bound),
@@ -55,7 +55,7 @@ export const ValueDisplay: ComponentDefinition<ValueDisplayProps> = {
         }}
       >
         <span>{rendered}</span>
-        {props.unit ? <span style={{ color: "#52606d", fontSize: 12 }}>{props.unit}</span> : null}
+        {props.unit ? <span style={{ color: "var(--text-secondary, #52606d)", fontSize: 12 }}>{props.unit}</span> : null}
       </output>
     );
   },

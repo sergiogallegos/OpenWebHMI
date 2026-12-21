@@ -120,7 +120,7 @@ const styles = {
     padding: 8,
     border: "1px solid #cbd2d9",
     borderRadius: 8,
-    background: "#ffffff",
+    background: "var(--surface, #ffffff)",
     fontFamily: baseFont,
   },
   input: {
@@ -129,7 +129,7 @@ const styles = {
   value: {
     minWidth: 58,
     textAlign: "right" as const,
-    color: "#1f2933",
+    color: "var(--text-primary, #1f2933)",
     fontVariantNumeric: "tabular-nums" as const,
   },
 };

@@ -112,12 +112,12 @@ export const Modal: ComponentDefinition<ModalProps> = {
 
 const styles = {
   dialog: { border: "none", background: "transparent", padding: 0 },
-  body: { minWidth: 280, border: "1px solid #cbd2d9", borderRadius: 8, background: "#ffffff", fontFamily: baseFont, boxShadow: "0 10px 30px rgba(0,0,0,0.2)" },
+  body: { color: "var(--text-primary, #1f2933)", minWidth: 280, border: "1px solid #cbd2d9", borderRadius: 8, background: "var(--surface, #ffffff)", fontFamily: baseFont, boxShadow: "0 10px 30px rgba(0,0,0,0.2)" },
   header: { display: "flex", gap: 8, alignItems: "center", padding: 12, borderBottom: "1px solid #e5e7eb" },
   badge: { padding: "2px 6px", borderRadius: 999, background: "#dbeafe", color: "#1e3a8a", fontSize: 11 },
   content: { padding: 12 },
   footer: { display: "flex", justifyContent: "flex-end", gap: 8, padding: 12, borderTop: "1px solid #e5e7eb" },
-  cancel: { padding: "7px 12px", border: "1px solid #9aa5b1", borderRadius: 6, background: "#ffffff" },
-  confirm: { padding: "7px 12px", border: "1px solid #163a5a", borderRadius: 6, background: "#1f4e79", color: "#ffffff" },
-  danger: { borderColor: "#b91c1c", background: "#dc2626" },
+  cancel: { color:"var(--text-primary, #1f2933)", padding: "7px 12px", border: "1px solid #9aa5b1", borderRadius: 6, background: "var(--surface, #ffffff)" },
+  confirm: { padding: "7px 12px", border: "1px solid #163a5a", borderRadius: 6, background: "var(--primary-color, #1f4e79)", color: "var(--on-primary, #ffffff)" },
+  danger: { borderColor: "#b91c1c", background: "var(--error, #dc2626)", color: "var(--on-error, #fff)" },
 };

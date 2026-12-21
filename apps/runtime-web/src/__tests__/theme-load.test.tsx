@@ -1,3 +1,4 @@
+import { projectPalettes } from "@openwebhmi/component-library";
 /* @vitest-environment jsdom */
 import { describe, expect, it } from "vitest";
 import { DEFAULT_THEME } from "@openwebhmi/protocol";
@@ -24,4 +25,17 @@ describe("runtime theme loading", () => {
 
     expect(document.getElementById("openwebhmi-project-theme")).toBeNull();
   });
+});
+
+it("scopes a project palette to the loaded theme and clears it on exit", () => {
+  applyRuntimeTheme(projectPalettes.Tide);
+  expect(document.documentElement.dataset.projectTheme).toBe("active");
+  expect(document.documentElement.style.getPropertyValue("--background")).toBe(
+    "#092335",
+  );
+  applyRuntimeTheme(null);
+  expect(document.documentElement.dataset.projectTheme).toBeUndefined();
+  expect(document.documentElement.style.getPropertyValue("--background")).toBe(
+    DEFAULT_THEME.light.background,
+  );
 });

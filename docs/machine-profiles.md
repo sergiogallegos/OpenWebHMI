@@ -13,6 +13,8 @@ The wizard never connects to the endpoint. A stopped driver cannot switch the ru
 
 **Agent-first path for the full monitoring view** — use [the 18-tag Rockwell contract](rockwell-cell.md) for counters, operator text, result and line status. The wizard below is a smaller seven-BOOL configuration.
 
+Use the [graphics catalog](graphics-catalog.md) to select components. Identity accepts a palette, mode and optional logo. For a themed runtime, download theme.json at Export and save it in the project’s theme directory. See [project branding](theme-editor.md#project-palettes-and-logos).
+
 ## 1. Try the inspection line
 
 Use Git, Node.js from [the version file](../.node-version) and pnpm from [package.json](../package.json). On a PC or laptop, open a terminal and run these commands. Skip cloning if you already have the checkout.

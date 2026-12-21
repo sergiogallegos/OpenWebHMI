@@ -209,6 +209,7 @@ export function applyRuntimeTheme(theme: Theme | null) {
     style.id = "openwebhmi-project-theme";
     document.head.prepend(style);
   }
+  document.documentElement.dataset.projectTheme = "active";
   style.textContent = themeToCss(theme);
   const storedMode = window.localStorage?.getItem("openwebhmi.themeMode");
   const mode =
@@ -218,6 +219,7 @@ export function applyRuntimeTheme(theme: Theme | null) {
 
 export function removeRuntimeTheme() {
   document.getElementById("openwebhmi-project-theme")?.remove();
+  delete document.documentElement.dataset.projectTheme;
   applyTheme(DEFAULT_THEME);
 }
 
@@ -259,9 +261,9 @@ const styles = {
     minHeight: "100vh",
     boxSizing: "border-box" as const,
     padding: 24,
-    background: "#f4f6f8",
-    color: "#1f2933",
-    fontFamily,
+    background: "var(--background, #f4f6f8)",
+    color: "var(--text-primary, #1f2933)",
+    fontFamily: `var(--font-family, ${fontFamily})`,
   },
   header: {
     display: "flex",
@@ -277,7 +279,7 @@ const styles = {
   },
   meta: {
     marginTop: 4,
-    color: "#52606d",
+    color: "var(--text-secondary, #52606d)",
     fontSize: 13,
   },
   badge: {
@@ -304,7 +306,7 @@ const styles = {
     border: "1px solid #d9e2ec",
     borderRadius: 8,
     background: "#ffffff",
-    color: "#52606d",
+    color: "var(--text-secondary, #52606d)",
   },
   error: {
     padding: 24,

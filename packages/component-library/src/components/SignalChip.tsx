@@ -101,8 +101,8 @@ export const PermissiveList: ComponentDefinition<PermissiveProps> = {
         aria-label={props.title}
         style={{
           fontFamily: baseFont,
-          background: "#fff",
-          color: "#122942",
+          background: "var(--surface, #fff)",
+          color: "var(--text-primary, #122942)",
           padding: 18,
           borderRadius: 10,
         }}

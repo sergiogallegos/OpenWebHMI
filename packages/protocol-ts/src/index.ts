@@ -1,4 +1,4 @@
-export { DEFAULT_THEME, applyTheme, themeToCss } from "./theme";
+export { DEFAULT_THEME, applyTheme, themeToCss, themeProperties } from "./theme";
 export type { Theme, ThemeMode, ThemeVariables } from "./theme";
 
 /** A tag's current value using the Rust serde adjacent-tag wire form. */

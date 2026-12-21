@@ -1,3 +1,4 @@
+import { projectPalettes } from "@openwebhmi/component-library";
 import type { ComponentNode, View } from "@openwebhmi/protocol";
 import sample from "../../../../examples/projects/automated-cell-1/views/machine.json";
 
@@ -36,6 +37,9 @@ export const channelNames = [
 ];
 export interface MachineProfile {
   version: 1;
+  palette?: string;
+  paletteMode?: "light" | "dark";
+  logo?: string;
   access: "All authenticated" | "Viewer" | "Operator" | "Designer";
   id: string;
   name: string;
@@ -73,10 +77,53 @@ export const starter: MachineProfile = {
   width: 1280,
 };
 
+export const maxLogoBytes = 48 * 1024;
+export function validLogo(value: string) {
+  if (
+    value === "" ||
+    /^\/(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(png|webp|jpe?g)$/i.test(value)
+  )
+    return true;
+  const prefix = "data:image/png;base64,";
+  if (
+    !value.startsWith(prefix) ||
+    value.length > prefix.length + (4 * maxLogoBytes) / 3
+  )
+    return false;
+  const encoded = value.slice(prefix.length);
+  if (
+    !/^iVBORw0KGgo[A-Za-z0-9+/]+=*$/u.test(encoded) ||
+    encoded.length % 4 !== 0
+  )
+    return false;
+  try {
+    const png = atob(encoded);
+    if (
+      png.length < 45 ||
+      png.slice(12, 16) !== "IHDR" ||
+      png.slice(-8, -4) !== "IEND"
+    )
+      return false;
+    const data = new DataView(
+      Uint8Array.from(png.slice(16, 24), (character) => character.charCodeAt(0))
+        .buffer,
+    );
+    return [data.getUint32(0), data.getUint32(4)].every(
+      (side) => side > 0 && side <= 2048,
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function validateProfile(profile: MachineProfile): string {
   if (
     !profile ||
-    Object.keys(profile).some((key) => !Object.hasOwn(starter, key)) ||
+    Object.keys(profile).some(
+      (key) =>
+        !Object.hasOwn(starter, key) &&
+        !["palette", "paletteMode", "logo"].includes(key),
+    ) ||
     !["All authenticated", "Viewer", "Operator", "Designer"].includes(
       profile.access,
     ) ||
@@ -88,6 +135,23 @@ export function validateProfile(profile: MachineProfile): string {
     ![1024, 1280, 1440, 1920].includes(profile.width)
   )
     return "Unsupported profile or version.";
+  if (
+    profile.palette !== undefined &&
+    (typeof profile.palette !== "string" ||
+      !Object.hasOwn(projectPalettes, profile.palette))
+  )
+    return "Choose a registered project palette.";
+  if (
+    profile.paletteMode !== undefined &&
+    profile.paletteMode !== "light" &&
+    profile.paletteMode !== "dark"
+  )
+    return "Choose light or dark mode.";
+  if (
+    profile.logo !== undefined &&
+    (typeof profile.logo !== "string" || !validLogo(profile.logo))
+  )
+    return "Use a local path such as /assets/logo.png or a small embedded PNG.";
   if (
     typeof profile.id !== "string" ||
     !/^[a-z][a-z0-9-]{0,39}$/.test(profile.id)
@@ -160,7 +224,12 @@ export function generateMachine(profile: MachineProfile) {
   const selected = pageNames.filter((page) => profile.pages.includes(page));
   const paths = profileChannels(profile);
   view.title = profile.name;
-  root.props = { title: profile.name, pages: selected, customHeader: !live };
+  root.props = {
+    title: profile.name,
+    pages: selected,
+    customHeader: !live,
+    ...(profile.logo ? { logo: profile.logo } : {}),
+  };
   if (profile.access !== "All authenticated")
     view.allowedRoles = [profile.access, "Administrator"];
   if (live) {
@@ -245,5 +314,7 @@ export function generateMachine(profile: MachineProfile) {
         'address = "' + profile.addresses[channels.indexOf(key)] + '"',
       );
   }
-  return { view, project: config.join("\n") + "\n" };
+  const palette = projectPalettes[profile.palette ?? "OpenWebHMI"];
+  const theme = { ...palette, mode: profile.paletteMode ?? palette.mode };
+  return { view, theme, project: config.join("\n") + "\n" };
 }

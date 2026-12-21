@@ -20,7 +20,7 @@ The editable variables are:
 | `--spacing-unit` | `spacing_unit` |
 | `--border-radius` | `border_radius` |
 
-The artifact stores separate `light` and `dark` variable sets plus the active `mode`. The mode is also mirrored in `localStorage` as `openwebhmi.themeMode` so runtime reloads keep the operator's last choice.
+The artifact stores separate `light` and `dark` variable sets plus the active `mode`. Designer previews leave the browser's runtime preference untouched. A pre-existing `openwebhmi.themeMode` browser override takes precedence at runtime.
 
 Components should consume these variables with CSS fallbacks, for example:
 
@@ -29,3 +29,28 @@ background: "var(--primary-color, #1f4e79)"
 ```
 
 Custom variables are a code-level extension for now: add the variable to `packages/protocol-ts/src/theme.ts`, add the matching Rust project-store type field, then consume it from component styles.
+
+## Project palettes and logos
+
+**OpenWebHMI** is the default for new machine exports and for the Designer Theme editor when there is no saved theme. The official demo and documentation keep their existing appearance. An unthemed runtime continues to use its legacy fallbacks. Default light colors include blue `#0066ff`, canvas `#f5f7fa`, white `#ffffff`, text `#0a0e1a`, muted text `#4a5568` and accent `#00b894`. Start, stop, alarm and signal state colors retain their operational meanings.
+
+| Palette | Appearance |
+|---|---|
+| OpenWebHMI | Blue navigation highlight, white panels and a light gray canvas |
+| Sky | Blue and cool gray with tight corners |
+| Lime | Cyan navigation with a lime accent |
+| Steel | Charcoal navigation and square corners |
+| Slate | Navy, slate and a yellow-green accent |
+| Glacier | Pale ice surfaces and blue-gray navigation |
+| Harbor | Deep blue navigation and a near-white canvas |
+| Tide | Deep ocean surfaces and cyan accents, starting in dark mode |
+| Reef | Teal with pale gray navigation and rounded corners |
+| Cobalt | Blue with neutral surfaces and graphite dark mode |
+| Fern | Green controls on white and mint surfaces |
+| Sun | Amber accents and warm brown navigation |
+
+Every preset includes light and dark values. In **New machine → Identity**, select a project palette and mode. Preview it under Simulate and Disconnected. **Export → Download theme.json** produces a project artifact for `<project>/theme/theme.json`. Save it alongside the project and view files. The widget export carries view properties only. In an existing project, use **Theme** to select both palettes, adjust individual fields and save. Choosing a palette keeps the selected widget pack. A browser mode override may take precedence over the saved mode. Explicit widget colors, chart series, equipment feedback and alternate widget packs may differ from the palette.
+
+For a project logo, supply a same-origin path such as `/assets/logo.png` using simple filenames with letters, numbers, underscores or hyphens. PNG, JPEG and WebP paths are supported. Serve the asset separately at that path. To keep an image with the application, embed a PNG up to 48 KiB and 2048 pixels per side in the wizard. The profile and machine view include its data. A blank logo uses the built-in mark. Use approved artwork and keep customer files private.
+
+Agents can set optional `palette`, `paletteMode` and `logo` fields on a machine profile. The palette name is case sensitive. See the [graphics catalog and export commands](graphics-catalog.md). The renderer computes foreground colors for primary, secondary and error backgrounds from six-digit hex values. Check custom color contrast in both modes. To contribute a preset, add a neutral name and a complete theme to the [preset library](../packages/component-library/src/project-palettes.json), include it in this table and update the palette tests. Preserve the default and verify that foreground colors remain readable.

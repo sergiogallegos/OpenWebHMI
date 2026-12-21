@@ -58,8 +58,8 @@ export const MultiState: ComponentDefinition<MultiStateProps> = {
         aria-label="MultiState"
         style={{
           ...styles.chip,
-          color: match?.color ?? props.defaultColor,
-          background: match?.bgColor ?? "#ffffff",
+          color: match?.color ?? (props.defaultColor === "#697586" ? "var(--text-secondary, #697586)" : props.defaultColor),
+          background: match?.bgColor ?? "var(--surface, #ffffff)",
           borderStyle: bad ? "dashed" : "solid",
           ...badQualityStyle(bound),
           ...designerStyle(context.mode === "designer" ? context.isSelected : false),

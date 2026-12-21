@@ -64,22 +64,43 @@ export function themeToCss(theme: Theme): string {
   return `:root { ${variablesToCss(theme.light)} }\n:root[data-theme="dark"] { ${variablesToCss(theme.dark)} }`;
 }
 
-export function applyTheme(theme: Theme, root: HTMLElement = document.documentElement) {
+export function applyTheme(
+  theme: Theme,
+  root: HTMLElement = document.documentElement,
+) {
   const active = theme.mode === "dark" ? theme.dark : theme.light;
-  for (const [name, value] of Object.entries(toCssVariables(active))) {
+  for (const [name, value] of Object.entries(themeProperties(active))) {
     root.style.setProperty(name, value);
   }
   root.dataset.theme = theme.mode;
 }
 
 function variablesToCss(variables: ThemeVariables): string {
-  return Object.entries(toCssVariables(variables))
+  return Object.entries(themeProperties(variables))
     .map(([name, value]) => `${name}: ${value};`)
     .join(" ");
 }
 
-function toCssVariables(variables: ThemeVariables): Record<string, string> {
+function foreground(color: string) {
+  if (!/^#[a-f0-9]{6}$/i.test(color)) return "#ffffff";
+  const [red, green, blue] = [1, 3, 5].map((index) => {
+    const channel = parseInt(color.slice(index, index + 2), 16) / 255;
+    return channel <= 0.04045
+      ? channel / 12.92
+      : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return red * 0.2126 + green * 0.7152 + blue * 0.0722 > 0.179
+    ? "#000000"
+    : "#ffffff";
+}
+
+export function themeProperties(
+  variables: ThemeVariables,
+): Record<string, string> {
   return {
+    "--on-primary": foreground(variables.primary_color),
+    "--on-secondary": foreground(variables.secondary_color),
+    "--on-error": foreground(variables.error),
     "--primary-color": variables.primary_color,
     "--secondary-color": variables.secondary_color,
     "--background": variables.background,

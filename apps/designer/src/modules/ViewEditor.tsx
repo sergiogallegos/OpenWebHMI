@@ -1,4 +1,4 @@
-import { components } from "@openwebhmi/component-library";
+import { components, graphicsCatalog } from "@openwebhmi/component-library";
 import type { ComponentNode, View } from "@openwebhmi/protocol";
 import {
   addChild,
@@ -54,10 +54,14 @@ export function ViewEditor({
                 onChange(nextView);
                 onSelectComponent(result.widget.id);
                 if (result.warnings.length > 0) {
-                  onWarning(`Imported with warnings: ${result.warnings.join(" ")}`);
+                  onWarning(
+                    `Imported with warnings: ${result.warnings.join(" ")}`,
+                  );
                 }
               } catch (error) {
-                onWarning(error instanceof Error ? error.message : String(error));
+                onWarning(
+                  error instanceof Error ? error.message : String(error),
+                );
               }
             }}
           />
@@ -93,14 +97,20 @@ function ComponentCard({
   onWarning: (message: string) => void;
   view: View;
 }) {
-  const canHaveChildren = ["Container", "MachineLayout", "ModeSelector", "CommandBar"].includes(
-    node.kind,
-  );
-  const availableChildren = node.kind === "ModeSelector"
-    ? components.filter((component) => component.kind === "MachineCommand")
-    : node.kind === "CommandBar"
-      ? components.filter((component) => ["ModeSelector", "MachineCommand"].includes(component.kind))
-      : components;
+  const canHaveChildren = [
+    "Container",
+    "MachineLayout",
+    "ModeSelector",
+    "CommandBar",
+  ].includes(node.kind);
+  const availableChildren =
+    node.kind === "ModeSelector"
+      ? components.filter((component) => component.kind === "MachineCommand")
+      : node.kind === "CommandBar"
+        ? components.filter((component) =>
+            ["ModeSelector", "MachineCommand"].includes(component.kind),
+          )
+        : components;
   const selected = node.id === selectedComponentId;
 
   return (
@@ -121,7 +131,11 @@ function ComponentCard({
           <span style={styles.nodeId}>{node.id}</span>
         </button>
         <div style={styles.actions}>
-          <button type="button" style={styles.action} onClick={() => onSelectComponent(node.id)}>
+          <button
+            type="button"
+            style={styles.action}
+            onClick={() => onSelectComponent(node.id)}
+          >
             Edit
           </button>
           <button
@@ -163,7 +177,9 @@ function ComponentCard({
               try {
                 downloadExportedWidget(node, view.title);
               } catch (error) {
-                onWarning(error instanceof Error ? error.message : String(error));
+                onWarning(
+                  error instanceof Error ? error.message : String(error),
+                );
               }
             }}
           >
@@ -189,11 +205,28 @@ function ComponentCard({
             style={styles.select}
           >
             <option value="">Choose component</option>
-            {availableChildren.map((component) => (
-              <option key={component.kind} value={component.kind}>
-                {component.kind}
-              </option>
-            ))}
+            {Array.from(
+              new Set(graphicsCatalog.map((entry) => entry.group)),
+            ).map((group) => {
+              const choices = graphicsCatalog.filter(
+                (entry) =>
+                  entry.group === group &&
+                  availableChildren.includes(entry.definition),
+              );
+              return choices.length ? (
+                <optgroup key={group} label={group}>
+                  {choices.map(({ definition, purpose }) => (
+                    <option
+                      key={definition.kind}
+                      value={definition.kind}
+                      title={purpose}
+                    >
+                      {definition.kind}
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null;
+            })}
           </select>
         </label>
       ) : null}
@@ -270,7 +303,8 @@ const styles = {
   },
   nodeId: {
     color: "#697586",
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+    fontFamily:
+      "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
     fontSize: 12,
   },
   actions: {

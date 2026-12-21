@@ -1,0 +1,35 @@
+---
+id: CODEX-EV
+title: Project palettes and machine branding
+owner: codex
+phase: 5
+status: submitted
+created: 2026-12-20
+last-update: 2026-12-20 codex [GPT-6]
+---
+
+# CODEX-EV — Project palettes and machine branding
+
+## Brief
+
+### Goal
+
+Keep official materials on OpenWebHMI colors. Provide named project palettes, local branding, mode selection and agent-friendly theme export without editing example projects.
+
+### Acceptance and validation
+
+Check light and dark contrast, preservation of the widget pack, optional logo validation, export and runtime rendering. Coordinate ongoing accessibility work with CD.
+
+## Codex log
+
+### 2026-12-20 19:32  codex [GPT-6]
+
+Added the OpenWebHMI default and 11 optional palettes, machine branding and standalone theme export. Verified all 12 palette selections in the browser wizard, an embedded PNG and exported theme against their source bytes and data, and the dark Tide palette through the authenticated loopback monitor. No hardware test or publication. Frontend typecheck and build passed with chunk size warnings. All 196 frontend tests and two graphics CLI tests passed three consecutive runs. Pending review.
+
+### 2026-12-20 19:43  codex [GPT-6]
+
+Submitted with the palette and branding diff. All 12 presets have light and dark values. Fixed a reproduced canceled-preview preference leak. Checked logo and theme exports, palette contrast and the local gateway monitor. Full Designer manual checklist and alternate pack coverage remain open.
+
+## Claude review
+
+## Verdict

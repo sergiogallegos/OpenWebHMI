@@ -394,3 +394,98 @@ body:has(#root > main > section > .machine-frame) {
     }
   }
 }
+
+/* Only project scopes opt into branding. Operational state colors stay independent. */
+[data-project-theme] .machine-frame {
+  --frame-line: color-mix(in srgb, var(--text-primary) 20%, var(--surface));
+  background: var(--background);
+  color: var(--text-primary);
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  > header,
+  > .commands,
+  > .strip {
+    background: var(--surface);
+    color: var(--text-primary);
+    border-color: var(--frame-line);
+  }
+  > header strong svg {
+    color: var(--primary-color);
+  }
+  > header h1 {
+    border-color: var(--frame-line);
+  }
+  > header b {
+    color: var(--text-primary);
+    background: var(--background);
+    border-color: var(--frame-line);
+  }
+  > nav {
+    background: var(--secondary-color);
+    border-color: var(--frame-line);
+  }
+  > nav button {
+    color: var(--on-secondary);
+    border-radius: var(--border-radius);
+  }
+  > nav button:hover,
+  > nav [aria-current] {
+    background: var(--primary-color);
+    color: var(--on-primary);
+  }
+  > nav [aria-current] {
+    box-shadow: inset 4px 0 var(--accent);
+  }
+  .heading,
+  .strip {
+    color: var(--text-secondary);
+  }
+  h2 {
+    color: var(--text-primary);
+  }
+  button:not(.ow-device):not(nav button):not(.command-start:enabled):not(
+      .command-stop:enabled
+    ):not(.selected) {
+    background: var(--surface);
+    color: var(--text-primary);
+    border-color: var(--frame-line);
+  }
+  button {
+    border-radius: var(--border-radius);
+  }
+  .selected:disabled {
+    background: var(--primary-color);
+    color: var(--on-primary);
+    border-color: var(--primary-color);
+  }
+  .ow-kpi,
+  .ow-line-status > div,
+  .ow-camera,
+  .ow-monitor,
+  .ow-inspections {
+    border-radius: var(--border-radius);
+  }
+  .ow-monitor thead {
+    background: var(--background);
+    color: var(--text-secondary);
+  }
+  .ow-monitor :is(th, td),
+  .ow-line-status > div,
+  .ow-device {
+    border-color: var(--frame-line);
+  }
+}
+[data-project-theme][data-theme="dark"] .machine-frame {
+  > header strong svg {
+    color: var(--accent);
+  }
+  .ow-monitor td[data-quality] {
+    color: #ffb5ae;
+  }
+  .ow-monitor td[data-quality="good"] {
+    color: #78e4be;
+  }
+}
+[data-project-theme] #root > main :is(header, footer) a {
+  color: var(--text-primary);
+}

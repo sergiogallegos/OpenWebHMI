@@ -1,0 +1,207 @@
+{
+  "Container": {
+    "group": "Structure",
+    "purpose": "Arrange child graphics in a row or column.",
+    "access": "display"
+  },
+  "Card": {
+    "group": "Structure",
+    "purpose": "Group a related reading and description.",
+    "access": "display"
+  },
+  "Divider": {
+    "group": "Structure",
+    "purpose": "Separate screen areas or groups of controls.",
+    "access": "display"
+  },
+  "Tabs": {
+    "group": "Structure",
+    "purpose": "Switch between labeled content panels.",
+    "access": "display"
+  },
+  "Stepper": {
+    "group": "Structure",
+    "purpose": "Indicate the current step in a sequence.",
+    "access": "display"
+  },
+  "MachineLayout": {
+    "group": "Structure",
+    "purpose": "Keep the header, navigation and controls around machine pages. Set logo to an approved local image.",
+    "access": "display"
+  },
+  "Image": {
+    "group": "Structure",
+    "purpose": "Show an approved graphic or project logo. Supply alternative text.",
+    "access": "display"
+  },
+  "Label": {
+    "group": "Structure",
+    "purpose": "Display a caption or bound text.",
+    "access": "display"
+  },
+  "Button": {
+    "group": "Operator inputs",
+    "purpose": "Write a configured value to a tag. For machine motion use MachineCommand.",
+    "access": "tag-write"
+  },
+  "NumericInput": {
+    "group": "Operator inputs",
+    "purpose": "Enter a numeric setpoint within configured limits.",
+    "access": "tag-write"
+  },
+  "Slider": {
+    "group": "Operator inputs",
+    "purpose": "Adjust a numeric value across a range.",
+    "access": "tag-write"
+  },
+  "Dropdown": {
+    "group": "Operator inputs",
+    "purpose": "Choose an enumerated setpoint.",
+    "access": "tag-write"
+  },
+  "ToggleSwitch": {
+    "group": "Operator inputs",
+    "purpose": "Change a Boolean setting.",
+    "access": "tag-write"
+  },
+  "Modal": {
+    "group": "Operator inputs",
+    "purpose": "Show a confirmation dialog that can write a Boolean tag.",
+    "access": "tag-write"
+  },
+  "MachineCommand": {
+    "group": "Operator inputs",
+    "purpose": "Request a named gateway action with permissive and actual feedback.",
+    "access": "command"
+  },
+  "ModeSelector": {
+    "group": "Operator inputs",
+    "purpose": "Group mode commands and check mutually exclusive feedback.",
+    "access": "command-group"
+  },
+  "CommandBar": {
+    "group": "Operator inputs",
+    "purpose": "Keep machine commands and mode selectors together.",
+    "access": "command-group"
+  },
+  "ValueDisplay": {
+    "group": "Status",
+    "purpose": "Read a value with units and precision.",
+    "access": "display"
+  },
+  "Indicator": {
+    "group": "Status",
+    "purpose": "Map a signal to a labeled state color.",
+    "access": "display"
+  },
+  "MultiState": {
+    "group": "Status",
+    "purpose": "Translate a discrete code to an operator label.",
+    "access": "display"
+  },
+  "Spinner": {
+    "group": "Status",
+    "purpose": "Show an operation in progress.",
+    "access": "display"
+  },
+  "ProgressBar": {
+    "group": "Status",
+    "purpose": "Show completion within a bounded range.",
+    "access": "display"
+  },
+  "Gauge": {
+    "group": "Status",
+    "purpose": "Read a scalar relative to its range.",
+    "access": "display"
+  },
+  "SignalChip": {
+    "group": "Status",
+    "purpose": "Check a single Boolean with a quality indication.",
+    "access": "display"
+  },
+  "PermissiveList": {
+    "group": "Status",
+    "purpose": "Locate missing permissives that prevent a start.",
+    "access": "display"
+  },
+  "MachineStatusBar": {
+    "group": "Status",
+    "purpose": "Summarize machine state and active alarm count.",
+    "access": "display"
+  },
+  "OperatorMessage": {
+    "group": "Status",
+    "purpose": "Prioritize fault instructions over normal operator guidance.",
+    "access": "display"
+  },
+  "OperatorSession": {
+    "group": "Status",
+    "purpose": "Identify the current operator and optional roles.",
+    "access": "display"
+  },
+  "DeviceCard": {
+    "group": "Status",
+    "purpose": "Inspect an equipment state and open its detail page.",
+    "access": "display"
+  },
+  "IoMonitor": {
+    "group": "Status",
+    "purpose": "Compare signal values, quality and age.",
+    "access": "display"
+  },
+  "InspectionConveyor": {
+    "group": "Status",
+    "purpose": "Check drive, vision and outfeed feedback.",
+    "access": "display"
+  },
+  "KpiCard": {
+    "group": "Quality and production",
+    "purpose": "Display a production metric, count or yield.",
+    "access": "display"
+  },
+  "ResultIndicator": {
+    "group": "Quality and production",
+    "purpose": "Pair the last inspection result with its part ID.",
+    "access": "display"
+  },
+  "CameraViewer": {
+    "group": "Quality and production",
+    "purpose": "Check inspection frames for freshness and part identity.",
+    "access": "display"
+  },
+  "InspectionTable": {
+    "group": "Quality and production",
+    "purpose": "Filter and trace part observations and rejects.",
+    "access": "display"
+  },
+  "DataGrid": {
+    "group": "Quality and production",
+    "purpose": "Sort and page through tabular records.",
+    "access": "display"
+  },
+  "AlarmBanner": {
+    "group": "Alarms and trends",
+    "purpose": "Show the current alarm indication.",
+    "access": "display"
+  },
+  "AlarmTable": {
+    "group": "Alarms and trends",
+    "purpose": "Review alarms and acknowledge when authorized.",
+    "access": "acknowledge"
+  },
+  "Trend": {
+    "group": "Alarms and trends",
+    "purpose": "Inspect tag history over time.",
+    "access": "display"
+  },
+  "BarChart": {
+    "group": "Alarms and trends",
+    "purpose": "Compare values across categories.",
+    "access": "display"
+  },
+  "PieChart": {
+    "group": "Alarms and trends",
+    "purpose": "Show each category as a share of a total.",
+    "access": "display"
+  }
+}

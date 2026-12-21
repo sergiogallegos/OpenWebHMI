@@ -60,11 +60,11 @@ export const PieChart: ComponentDefinition<PieChartProps> = {
                 </g>
               );
             })}
-            {props.donut ? <circle cx="90" cy="90" r="32" fill="#ffffff" /> : null}
+            {props.donut ? <circle cx="90" cy="90" r="32" fill="var(--surface, #ffffff)" /> : null}
             {props.showLegend ? data.map((item, index) => (
               <g key={item.label} transform={`translate(175 ${28 + index * 22})`}>
                 <rect width="10" height="10" fill={item.color ?? chartPalette[index % chartPalette.length]} />
-                <text x="16" y="10" fontSize="11" fill="#1f2933">{item.label}</text>
+                <text x="16" y="10" fontSize="11" fill="var(--text-primary, #1f2933)">{item.label}</text>
               </g>
             )) : null}
           </svg>
@@ -92,7 +92,7 @@ function polar(cx: number, cy: number, radius: number, angle: number) {
 }
 
 const styles = {
-  shell: { minWidth: 260, padding: 8, border: "1px solid #cbd2d9", borderRadius: 8, background: "#ffffff", fontFamily: baseFont },
+  shell: { minWidth: 260, padding: 8, border: "1px solid #cbd2d9", borderRadius: 8, background: "var(--surface, #ffffff)", fontFamily: baseFont },
   svg: { width: "100%", height: "auto", display: "block" },
-  empty: { color: "#697586", fontSize: 13 },
+  empty: { color: "var(--text-secondary, #697586)", fontSize: 13 },
 };

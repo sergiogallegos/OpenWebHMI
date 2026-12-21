@@ -43,8 +43,8 @@ export const Container: ComponentDefinition<ContainerProps> = {
           padding: props.padding,
           border: "1px dashed #9aa5b1",
           borderRadius: 6,
-          background: props.background,
-          color: "#1f2933",
+          background: props.background === "#ffffff" ? "var(--surface, #ffffff)" : props.background,
+          color: "var(--text-primary, #1f2933)",
           fontFamily: baseFont,
           ...designerStyle(context.mode === "designer" ? context.isSelected : false),
         }}

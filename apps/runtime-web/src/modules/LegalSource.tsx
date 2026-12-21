@@ -33,7 +33,7 @@ const styles = {
     marginTop: 24,
     paddingTop: 16,
     borderTop: "1px solid #d9e2ec",
-    color: "#52606d",
+    color: "var(--text-secondary, #52606d)",
     fontSize: 12,
   },
 };

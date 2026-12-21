@@ -53,7 +53,7 @@ function headerStyle(style: CardProps["headerStyle"]) {
     case "danger":
       return { background: "#fee2e2", color: "#7f1d1d" };
     default:
-      return { background: "#f8fafc", color: "#1f2933" };
+      return { background: "var(--background, #f8fafc)", color: "var(--text-primary, #1f2933)" };
   }
 }
 
@@ -64,7 +64,7 @@ const styles = {
     minWidth: 180,
     border: "1px solid #cbd2d9",
     borderRadius: 8,
-    background: "#ffffff",
+    background: "var(--surface, #ffffff)",
     fontFamily: baseFont,
   },
   header: { display: "grid", gap: 2, padding: "10px 12px", borderBottom: "1px solid #e5e7eb" },

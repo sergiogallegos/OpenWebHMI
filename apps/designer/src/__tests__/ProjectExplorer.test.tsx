@@ -106,3 +106,50 @@ it("creates a machine before gateway login without contacting a server", async (
   expect(screen.queryByText("1285")).toBeNull();
   expect(connect).not.toHaveBeenCalled();
 });
+
+it("browses the graphics catalog without connecting or sending commands", async () => {
+  const user = userEvent.setup();
+  const onConnect = vi.fn();
+  render(
+    <ConnectGateway
+      defaultUrl=""
+      error={null}
+      connecting={false}
+      onConnect={onConnect}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Graphics catalog" }));
+  await user.type(screen.getByLabelText("Search graphics"), "permissive");
+  await user.click(screen.getByRole("button", { name: "MachineCommand" }));
+  expect(screen.getByText("permitted", { selector: "code" })).toBeTruthy();
+  expect(screen.getByText("actual", { selector: "code" })).toBeTruthy();
+  expect(onConnect).not.toHaveBeenCalled();
+});
+
+it("keeps project branding scoped to the wizard and offers a standalone theme", async () => {
+  const user = userEvent.setup();
+  render(
+    <ConnectGateway
+      defaultUrl=""
+      error={null}
+      connecting={false}
+      onConnect={vi.fn()}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "New machine" }));
+  await user.selectOptions(screen.getByLabelText("Project palette"), "Fern");
+  const panel = document.querySelector<HTMLElement>(
+    ".mw-panel [data-project-theme]",
+  )!;
+  expect(panel.style.getPropertyValue("--primary-color")).toBe("#16734c");
+  await user.selectOptions(screen.getByLabelText("Palette mode"), "dark");
+  expect(
+    document
+      .querySelector<HTMLElement>(".mw-panel [data-project-theme]")!
+      .style.getPropertyValue("--accent"),
+  ).toBe("#70dbac");
+  await user.click(screen.getByRole("button", { name: "4. Export" }));
+  expect(
+    screen.getByRole("button", { name: "Download theme.json" }),
+  ).toBeTruthy();
+});

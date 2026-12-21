@@ -2,6 +2,23 @@
 
 > Snapshot of every cross-agent task. Update the row whenever a task's status changes. Authoring rules: see [`README.md`](README.md).
 
+## Delivery and review queue
+
+Updated 2026-12-20. Task files record review status. A public preview can be available while broader acceptance tests remain open.
+
+| Priority | Work | Evidence and next action |
+|---|---|---|
+| P0 | Operator demo · EL | [Browser simulation](https://openwebhmi.com/play/) and [guide](https://openwebhmi.com/demo/) shipped in 3136cbc and eb7e86a. Review the standalone scope separately from CY. |
+| P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 12 palettes and logo export submitted. CD retains accessibility and pack coverage. |
+| P0 | Controller validation · DA, CR | Loopback evidence only. Await authorized hardware access for read-only comparison against the [mapping](../rockwell-cell.md). |
+| P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
+| P1 | Agent authoring · DX, DY | Start with a portable project, offline generation and validation, and a synthetic preview. |
+| P1 | Shared edits and deployment · DZ, DR, ED | Draft conflict detection, revision checks, target preflight and rollback follow the offline workflow. |
+| P1 | Reusable machines · EM–EQ, EF | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
+| P2 | Production · ER–ET | Preview features are partial. Durable records, physical imaging and maintenance workflows remain open. |
+
+**Historical toolchain tasks.** BB is superseded. The repository pins Rust 1.100.0 in 34b8cb9. Earlier upgrade briefs are historical review items. Do not downgrade.
+
 ## Phase 4 — 1.0 release (in progress)
 
 **Team application repositories and external agents (2026-10-24):** the
@@ -101,7 +118,7 @@ All implementation tasks remain open.
 | CODEX-CA | Alarm subscription lifecycle — add alarm.unsubscribe, stop re-subscribe churn | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CA-alarm-subscription-lifecycle.md`](tasks/CODEX-CA-alarm-subscription-lifecycle.md) |
 | CODEX-CB | Runtime subscription + render architecture — scale to hundreds of sub-second tags | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CB-runtime-subscription-render-scaling.md`](tasks/CODEX-CB-runtime-subscription-render-scaling.md) |
 | CODEX-CC | Designer editing integrity — script-source cross-contamination, uneditable JSON props, input races, reconnect | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CC-designer-editing-integrity.md`](tasks/CODEX-CC-designer-editing-integrity.md) |
-| CODEX-CD | Component theming + accessibility — CSS-variable adoption, configurable labels, keyboard/switch semantics | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CD-component-theming-accessibility.md`](tasks/CODEX-CD-component-theming-accessibility.md) |
+| CODEX-CD | Component theming + accessibility — CSS-variable adoption, configurable labels, keyboard/switch semantics | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-CD-component-theming-accessibility.md`](tasks/CODEX-CD-component-theming-accessibility.md) |
 | CODEX-CE | Alarm deadband/hysteresis + on/off delay — stop analog-alarm chattering | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CE-alarm-deadband-delay.md`](tasks/CODEX-CE-alarm-deadband-delay.md) |
 | CODEX-CF | Alarm ack state-machine fix — ack re-evaluates, no stuck-active on a stalled tag, no spurious transitions | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CF-alarm-ack-state-machine.md`](tasks/CODEX-CF-alarm-ack-state-machine.md) |
 | CODEX-CG | Historian read-path SQL downsampling — bucket server-side instead of loading all raw rows | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CG-historian-sql-downsampling.md`](tasks/CODEX-CG-historian-sql-downsampling.md) |
@@ -239,10 +256,10 @@ does not pull post-1.0 implementation into the current release.
 | CODEX-CW | Versioned downtime policy, corrections, and recalculation module | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CW-downtime-policy-recalculation.md`](tasks/CODEX-CW-downtime-policy-recalculation.md) |
 | CODEX-CX | Quality-aware hierarchical OEE module | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CX-oee-module.md`](tasks/CODEX-CX-oee-module.md) |
 | CODEX-CY | Default-bundled fictional manufacturing demo and product-ready release gate | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CY-manufacturing-demo-integration.md`](tasks/CODEX-CY-manufacturing-demo-integration.md) |
-| CODEX-CZ | Demo marketing capture pipeline and public content kit | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CZ-demo-marketing-content-kit.md`](tasks/CODEX-CZ-demo-marketing-content-kit.md) |
+| CODEX-CZ | Demo marketing capture pipeline and public content kit | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-CZ-demo-marketing-content-kit.md`](tasks/CODEX-CZ-demo-marketing-content-kit.md) |
 | CODEX-DA | Generic Rockwell demo PLC profile, controller package, and hardware proof | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DA-rockwell-demo-plc-profile.md`](tasks/CODEX-DA-rockwell-demo-plc-profile.md) |
 | CODEX-DB | Omarchy Linux first public demo deployment and video proof | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DB-omarchy-first-demo-video.md`](tasks/CODEX-DB-omarchy-first-demo-video.md) |
-| CODEX-DE | Website demo hub and shipped-product visual story | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DE-website-demo-hub-visual-story.md`](tasks/CODEX-DE-website-demo-hub-visual-story.md) |
+| CODEX-DE | Website demo hub and shipped-product visual story | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DE-website-demo-hub-visual-story.md`](tasks/CODEX-DE-website-demo-hub-visual-story.md) |
 | CODEX-DF | Website discoverability, social previews, and launch metadata | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DF-website-discovery-social-metadata.md`](tasks/CODEX-DF-website-discovery-social-metadata.md) |
 
 ### Machine HMI work
@@ -253,15 +270,24 @@ Phase 5 gates. CY retains bundled release acceptance and CZ/DE retain the wider 
 
 | Id | Title | Owner | Status | Last update | File |
 |---|---|---|---|---|---|
-| CODEX-EL | Automated Cell 1 offline operator demo | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EL-automated-cell-1.md`](tasks/CODEX-EL-automated-cell-1.md) |
+| CODEX-EL | Automated Cell 1 offline operator demo | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-EL-automated-cell-1.md`](tasks/CODEX-EL-automated-cell-1.md) |
 | CODEX-EM | P0 Operator commands and permissive feedback | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EM-machine-actions.md`](tasks/CODEX-EM-machine-actions.md) |
 | CODEX-EN | P0 Persistent machine layout and navigation | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EN-machine-layout.md`](tasks/CODEX-EN-machine-layout.md) |
 | CODEX-EO | P1 Industrial widget pack | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EO-industrial-widgets.md`](tasks/CODEX-EO-industrial-widgets.md) |
 | CODEX-EP | P1 Equipment templates and machine profiles | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EP-machine-profiles.md`](tasks/CODEX-EP-machine-profiles.md) |
 | CODEX-EQ | P1 Designer machine wizard and disconnected preview | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EQ-machine-wizard.md`](tasks/CODEX-EQ-machine-wizard.md) |
-| CODEX-ER | P2 Inspection records and production reports | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-ER-inspection-records.md`](tasks/CODEX-ER-inspection-records.md) |
-| CODEX-ES | P2 Industrial imaging and identification | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-ES-device-viewer.md`](tasks/CODEX-ES-device-viewer.md) |
-| CODEX-ET | P2 Maintenance and I/O diagnostics | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-ET-maintenance-diagnostics.md`](tasks/CODEX-ET-maintenance-diagnostics.md) |
+| CODEX-ER | P2 Inspection records and production reports | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ER-inspection-records.md`](tasks/CODEX-ER-inspection-records.md) |
+| CODEX-ES | P2 Industrial imaging and identification | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ES-device-viewer.md`](tasks/CODEX-ES-device-viewer.md) |
+| CODEX-ET | P2 Maintenance and I/O diagnostics | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ET-maintenance-diagnostics.md`](tasks/CODEX-ET-maintenance-diagnostics.md) |
+
+### Graphics catalog and project branding
+
+Use the [graphics catalog](../graphics-catalog.md) and [palette guide](../theme-editor.md) for component selection and application branding. CD tracks broader theme and accessibility work.
+
+| Id | Title | Owner | Status | Last update | File |
+|---|---|---|---|---|---|
+| CODEX-EU | Graphics catalog and component contribution guide | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-EU-graphics-catalog.md`](tasks/CODEX-EU-graphics-catalog.md) |
+| CODEX-EV | Project palettes and machine branding | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-EV-project-palettes.md`](tasks/CODEX-EV-project-palettes.md) |
 
 ### Phase 5 dependency graph
 

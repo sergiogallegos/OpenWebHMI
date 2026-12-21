@@ -65,8 +65,8 @@ export const BarChart: ComponentDefinition<BarChartProps> = {
                   return (
                     <g key={item.label}>
                       <rect x={x} y={y} width={width} height={height} fill={bad ? "#9aa5b1" : item.color ?? chartPalette[index % chartPalette.length]} stroke={bad ? "#697586" : undefined} strokeDasharray={bad ? "4 3" : undefined} />
-                      <text x={x + width / 2} y={HEIGHT - 12} textAnchor="middle" fontSize="11" fill="#52606d">{item.label}</text>
-                      {props.showValues ? <text x={x + width / 2} y={y - 4} textAnchor="middle" fontSize="11" fill="#1f2933">{item.value}</text> : null}
+                      <text x={x + width / 2} y={HEIGHT - 12} textAnchor="middle" fontSize="11" fill="var(--text-secondary, #52606d)">{item.label}</text>
+                      {props.showValues ? <text x={x + width / 2} y={y - 4} textAnchor="middle" fontSize="11" fill="var(--text-primary, #1f2933)">{item.value}</text> : null}
                     </g>
                   );
                 })
@@ -76,9 +76,9 @@ export const BarChart: ComponentDefinition<BarChartProps> = {
                   const y = 16 + index * (height + 8);
                   return (
                     <g key={item.label}>
-                      <text x="4" y={y + height / 2 + 4} fontSize="11" fill="#52606d">{item.label}</text>
+                      <text x="4" y={y + height / 2 + 4} fontSize="11" fill="var(--text-secondary, #52606d)">{item.label}</text>
                       <rect x={PAD} y={y} width={width} height={height} fill={bad ? "#9aa5b1" : item.color ?? chartPalette[index % chartPalette.length]} stroke={bad ? "#697586" : undefined} strokeDasharray={bad ? "4 3" : undefined} />
-                      {props.showValues ? <text x={PAD + width + 4} y={y + height / 2 + 4} fontSize="11" fill="#1f2933">{item.value}</text> : null}
+                      {props.showValues ? <text x={PAD + width + 4} y={y + height / 2 + 4} fontSize="11" fill="var(--text-primary, #1f2933)">{item.value}</text> : null}
                     </g>
                   );
                 })}
@@ -107,7 +107,7 @@ export function dataFromBound(value: unknown): ChartDatum[] | null {
 }
 
 const styles = {
-  shell: { minWidth: 260, padding: 8, border: "1px solid #cbd2d9", borderRadius: 8, background: "#ffffff", fontFamily: baseFont },
+  shell: { minWidth: 260, padding: 8, border: "1px solid #cbd2d9", borderRadius: 8, background: "var(--surface, #ffffff)", fontFamily: baseFont },
   svg: { width: "100%", height: "auto", display: "block" },
-  empty: { color: "#697586", fontSize: 13 },
+  empty: { color: "var(--text-secondary, #697586)", fontSize: 13 },
 };

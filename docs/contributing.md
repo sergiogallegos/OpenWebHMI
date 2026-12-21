@@ -67,6 +67,8 @@ Drivers are the *only* code path between the gateway and a PLC / device. They ru
 
 ### 2.2 Components (TypeScript / React)
 
+For built-in graphics, follow the [graphics catalog checklist](graphics-catalog.md#contributing-a-graphic). The following package workflow describes the planned plugin path.
+
 Components render in both the designer (with adornments — selection handles, drag affordances) and the runtime (live, bound to tags).
 
 **To add a component:**

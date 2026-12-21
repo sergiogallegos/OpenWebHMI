@@ -3,7 +3,7 @@ id: CODEX-ES
 title: P2 Industrial imaging and identification
 owner: codex
 phase: 5
-status: open
+status: in-progress
 created: 2026-12-20
 last-update: 2026-12-20 codex [GPT-6]
 ---
@@ -21,6 +21,10 @@ Build vendor-neutral snapshot, live view and approved embedded device support wi
 Test blocked embedding, unavailable feeds, stale frames, mismatched IDs and reconnect. Keep credentials out of project source and captures. Separate device result from overall station result.
 
 ## Codex log
+
+### 2026-12-20 19:43  codex [GPT-6]
+
+3136cbc provides simulated frames with age and part checks. Physical imaging, reconnect and identification remain open.
 
 ## Claude review
 
