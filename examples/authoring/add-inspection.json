@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "operations": [
+    {
+      "op": "add_station",
+      "station": {
+        "id": "verify",
+        "label": "Final inspection",
+        "equipment": [
+          { "id": "transfer", "label": "Transfer motor", "kind": "motor" },
+          { "id": "takeaway", "label": "Takeaway motor", "kind": "motor" },
+          { "id": "divert", "label": "Reject cylinder", "kind": "cylinder" },
+          { "id": "finalcam", "label": "Final camera", "kind": "camera" }
+        ]
+      }
+    }
+  ]
+}

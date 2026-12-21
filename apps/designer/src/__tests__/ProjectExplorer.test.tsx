@@ -182,8 +182,32 @@ it("runs the CLI fixture offline and stops on a simulated fault", async () => {
         type: "application/json",
       }),
     );
-  await upload(preview);
+  const empty = { added: [], removed: [], modified: [] };
+  const review = {
+    base_revision: "a".repeat(43),
+    candidate_revision: preview.revision,
+    review_id: "b".repeat(43),
+    changed_files: ["views/machine.json"],
+    changes: {
+      stations: { ...empty, added: [{ id: "load", label: "Loading" }] },
+      devices: empty,
+      signals: empty,
+    },
+  };
+  await upload({ ...preview, review });
   await screen.findByText("Assembly Cell");
+  await user.click(screen.getByText("Review changes"));
+  expect(screen.getByText("views/machine.json")).toBeTruthy();
+  expect(screen.getByText("Loading (load)")).toBeTruthy();
+  expect(() =>
+    parseSnapshot(
+      JSON.stringify({
+        ...preview,
+        review: { ...review, candidate_revision: "c".repeat(43) },
+      }),
+    ),
+  ).toThrow("revision");
+  await user.click(screen.getByText("Review changes"));
   await user.click(button("Start"));
   await user.click(button("Advance one cycle"));
   expect(screen.getByLabelText("Completed cycles").textContent).toBe("1");

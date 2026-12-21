@@ -1,10 +1,13 @@
+mod edits;
+pub(crate) use edits::patch_schema;
+
 use crate::{Result, SOURCE, error};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Machine {
     schema_version: u32,
@@ -20,7 +23,7 @@ pub(super) struct Machine {
     stations: Vec<Station>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Station {
     id: String,
@@ -28,15 +31,17 @@ struct Station {
     equipment: Vec<Device>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Device {
     id: String,
     label: String,
     kind: Kind,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    feedback_tag: Option<String>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 enum Kind {
     Motor,
@@ -273,6 +278,7 @@ impl Machine {
         })];
         let mut signals = vec![];
         let mut labels = Vec::new();
+        let mut tags = HashSet::new();
         let mut details = vec![];
         for station in &self.stations {
             pages.push(&station.label);
@@ -298,15 +304,30 @@ impl Machine {
                     Kind::Camera => ("Online", "Online", "Offline"),
                 };
                 let path = format!("device/{}", device.id);
-                labels.push(format!(
-                    "{} · {} · HMI_{}_{suffix}",
-                    station.label, device.label, device.id
-                ));
+                let tag = device
+                    .feedback_tag
+                    .clone()
+                    .unwrap_or_else(|| format!("HMI_{}_{suffix}", device.id));
+                if device.feedback_tag.is_some()
+                    && (tag.len() > 32
+                        || !tag.starts_with(|c: char| c.is_ascii_alphabetic())
+                        || !tag.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_')
+                        || tag.contains("__")
+                        || tag.ends_with('_'))
+                    || !tags.insert(tag.to_ascii_lowercase())
+                {
+                    return Err(error(
+                        "spec",
+                        SOURCE,
+                        format!("Invalid or duplicate scalar feedback tag for {}", device.id),
+                    ));
+                }
+                labels.push(format!("{} · {} · {tag}", station.label, device.label));
                 signals.push(json!({
                     "station": station.id,
                     "kind": device.kind,
                     "path": format!("cell/{path}"),
-                    "suggested_tag": format!("HMI_{}_{suffix}",device.id),
+                    "suggested_tag": tag,
                     "data_type": "BOOL",
                     "access": "read",
                 }));
@@ -323,7 +344,7 @@ impl Machine {
                     "children": [],
                 });
                 if self.faceplates {
-                    card["props"]["simulationTag"] = json!(format!("HMI_{}_{suffix}", device.id));
+                    card["props"]["simulationTag"] = json!(tag);
                     card["children"] = json!(faceplate_commands(device));
                 }
                 devices.push(card);

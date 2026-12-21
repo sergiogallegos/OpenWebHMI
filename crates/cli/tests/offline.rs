@@ -164,3 +164,224 @@ fn optional_operator_pages_and_branding() {
         source["logo"]
     );
 }
+
+const PATCH: &str = include_str!("../../../examples/authoring/add-inspection.json");
+
+fn setup_edit(root: &Path) {
+    fs::write(root.join("source.json"), SPEC).unwrap();
+    fs::write(root.join("patch.json"), PATCH).unwrap();
+    run(
+        root,
+        &["project", "init", "base", "--spec", "source.json"],
+        0,
+    );
+}
+const EDIT: [&str; 7] = [
+    "project",
+    "edit",
+    "base",
+    "--patch",
+    "patch.json",
+    "--out",
+    "candidate",
+];
+
+#[test]
+fn review_station_change_and_apply_to_fresh_directory() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    setup_edit(root);
+    let original = run(root, &["project", "inspect", "base"], 0);
+    let report = run(root, &EDIT, 0);
+    assert_eq!(
+        report,
+        run(root, &["project", "diff", "base", "candidate"], 0)
+    );
+    assert_eq!(report["base_revision"], original["revision"]);
+    assert_eq!(report["changes"]["stations"]["added"][0]["id"], "verify");
+    assert_eq!(
+        report["changes"]["devices"]["added"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    assert_eq!(
+        report["changes"]["signals"]["added"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    assert_eq!(
+        report["changes"]["signals"]["modified"],
+        serde_json::json!([])
+    );
+    let id = report["review_id"].as_str().unwrap();
+    let preview = run(root, &["project", "preview", "candidate"], 0);
+    assert_eq!(preview["revision"], report["candidate_revision"]);
+    assert_eq!(
+        preview["view"]["root"]["props"]["pages"][3],
+        "Final inspection"
+    );
+    assert_eq!(
+        run(
+            root,
+            &[
+                "project",
+                "apply",
+                "base",
+                "candidate",
+                "--reviewed",
+                "wrong",
+                "--out",
+                "accepted"
+            ],
+            2
+        )["code"],
+        "stale_review"
+    );
+    let apply = [
+        "project",
+        "apply",
+        "base",
+        "candidate",
+        "--reviewed",
+        id,
+        "--out",
+        "accepted",
+    ];
+    run(root, &apply, 0);
+    assert_eq!(run(root, &apply, 2)["code"], "destination");
+    assert_eq!(run(root, &["project", "preview", "accepted"], 0), preview);
+    assert_eq!(run(root, &["project", "inspect", "base"], 0), original);
+    assert_eq!(
+        fs::read(root.join("base/theme/theme.json")).unwrap(),
+        fs::read(root.join("accepted/theme/theme.json")).unwrap()
+    );
+    assert_eq!(
+        ProjectStore::open(root)
+            .unwrap()
+            .load("accepted")
+            .unwrap()
+            .views
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn reject_partial_edits_nested_output_and_stale_review() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    setup_edit(root);
+    let mut nested = EDIT;
+    nested[6] = "base/new";
+    assert_eq!(run(root, &nested, 2)["code"], "destination");
+    let report = run(root, &EDIT, 0);
+    let id = report["review_id"].as_str().unwrap();
+    fs::write(root.join("patch.json"), PATCH.replace("verify", "load")).unwrap();
+    let mut bad = EDIT;
+    bad[6] = "bad";
+    run(root, &bad, 2);
+    assert!(!root.join("bad").exists());
+    fs::write(
+        root.join("patch.json"),
+        PATCH.replace("verify", "different"),
+    )
+    .unwrap();
+    bad[6] = "different";
+    run(root, &bad, 0);
+    for (base, candidate) in [("base", "different"), ("different", "candidate")] {
+        assert_eq!(
+            run(
+                root,
+                &[
+                    "project",
+                    "apply",
+                    base,
+                    candidate,
+                    "--reviewed",
+                    id,
+                    "--out",
+                    "accepted"
+                ],
+                2
+            )["code"],
+            "stale_review"
+        );
+    }
+    assert!(!root.join("accepted").exists());
+    fs::write(root.join("base/scripts/summary.py"), "print('custom')").unwrap();
+    assert_eq!(run(root, &bad, 2)["code"], "drift");
+}
+
+#[test]
+fn patch_catalog_and_review_preserve_custom_tags_and_branding() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    setup_edit(root);
+    let catalog = run(root, &["project", "catalog"], 0);
+    assert!(catalog["patch_schema"]["properties"]["operations"].is_object());
+    let settings = serde_json::json!({"schema_version":1,"operations":[
+      {"op":"rename","id":"feed","label":"Supply motor"},
+      {"op":"set_feedback","id":"feed","tag":"SupplyRunning"},
+      {"op":"set_theme","palette":"Sky","mode":"dark"},
+      {"op":"remove","id":"index"},
+      {"op":"add_device","station_id":"load","device":{"id":"inlet","label":"Inlet valve","kind":"valve"}}
+    ]});
+    fs::write(root.join("setup.json"), settings.to_string()).unwrap();
+    let report = run(
+        root,
+        &[
+            "project",
+            "edit",
+            "base",
+            "--patch",
+            "setup.json",
+            "--out",
+            "custom",
+        ],
+        0,
+    );
+    assert_eq!(
+        report["changes"]["signals"]["modified"][0]["after"]["suggested_tag"],
+        "SupplyRunning"
+    );
+    assert_eq!(report["changes"]["devices"]["removed"][0]["id"], "index");
+    let edited = run(
+        root,
+        &[
+            "project",
+            "edit",
+            "custom",
+            "--patch",
+            "patch.json",
+            "--out",
+            "next",
+        ],
+        0,
+    );
+    let snapshot = run(root, &["project", "preview", "next", "--base", "custom"], 0);
+    assert_eq!(snapshot["review"]["review_id"], edited["review_id"]);
+    assert_eq!(
+        snapshot["review"]["candidate_revision"],
+        snapshot["revision"]
+    );
+    assert_eq!(snapshot["signals"][0]["suggested_tag"], "SupplyRunning");
+    assert_eq!(snapshot["mode"], "dark");
+    assert_eq!(snapshot["palette"], "Sky");
+    assert_eq!(
+        snapshot["view"]["root"]["children"][2],
+        run(root, &["project", "preview", "custom"], 0)["view"]["root"]["children"][2]
+    );
+    fs::write(
+        root.join("patch.json"),
+        settings
+            .to_string()
+            .replace("SupplyRunning", "hmi_exit_running"),
+    )
+    .unwrap();
+    assert_eq!(run(root, &EDIT, 2)["code"], "spec");
+    assert!(!root.join("candidate").exists());
+}

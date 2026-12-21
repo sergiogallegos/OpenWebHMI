@@ -78,6 +78,10 @@ Added opt-in operator pages, valve and sensor feedback and embedded PNG branding
 
 Added optional simulation faceplates to the machine specification. Verified the earlier seven-page project still validates and new command children leave feedback mapping read-only. Live controller bindings remain out of scope.
 
+### 2026-12-20 20:31  codex [GPT-6]
+
+Added ID-based edits, explicit feedback names, canonical generated revisions and a patch schema. Verified the original assembly mappings and existing station page survive the expansion. Drift and unsupported project trees are rejected. Arbitrary Designer round trips remain open.
+
 ## Claude review
 
 ## Verdict

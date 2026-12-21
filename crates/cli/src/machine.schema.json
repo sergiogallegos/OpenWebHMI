@@ -31,6 +31,7 @@
               "properties": {
                 "id": {"$ref": "#/$defs/id"},
                 "label": {"$ref": "#/$defs/label"},
+                "feedback_tag": {"type":"string","maxLength":32,"pattern":"^[A-Za-z](?:[A-Za-z0-9]|_[A-Za-z0-9])*$"},
                 "kind": {"enum": ["motor","cylinder","camera","sensor","valve"]}
               }
             }

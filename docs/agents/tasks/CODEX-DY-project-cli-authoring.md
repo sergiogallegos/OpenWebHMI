@@ -93,6 +93,10 @@ Exercised the seven-page assembly snapshot, manual cycles, synthetic rejects, fa
 
 Verified motor, cylinder and valve controls, read-only camera and sensor cards, Stop across pages and fault release in Chrome on macOS. Rust workspace passed 194 tests. All 202 frontend tests and two graphics catalog tests passed three times. Builds passed with frontend chunk warnings. No hardware, other browsers or MCP integration tested.
 
+### 2026-12-20 20:31  codex [GPT-6]
+
+Added project edit, diff, preview --base and reviewed apply to a fresh directory. Verified eight pages and twelve signals in macOS Chrome. The Logix baseline correctly reported four missing tags. Workspace tests passed (197 Rust, 202 frontend and 11 offline inventory tests, the latter two suites three times). Frontend chunk warnings remain. No physical PLC, concurrent editing, remote publication or other browsers tested.
+
 ## Claude review
 
 ## Verdict

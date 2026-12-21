@@ -50,7 +50,7 @@ interface AgentPreviewProps {
 export function AgentPreview({ close }: AgentPreviewProps) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState("");
-  const [revision, setRevision] = useState(0);
+  const [instance, setInstance] = useState(0);
   const [loading, setLoading] = useState(false);
   async function open(file: File) {
     setLoading(true);
@@ -63,7 +63,7 @@ export function AgentPreview({ close }: AgentPreviewProps) {
         reader.readAsText(file);
       });
       setSnapshot(parseSnapshot(source));
-      setRevision((value) => value + 1);
+      setInstance((value) => value + 1);
       setError("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Invalid preview");
@@ -88,6 +88,11 @@ export function AgentPreview({ close }: AgentPreviewProps) {
     >
       <div className="mw-row mw-top">
         <strong>Project preview</strong>
+        {snapshot?.revision && (
+          <code title={snapshot.revision}>
+            Revision {snapshot.revision.slice(0, 12)}
+          </code>
+        )}
         <label>
           Preview JSON{" "}
           <input
@@ -104,8 +109,45 @@ export function AgentPreview({ close }: AgentPreviewProps) {
         <button onClick={close}>Back to Designer</button>
       </div>
       {error && <p role="alert">Could not open preview. {error}</p>}
+      {snapshot?.review && (
+        <details className="agent-review" key={"review-" + instance}>
+          <summary>Review changes</summary>
+          <div>
+            <p>
+              Base <code>{snapshot.review.base}</code>
+            </p>
+            <p>
+              Candidate <code>{snapshot.revision}</code>
+            </p>
+            <p>
+              Review ID <code>{snapshot.review.id}</code>
+            </p>
+            <p>
+              Compare these IDs with the CLI diff before accepting any changes.
+            </p>
+            {snapshot.review.changes.map((group) => (
+              <section key={group.label}>
+                <strong>
+                  {group.label} · {group.items.length}
+                </strong>
+                <ul>
+                  {group.items.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <strong>Changed files · {snapshot.review.files.length}</strong>
+            <ul>
+              {snapshot.review.files.map((file) => (
+                <li key={file}>{file}</li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      )}
       {snapshot ? (
-        <Simulation key={revision} snapshot={snapshot} />
+        <Simulation key={instance} snapshot={snapshot} />
       ) : (
         <section className="mw-shell">
           <h2>Review a generated HMI</h2>

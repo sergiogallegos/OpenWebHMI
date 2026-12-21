@@ -22,3 +22,31 @@
 .agent-preview .machine-content [aria-label="Bar chart"] rect {
   fill: var(--primary-color);
 }
+.agent-review {
+  background: white;
+  padding: 0 3%;
+  border-bottom: 1px solid #d5dfeb;
+}
+.agent-review summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-weight: 600;
+}
+.agent-review > div {
+  max-height: 32dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.agent-review ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0;
+  list-style: none;
+}
+.agent-review li {
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: #edf3fa;
+}

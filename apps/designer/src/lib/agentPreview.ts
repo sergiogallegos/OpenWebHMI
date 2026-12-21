@@ -10,6 +10,8 @@ interface Signal {
   suggested_tag: string;
 }
 export interface Snapshot {
+  revision?: string;
+  review?: Review;
   view: View;
   signals: Signal[];
   palette: string;
@@ -136,6 +138,90 @@ function actuator(signal: Signal) {
 
 function actionId(signal: Signal, direction: "on" | "off") {
   return "device." + signal.path.slice("cell/device/".length) + "." + direction;
+}
+
+interface Review {
+  base: string;
+  id: string;
+  files: string[];
+  changes: { label: string; items: string[] }[];
+}
+
+function revision(value: unknown): string {
+  if (typeof value !== "string" || !/^[-_a-zA-Z0-9]{43}$/.test(value))
+    throw Error("Invalid project revision");
+  return value;
+}
+
+function readReview(input: unknown, current: string | undefined): Review {
+  if (!current || !record(input) || input.candidate_revision !== current)
+    throw Error("Review does not match preview revision");
+  const files = input.changed_files;
+  const source = input.changes;
+  if (
+    !Array.isArray(files) ||
+    files.length > 32 ||
+    !files.every((name) => typeof name === "string" && name.length <= 100) ||
+    !record(source)
+  )
+    throw Error("Invalid project comparison");
+  const changes: Review["changes"] = [];
+  for (const group of ["stations", "devices", "signals"]) {
+    const rows = source[group];
+    if (!record(rows)) throw Error("Missing comparison group");
+    function describe(item: unknown): string {
+      if (!record(item)) throw Error("Invalid comparison entry");
+      const [name, id] =
+        group === "signals"
+          ? [item.suggested_tag, item.path]
+          : [item.label, item.id];
+      if (typeof name !== "string" || typeof id !== "string")
+        throw Error("Missing comparison label");
+      return name + " (" + id + ")";
+    }
+    for (const [kind, title] of [
+      ["added", "Added"],
+      ["removed", "Removed"],
+      ["modified", "Modified"],
+    ]) {
+      const list = rows[kind];
+      if (!Array.isArray(list) || list.length > 72)
+        throw Error("Invalid comparison list");
+      if (!list.length) continue;
+      const items = list.map((item) => {
+        if (kind !== "modified") return describe(item);
+        if (!record(item)) throw Error("Invalid change");
+        const before = describe(item.before),
+          after = describe(item.after);
+        return before === after
+          ? before + " · see full diff"
+          : before + " → " + after;
+      });
+      changes.push({ label: title + " " + group, items });
+    }
+  }
+  if (source.settings !== undefined) {
+    const settings = source.settings;
+    if (
+      !record(settings) ||
+      !record(settings.before) ||
+      !record(settings.after)
+    )
+      throw Error("Invalid settings comparison");
+    const { before, after } = settings;
+    const items = Object.keys(after)
+      .filter(
+        (key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]),
+      )
+      .map((key) => key.replaceAll("_", " "));
+    changes.push({ label: "Changed settings", items });
+  }
+  return {
+    base: revision(input.base_revision),
+    id: revision(input.review_id),
+    files,
+    changes,
+  };
 }
 
 export function parseSnapshot(text: string): Snapshot {
@@ -281,7 +367,12 @@ export function parseSnapshot(text: string): Snapshot {
   }
   check(data.view.root, 0);
   if (paths.size) throw Error("Missing simulation bindings");
+  const current =
+    data.revision === undefined ? undefined : revision(data.revision);
   return {
+    revision: current,
+    review:
+      data.review === undefined ? undefined : readReview(data.review, current),
     view: data.view,
     signals: data.signals,
     palette: data.palette,

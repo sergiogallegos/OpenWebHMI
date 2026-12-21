@@ -2,9 +2,12 @@
 #![deny(missing_docs)]
 mod machine;
 
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use machine::Machine;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use std::{
+    collections::BTreeMap,
     env,
     fs::{self, File},
     io::{Read, Write},
@@ -69,39 +72,39 @@ fn check_tree(root: &Path, folder: &str, files: &[&str]) -> Result<()> {
     Ok(())
 }
 
-fn run(args: &[String]) -> Result<Value> {
-    let palettes: serde_json::Map<String, Value> =
-        serde_json::from_str(PALETTES).map_err(|e| error("catalog", "project-palettes.json", e))?;
-    let args = args.iter().map(String::as_str).collect::<Vec<_>>();
-    let (command, path, input) = match args.as_slice() {
-        ["project", "catalog"] => {
-            let graphics: Value =
-                serde_json::from_str(GRAPHICS).map_err(|e| error("catalog", "graphics.json", e))?;
-            let mut schema: Value = serde_json::from_str(include_str!("machine.schema.json"))
-                .map_err(|e| error("catalog", "machine.schema.json", e))?;
-            let names = palettes.keys().collect::<Vec<_>>();
-            schema["properties"]["palette"]["enum"] = json!(names);
-            return Ok(json!({
-                "graphics": graphics,
-                "palettes": names,
-                "machine_schema": schema,
-            }));
-        }
-        ["project", "init", dest, "--spec", input] => ("init", Path::new(dest), Some(*input)),
-        ["project", cmd @ ("inspect" | "validate" | "preview"), dir] => {
-            (*cmd, Path::new(dir), None)
-        }
-        _ => {
-            return Err(error(
-                "usage",
-                "",
-                "owhmi project catalog | init DEST --spec INPUT.json | inspect DIR | validate DIR | preview DIR",
-            ));
-        }
-    };
-    let text = if let Some(file) = input {
-        read(Path::new(file), file)?
-    } else {
+fn digest(bytes: &[u8]) -> String {
+    URL_SAFE_NO_PAD.encode(Sha256::digest(bytes))
+}
+
+struct Project {
+    machine: Machine,
+    snapshot: Value,
+    files: BTreeMap<&'static str, String>,
+    revision: String,
+}
+
+type Palettes = serde_json::Map<String, Value>;
+
+impl Project {
+    fn generate(machine: Machine, palettes: &Palettes) -> Result<Self> {
+        let mut theme = palettes
+            .get(&machine.palette)
+            .cloned()
+            .ok_or_else(|| error("spec", SOURCE, "Unknown palette. See project catalog"))?;
+        let mut snapshot = machine.generate(&mut theme)?;
+        let files = machine.files(&snapshot, theme)?;
+        let canonical = serde_json::to_vec(&files).map_err(|e| error("serialize", SOURCE, e))?;
+        let revision = digest(&canonical);
+        snapshot["revision"] = json!(revision);
+        Ok(Self {
+            machine,
+            snapshot,
+            files,
+            revision,
+        })
+    }
+
+    fn load(path: &Path, palettes: &Palettes) -> Result<Self> {
         if !path.symlink_metadata().is_ok_and(|m| m.is_dir()) {
             return Err(error(
                 "read",
@@ -109,20 +112,43 @@ fn run(args: &[String]) -> Result<Value> {
                 "Expected project directory",
             ));
         }
-        read(&path.join(SOURCE), SOURCE)?
-    };
-    let machine: Machine =
-        serde_json::from_str(&text).map_err(|reason| error("spec", SOURCE, reason))?;
-    let mut theme = palettes
-        .get(&machine.palette)
-        .cloned()
-        .ok_or_else(|| error("spec", SOURCE, "Unknown palette. See project catalog"))?;
-    let snapshot = machine.generate(&mut theme)?;
-    let files = machine.files(&snapshot, theme)?;
-    if input.is_some() {
-        fs::create_dir(path)
-            .map_err(|reason| error("destination", &path.display().to_string(), reason))?;
-        for (name, content) in &files {
+        let machine = load_spec(&path.join(SOURCE), SOURCE)?;
+        let project = Self::generate(machine, palettes)?;
+        check_tree(path, "", &project.files.keys().copied().collect::<Vec<_>>())?;
+        for (name, content) in &project.files {
+            if *name != SOURCE && read(&path.join(name), name)?.replace("\r\n", "\n") != *content {
+                return Err(error(
+                    "drift",
+                    name,
+                    "Generated file differs. Review changes and regenerate into a new directory from machine.spec.json",
+                ));
+            }
+        }
+        Ok(project)
+    }
+
+    fn write(&self, path: &Path, inputs: &[&Path]) -> Result<()> {
+        let dest = path.display().to_string();
+        let failure = |reason: std::io::Error| error("destination", &dest, reason);
+        if !inputs.is_empty() {
+            let parent = path
+                .parent()
+                .filter(|dir| !dir.as_os_str().is_empty())
+                .unwrap_or(Path::new("."))
+                .canonicalize()
+                .map_err(failure)?;
+            for input in inputs {
+                if parent.starts_with(input.canonicalize().map_err(failure)?) {
+                    return Err(error(
+                        "destination",
+                        &dest,
+                        "Choose a new folder outside both input trees",
+                    ));
+                }
+            }
+        }
+        fs::create_dir(path).map_err(failure)?;
+        for (name, content) in &self.files {
             let target = path.join(name);
             let failure = |reason: std::io::Error| error("write", name, reason);
             if let Some(parent) = target.parent() {
@@ -132,26 +158,153 @@ fn run(args: &[String]) -> Result<Value> {
                 .and_then(|mut file| file.write_all(content.as_bytes()))
                 .map_err(failure)?;
         }
-    } else {
-        check_tree(path, "", &files.keys().copied().collect::<Vec<_>>())?;
-        for (name, content) in &files {
-            if *name != SOURCE && read(&path.join(name), name)?.replace("\r\n", "\n") != *content {
-                return Err(error(
-                    "drift",
-                    name,
-                    "Generated file differs. Review changes and regenerate into a new directory from machine.spec.json",
-                ));
+        Ok(())
+    }
+
+    fn summary(&self) -> Value {
+        json!({"name":self.machine.name,"files":self.files.len(),"simulation":true,"revision":self.revision})
+    }
+}
+
+fn load_spec(path: &Path, name: &str) -> Result<Machine> {
+    serde_json::from_str(&read(path, name)?).map_err(|reason| error("spec", name, reason))
+}
+
+fn indexed<'a>(items: &'a Value, key: &str) -> Result<BTreeMap<&'a str, &'a Value>> {
+    let invalid = || error("diff", SOURCE, "Missing generated review key");
+    items
+        .as_array()
+        .ok_or_else(invalid)?
+        .iter()
+        .map(|item| Ok((item[key].as_str().ok_or_else(invalid)?, item)))
+        .collect()
+}
+
+fn diff(base: &Project, candidate: &Project) -> Result<Value> {
+    let before = base.machine.review_sections(&base.snapshot);
+    let after = candidate.machine.review_sections(&candidate.snapshot);
+    let mut changes = json!({});
+    for (group, key) in [("stations", "id"), ("devices", "id"), ("signals", "path")] {
+        let old = indexed(&before[group], key)?;
+        let new = indexed(&after[group], key)?;
+        let mut added = vec![];
+        let mut removed = vec![];
+        let mut modified = vec![];
+        for (id, item) in &new {
+            match old.get(id) {
+                None => added.push(item),
+                Some(previous) if previous != item => {
+                    modified.push(json!({"before":previous,"after":item}))
+                }
+                _ => {}
             }
         }
-    }
-    Ok(match command {
-        "preview" => snapshot,
-        "inspect" => {
-            json!({"machine":machine,"signals":snapshot["signals"],"files":files.keys().collect::<Vec<_>>()})
+        for (id, item) in &old {
+            if !new.contains_key(id) {
+                removed.push(item)
+            }
         }
-        _ => json!({"name":machine.name,"files":files.len(),"simulation":true}),
-    })
+        changes[group] = json!({"added":added,"removed":removed,"modified":modified});
+    }
+    if before["settings"] != after["settings"] {
+        changes["settings"] = json!({"before":before["settings"],"after":after["settings"]});
+    }
+    let files = base
+        .files
+        .iter()
+        .filter_map(|(file, content)| (candidate.files.get(file) != Some(content)).then_some(file))
+        .collect::<Vec<_>>();
+    let review_id =
+        digest(format!("owhmi-review-v1/{}/{}", base.revision, candidate.revision).as_bytes());
+    Ok(
+        json!({"base_revision":base.revision,"candidate_revision":candidate.revision,
+        "review_id":review_id,"changed_files":files,"changes":changes,"simulation":true}),
+    )
 }
+
+fn run(args: &[String]) -> Result<Value> {
+    let palettes: Palettes =
+        serde_json::from_str(PALETTES).map_err(|e| error("catalog", "project-palettes.json", e))?;
+    let args = args.iter().map(String::as_str).collect::<Vec<_>>();
+    let load = |path: &str| Project::load(Path::new(path), &palettes);
+    match args.as_slice() {
+        ["project", "catalog"] => {
+            let graphics: Value =
+                serde_json::from_str(GRAPHICS).map_err(|e| error("catalog", "graphics.json", e))?;
+            let mut schema: Value = serde_json::from_str(include_str!("machine.schema.json"))
+                .map_err(|e| error("catalog", "machine.schema.json", e))?;
+            let names = palettes.keys().collect::<Vec<_>>();
+            schema["properties"]["palette"]["enum"] = json!(names);
+            Ok(json!({
+                "graphics": graphics, "palettes": names, "machine_schema": schema,
+                "patch_schema": machine::patch_schema(&schema)
+            }))
+        }
+        ["project", "init", dest, "--spec", input] => {
+            let project = Project::generate(load_spec(Path::new(input), input)?, &palettes)?;
+            project.write(Path::new(dest), &[])?;
+            Ok(project.summary())
+        }
+        ["project", "validate", dir] => Ok(load(dir)?.summary()),
+        ["project", "preview", dir, "--base", original] => {
+            let base = load(original)?;
+            let mut candidate = load(dir)?;
+            candidate.snapshot["review"] = diff(&base, &candidate)?;
+            Ok(candidate.snapshot)
+        }
+        ["project", "preview", dir] => Ok(load(dir)?.snapshot),
+        ["project", "inspect", dir] => {
+            let project = load(dir)?;
+            Ok(
+                json!({"machine":project.machine,"signals":project.snapshot["signals"],
+                "revision":project.revision,"files":project.files.keys().collect::<Vec<_>>()}),
+            )
+        }
+        ["project", "edit", dir, "--patch", patch, "--out", output] => {
+            let base = load(dir)?;
+            let edited = base
+                .machine
+                .edited(patch, &read(Path::new(patch), patch)?)?;
+            let candidate = Project::generate(edited, &palettes)?;
+            let report = diff(&base, &candidate)?;
+            if candidate.revision == base.revision {
+                return Err(error("unchanged", patch, "Patch has no effect"));
+            }
+            candidate.write(Path::new(output), &[Path::new(dir)])?;
+            Ok(report)
+        }
+        ["project", "diff", dir, next] => diff(&load(dir)?, &load(next)?),
+        [
+            "project",
+            "apply",
+            dir,
+            next,
+            "--reviewed",
+            review,
+            "--out",
+            output,
+        ] => {
+            let base = load(dir)?;
+            let candidate = load(next)?;
+            let report = diff(&base, &candidate)?;
+            if report["review_id"] != *review {
+                return Err(error(
+                    "stale_review",
+                    SOURCE,
+                    "Review ID differs. Compare the current projects and repeat the preview.",
+                ));
+            }
+            candidate.write(Path::new(output), &[Path::new(dir), Path::new(next)])?;
+            Ok(candidate.summary())
+        }
+        _ => Err(error(
+            "usage",
+            "",
+            "owhmi project catalog | init DEST --spec INPUT.json | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
+        )),
+    }
+}
+
 fn main() -> ExitCode {
     let args = env::args_os()
         .skip(1)
