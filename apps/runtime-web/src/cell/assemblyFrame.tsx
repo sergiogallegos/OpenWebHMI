@@ -14,13 +14,13 @@ export function assemblyFrame(
   session: SessionIdentity | undefined,
   logout: () => void,
   actions: ReadonlyMap<string, MachineAction>,
-  protocol: "OPC UA" | "EtherNet/IP" = "EtherNet/IP",
+  protocol: "OPC UA" | "Modbus TCP" | "EtherNet/IP" = "EtherNet/IP",
 ) {
   function read(key: string) {
     const tag = values["cell/" + key];
     return connected && tag?.quality === "good" ? String(tag.value.value) : "—";
   }
-  const readOnly = protocol === "OPC UA";
+  const readOnly = protocol !== "EtherNet/IP";
   const state = read("state");
   return {
     icons: stationIcons,
@@ -30,7 +30,7 @@ export function assemblyFrame(
     renderHeader: (navigate: (page: string) => void) => (
       <StationHeader
         state={state}
-        title={readOnly ? "OPC UA · Read only" : "EtherNet/IP · Simulation"}
+        title={readOnly ? `${protocol} · Read only` : "EtherNet/IP · Simulation"}
         job="Cell 1 assembly"
         mode={read("mode")}
         alarms={read("alarms")}

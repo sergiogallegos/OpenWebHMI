@@ -10,7 +10,7 @@ Treat the order below as the order for demonstrating working gateway connections
 |---|---|---|
 | 1 | Rockwell EtherNet/IP | [Functional bench demo passed](../../examples/projects/cell1/README.md#physical-bench-results) on a 5069-L330ERM/A, firmware 37.11. Power cycle, interruption during a command and 24-hour endurance are deferred. |
 | 2 | OPC UA | Local simulator routing, restart recovery and signed, encrypted reads tested. Physical [Cell 1](../../examples/projects/cell1-opcua/README.md) passed 53 read-only signals, six Viewer pages and two simulated fault recoveries. Physical cable recovery passed. Verify authenticated identities, certificate renewal on hardware and endurance. |
-| 3 | Modbus TCP and RTU | Exercise address bases, byte order and timeouts through gateway projects. Record serial and TCP results separately. |
+| 3 | Modbus TCP and RTU | [Cell 1 TCP](../../examples/projects/cell1-modbus/README.md) passed 53 read-only signals and both word orders on loopback and a 5069-L330ERM/A with server AOI v2.04. The revised bench project passed three physical cable tests. Serial RTU, hardware writes and endurance remain untested. |
 | 4 | MQTT and Sparkplug B | Validate reconnect, session state, retained values and stale data handling with a broker. |
 | 5 | Beckhoff ADS | Verify route setup, symbolic mapping and subscription recovery. |
 | 6 | Siemens S7 | Separate post-v1 native driver. Establish the tested CPU, firmware and access-mode matrix before listing support. |

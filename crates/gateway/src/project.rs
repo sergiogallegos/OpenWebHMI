@@ -770,6 +770,46 @@ mod tests {
 
     #[cfg(feature = "sim-tests")]
     #[tokio::test]
+    async fn modbus_silent_socket_marks_bad_then_resubscribes() {
+        let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+        let store = TagStore::new();
+        let mut ready = store.subscribe("mb/ready");
+        let (_sender, receiver) = mpsc::channel(1);
+        let (connection, _online) = watch::channel(None);
+        let driver = DriverConfig {
+            id: "mb".into(),
+            driver_type: "modbus".into(),
+            config: json!({
+                "transport": "tcp", "host": endpoint.ip().to_string(), "port": endpoint.port(),
+                "request_timeout_ms": 250
+            }),
+        };
+        let tag = TagConfig {
+            path: "mb/ready".into(),
+            driver: "mb".into(),
+            address: "1/coils/0".into(),
+            history: None,
+        };
+        let task = tokio::spawn(run_driver(driver, vec![tag], store, receiver, connection));
+        time::timeout(Duration::from_secs(5), async {
+            // Keep the first socket open without responding. Only a new connection
+            // can reach the simulator, so a successful update proves resubscription.
+            let (silent, _) = listener.accept().await.unwrap();
+            silent.readable().await.unwrap();
+            let server = tokio::spawn(sim_modbus::serve(listener, sim_modbus::default_state()));
+            assert_eq!(ready.recv().await.unwrap().quality, Quality::Bad);
+            let recovered = ready.recv().await.unwrap();
+            assert_eq!(recovered.quality, Quality::Good);
+            assert_eq!(recovered.value, TagValue::Bool(true));
+            server.abort();
+        })
+        .await
+        .unwrap();
+        task.abort();
+    }
+
+    #[cfg(feature = "sim-tests")]
+    #[tokio::test]
     async fn opcua_project_keeps_healthy_node_live_and_marks_loss() {
         let (listener, address) = sim_modbus::bind_ephemeral().await.unwrap();
         let modbus = tokio::spawn(sim_modbus::serve(listener, sim_modbus::default_state()));

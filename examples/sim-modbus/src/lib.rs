@@ -32,6 +32,7 @@ pub struct SimState {
     coils: Vec<bool>,
     discrete: Vec<bool>,
     notify: Notify,
+    assembly: Option<tokio::time::Instant>,
 }
 
 impl Default for SimState {
@@ -58,11 +59,168 @@ impl Default for SimState {
             coils,
             discrete,
             notify: Notify::new(),
+            assembly: None,
         }
     }
 }
 
 impl SimState {
+    fn update_assembly(&mut self, ticks: u32) {
+        // Twelve six-second parts and a ten-second automatic recovery.
+        let period = ticks / 820;
+        let phase = ticks % 820;
+        let fault = phase >= 720;
+        let cleared = phase >= 770;
+        let total = period * 12 + phase.min(720) / 60;
+        let failed = total / 10;
+        let passed = total - failed;
+        let step = if fault { 0 } else { 1 + phase % 60 / 10 };
+        let jam = fault && !cleared && period.is_multiple_of(2);
+        let low_air = fault && !cleared && !jam;
+        let code = if !fault {
+            0
+        } else if period.is_multiple_of(2) {
+            101
+        } else {
+            202
+        };
+        let torque_ok = step >= 4 && !(total + 1).is_multiple_of(10);
+        let inspected = step >= 5 && torque_ok;
+        self.discrete[..25].copy_from_slice(&[
+            !fault,
+            true,
+            !jam,
+            !fault,
+            true,
+            fault,
+            false,
+            false,
+            fault,
+            false,
+            !fault,
+            false,
+            false,
+            false,
+            !fault,
+            cleared,
+            step >= 2,
+            (2..=5).contains(&step),
+            step == 3,
+            torque_ok,
+            inspected,
+            step == 6 && !inspected,
+            jam,
+            low_air,
+            !low_air,
+        ]);
+        let run = period * 720 + phase.min(720);
+        let availability = 100.0 * run as f32 / ticks.max(1) as f32;
+        let performance = 5000.0 * total as f32 / run.max(1) as f32;
+        let quality = 100.0 * passed as f32 / total.max(1) as f32;
+        let torque = if torque_ok {
+            12.4
+        } else if step >= 4 {
+            8.2
+        } else {
+            0.0
+        };
+        let numbers = [
+            u32::from(fault),
+            total,
+            passed,
+            failed,
+            step,
+            ticks,
+            ticks / 10,
+            run / 10,
+            (ticks - run) / 10,
+            code,
+            period + u32::from(fault),
+            12 - total % 12,
+        ];
+        let readings = [
+            quality,
+            availability,
+            performance,
+            availability * performance * quality / 10000.0,
+            torque,
+            if low_air { 3.1 } else { 6.2 },
+            if fault {
+                0.0
+            } else {
+                (phase % 60) as f32 / 10.0
+            },
+            5.0,
+        ];
+        for (pair, value) in self.input[..40]
+            .as_chunks_mut::<2>()
+            .0
+            .iter_mut()
+            .zip(numbers.into_iter().chain(readings.map(f32::to_bits)))
+        {
+            pair[0] = (value >> 16) as u16;
+            pair[1] = value as u16;
+        }
+        let operation = match step {
+            1 => "01  Feed housing",
+            2 => "02  Clamp fixture",
+            3 => "03  Press insert",
+            4 => "04  Tighten fastener",
+            5 => "05  Inspect assembly",
+            6 => "06  Sort and eject",
+            _ => "00  Idle",
+        };
+        let alarm = if cleared {
+            "Cause cleared. Simulated auto resume."
+        } else if jam {
+            "101  Outfeed jam - auto recovery"
+        } else if low_air {
+            "202  Low air pressure - auto recovery"
+        } else {
+            ""
+        };
+        let seconds = ticks / 10;
+        let clock = format!(
+            "{:02}:{:02}:{:02}",
+            seconds / 3600,
+            seconds / 60 % 60,
+            seconds % 60
+        );
+        let part = format!("AC-{total:06}");
+        let result = if total == 0 {
+            "Pending"
+        } else if total.is_multiple_of(10) {
+            "Reject"
+        } else {
+            "Pass"
+        };
+        for (range, text) in [
+            (40..46, if fault { "Faulted" } else { "Running" }),
+            (
+                46..66,
+                if cleared {
+                    alarm
+                } else if fault {
+                    "Check alarm cause"
+                } else {
+                    operation
+                },
+            ),
+            (66..90, alarm),
+            (90..94, clock.as_str()),
+            (94..100, part.as_str()),
+            (100..104, result),
+            (104..116, operation),
+            (116..120, "Auto"),
+        ] {
+            let mut bytes = text.bytes().chain(std::iter::repeat(0));
+            for word in &mut self.input[range] {
+                *word = u16::from_be_bytes([bytes.next().unwrap_or(0), bytes.next().unwrap_or(0)]);
+            }
+        }
+        self.input[120..124].copy_from_slice(&[0x4148, 0, 0, 0x4148]);
+    }
+
     /// Return a holding register value.
     pub async fn holding(&self, address: u16) -> Option<u16> {
         self.holding.get(address as usize).copied()
@@ -85,6 +243,14 @@ pub type SharedSimState = Arc<Mutex<SimState>>;
 /// Create the default simulator state.
 pub fn default_state() -> SharedSimState {
     Arc::new(Mutex::new(SimState::default()))
+}
+
+/// Start a read-only Cell 1 image with an independent simulation clock.
+pub fn assembly_state() -> SharedSimState {
+    Arc::new(Mutex::new(SimState {
+        assembly: Some(tokio::time::Instant::now()),
+        ..SimState::default()
+    }))
 }
 
 /// Serve Modbus TCP on an already-bound listener.
@@ -145,6 +311,15 @@ async fn handle_connection(mut stream: TcpStream, state: SharedSimState) -> Resu
 
 fn handle_pdu(state: &mut SimState, pdu: &[u8]) -> Result<Vec<u8>, u8> {
     let function = *pdu.first().ok_or(EX_ILLEGAL_DATA_VALUE)?;
+    if let Some(start) = state.assembly {
+        let ticks = ((start.elapsed().as_millis() / 100) % 288_000) as u32;
+        state.update_assembly(ticks);
+        return match function {
+            FC_READ_DISCRETE_INPUTS => read_bits(function, &state.discrete[..25], pdu),
+            FC_READ_INPUT_REGISTERS => read_registers(function, &state.input[..124], pdu),
+            _ => Err(EX_ILLEGAL_FUNCTION),
+        };
+    }
     match function {
         FC_READ_COILS => read_bits(function, &state.coils, pdu),
         FC_READ_DISCRETE_INPUTS => read_bits(function, &state.discrete, pdu),
@@ -306,4 +481,37 @@ pub async fn bind_ephemeral() -> Result<(TcpListener, SocketAddr)> {
         .context("bind sim-modbus ephemeral port")?;
     let addr = listener.local_addr().map_err(|err| anyhow!(err))?;
     Ok((listener, addr))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn assembly_image_is_read_only_and_recovers_from_both_faults() {
+        let mut state = SimState {
+            assembly: Some(tokio::time::Instant::now()),
+            ..SimState::default()
+        };
+        for function in [1, 3, 5, 6, 15, 16] {
+            assert_eq!(
+                handle_pdu(&mut state, &[function, 0, 0, 0, 1]),
+                Err(EX_ILLEGAL_FUNCTION)
+            );
+        }
+        state.update_assembly(600);
+        assert_eq!(&state.input[2..8], &[0, 10, 0, 9, 0, 1]);
+        assert_eq!(state.input[100], u16::from_be_bytes(*b"Re"));
+        for (tick, code, bit) in [(720, 101, 22), (1540, 202, 23)] {
+            state.update_assembly(tick);
+            assert!(!state.discrete[0] && state.discrete[5] && state.discrete[bit]);
+            assert_eq!(state.input[19], code);
+            state.update_assembly(tick + 50);
+            assert!(state.discrete[5] && !state.discrete[bit]);
+            state.update_assembly(tick + 100);
+            assert!(state.discrete[3] && !state.discrete[5]);
+            assert_eq!(state.input[9], 1);
+            assert_eq!(state.input[66], 0);
+        }
+    }
 }

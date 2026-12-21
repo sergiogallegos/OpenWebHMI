@@ -1,0 +1,279 @@
+schema_version = 1
+name = "cell1-modbus"
+
+[[drivers]]
+id = "cell"
+type = "modbus"
+
+[drivers.config]
+transport = "tcp"
+host = "127.0.0.1"
+port = 5502
+connection_timeout_ms = 5000
+request_timeout_ms = 2000
+poll_rate_ms = 250
+
+[[tags]]
+path = "cell/infeed"
+driver = "cell"
+address = "1/discrete/0"
+
+[[tags]]
+path = "cell/vision"
+driver = "cell"
+address = "1/discrete/1"
+
+[[tags]]
+path = "cell/outfeedClear"
+driver = "cell"
+address = "1/discrete/2"
+
+[[tags]]
+path = "cell/running"
+driver = "cell"
+address = "1/discrete/3"
+
+[[tags]]
+path = "cell/auto"
+driver = "cell"
+address = "1/discrete/4"
+
+[[tags]]
+path = "cell/fault"
+driver = "cell"
+address = "1/discrete/5"
+
+[[tags]]
+path = "cell/startAllowed"
+driver = "cell"
+address = "1/discrete/6"
+
+[[tags]]
+path = "cell/manual"
+driver = "cell"
+address = "1/discrete/7"
+
+[[tags]]
+path = "cell/stopped"
+driver = "cell"
+address = "1/discrete/8"
+
+[[tags]]
+path = "cell/singleActive"
+driver = "cell"
+address = "1/discrete/9"
+
+[[tags]]
+path = "cell/clear"
+driver = "cell"
+address = "1/discrete/10"
+
+[[tags]]
+path = "cell/autoAllowed"
+driver = "cell"
+address = "1/discrete/11"
+
+[[tags]]
+path = "cell/manualAllowed"
+driver = "cell"
+address = "1/discrete/12"
+
+[[tags]]
+path = "cell/singleAllowed"
+driver = "cell"
+address = "1/discrete/13"
+
+[[tags]]
+path = "cell/stopAllowed"
+driver = "cell"
+address = "1/discrete/14"
+
+[[tags]]
+path = "cell/resetAllowed"
+driver = "cell"
+address = "1/discrete/15"
+
+[[tags]]
+path = "cell/partPresent"
+driver = "cell"
+address = "1/discrete/16"
+
+[[tags]]
+path = "cell/clamped"
+driver = "cell"
+address = "1/discrete/17"
+
+[[tags]]
+path = "cell/pressExtended"
+driver = "cell"
+address = "1/discrete/18"
+
+[[tags]]
+path = "cell/torqueOK"
+driver = "cell"
+address = "1/discrete/19"
+
+[[tags]]
+path = "cell/inspectionOK"
+driver = "cell"
+address = "1/discrete/20"
+
+[[tags]]
+path = "cell/rejectGate"
+driver = "cell"
+address = "1/discrete/21"
+
+[[tags]]
+path = "cell/jam"
+driver = "cell"
+address = "1/discrete/22"
+
+[[tags]]
+path = "cell/lowAir"
+driver = "cell"
+address = "1/discrete/23"
+
+[[tags]]
+path = "cell/airOK"
+driver = "cell"
+address = "1/discrete/24"
+
+[[tags]]
+path = "cell/alarms"
+driver = "cell"
+address = "1/input/0:2:i32"
+
+[[tags]]
+path = "cell/total"
+driver = "cell"
+address = "1/input/2:2:i32"
+
+[[tags]]
+path = "cell/passed"
+driver = "cell"
+address = "1/input/4:2:i32"
+
+[[tags]]
+path = "cell/failed"
+driver = "cell"
+address = "1/input/6:2:i32"
+
+[[tags]]
+path = "cell/step"
+driver = "cell"
+address = "1/input/8:2:i32"
+
+[[tags]]
+path = "cell/heartbeat"
+driver = "cell"
+address = "1/input/10:2:i32"
+
+[[tags]]
+path = "cell/plannedSeconds"
+driver = "cell"
+address = "1/input/12:2:i32"
+
+[[tags]]
+path = "cell/runSeconds"
+driver = "cell"
+address = "1/input/14:2:i32"
+
+[[tags]]
+path = "cell/downSeconds"
+driver = "cell"
+address = "1/input/16:2:i32"
+
+[[tags]]
+path = "cell/faultCode"
+driver = "cell"
+address = "1/input/18:2:i32"
+
+[[tags]]
+path = "cell/faultEvents"
+driver = "cell"
+address = "1/input/20:2:i32"
+
+[[tags]]
+path = "cell/cyclesToService"
+driver = "cell"
+address = "1/input/22:2:i32"
+
+[[tags]]
+path = "cell/yield"
+driver = "cell"
+address = "1/input/24:2:f32"
+
+[[tags]]
+path = "cell/availability"
+driver = "cell"
+address = "1/input/26:2:f32"
+
+[[tags]]
+path = "cell/performance"
+driver = "cell"
+address = "1/input/28:2:f32"
+
+[[tags]]
+path = "cell/oee"
+driver = "cell"
+address = "1/input/30:2:f32"
+
+[[tags]]
+path = "cell/torque"
+driver = "cell"
+address = "1/input/32:2:f32"
+
+[[tags]]
+path = "cell/pressure"
+driver = "cell"
+address = "1/input/34:2:f32"
+
+[[tags]]
+path = "cell/cycleSeconds"
+driver = "cell"
+address = "1/input/36:2:f32"
+
+[[tags]]
+path = "cell/idealSeconds"
+driver = "cell"
+address = "1/input/38:2:f32"
+
+[[tags]]
+path = "cell/state"
+driver = "cell"
+address = "1/input/40:6:string"
+
+[[tags]]
+path = "cell/message"
+driver = "cell"
+address = "1/input/46:20:string"
+
+[[tags]]
+path = "cell/faultMessage"
+driver = "cell"
+address = "1/input/66:24:string"
+
+[[tags]]
+path = "cell/clock"
+driver = "cell"
+address = "1/input/90:4:string"
+
+[[tags]]
+path = "cell/part"
+driver = "cell"
+address = "1/input/94:6:string"
+
+[[tags]]
+path = "cell/result"
+driver = "cell"
+address = "1/input/100:4:string"
+
+[[tags]]
+path = "cell/operation"
+driver = "cell"
+address = "1/input/104:12:string"
+
+[[tags]]
+path = "cell/mode"
+driver = "cell"
+address = "1/input/116:4:string"

@@ -14,6 +14,8 @@ pub struct ModbusConfig {
     pub poll_rate_ms: u64,
     /// Connection timeout in milliseconds.
     pub connection_timeout_ms: u64,
+    /// Deadline for each request, including shared client acquisition, in milliseconds.
+    pub request_timeout_ms: u64,
 }
 
 impl Default for ModbusConfig {
@@ -22,6 +24,7 @@ impl Default for ModbusConfig {
             connection: Connection::default(),
             poll_rate_ms: 250,
             connection_timeout_ms: 5_000,
+            request_timeout_ms: 2_000,
         }
     }
 }

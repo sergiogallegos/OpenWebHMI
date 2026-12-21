@@ -1,28 +1,67 @@
 //! Modbus driver implementation.
 
 use std::collections::VecDeque;
-use std::net::SocketAddr;
+use std::io;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use futures_util::future::BoxFuture;
 use futures_util::stream::{self, BoxStream};
 use openwebhmi_driver_api::{
     Capabilities, Driver, DriverError, DriverMetadata, DriverResult, DriverUpdate, TagAddress,
     TagNode, make_metadata,
 };
 use openwebhmi_protocol::{Quality, TagValue};
+use tokio::net::{TcpStream, lookup_host};
 use tokio::sync::Mutex;
 use tokio::time;
 use tokio_modbus::ExceptionCode;
 use tokio_modbus::client::{rtu, tcp};
-use tokio_modbus::prelude::{Reader, Slave, SlaveContext, Writer};
+use tokio_modbus::prelude::{Client, Request, Response, Slave, SlaveContext, Writer};
 use tokio_serial::{DataBits, FlowControl};
 
 use crate::address::{Area, EncodedValue, ModbusAddress};
 use crate::connection::{Connection, ModbusConfig, Parity, StopBits};
 
-type SharedClient = Arc<Mutex<Box<dyn ModbusClientLike>>>;
+type SharedClient = Arc<RequestClient>;
+
+struct RequestClient {
+    inner: Mutex<Option<Box<dyn ModbusClientLike>>>,
+    timeout: Duration,
+}
+
+impl RequestClient {
+    fn shared(client: Box<dyn ModbusClientLike>, config: &ModbusConfig) -> SharedClient {
+        Arc::new(Self {
+            inner: Mutex::new(Some(client)),
+            timeout: Duration::from_millis(config.request_timeout_ms),
+        })
+    }
+
+    async fn request<T>(
+        &self,
+        unit_id: u8,
+        operation: impl for<'a> FnOnce(&'a mut dyn ModbusClientLike) -> BoxFuture<'a, DriverResult<T>>,
+    ) -> DriverResult<T> {
+        let deadline = time::Instant::now() + self.timeout;
+        let mut guard = time::timeout_at(deadline, self.inner.lock())
+            .await
+            .map_err(|_| DriverError::Io(io::ErrorKind::TimedOut.into()))?;
+        // Cancellation or timeout must discard the socket before another caller
+        // can consume a late reply. The gateway reconnects on stream end.
+        let mut client = guard.take().ok_or(DriverError::NotConnected)?;
+        client.set_slave(Slave(unit_id));
+        let result = time::timeout_at(deadline, operation(client.as_mut()))
+            .await
+            .map_err(|_| DriverError::Io(io::ErrorKind::TimedOut.into()))?;
+        if !matches!(result, Err(DriverError::Io(_))) {
+            *guard = Some(client);
+        }
+        result
+    }
+}
+
 type ModbusRequestResult<T> = Result<Result<T, ExceptionCode>, tokio_modbus::Error>;
 
 #[async_trait]
@@ -62,10 +101,22 @@ struct RealModbusClient {
     context: tokio_modbus::client::Context,
 }
 
+// The upstream Reader methods debug-assert response lengths before we can
+// mark individual missing values bad. Client::call leaves decoding to us.
 #[async_trait]
 impl ModbusClientLike for RealModbusClient {
     async fn read_coils(&mut self, address: u16, quantity: u16) -> ModbusRequestResult<Vec<bool>> {
-        self.context.read_coils(address, quantity).await
+        match self
+            .context
+            .call(Request::ReadCoils(address, quantity))
+            .await?
+        {
+            Ok(Response::ReadCoils(values)) => Ok(Ok(values)),
+            Err(exception) => Ok(Err(exception)),
+            _ => Err(tokio_modbus::Error::Transport(
+                io::ErrorKind::InvalidData.into(),
+            )),
+        }
     }
 
     async fn read_discrete_inputs(
@@ -73,7 +124,17 @@ impl ModbusClientLike for RealModbusClient {
         address: u16,
         quantity: u16,
     ) -> ModbusRequestResult<Vec<bool>> {
-        self.context.read_discrete_inputs(address, quantity).await
+        match self
+            .context
+            .call(Request::ReadDiscreteInputs(address, quantity))
+            .await?
+        {
+            Ok(Response::ReadDiscreteInputs(values)) => Ok(Ok(values)),
+            Err(exception) => Ok(Err(exception)),
+            _ => Err(tokio_modbus::Error::Transport(
+                io::ErrorKind::InvalidData.into(),
+            )),
+        }
     }
 
     async fn read_holding_registers(
@@ -81,7 +142,17 @@ impl ModbusClientLike for RealModbusClient {
         address: u16,
         quantity: u16,
     ) -> ModbusRequestResult<Vec<u16>> {
-        self.context.read_holding_registers(address, quantity).await
+        match self
+            .context
+            .call(Request::ReadHoldingRegisters(address, quantity))
+            .await?
+        {
+            Ok(Response::ReadHoldingRegisters(values)) => Ok(Ok(values)),
+            Err(exception) => Ok(Err(exception)),
+            _ => Err(tokio_modbus::Error::Transport(
+                io::ErrorKind::InvalidData.into(),
+            )),
+        }
     }
 
     async fn read_input_registers(
@@ -89,7 +160,17 @@ impl ModbusClientLike for RealModbusClient {
         address: u16,
         quantity: u16,
     ) -> ModbusRequestResult<Vec<u16>> {
-        self.context.read_input_registers(address, quantity).await
+        match self
+            .context
+            .call(Request::ReadInputRegisters(address, quantity))
+            .await?
+        {
+            Ok(Response::ReadInputRegisters(values)) => Ok(Ok(values)),
+            Err(exception) => Ok(Err(exception)),
+            _ => Err(tokio_modbus::Error::Transport(
+                io::ErrorKind::InvalidData.into(),
+            )),
+        }
     }
 
     async fn write_single_coil(&mut self, address: u16, value: bool) -> ModbusRequestResult<()> {
@@ -139,7 +220,7 @@ impl ModbusDriver {
     #[cfg(test)]
     pub(crate) fn with_client(client: Box<dyn ModbusClientLike>, config: ModbusConfig) -> Self {
         Self {
-            client: Some(Arc::new(Mutex::new(client))),
+            client: Some(RequestClient::shared(client, &config)),
             config: Some(config),
         }
     }
@@ -164,7 +245,7 @@ impl Driver for ModbusDriver {
         let config = ModbusConfig::from_value(config)
             .map_err(|err| DriverError::Other(anyhow::anyhow!("invalid Modbus config: {err}")))?;
         let client = connect_client(&config).await?;
-        self.client = Some(Arc::new(Mutex::new(Box::new(client))));
+        self.client = Some(RequestClient::shared(Box::new(client), &config));
         self.config = Some(config);
         Ok(())
     }
@@ -183,37 +264,19 @@ impl Driver for ModbusDriver {
     async fn read(&self, address: &TagAddress) -> DriverResult<TagValue> {
         let address = parse_address(address)?;
         let client = self.client()?;
-        let mut guard = client.lock().await;
-        guard.set_slave(Slave(address.unit_id));
-
-        match address.area {
-            Area::Coils => {
-                let bits = flatten(guard.read_coils(address.address, address.count).await)?;
-                address.decode_bits(&bits)
-            }
-            Area::Discrete => {
-                let bits = flatten(
-                    guard
-                        .read_discrete_inputs(address.address, address.count)
-                        .await,
-                )?;
-                address.decode_bits(&bits)
-            }
-            Area::Holding => {
-                let registers = flatten(
-                    guard
-                        .read_holding_registers(address.address, address.count)
-                        .await,
-                )?;
-                address.decode_registers(&registers)
-            }
-            Area::Input => {
-                let registers = flatten(
-                    guard
-                        .read_input_registers(address.address, address.count)
-                        .await,
-                )?;
-                address.decode_registers(&registers)
+        let count = usize::from(address.count);
+        match read_range(
+            &client,
+            address.unit_id,
+            address.area,
+            address.address,
+            address.count,
+        )
+        .await?
+        {
+            GroupPayload::Bits(values) => address.decode_bits(response_slice(&values, 0, count)?),
+            GroupPayload::Registers(values) => {
+                address.decode_registers(response_slice(&values, 0, count)?)
             }
         }
     }
@@ -222,27 +285,30 @@ impl Driver for ModbusDriver {
         let address = parse_address(address)?;
         let encoded = address.encode_value(value)?;
         let client = self.client()?;
-        let mut guard = client.lock().await;
-        guard.set_slave(Slave(address.unit_id));
-
-        match encoded {
-            EncodedValue::Bits(bits) if bits.len() == 1 => {
-                flatten(guard.write_single_coil(address.address, bits[0]).await)
-            }
-            EncodedValue::Bits(bits) => {
-                flatten(guard.write_multiple_coils(address.address, bits).await)
-            }
-            EncodedValue::Registers(registers) if registers.len() == 1 => flatten(
-                guard
-                    .write_single_register(address.address, registers[0])
-                    .await,
-            ),
-            EncodedValue::Registers(registers) => flatten(
-                guard
-                    .write_multiple_registers(address.address, registers)
-                    .await,
-            ),
-        }
+        client
+            .request(address.unit_id, move |guard| {
+                Box::pin(async move {
+                    match encoded {
+                        EncodedValue::Bits(bits) if bits.len() == 1 => {
+                            flatten(guard.write_single_coil(address.address, bits[0]).await)
+                        }
+                        EncodedValue::Bits(bits) => {
+                            flatten(guard.write_multiple_coils(address.address, bits).await)
+                        }
+                        EncodedValue::Registers(registers) if registers.len() == 1 => flatten(
+                            guard
+                                .write_single_register(address.address, registers[0])
+                                .await,
+                        ),
+                        EncodedValue::Registers(registers) => flatten(
+                            guard
+                                .write_multiple_registers(address.address, registers)
+                                .await,
+                        ),
+                    }
+                })
+            })
+            .await
     }
 
     async fn subscribe(
@@ -327,12 +393,13 @@ async fn poll_groups(
 ) -> Option<Vec<DriverUpdate>> {
     let mut updates = Vec::new();
     for group in groups {
-        match read_group(client, group).await {
+        match read_range(client, group.unit_id, group.area, group.start, group.count).await {
             Ok(GroupPayload::Bits(bits)) => {
                 updates.extend(group.items.iter().map(|item| {
                     let offset = (item.parsed.address - group.start) as usize;
                     let count = item.parsed.count as usize;
-                    let result = item.parsed.decode_bits(&bits[offset..offset + count]);
+                    let result = response_slice(&bits, offset, count)
+                        .and_then(|slice| item.parsed.decode_bits(slice));
                     update_from_result(item.raw.clone(), result, ts_ms)
                 }));
             }
@@ -340,9 +407,8 @@ async fn poll_groups(
                 updates.extend(group.items.iter().map(|item| {
                     let offset = (item.parsed.address - group.start) as usize;
                     let count = item.parsed.count as usize;
-                    let result = item
-                        .parsed
-                        .decode_registers(&registers[offset..offset + count]);
+                    let result = response_slice(&registers, offset, count)
+                        .and_then(|slice| item.parsed.decode_registers(slice));
                     update_from_result(item.raw.clone(), result, ts_ms)
                 }));
             }
@@ -362,23 +428,43 @@ async fn poll_groups(
     Some(updates)
 }
 
-async fn read_group(client: &SharedClient, group: &ReadGroup) -> DriverResult<GroupPayload> {
-    let mut guard = client.lock().await;
-    guard.set_slave(Slave(group.unit_id));
-    match group.area {
-        Area::Coils => Ok(GroupPayload::Bits(flatten(
-            guard.read_coils(group.start, group.count).await,
-        )?)),
-        Area::Discrete => Ok(GroupPayload::Bits(flatten(
-            guard.read_discrete_inputs(group.start, group.count).await,
-        )?)),
-        Area::Holding => Ok(GroupPayload::Registers(flatten(
-            guard.read_holding_registers(group.start, group.count).await,
-        )?)),
-        Area::Input => Ok(GroupPayload::Registers(flatten(
-            guard.read_input_registers(group.start, group.count).await,
-        )?)),
-    }
+fn response_slice<T>(values: &[T], offset: usize, count: usize) -> DriverResult<&[T]> {
+    values
+        .get(offset..)
+        .and_then(|tail| tail.get(..count))
+        .ok_or_else(|| DriverError::RemoteFault {
+            code: "short-read".into(),
+            message: format!(
+                "Modbus returned {} elements for offset {offset} and count {count}",
+                values.len()
+            ),
+        })
+}
+
+async fn read_range(
+    client: &SharedClient,
+    unit_id: u8,
+    area: Area,
+    start: u16,
+    count: u16,
+) -> DriverResult<GroupPayload> {
+    client
+        .request(unit_id, move |guard| {
+            Box::pin(async move {
+                match area {
+                    Area::Coils => {
+                        flatten(guard.read_coils(start, count).await).map(GroupPayload::Bits)
+                    }
+                    Area::Discrete => flatten(guard.read_discrete_inputs(start, count).await)
+                        .map(GroupPayload::Bits),
+                    Area::Holding => flatten(guard.read_holding_registers(start, count).await)
+                        .map(GroupPayload::Registers),
+                    Area::Input => flatten(guard.read_input_registers(start, count).await)
+                        .map(GroupPayload::Registers),
+                }
+            })
+        })
+        .await
 }
 
 enum GroupPayload {
@@ -463,18 +549,24 @@ fn area_sort_key(area: Area) -> u8 {
 async fn connect_client(config: &ModbusConfig) -> DriverResult<RealModbusClient> {
     let context = match &config.connection {
         Connection::Tcp { host, port } => {
-            let socket_addr = format!("{host}:{port}")
-                .parse::<SocketAddr>()
-                .map_err(|err| {
-                    DriverError::Other(anyhow::anyhow!("invalid TCP endpoint: {err}"))
-                })?;
-            time::timeout(
-                Duration::from_millis(config.connection_timeout_ms),
-                tcp::connect_slave(socket_addr, Slave(255)),
-            )
-            .await
-            .map_err(|_| DriverError::NotConnected)?
-            .map_err(DriverError::Io)?
+            let host = host
+                .strip_prefix('[')
+                .and_then(|value| value.strip_suffix(']'))
+                .unwrap_or(host);
+            let stream =
+                time::timeout(Duration::from_millis(config.connection_timeout_ms), async {
+                    let addresses: Vec<_> = lookup_host((host, *port)).await?.collect();
+                    if addresses.is_empty() {
+                        return Err(io::Error::new(
+                            io::ErrorKind::AddrNotAvailable,
+                            "Modbus host resolved to no addresses",
+                        ));
+                    }
+                    TcpStream::connect(addresses.as_slice()).await
+                })
+                .await
+                .map_err(|_| DriverError::NotConnected)??;
+            tcp::attach_slave(stream, Slave(255))
         }
         Connection::Rtu {
             device,
@@ -556,9 +648,11 @@ mod tests {
     use std::collections::VecDeque;
 
     use super::*;
+    use futures_util::StreamExt;
 
     #[derive(Default)]
     struct MockClient {
+        hang: bool,
         reads_u16: VecDeque<ModbusRequestResult<Vec<u16>>>,
         reads_bool: VecDeque<ModbusRequestResult<Vec<bool>>>,
         writes_bool: Vec<(u16, bool)>,
@@ -572,6 +666,9 @@ mod tests {
             _address: u16,
             _quantity: u16,
         ) -> ModbusRequestResult<Vec<bool>> {
+            if self.hang {
+                return std::future::pending().await;
+            }
             self.reads_bool.pop_front().unwrap_or(Ok(Ok(vec![false])))
         }
 
@@ -604,6 +701,9 @@ mod tests {
             address: u16,
             value: bool,
         ) -> ModbusRequestResult<()> {
+            if self.hang {
+                return std::future::pending().await;
+            }
             self.writes_bool.push((address, value));
             Ok(Ok(()))
         }
@@ -641,6 +741,89 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn tcp_hostname_reaches_loopback() {
+        let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+        let mut driver = ModbusDriver::new();
+        driver
+            .connect(serde_json::json!({
+                "transport":"tcp", "host":"localhost", "port":endpoint.port()
+            }))
+            .await
+            .unwrap();
+        assert!(listener.accept().await.unwrap().1.ip().is_loopback());
+    }
+
+    #[tokio::test]
+    async fn short_group_payload_preserves_complete_items() {
+        for paths in [
+            ["1/coils/1", "1/coils/2"],
+            ["1/holding/1:u16", "1/holding/2:u16"],
+        ] {
+            let driver =
+                ModbusDriver::with_client(Box::<MockClient>::default(), ModbusConfig::default());
+            let mut stream = driver
+                .subscribe(paths.map(TagAddress::new).to_vec())
+                .await
+                .unwrap();
+            assert_eq!(stream.next().await.unwrap().quality, Quality::Good);
+            assert_eq!(stream.next().await.unwrap().quality, Quality::Bad);
+        }
+    }
+
+    fn hanging_driver() -> ModbusDriver {
+        let config = ModbusConfig::from_value(serde_json::json!({
+            "transport":"tcp", "host":"127.0.0.1", "request_timeout_ms":50
+        }))
+        .unwrap();
+        ModbusDriver::with_client(
+            Box::new(MockClient {
+                hang: true,
+                ..Default::default()
+            }),
+            config,
+        )
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn timed_out_poll_ends_stream_for_gateway_reconnect() {
+        let driver = hanging_driver();
+        let mut updates = driver
+            .subscribe(vec![TagAddress::new("1/coils/1")])
+            .await
+            .unwrap();
+        let next = updates.next();
+        tokio::pin!(next);
+        assert!(futures_util::poll!(&mut next).is_pending());
+        time::advance(Duration::from_millis(51)).await;
+        assert!(matches!(
+            futures_util::poll!(&mut next),
+            std::task::Poll::Ready(None)
+        ));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn timed_out_requests_discard_the_connection() {
+        for write in [false, true] {
+            let driver = hanging_driver();
+            let address = TagAddress::new("1/coils/1");
+            let result = time::timeout(Duration::from_millis(51), async {
+                if write {
+                    driver.write(&address, TagValue::Bool(true)).await
+                } else {
+                    driver.read(&address).await.map(drop)
+                }
+            })
+            .await
+            .unwrap();
+            assert_eq!(result.unwrap_err().into_quality(), Quality::Bad);
+            assert!(matches!(
+                driver.read(&address).await,
+                Err(DriverError::NotConnected)
+            ));
+        }
+    }
+
+    #[tokio::test]
     async fn read_holding_register_maps_to_value() {
         let mut mock = MockClient::default();
         mock.reads_u16.push_back(Ok(Ok(vec![0x4148, 0x0000])));
@@ -657,11 +840,7 @@ mod tests {
     #[tokio::test]
     async fn write_coil_uses_bit_write_path() {
         let mock = MockClient::default();
-        let shared = Arc::new(Mutex::new(Box::new(mock) as Box<dyn ModbusClientLike>));
-        let driver = ModbusDriver {
-            client: Some(shared),
-            config: Some(ModbusConfig::default()),
-        };
+        let driver = ModbusDriver::with_client(Box::new(mock), ModbusConfig::default());
 
         driver
             .write(&TagAddress::new("1/coils/7"), TagValue::Bool(true))

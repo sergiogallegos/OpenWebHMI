@@ -6,6 +6,7 @@ import {
   render,
   screen,
 } from "@testing-library/react";
+import modbusAssembly from "../../../../examples/projects/cell1-modbus/views/machine.json";
 import uaAssembly from "../../../../examples/projects/cell1-opcua/views/machine.json";
 import assembly from "../../../../examples/projects/cell1/views/machine.json";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +18,10 @@ import { assemblyFrame } from "../cell/assemblyFrame";
 afterEach(cleanup);
 
 describe("ViewRenderer", () => {
-  it("shows OPC UA automatic recovery with no station commands", () => {
+  it.each([
+    ["OPC UA", "cell1-opcua", uaAssembly],
+    ["Modbus TCP", "cell1-modbus", modbusAssembly],
+  ] as const)("shows %s automatic recovery with no station commands", (protocol, projectId, view) => {
     const write = vi.fn();
     const values: Record<string, BoundValue> = {
       "cell/state": {
@@ -28,10 +32,10 @@ describe("ViewRenderer", () => {
     };
     render(
       <ViewRenderer
-        view={uaAssembly as unknown as View}
-        projectId="cell1-opcua"
+        view={view as unknown as View}
+        projectId={projectId}
         connected
-        machineFrame={assemblyFrame(values, true, undefined, vi.fn(), new Map(), "OPC UA")}
+        machineFrame={assemblyFrame(values, true, undefined, vi.fn(), new Map(), protocol)}
         boundValues={values}
         onWriteTag={write}
         onSubscribeAlarms={vi.fn()}
@@ -39,7 +43,7 @@ describe("ViewRenderer", () => {
         onReadHistory={vi.fn()}
       />,
     );
-    expect(screen.getByText("OPC UA · Read only")).toBeTruthy();
+    expect(screen.getByText(`${protocol} · Read only`)).toBeTruthy();
     expect(screen.getByText("Auto recovery")).toBeTruthy();
     expect(screen.getByTitle("Local date and time")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^(Start|Stop|Auto|Manual|Single cycle|Reset alarm)$/ })).toBeNull();

@@ -4,11 +4,24 @@ The gateway reads each project's `[[drivers]]` entry, selects by `type`, and pas
 
 | Project type | Adapter | Evidence and boundaries |
 |---|---|---|
-| `rockwell` | EtherNet/IP | Loopback simulator and scripted group events. Hardware commissioning pending. |
-| `opcua` | OPC UA client | Local trust rejection and encrypted read, cleanup, namespace aliases and gateway recovery. External server validation pending. |
-| `modbus` | Modbus TCP or RTU | TCP simulator, including operation alongside OPC UA. Serial hardware untested. |
+| `rockwell` | EtherNet/IP | [Cell 1 bench](../examples/projects/cell1/README.md) passed 59 signals, six commands and three cable pulls. |
+| `opcua` | OPC UA client | Local trust rejection and encrypted read, cleanup, namespace aliases and gateway recovery. [Cell 1 bench](../examples/projects/cell1-opcua/README.md) passed 53 read-only signals and three cable pulls. |
+| `modbus` | Modbus TCP or RTU | TCP simulator alongside OPC UA. [Cell 1 hardware](../examples/projects/cell1-modbus/README.md) passed 53 read-only signals using FC02 and FC04. Serial hardware untested. |
 | `mqtt` | MQTT and Sparkplug B | Local broker adapter tests. Broker loss differs from an invalid payload. |
 | `ads` | TwinCAT ADS | Routing and mock notification tests. Native router behavior and hardware unverified. |
+
+## Reproduce Modbus TCP recovery
+
+Run these from the checkout root. Both tests use loopback and ephemeral ports. No controller or serial adapter is required.
+
+```sh
+cargo test --locked -p openwebhmi-driver-modbus --features sim-tests
+cargo test --locked -p openwebhmi-gateway --lib --features sim-tests modbus_silent_socket_marks_bad_then_resubscribes
+```
+
+The gateway test leaves the first TCP socket open without responding. After the configured 250 ms request deadline the coil reports Bad. A fresh connection reads `1/coils/0` as Good and true from the simulator.
+
+In a Modbus project, set `host` to a hostname or IP address. The default `connection_timeout_ms` of 5000 covers DNS and TCP connection attempts together. The default `request_timeout_ms` of 2000 covers one request including the shared client wait. The default `poll_rate_ms` of 250 sets the polling interval. A timed-out write has an unknown outcome. Verify device feedback before issuing another command.
 
 ## Reproduce the mixed project test
 

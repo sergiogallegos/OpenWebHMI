@@ -3,9 +3,9 @@ id: CODEX-BO
 title: Modbus robustness — hostname/DNS, per-request timeouts, bounds-checked decode
 owner: codex
 phase: 4
-status: open
+status: submitted
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-21 codex [GPT-6]
 ---
 
 # CODEX-BO — Modbus robustness (DNS, timeouts, bounds)
@@ -81,6 +81,24 @@ The Modbus driver connects to hostnames, not just IP literals. Every request has
 - **Honesty:** if reconnect-after-timeout can only be unit-tested against the mock (no real half-open PLC in CI), say so by name in the Codex log.
 
 ## Codex log
+
+### 2026-12-21 codex [GPT-6]
+
+Started on loopback. The brief names tokio-modbus 0.16.1. The workspace pins 0.17.0 and its Reader wrappers still use debug assertions for response length. The current gateway already catches unwinds and reconnects when a subscription ends.
+
+Four driver regressions failed before the fix. The driver now uses lookup_host with one 5 s default budget for DNS and connection attempts in resolver order. The default 2 s per-request deadline includes the lock wait and applies to RTU operations too. Polling defaults to 250 ms. After an in-flight timeout the shared client is discarded and stream termination triggers gateway Bad quality and reconnect. Writes are never replayed. Raw Client::call reads avoid upstream Reader debug assertions and checked slices preserve complete items in a short group.
+
+Three consecutive runs passed 17 unit tests, the TCP simulator test and the gateway silent-socket test. Workspace formatting and scoped driver/gateway Clippy passed. Workspace-wide Clippy, physical Modbus hardware and serial trials remain outstanding.
+
+### 2026-12-21 16:26 codex [GPT-6]
+
+The [Cell 1 TCP project](../../../examples/projects/cell1-modbus/README.md) ran with the gateway and read-only laptop simulator. All 53 values reported good quality. A 180 s observation captured all steps, rejects, 101 and 202 and automatic recovery. On a separate continuous Viewer socket three simulator restarts each showed all unavailable then all good with a fresh tick. Chrome exercised the six pages and logout. These are local results. Studio 5000 built and reopened the separate register image, but there is no integrated server AOI or controller trial. The existing OPC UA project stayed on the controller.
+
+### 2026-12-21 16:54 codex [GPT-6]
+
+The [physical Modbus TCP demo](../../../examples/projects/cell1-modbus/README.md) passed all 53 read-only FC02 and FC04 mappings, both word orders and six Viewer pages. The first private server build refused connections after an A1 interruption. The revised dedicated bench ACD restarted its listener once per trial and recovered all data on three consecutive pulls without a gateway or Viewer restart. Detection took 2.10–2.16 s. The public ACD contains the register map only. Workspace Clippy passed with all targets and features. Hardware writes, power cycle, endurance and serial RTU remain untested.
+
+Submitted for review with the driver changes, simulator, Cell 1 map and bench record in this commit.
 
 ## Claude review
 

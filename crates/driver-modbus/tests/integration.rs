@@ -9,6 +9,37 @@ use openwebhmi_protocol::{Quality, TagValue};
 use tokio::time::timeout;
 
 #[tokio::test]
+async fn assembly_station_exposes_read_only_inputs_and_both_word_orders() {
+    let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+    let server = tokio::spawn(sim_modbus::serve(listener, sim_modbus::assembly_state()));
+    let mut driver = ModbusDriver::new();
+    driver
+        .connect(serde_json::json!({
+            "transport": "tcp", "host": endpoint.ip().to_string(), "port": endpoint.port()
+        }))
+        .await
+        .unwrap();
+    for (raw, expected) in [
+        ("1/discrete/4", TagValue::Bool(true)),
+        ("1/input/38:2:f32", TagValue::Real(5.0)),
+        ("1/input/116:4:string", TagValue::String("Auto".into())),
+        ("1/input/120:2:f32", TagValue::Real(12.5)),
+        ("1/input/122:2:f32_le", TagValue::Real(12.5)),
+    ] {
+        assert_eq!(driver.read(&TagAddress::new(raw)).await.unwrap(), expected);
+    }
+    assert!(driver.read(&TagAddress::new("1/input/124")).await.is_err());
+    assert!(
+        driver
+            .write(&TagAddress::new("1/coils/0"), TagValue::Bool(true))
+            .await
+            .is_err()
+    );
+    driver.disconnect().await.unwrap();
+    server.abort();
+}
+
+#[tokio::test]
 async fn sim_reads_writes_and_subscribes() {
     let (listener, addr) = sim_modbus::bind_ephemeral().await.unwrap();
     let state = sim_modbus::default_state();

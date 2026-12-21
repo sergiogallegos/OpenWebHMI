@@ -189,11 +189,14 @@ function RuntimeSession({ reset }: { reset: () => void }) {
 
   const station = !error && !cellMonitor && view?.root.kind === "MachineLayout" &&
     (!projectTheme || projectTheme === "OpenWebHMI");
-  const uaStation = PROJECT_ID === "cell1-opcua" && INITIAL_VIEW === "machine";
-  const monitorOnly = cellMonitor || uaStation;
-  const machineFrame = station && (PROJECT_ID === "cell1" || uaStation) && INITIAL_VIEW === "machine"
+  const assemblyProtocol = PROJECT_ID === "cell1-modbus" ? "Modbus TCP"
+    : PROJECT_ID === "cell1-opcua" ? "OPC UA"
+    : PROJECT_ID === "cell1" ? "EtherNet/IP" : undefined;
+  const monitorOnly = cellMonitor || (INITIAL_VIEW === "machine" &&
+    (assemblyProtocol === "OPC UA" || assemblyProtocol === "Modbus TCP"));
+  const machineFrame = station && assemblyProtocol && INITIAL_VIEW === "machine"
     && tagPaths.includes("cell/operation") && tagPaths.includes("cell/heartbeat")
-    ? assemblyFrame(boundValues, connectionState === "connected", operatorSession, logout, machineActions, uaStation ? "OPC UA" : "EtherNet/IP")
+    ? assemblyFrame(boundValues, connectionState === "connected", operatorSession, logout, machineActions, assemblyProtocol)
     : undefined;
   return (
     <main style={styles.page}>

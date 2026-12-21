@@ -13,3 +13,5 @@ examples/projects/cell1/*.ACD binary
 examples/projects/cell1/*.L5X text eol=lf
 examples/projects/cell1-opcua/*.ACD binary
 examples/projects/cell1-opcua/*.L5X text eol=lf
+examples/projects/cell1-modbus/*.ACD binary
+examples/projects/cell1-modbus/*.L5X text eol=lf

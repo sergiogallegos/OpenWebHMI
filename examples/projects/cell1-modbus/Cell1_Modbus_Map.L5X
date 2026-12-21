@@ -1,0 +1,974 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="37.00" TargetName="Cell1_Assembly_MB" TargetType="Controller" ContainsContext="false" Owner="OpenWebHMI" ExportDate="Mon Dec 21 10:06:53 2026" ExportOptions="NoRawData L5KData DecoratedData Dependencies ForceProtectedEncoding AllProjDocTrans">
+<Controller Use="Target" Name="Cell1_Assembly_MB" ProcessorType="5069-L330ERM" MajorRev="37" MinorRev="11" ProjectCreationDate="Mon Dec 21 10:06:50 2026" LastModifiedDate="Mon Dec 21 10:06:52 2026" SFCExecutionControl="CurrentActive" SFCRestartPosition="MostRecent" SFCLastScan="DontScan" ProjectSN="16#0000_0000"
+ MatchProjectToController="false" CanUseRPIFromProducer="false" InhibitAutomaticFirmwareUpdate="0" PassThroughConfiguration="EnabledWithAppend" DownloadProjectDocumentationAndExtendedProperties="true" DownloadProjectCustomProperties="true" ReportMinorOverflow="false" EtherNetIPMode="A1/A2: Dual-IP" AutoDiagsEnabled="true" WebServerEnabled="false" DataExchangeId="{2B9167A6-F95C-4360-8F69-5171D0D19D6E}"
+>
+<RedundancyInfo Enabled="false" KeepTestEditsOnSwitchOver="false"/>
+<Security Code="0" ChangesToDetect="16#ffff_ffff_ffff_ffff"/>
+<SafetyInfo/>
+<DataTypes/>
+<Modules>
+<Module Name="Local" CatalogNumber="5069-L330ERM" Vendor="1" ProductType="14" ProductCode="193" Major="37" Minor="11" ParentModule="Local" ParentModPortId="1" Inhibited="false" MajorFault="true"
+>
+<EKey State="Disabled"/>
+<Ports>
+<Port Id="1" Address="0" Type="5069" Upstream="false">
+<Bus Size="32"/>
+</Port>
+<Port Id="3" Type="Ethernet" Upstream="false">
+<Bus/>
+</Port>
+<Port Id="4" Type="Ethernet" Upstream="false">
+<Bus/>
+</Port>
+</Ports>
+</Module>
+</Modules>
+<AddOnInstructionDefinitions/>
+<Tags>
+<Tag Name="MB_Input" TagType="Base" DataType="INT" Dimensions="124" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="MB_Discrete" TagType="Base" DataType="DINT" Dimensions="1" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="MB_Words" TagType="Base" DataType="INT" Dimensions="2" Constant="false" ExternalAccess="None"/>
+
+<Tag Name="InfeedReady" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="VisionOnline" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="OutfeedClear" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Running" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="AutoMode" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Fault" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="StartAllowed" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_State" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_Message" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_FaultMessage" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_AlarmCount" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_Clock" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_Inspected" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_Accepted" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_Rejected" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_YieldPct" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_PartID" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="HMI_Result" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_manual" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_stopped" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_singleActive" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_clear" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_autoAllowed" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_manualAllowed" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_singleAllowed" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_stopAllowed" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_resetAllowed" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_partPresent" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_clamped" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_pressExtended" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_torqueOK" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_inspectionOK" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_rejectGate" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_jam" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_lowAir" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_airOK" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_availability" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_performance" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_oee" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_torque" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_pressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_cycleSeconds" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_idealSeconds" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_step" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_heartbeat" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_plannedSeconds" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_runSeconds" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_downSeconds" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_faultCode" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_faultEvents" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_cyclesToService" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_operation" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="Cell_mode" TagType="Base" DataType="STRING" Constant="false" ExternalAccess="Read Only"/>
+<Tag Name="PhaseTicks" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None"/>
+<Tag Name="ShiftTicks" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None"/>
+<Tag Name="RunTicks" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None"/>
+<Tag Name="FaultTicks" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None"/>
+<Tag Name="Hours" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None"/>
+<Tag Name="Minutes" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None"/>
+<Tag Name="Seconds" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None"/>
+<Tag Name="PartNumber" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None"/>
+<Tag Name="NewPart" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="None"/>
+<Tag Name="Text_0" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="7"><![CDATA['Pending']]></Data></Tag>
+<Tag Name="Text_1" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="4"><![CDATA['Pass']]></Data></Tag>
+<Tag Name="Text_2" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="6"><![CDATA['Reject']]></Data></Tag>
+<Tag Name="Text_3" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="9"><![CDATA['AC-000000']]></Data></Tag>
+<Tag Name="Text_4" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="4"><![CDATA['Auto']]></Data></Tag>
+<Tag Name="Text_5" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="6"><![CDATA['Manual']]></Data></Tag>
+<Tag Name="Text_6" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="16"><![CDATA['01  Feed housing']]></Data></Tag>
+<Tag Name="Text_7" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="17"><![CDATA['02  Clamp fixture']]></Data></Tag>
+<Tag Name="Text_8" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="16"><![CDATA['03  Press insert']]></Data></Tag>
+<Tag Name="Text_9" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="20"><![CDATA['04  Tighten fastener']]></Data></Tag>
+<Tag Name="Text_10" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="20"><![CDATA['05  Inspect assembly']]></Data></Tag>
+<Tag Name="Text_11" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="18"><![CDATA['06  Sort and eject']]></Data></Tag>
+<Tag Name="Text_12" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="8"><![CDATA['00  Idle']]></Data></Tag>
+<Tag Name="Text_13" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="7"><![CDATA['Faulted']]></Data></Tag>
+<Tag Name="Text_14" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="17"><![CDATA['Check alarm cause']]></Data></Tag>
+<Tag Name="Text_15" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="37"><![CDATA['Cause cleared. Simulated auto resume.']]></Data></Tag>
+<Tag Name="Text_16" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="32"><![CDATA['101  Outfeed jam - auto recovery']]></Data></Tag>
+<Tag Name="Text_17" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="37"><![CDATA['202  Low air pressure - auto recovery']]></Data></Tag>
+<Tag Name="Text_18" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="7"><![CDATA['Running']]></Data></Tag>
+<Tag Name="Text_19" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="7"><![CDATA['Stopped']]></Data></Tag>
+<Tag Name="Text_20" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="51"><![CDATA['Ready. Start automatic production or select Manual.']]></Data></Tag>
+<Tag Name="Text_21" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="37"><![CDATA['Manual. Run one cycle or select Auto.']]></Data></Tag>
+<Tag Name="Text_22" TagType="Base" DataType="STRING" Constant="true" ExternalAccess="None"><Data Format="String" Length="8"><![CDATA['00:00:00']]></Data></Tag>
+</Tags>
+<Programs><Program Name="Station" MainRoutineName="Assembly" Disabled="false"><Tags/><Routines><Routine Name="Assembly" Type="ST"><STContent><Line Number="0"><![CDATA[// A 100 ms periodic task drives only internal bench data.]]></Line>
+<Line Number="1"><![CDATA[IF S:FS THEN]]></Line>
+<Line Number="2"><![CDATA[    Running := 0;]]></Line>
+<Line Number="3"><![CDATA[    AutoMode := 1;]]></Line>
+<Line Number="4"><![CDATA[    PhaseTicks := 0;]]></Line>
+<Line Number="5"><![CDATA[    ShiftTicks := 0;]]></Line>
+<Line Number="6"><![CDATA[    RunTicks := 0;]]></Line>
+<Line Number="7"><![CDATA[    FaultTicks := 0;]]></Line>
+<Line Number="8"><![CDATA[    Fault := 0;]]></Line>
+<Line Number="9"><![CDATA[    Cell_faultCode := 0;]]></Line>
+<Line Number="10"><![CDATA[    Cell_faultEvents := 0;]]></Line>
+<Line Number="11"><![CDATA[    HMI_Inspected := 0;]]></Line>
+<Line Number="12"><![CDATA[    HMI_Accepted := 0;]]></Line>
+<Line Number="13"><![CDATA[    HMI_Rejected := 0;]]></Line>
+<Line Number="14"><![CDATA[    HMI_PartID.LEN := 0;]]></Line>
+<Line Number="15"><![CDATA[    COP(Text_0,HMI_Result,1);]]></Line>
+<Line Number="16"><![CDATA[END_IF;]]></Line>
+<Line Number="17"><![CDATA[]]></Line>
+<Line Number="18"><![CDATA[// Autonomous internal simulation only. No field devices or external requests.]]></Line>
+<Line Number="19"><![CDATA[IF Fault AND (FaultTicks >= 100) THEN]]></Line>
+<Line Number="20"><![CDATA[    Fault := 0;]]></Line>
+<Line Number="21"><![CDATA[    Cell_faultCode := 0;]]></Line>
+<Line Number="22"><![CDATA[    FaultTicks := 0;]]></Line>
+<Line Number="23"><![CDATA[END_IF;]]></Line>
+<Line Number="24"><![CDATA[Running := NOT Fault;]]></Line>
+<Line Number="25"><![CDATA[]]></Line>
+<Line Number="26"><![CDATA[// Shift boundaries clear production metrics and preserve an outstanding fault.]]></Line>
+<Line Number="27"><![CDATA[IF ShiftTicks >= 288000 THEN]]></Line>
+<Line Number="28"><![CDATA[    ShiftTicks := 0;]]></Line>
+<Line Number="29"><![CDATA[    RunTicks := 0;]]></Line>
+<Line Number="30"><![CDATA[    HMI_Inspected := 0;]]></Line>
+<Line Number="31"><![CDATA[    HMI_Accepted := 0;]]></Line>
+<Line Number="32"><![CDATA[    HMI_Rejected := 0;]]></Line>
+<Line Number="33"><![CDATA[    PhaseTicks := 0;]]></Line>
+<Line Number="34"><![CDATA[    HMI_PartID.LEN := 0;]]></Line>
+<Line Number="35"><![CDATA[    COP(Text_0,HMI_Result,1);]]></Line>
+<Line Number="36"><![CDATA[END_IF;]]></Line>
+<Line Number="37"><![CDATA[ShiftTicks := ShiftTicks + 1;]]></Line>
+<Line Number="38"><![CDATA[Cell_heartbeat := ShiftTicks;]]></Line>
+<Line Number="39"><![CDATA[IF Running THEN]]></Line>
+<Line Number="40"><![CDATA[    RunTicks := RunTicks + 1;]]></Line>
+<Line Number="41"><![CDATA[    PhaseTicks := PhaseTicks + 1;]]></Line>
+<Line Number="42"><![CDATA[END_IF;]]></Line>
+<Line Number="43"><![CDATA[NewPart := PhaseTicks >= 60;]]></Line>
+<Line Number="44"><![CDATA[IF NewPart THEN]]></Line>
+<Line Number="45"><![CDATA[    PhaseTicks := 0;]]></Line>
+<Line Number="46"><![CDATA[    HMI_Inspected := HMI_Inspected + 1;]]></Line>
+<Line Number="47"><![CDATA[    IF Cell_inspectionOK THEN]]></Line>
+<Line Number="48"><![CDATA[        HMI_Accepted := HMI_Accepted + 1;]]></Line>
+<Line Number="49"><![CDATA[        COP(Text_1,HMI_Result,1);]]></Line>
+<Line Number="50"><![CDATA[    ELSE]]></Line>
+<Line Number="51"><![CDATA[        HMI_Rejected := HMI_Rejected + 1;]]></Line>
+<Line Number="52"><![CDATA[        COP(Text_2,HMI_Result,1);]]></Line>
+<Line Number="53"><![CDATA[    END_IF;]]></Line>
+<Line Number="54"><![CDATA[    COP(Text_3,HMI_PartID,1);]]></Line>
+<Line Number="55"><![CDATA[    PartNumber := HMI_Inspected;]]></Line>
+<Line Number="56"><![CDATA[    HMI_PartID.DATA[8] := 48 + (PartNumber MOD 10);]]></Line>
+<Line Number="57"><![CDATA[    PartNumber := PartNumber / 10;]]></Line>
+<Line Number="58"><![CDATA[    HMI_PartID.DATA[7] := 48 + (PartNumber MOD 10);]]></Line>
+<Line Number="59"><![CDATA[    PartNumber := PartNumber / 10;]]></Line>
+<Line Number="60"><![CDATA[    HMI_PartID.DATA[6] := 48 + (PartNumber MOD 10);]]></Line>
+<Line Number="61"><![CDATA[    PartNumber := PartNumber / 10;]]></Line>
+<Line Number="62"><![CDATA[    HMI_PartID.DATA[5] := 48 + (PartNumber MOD 10);]]></Line>
+<Line Number="63"><![CDATA[    PartNumber := PartNumber / 10;]]></Line>
+<Line Number="64"><![CDATA[    HMI_PartID.DATA[4] := 48 + (PartNumber MOD 10);]]></Line>
+<Line Number="65"><![CDATA[    PartNumber := PartNumber / 10;]]></Line>
+<Line Number="66"><![CDATA[    HMI_PartID.DATA[3] := 48 + (PartNumber MOD 10);]]></Line>
+<Line Number="67"><![CDATA[    PartNumber := PartNumber / 10;]]></Line>
+<Line Number="68"><![CDATA[    IF NOT AutoMode THEN]]></Line>
+<Line Number="69"><![CDATA[        Running := 0;]]></Line>
+<Line Number="70"><![CDATA[    END_IF;]]></Line>
+<Line Number="71"><![CDATA[    IF (HMI_Inspected MOD 12) = 0 THEN]]></Line>
+<Line Number="72"><![CDATA[        Fault := 1;]]></Line>
+<Line Number="73"><![CDATA[        Cell_faultEvents := Cell_faultEvents + 1;]]></Line>
+<Line Number="74"><![CDATA[        Running := 0;]]></Line>
+<Line Number="75"><![CDATA[        IF (HMI_Inspected MOD 24) = 0 THEN]]></Line>
+<Line Number="76"><![CDATA[            Cell_faultCode := 202;]]></Line>
+<Line Number="77"><![CDATA[        ELSE]]></Line>
+<Line Number="78"><![CDATA[            Cell_faultCode := 101;]]></Line>
+<Line Number="79"><![CDATA[        END_IF;]]></Line>
+<Line Number="80"><![CDATA[    END_IF;]]></Line>
+<Line Number="81"><![CDATA[END_IF;]]></Line>
+<Line Number="82"><![CDATA[]]></Line>
+<Line Number="83"><![CDATA[// The simulated cause clears in five seconds. The simulated alarm lasts ten seconds.]]></Line>
+<Line Number="84"><![CDATA[IF Fault AND (FaultTicks < 100) THEN]]></Line>
+<Line Number="85"><![CDATA[    FaultTicks := FaultTicks + 1;]]></Line>
+<Line Number="86"><![CDATA[END_IF;]]></Line>
+<Line Number="87"><![CDATA[Cell_jam := (Cell_faultCode = 101) AND (FaultTicks < 50);]]></Line>
+<Line Number="88"><![CDATA[Cell_lowAir := (Cell_faultCode = 202) AND (FaultTicks < 50);]]></Line>
+<Line Number="89"><![CDATA[Cell_airOK := NOT Cell_lowAir;]]></Line>
+<Line Number="90"><![CDATA[Cell_pressure := 6.2;]]></Line>
+<Line Number="91"><![CDATA[IF Cell_lowAir THEN]]></Line>
+<Line Number="92"><![CDATA[    Cell_pressure := 3.1;]]></Line>
+<Line Number="93"><![CDATA[END_IF;]]></Line>
+<Line Number="94"><![CDATA[OutfeedClear := NOT Cell_jam;]]></Line>
+<Line Number="95"><![CDATA[InfeedReady := NOT Fault;]]></Line>
+<Line Number="96"><![CDATA[VisionOnline := 1;]]></Line>
+<Line Number="97"><![CDATA[Cell_clear := NOT Fault;]]></Line>
+<Line Number="98"><![CDATA[Cell_resetAllowed := Fault AND OutfeedClear AND Cell_airOK AND NOT Running;]]></Line>
+<Line Number="99"><![CDATA[Cell_manual := NOT AutoMode;]]></Line>
+<Line Number="100"><![CDATA[Cell_stopped := NOT Running;]]></Line>
+<Line Number="101"><![CDATA[Cell_singleActive := Running AND Cell_manual;]]></Line>
+<Line Number="102"><![CDATA[Cell_stopAllowed := Running;]]></Line>
+<Line Number="103"><![CDATA[Cell_autoAllowed := Cell_stopped AND Cell_clear AND Cell_manual;]]></Line>
+<Line Number="104"><![CDATA[Cell_manualAllowed := Cell_stopped AND Cell_clear AND AutoMode;]]></Line>
+<Line Number="105"><![CDATA[StartAllowed := Cell_manualAllowed;]]></Line>
+<Line Number="106"><![CDATA[Cell_singleAllowed := Cell_autoAllowed;]]></Line>
+<Line Number="107"><![CDATA[IF AutoMode THEN]]></Line>
+<Line Number="108"><![CDATA[    COP(Text_4,Cell_mode,1);]]></Line>
+<Line Number="109"><![CDATA[ELSE]]></Line>
+<Line Number="110"><![CDATA[    COP(Text_5,Cell_mode,1);]]></Line>
+<Line Number="111"><![CDATA[END_IF;]]></Line>
+<Line Number="112"><![CDATA[]]></Line>
+<Line Number="113"><![CDATA[Cell_step := 0;]]></Line>
+<Line Number="114"><![CDATA[IF Running THEN]]></Line>
+<Line Number="115"><![CDATA[    Cell_step := 1 + (PhaseTicks / 10);]]></Line>
+<Line Number="116"><![CDATA[END_IF;]]></Line>
+<Line Number="117"><![CDATA[Cell_partPresent := Cell_step >= 2;]]></Line>
+<Line Number="118"><![CDATA[Cell_clamped := (Cell_step >= 2) AND (Cell_step <= 5);]]></Line>
+<Line Number="119"><![CDATA[Cell_pressExtended := Cell_step = 3;]]></Line>
+<Line Number="120"><![CDATA[Cell_torque := 0.0;]]></Line>
+<Line Number="121"><![CDATA[IF Cell_step >= 4 THEN]]></Line>
+<Line Number="122"><![CDATA[    Cell_torque := 12.4;]]></Line>
+<Line Number="123"><![CDATA[    IF ((HMI_Inspected + 1) MOD 10) = 0 THEN]]></Line>
+<Line Number="124"><![CDATA[        Cell_torque := 8.2;]]></Line>
+<Line Number="125"><![CDATA[    END_IF;]]></Line>
+<Line Number="126"><![CDATA[END_IF;]]></Line>
+<Line Number="127"><![CDATA[Cell_torqueOK := (Cell_torque >= 11.5) AND (Cell_torque <= 13.0);]]></Line>
+<Line Number="128"><![CDATA[Cell_inspectionOK := (Cell_step >= 5) AND Cell_torqueOK AND VisionOnline;]]></Line>
+<Line Number="129"><![CDATA[Cell_rejectGate := (Cell_step = 6) AND NOT Cell_inspectionOK;]]></Line>
+<Line Number="130"><![CDATA[CASE Cell_step OF]]></Line>
+<Line Number="131"><![CDATA[    1: COP(Text_6,Cell_operation,1);]]></Line>
+<Line Number="132"><![CDATA[    2: COP(Text_7,Cell_operation,1);]]></Line>
+<Line Number="133"><![CDATA[    3: COP(Text_8,Cell_operation,1);]]></Line>
+<Line Number="134"><![CDATA[    4: COP(Text_9,Cell_operation,1);]]></Line>
+<Line Number="135"><![CDATA[    5: COP(Text_10,Cell_operation,1);]]></Line>
+<Line Number="136"><![CDATA[    6: COP(Text_11,Cell_operation,1);]]></Line>
+<Line Number="137"><![CDATA[ELSE]]></Line>
+<Line Number="138"><![CDATA[    COP(Text_12,Cell_operation,1);]]></Line>
+<Line Number="139"><![CDATA[END_CASE;]]></Line>
+<Line Number="140"><![CDATA[HMI_AlarmCount := 0;]]></Line>
+<Line Number="141"><![CDATA[HMI_FaultMessage.LEN := 0;]]></Line>
+<Line Number="142"><![CDATA[IF Fault THEN]]></Line>
+<Line Number="143"><![CDATA[    HMI_AlarmCount := 1;]]></Line>
+<Line Number="144"><![CDATA[    COP(Text_13,HMI_State,1);]]></Line>
+<Line Number="145"><![CDATA[    COP(Text_14,HMI_Message,1);]]></Line>
+<Line Number="146"><![CDATA[    IF Cell_resetAllowed THEN]]></Line>
+<Line Number="147"><![CDATA[        COP(Text_15,HMI_FaultMessage,1);]]></Line>
+<Line Number="148"><![CDATA[        COP(Text_15,HMI_Message,1);]]></Line>
+<Line Number="149"><![CDATA[    ELSIF Cell_jam THEN]]></Line>
+<Line Number="150"><![CDATA[        COP(Text_16,HMI_FaultMessage,1);]]></Line>
+<Line Number="151"><![CDATA[    ELSE]]></Line>
+<Line Number="152"><![CDATA[        COP(Text_17,HMI_FaultMessage,1);]]></Line>
+<Line Number="153"><![CDATA[    END_IF;]]></Line>
+<Line Number="154"><![CDATA[ELSIF Running THEN]]></Line>
+<Line Number="155"><![CDATA[    COP(Text_18,HMI_State,1);]]></Line>
+<Line Number="156"><![CDATA[    COP(Cell_operation,HMI_Message,1);]]></Line>
+<Line Number="157"><![CDATA[ELSE]]></Line>
+<Line Number="158"><![CDATA[    COP(Text_19,HMI_State,1);]]></Line>
+<Line Number="159"><![CDATA[    IF AutoMode THEN]]></Line>
+<Line Number="160"><![CDATA[        COP(Text_20,HMI_Message,1);]]></Line>
+<Line Number="161"><![CDATA[    ELSE]]></Line>
+<Line Number="162"><![CDATA[        COP(Text_21,HMI_Message,1);]]></Line>
+<Line Number="163"><![CDATA[    END_IF;]]></Line>
+<Line Number="164"><![CDATA[END_IF;]]></Line>
+<Line Number="165"><![CDATA[]]></Line>
+<Line Number="166"><![CDATA[// OEE uses a five second ideal cycle and includes stopped time.]]></Line>
+<Line Number="167"><![CDATA[Cell_idealSeconds := 5.0;]]></Line>
+<Line Number="168"><![CDATA[Cell_cycleSeconds := PhaseTicks / 10.0;]]></Line>
+<Line Number="169"><![CDATA[Cell_plannedSeconds := ShiftTicks / 10;]]></Line>
+<Line Number="170"><![CDATA[Cell_runSeconds := RunTicks / 10;]]></Line>
+<Line Number="171"><![CDATA[Cell_downSeconds := (ShiftTicks - RunTicks) / 10;]]></Line>
+<Line Number="172"><![CDATA[Cell_availability := 100.0 * RunTicks / ShiftTicks;]]></Line>
+<Line Number="173"><![CDATA[Cell_performance := 0.0;]]></Line>
+<Line Number="174"><![CDATA[HMI_YieldPct := 0.0;]]></Line>
+<Line Number="175"><![CDATA[IF RunTicks > 0 THEN]]></Line>
+<Line Number="176"><![CDATA[    Cell_performance := 1000.0 * Cell_idealSeconds * HMI_Inspected / RunTicks;]]></Line>
+<Line Number="177"><![CDATA[END_IF;]]></Line>
+<Line Number="178"><![CDATA[IF HMI_Inspected > 0 THEN]]></Line>
+<Line Number="179"><![CDATA[    HMI_YieldPct := 100.0 * HMI_Accepted / HMI_Inspected;]]></Line>
+<Line Number="180"><![CDATA[END_IF;]]></Line>
+<Line Number="181"><![CDATA[Cell_oee := Cell_availability * Cell_performance * HMI_YieldPct / 10000.0;]]></Line>
+<Line Number="182"><![CDATA[Cell_cyclesToService := 12 - (HMI_Inspected MOD 12);]]></Line>
+<Line Number="183"><![CDATA[Hours := Cell_plannedSeconds / 3600;]]></Line>
+<Line Number="184"><![CDATA[Minutes := (Cell_plannedSeconds / 60) MOD 60;]]></Line>
+<Line Number="185"><![CDATA[Seconds := Cell_plannedSeconds MOD 60;]]></Line>
+<Line Number="186"><![CDATA[COP(Text_22,HMI_Clock,1);]]></Line>
+<Line Number="187"><![CDATA[HMI_Clock.DATA[0] := 48 + (Hours / 10);]]></Line>
+<Line Number="188"><![CDATA[HMI_Clock.DATA[1] := 48 + (Hours MOD 10);]]></Line>
+<Line Number="189"><![CDATA[HMI_Clock.DATA[3] := 48 + (Minutes / 10);]]></Line>
+<Line Number="190"><![CDATA[HMI_Clock.DATA[4] := 48 + (Minutes MOD 10);]]></Line>
+<Line Number="191"><![CDATA[HMI_Clock.DATA[6] := 48 + (Seconds / 10);]]></Line>
+<Line Number="192"><![CDATA[HMI_Clock.DATA[7] := 48 + (Seconds MOD 10);]]></Line>
+<Line Number="193"><![CDATA[// Read-only register image. Bind these arrays to a separate server before commissioning.]]></Line>
+<Line Number="194"><![CDATA[MB_Discrete[0].0 := InfeedReady;]]></Line>
+<Line Number="195"><![CDATA[MB_Discrete[0].1 := VisionOnline;]]></Line>
+<Line Number="196"><![CDATA[MB_Discrete[0].2 := OutfeedClear;]]></Line>
+<Line Number="197"><![CDATA[MB_Discrete[0].3 := Running;]]></Line>
+<Line Number="198"><![CDATA[MB_Discrete[0].4 := AutoMode;]]></Line>
+<Line Number="199"><![CDATA[MB_Discrete[0].5 := Fault;]]></Line>
+<Line Number="200"><![CDATA[MB_Discrete[0].6 := StartAllowed;]]></Line>
+<Line Number="201"><![CDATA[MB_Discrete[0].7 := Cell_manual;]]></Line>
+<Line Number="202"><![CDATA[MB_Discrete[0].8 := Cell_stopped;]]></Line>
+<Line Number="203"><![CDATA[MB_Discrete[0].9 := Cell_singleActive;]]></Line>
+<Line Number="204"><![CDATA[MB_Discrete[0].10 := Cell_clear;]]></Line>
+<Line Number="205"><![CDATA[MB_Discrete[0].11 := Cell_autoAllowed;]]></Line>
+<Line Number="206"><![CDATA[MB_Discrete[0].12 := Cell_manualAllowed;]]></Line>
+<Line Number="207"><![CDATA[MB_Discrete[0].13 := Cell_singleAllowed;]]></Line>
+<Line Number="208"><![CDATA[MB_Discrete[0].14 := Cell_stopAllowed;]]></Line>
+<Line Number="209"><![CDATA[MB_Discrete[0].15 := Cell_resetAllowed;]]></Line>
+<Line Number="210"><![CDATA[MB_Discrete[0].16 := Cell_partPresent;]]></Line>
+<Line Number="211"><![CDATA[MB_Discrete[0].17 := Cell_clamped;]]></Line>
+<Line Number="212"><![CDATA[MB_Discrete[0].18 := Cell_pressExtended;]]></Line>
+<Line Number="213"><![CDATA[MB_Discrete[0].19 := Cell_torqueOK;]]></Line>
+<Line Number="214"><![CDATA[MB_Discrete[0].20 := Cell_inspectionOK;]]></Line>
+<Line Number="215"><![CDATA[MB_Discrete[0].21 := Cell_rejectGate;]]></Line>
+<Line Number="216"><![CDATA[MB_Discrete[0].22 := Cell_jam;]]></Line>
+<Line Number="217"><![CDATA[MB_Discrete[0].23 := Cell_lowAir;]]></Line>
+<Line Number="218"><![CDATA[MB_Discrete[0].24 := Cell_airOK;]]></Line>
+<Line Number="219"><![CDATA[COP(HMI_AlarmCount,MB_Words[0],2);]]></Line>
+<Line Number="220"><![CDATA[MB_Input[0] := MB_Words[1];]]></Line>
+<Line Number="221"><![CDATA[MB_Input[1] := MB_Words[0];]]></Line>
+<Line Number="222"><![CDATA[COP(HMI_Inspected,MB_Words[0],2);]]></Line>
+<Line Number="223"><![CDATA[MB_Input[2] := MB_Words[1];]]></Line>
+<Line Number="224"><![CDATA[MB_Input[3] := MB_Words[0];]]></Line>
+<Line Number="225"><![CDATA[COP(HMI_Accepted,MB_Words[0],2);]]></Line>
+<Line Number="226"><![CDATA[MB_Input[4] := MB_Words[1];]]></Line>
+<Line Number="227"><![CDATA[MB_Input[5] := MB_Words[0];]]></Line>
+<Line Number="228"><![CDATA[COP(HMI_Rejected,MB_Words[0],2);]]></Line>
+<Line Number="229"><![CDATA[MB_Input[6] := MB_Words[1];]]></Line>
+<Line Number="230"><![CDATA[MB_Input[7] := MB_Words[0];]]></Line>
+<Line Number="231"><![CDATA[COP(Cell_step,MB_Words[0],2);]]></Line>
+<Line Number="232"><![CDATA[MB_Input[8] := MB_Words[1];]]></Line>
+<Line Number="233"><![CDATA[MB_Input[9] := MB_Words[0];]]></Line>
+<Line Number="234"><![CDATA[COP(Cell_heartbeat,MB_Words[0],2);]]></Line>
+<Line Number="235"><![CDATA[MB_Input[10] := MB_Words[1];]]></Line>
+<Line Number="236"><![CDATA[MB_Input[11] := MB_Words[0];]]></Line>
+<Line Number="237"><![CDATA[COP(Cell_plannedSeconds,MB_Words[0],2);]]></Line>
+<Line Number="238"><![CDATA[MB_Input[12] := MB_Words[1];]]></Line>
+<Line Number="239"><![CDATA[MB_Input[13] := MB_Words[0];]]></Line>
+<Line Number="240"><![CDATA[COP(Cell_runSeconds,MB_Words[0],2);]]></Line>
+<Line Number="241"><![CDATA[MB_Input[14] := MB_Words[1];]]></Line>
+<Line Number="242"><![CDATA[MB_Input[15] := MB_Words[0];]]></Line>
+<Line Number="243"><![CDATA[COP(Cell_downSeconds,MB_Words[0],2);]]></Line>
+<Line Number="244"><![CDATA[MB_Input[16] := MB_Words[1];]]></Line>
+<Line Number="245"><![CDATA[MB_Input[17] := MB_Words[0];]]></Line>
+<Line Number="246"><![CDATA[COP(Cell_faultCode,MB_Words[0],2);]]></Line>
+<Line Number="247"><![CDATA[MB_Input[18] := MB_Words[1];]]></Line>
+<Line Number="248"><![CDATA[MB_Input[19] := MB_Words[0];]]></Line>
+<Line Number="249"><![CDATA[COP(Cell_faultEvents,MB_Words[0],2);]]></Line>
+<Line Number="250"><![CDATA[MB_Input[20] := MB_Words[1];]]></Line>
+<Line Number="251"><![CDATA[MB_Input[21] := MB_Words[0];]]></Line>
+<Line Number="252"><![CDATA[COP(Cell_cyclesToService,MB_Words[0],2);]]></Line>
+<Line Number="253"><![CDATA[MB_Input[22] := MB_Words[1];]]></Line>
+<Line Number="254"><![CDATA[MB_Input[23] := MB_Words[0];]]></Line>
+<Line Number="255"><![CDATA[COP(HMI_YieldPct,MB_Words[0],2);]]></Line>
+<Line Number="256"><![CDATA[MB_Input[24] := MB_Words[1];]]></Line>
+<Line Number="257"><![CDATA[MB_Input[25] := MB_Words[0];]]></Line>
+<Line Number="258"><![CDATA[COP(Cell_availability,MB_Words[0],2);]]></Line>
+<Line Number="259"><![CDATA[MB_Input[26] := MB_Words[1];]]></Line>
+<Line Number="260"><![CDATA[MB_Input[27] := MB_Words[0];]]></Line>
+<Line Number="261"><![CDATA[COP(Cell_performance,MB_Words[0],2);]]></Line>
+<Line Number="262"><![CDATA[MB_Input[28] := MB_Words[1];]]></Line>
+<Line Number="263"><![CDATA[MB_Input[29] := MB_Words[0];]]></Line>
+<Line Number="264"><![CDATA[COP(Cell_oee,MB_Words[0],2);]]></Line>
+<Line Number="265"><![CDATA[MB_Input[30] := MB_Words[1];]]></Line>
+<Line Number="266"><![CDATA[MB_Input[31] := MB_Words[0];]]></Line>
+<Line Number="267"><![CDATA[COP(Cell_torque,MB_Words[0],2);]]></Line>
+<Line Number="268"><![CDATA[MB_Input[32] := MB_Words[1];]]></Line>
+<Line Number="269"><![CDATA[MB_Input[33] := MB_Words[0];]]></Line>
+<Line Number="270"><![CDATA[COP(Cell_pressure,MB_Words[0],2);]]></Line>
+<Line Number="271"><![CDATA[MB_Input[34] := MB_Words[1];]]></Line>
+<Line Number="272"><![CDATA[MB_Input[35] := MB_Words[0];]]></Line>
+<Line Number="273"><![CDATA[COP(Cell_cycleSeconds,MB_Words[0],2);]]></Line>
+<Line Number="274"><![CDATA[MB_Input[36] := MB_Words[1];]]></Line>
+<Line Number="275"><![CDATA[MB_Input[37] := MB_Words[0];]]></Line>
+<Line Number="276"><![CDATA[COP(Cell_idealSeconds,MB_Words[0],2);]]></Line>
+<Line Number="277"><![CDATA[MB_Input[38] := MB_Words[1];]]></Line>
+<Line Number="278"><![CDATA[MB_Input[39] := MB_Words[0];]]></Line>
+<Line Number="279"><![CDATA[MB_Input[40] := 0;]]></Line>
+<Line Number="280"><![CDATA[IF HMI_State.LEN > 0 THEN]]></Line>
+<Line Number="281"><![CDATA[    MB_Input[40] := HMI_State.DATA[0] * 256;]]></Line>
+<Line Number="282"><![CDATA[END_IF;]]></Line>
+<Line Number="283"><![CDATA[IF HMI_State.LEN > 1 THEN]]></Line>
+<Line Number="284"><![CDATA[    MB_Input[40] := MB_Input[40] + HMI_State.DATA[1];]]></Line>
+<Line Number="285"><![CDATA[END_IF;]]></Line>
+<Line Number="286"><![CDATA[MB_Input[41] := 0;]]></Line>
+<Line Number="287"><![CDATA[IF HMI_State.LEN > 2 THEN]]></Line>
+<Line Number="288"><![CDATA[    MB_Input[41] := HMI_State.DATA[2] * 256;]]></Line>
+<Line Number="289"><![CDATA[END_IF;]]></Line>
+<Line Number="290"><![CDATA[IF HMI_State.LEN > 3 THEN]]></Line>
+<Line Number="291"><![CDATA[    MB_Input[41] := MB_Input[41] + HMI_State.DATA[3];]]></Line>
+<Line Number="292"><![CDATA[END_IF;]]></Line>
+<Line Number="293"><![CDATA[MB_Input[42] := 0;]]></Line>
+<Line Number="294"><![CDATA[IF HMI_State.LEN > 4 THEN]]></Line>
+<Line Number="295"><![CDATA[    MB_Input[42] := HMI_State.DATA[4] * 256;]]></Line>
+<Line Number="296"><![CDATA[END_IF;]]></Line>
+<Line Number="297"><![CDATA[IF HMI_State.LEN > 5 THEN]]></Line>
+<Line Number="298"><![CDATA[    MB_Input[42] := MB_Input[42] + HMI_State.DATA[5];]]></Line>
+<Line Number="299"><![CDATA[END_IF;]]></Line>
+<Line Number="300"><![CDATA[MB_Input[43] := 0;]]></Line>
+<Line Number="301"><![CDATA[IF HMI_State.LEN > 6 THEN]]></Line>
+<Line Number="302"><![CDATA[    MB_Input[43] := HMI_State.DATA[6] * 256;]]></Line>
+<Line Number="303"><![CDATA[END_IF;]]></Line>
+<Line Number="304"><![CDATA[IF HMI_State.LEN > 7 THEN]]></Line>
+<Line Number="305"><![CDATA[    MB_Input[43] := MB_Input[43] + HMI_State.DATA[7];]]></Line>
+<Line Number="306"><![CDATA[END_IF;]]></Line>
+<Line Number="307"><![CDATA[MB_Input[44] := 0;]]></Line>
+<Line Number="308"><![CDATA[IF HMI_State.LEN > 8 THEN]]></Line>
+<Line Number="309"><![CDATA[    MB_Input[44] := HMI_State.DATA[8] * 256;]]></Line>
+<Line Number="310"><![CDATA[END_IF;]]></Line>
+<Line Number="311"><![CDATA[IF HMI_State.LEN > 9 THEN]]></Line>
+<Line Number="312"><![CDATA[    MB_Input[44] := MB_Input[44] + HMI_State.DATA[9];]]></Line>
+<Line Number="313"><![CDATA[END_IF;]]></Line>
+<Line Number="314"><![CDATA[MB_Input[45] := 0;]]></Line>
+<Line Number="315"><![CDATA[IF HMI_State.LEN > 10 THEN]]></Line>
+<Line Number="316"><![CDATA[    MB_Input[45] := HMI_State.DATA[10] * 256;]]></Line>
+<Line Number="317"><![CDATA[END_IF;]]></Line>
+<Line Number="318"><![CDATA[IF HMI_State.LEN > 11 THEN]]></Line>
+<Line Number="319"><![CDATA[    MB_Input[45] := MB_Input[45] + HMI_State.DATA[11];]]></Line>
+<Line Number="320"><![CDATA[END_IF;]]></Line>
+<Line Number="321"><![CDATA[MB_Input[46] := 0;]]></Line>
+<Line Number="322"><![CDATA[IF HMI_Message.LEN > 0 THEN]]></Line>
+<Line Number="323"><![CDATA[    MB_Input[46] := HMI_Message.DATA[0] * 256;]]></Line>
+<Line Number="324"><![CDATA[END_IF;]]></Line>
+<Line Number="325"><![CDATA[IF HMI_Message.LEN > 1 THEN]]></Line>
+<Line Number="326"><![CDATA[    MB_Input[46] := MB_Input[46] + HMI_Message.DATA[1];]]></Line>
+<Line Number="327"><![CDATA[END_IF;]]></Line>
+<Line Number="328"><![CDATA[MB_Input[47] := 0;]]></Line>
+<Line Number="329"><![CDATA[IF HMI_Message.LEN > 2 THEN]]></Line>
+<Line Number="330"><![CDATA[    MB_Input[47] := HMI_Message.DATA[2] * 256;]]></Line>
+<Line Number="331"><![CDATA[END_IF;]]></Line>
+<Line Number="332"><![CDATA[IF HMI_Message.LEN > 3 THEN]]></Line>
+<Line Number="333"><![CDATA[    MB_Input[47] := MB_Input[47] + HMI_Message.DATA[3];]]></Line>
+<Line Number="334"><![CDATA[END_IF;]]></Line>
+<Line Number="335"><![CDATA[MB_Input[48] := 0;]]></Line>
+<Line Number="336"><![CDATA[IF HMI_Message.LEN > 4 THEN]]></Line>
+<Line Number="337"><![CDATA[    MB_Input[48] := HMI_Message.DATA[4] * 256;]]></Line>
+<Line Number="338"><![CDATA[END_IF;]]></Line>
+<Line Number="339"><![CDATA[IF HMI_Message.LEN > 5 THEN]]></Line>
+<Line Number="340"><![CDATA[    MB_Input[48] := MB_Input[48] + HMI_Message.DATA[5];]]></Line>
+<Line Number="341"><![CDATA[END_IF;]]></Line>
+<Line Number="342"><![CDATA[MB_Input[49] := 0;]]></Line>
+<Line Number="343"><![CDATA[IF HMI_Message.LEN > 6 THEN]]></Line>
+<Line Number="344"><![CDATA[    MB_Input[49] := HMI_Message.DATA[6] * 256;]]></Line>
+<Line Number="345"><![CDATA[END_IF;]]></Line>
+<Line Number="346"><![CDATA[IF HMI_Message.LEN > 7 THEN]]></Line>
+<Line Number="347"><![CDATA[    MB_Input[49] := MB_Input[49] + HMI_Message.DATA[7];]]></Line>
+<Line Number="348"><![CDATA[END_IF;]]></Line>
+<Line Number="349"><![CDATA[MB_Input[50] := 0;]]></Line>
+<Line Number="350"><![CDATA[IF HMI_Message.LEN > 8 THEN]]></Line>
+<Line Number="351"><![CDATA[    MB_Input[50] := HMI_Message.DATA[8] * 256;]]></Line>
+<Line Number="352"><![CDATA[END_IF;]]></Line>
+<Line Number="353"><![CDATA[IF HMI_Message.LEN > 9 THEN]]></Line>
+<Line Number="354"><![CDATA[    MB_Input[50] := MB_Input[50] + HMI_Message.DATA[9];]]></Line>
+<Line Number="355"><![CDATA[END_IF;]]></Line>
+<Line Number="356"><![CDATA[MB_Input[51] := 0;]]></Line>
+<Line Number="357"><![CDATA[IF HMI_Message.LEN > 10 THEN]]></Line>
+<Line Number="358"><![CDATA[    MB_Input[51] := HMI_Message.DATA[10] * 256;]]></Line>
+<Line Number="359"><![CDATA[END_IF;]]></Line>
+<Line Number="360"><![CDATA[IF HMI_Message.LEN > 11 THEN]]></Line>
+<Line Number="361"><![CDATA[    MB_Input[51] := MB_Input[51] + HMI_Message.DATA[11];]]></Line>
+<Line Number="362"><![CDATA[END_IF;]]></Line>
+<Line Number="363"><![CDATA[MB_Input[52] := 0;]]></Line>
+<Line Number="364"><![CDATA[IF HMI_Message.LEN > 12 THEN]]></Line>
+<Line Number="365"><![CDATA[    MB_Input[52] := HMI_Message.DATA[12] * 256;]]></Line>
+<Line Number="366"><![CDATA[END_IF;]]></Line>
+<Line Number="367"><![CDATA[IF HMI_Message.LEN > 13 THEN]]></Line>
+<Line Number="368"><![CDATA[    MB_Input[52] := MB_Input[52] + HMI_Message.DATA[13];]]></Line>
+<Line Number="369"><![CDATA[END_IF;]]></Line>
+<Line Number="370"><![CDATA[MB_Input[53] := 0;]]></Line>
+<Line Number="371"><![CDATA[IF HMI_Message.LEN > 14 THEN]]></Line>
+<Line Number="372"><![CDATA[    MB_Input[53] := HMI_Message.DATA[14] * 256;]]></Line>
+<Line Number="373"><![CDATA[END_IF;]]></Line>
+<Line Number="374"><![CDATA[IF HMI_Message.LEN > 15 THEN]]></Line>
+<Line Number="375"><![CDATA[    MB_Input[53] := MB_Input[53] + HMI_Message.DATA[15];]]></Line>
+<Line Number="376"><![CDATA[END_IF;]]></Line>
+<Line Number="377"><![CDATA[MB_Input[54] := 0;]]></Line>
+<Line Number="378"><![CDATA[IF HMI_Message.LEN > 16 THEN]]></Line>
+<Line Number="379"><![CDATA[    MB_Input[54] := HMI_Message.DATA[16] * 256;]]></Line>
+<Line Number="380"><![CDATA[END_IF;]]></Line>
+<Line Number="381"><![CDATA[IF HMI_Message.LEN > 17 THEN]]></Line>
+<Line Number="382"><![CDATA[    MB_Input[54] := MB_Input[54] + HMI_Message.DATA[17];]]></Line>
+<Line Number="383"><![CDATA[END_IF;]]></Line>
+<Line Number="384"><![CDATA[MB_Input[55] := 0;]]></Line>
+<Line Number="385"><![CDATA[IF HMI_Message.LEN > 18 THEN]]></Line>
+<Line Number="386"><![CDATA[    MB_Input[55] := HMI_Message.DATA[18] * 256;]]></Line>
+<Line Number="387"><![CDATA[END_IF;]]></Line>
+<Line Number="388"><![CDATA[IF HMI_Message.LEN > 19 THEN]]></Line>
+<Line Number="389"><![CDATA[    MB_Input[55] := MB_Input[55] + HMI_Message.DATA[19];]]></Line>
+<Line Number="390"><![CDATA[END_IF;]]></Line>
+<Line Number="391"><![CDATA[MB_Input[56] := 0;]]></Line>
+<Line Number="392"><![CDATA[IF HMI_Message.LEN > 20 THEN]]></Line>
+<Line Number="393"><![CDATA[    MB_Input[56] := HMI_Message.DATA[20] * 256;]]></Line>
+<Line Number="394"><![CDATA[END_IF;]]></Line>
+<Line Number="395"><![CDATA[IF HMI_Message.LEN > 21 THEN]]></Line>
+<Line Number="396"><![CDATA[    MB_Input[56] := MB_Input[56] + HMI_Message.DATA[21];]]></Line>
+<Line Number="397"><![CDATA[END_IF;]]></Line>
+<Line Number="398"><![CDATA[MB_Input[57] := 0;]]></Line>
+<Line Number="399"><![CDATA[IF HMI_Message.LEN > 22 THEN]]></Line>
+<Line Number="400"><![CDATA[    MB_Input[57] := HMI_Message.DATA[22] * 256;]]></Line>
+<Line Number="401"><![CDATA[END_IF;]]></Line>
+<Line Number="402"><![CDATA[IF HMI_Message.LEN > 23 THEN]]></Line>
+<Line Number="403"><![CDATA[    MB_Input[57] := MB_Input[57] + HMI_Message.DATA[23];]]></Line>
+<Line Number="404"><![CDATA[END_IF;]]></Line>
+<Line Number="405"><![CDATA[MB_Input[58] := 0;]]></Line>
+<Line Number="406"><![CDATA[IF HMI_Message.LEN > 24 THEN]]></Line>
+<Line Number="407"><![CDATA[    MB_Input[58] := HMI_Message.DATA[24] * 256;]]></Line>
+<Line Number="408"><![CDATA[END_IF;]]></Line>
+<Line Number="409"><![CDATA[IF HMI_Message.LEN > 25 THEN]]></Line>
+<Line Number="410"><![CDATA[    MB_Input[58] := MB_Input[58] + HMI_Message.DATA[25];]]></Line>
+<Line Number="411"><![CDATA[END_IF;]]></Line>
+<Line Number="412"><![CDATA[MB_Input[59] := 0;]]></Line>
+<Line Number="413"><![CDATA[IF HMI_Message.LEN > 26 THEN]]></Line>
+<Line Number="414"><![CDATA[    MB_Input[59] := HMI_Message.DATA[26] * 256;]]></Line>
+<Line Number="415"><![CDATA[END_IF;]]></Line>
+<Line Number="416"><![CDATA[IF HMI_Message.LEN > 27 THEN]]></Line>
+<Line Number="417"><![CDATA[    MB_Input[59] := MB_Input[59] + HMI_Message.DATA[27];]]></Line>
+<Line Number="418"><![CDATA[END_IF;]]></Line>
+<Line Number="419"><![CDATA[MB_Input[60] := 0;]]></Line>
+<Line Number="420"><![CDATA[IF HMI_Message.LEN > 28 THEN]]></Line>
+<Line Number="421"><![CDATA[    MB_Input[60] := HMI_Message.DATA[28] * 256;]]></Line>
+<Line Number="422"><![CDATA[END_IF;]]></Line>
+<Line Number="423"><![CDATA[IF HMI_Message.LEN > 29 THEN]]></Line>
+<Line Number="424"><![CDATA[    MB_Input[60] := MB_Input[60] + HMI_Message.DATA[29];]]></Line>
+<Line Number="425"><![CDATA[END_IF;]]></Line>
+<Line Number="426"><![CDATA[MB_Input[61] := 0;]]></Line>
+<Line Number="427"><![CDATA[IF HMI_Message.LEN > 30 THEN]]></Line>
+<Line Number="428"><![CDATA[    MB_Input[61] := HMI_Message.DATA[30] * 256;]]></Line>
+<Line Number="429"><![CDATA[END_IF;]]></Line>
+<Line Number="430"><![CDATA[IF HMI_Message.LEN > 31 THEN]]></Line>
+<Line Number="431"><![CDATA[    MB_Input[61] := MB_Input[61] + HMI_Message.DATA[31];]]></Line>
+<Line Number="432"><![CDATA[END_IF;]]></Line>
+<Line Number="433"><![CDATA[MB_Input[62] := 0;]]></Line>
+<Line Number="434"><![CDATA[IF HMI_Message.LEN > 32 THEN]]></Line>
+<Line Number="435"><![CDATA[    MB_Input[62] := HMI_Message.DATA[32] * 256;]]></Line>
+<Line Number="436"><![CDATA[END_IF;]]></Line>
+<Line Number="437"><![CDATA[IF HMI_Message.LEN > 33 THEN]]></Line>
+<Line Number="438"><![CDATA[    MB_Input[62] := MB_Input[62] + HMI_Message.DATA[33];]]></Line>
+<Line Number="439"><![CDATA[END_IF;]]></Line>
+<Line Number="440"><![CDATA[MB_Input[63] := 0;]]></Line>
+<Line Number="441"><![CDATA[IF HMI_Message.LEN > 34 THEN]]></Line>
+<Line Number="442"><![CDATA[    MB_Input[63] := HMI_Message.DATA[34] * 256;]]></Line>
+<Line Number="443"><![CDATA[END_IF;]]></Line>
+<Line Number="444"><![CDATA[IF HMI_Message.LEN > 35 THEN]]></Line>
+<Line Number="445"><![CDATA[    MB_Input[63] := MB_Input[63] + HMI_Message.DATA[35];]]></Line>
+<Line Number="446"><![CDATA[END_IF;]]></Line>
+<Line Number="447"><![CDATA[MB_Input[64] := 0;]]></Line>
+<Line Number="448"><![CDATA[IF HMI_Message.LEN > 36 THEN]]></Line>
+<Line Number="449"><![CDATA[    MB_Input[64] := HMI_Message.DATA[36] * 256;]]></Line>
+<Line Number="450"><![CDATA[END_IF;]]></Line>
+<Line Number="451"><![CDATA[IF HMI_Message.LEN > 37 THEN]]></Line>
+<Line Number="452"><![CDATA[    MB_Input[64] := MB_Input[64] + HMI_Message.DATA[37];]]></Line>
+<Line Number="453"><![CDATA[END_IF;]]></Line>
+<Line Number="454"><![CDATA[MB_Input[65] := 0;]]></Line>
+<Line Number="455"><![CDATA[IF HMI_Message.LEN > 38 THEN]]></Line>
+<Line Number="456"><![CDATA[    MB_Input[65] := HMI_Message.DATA[38] * 256;]]></Line>
+<Line Number="457"><![CDATA[END_IF;]]></Line>
+<Line Number="458"><![CDATA[IF HMI_Message.LEN > 39 THEN]]></Line>
+<Line Number="459"><![CDATA[    MB_Input[65] := MB_Input[65] + HMI_Message.DATA[39];]]></Line>
+<Line Number="460"><![CDATA[END_IF;]]></Line>
+<Line Number="461"><![CDATA[MB_Input[66] := 0;]]></Line>
+<Line Number="462"><![CDATA[IF HMI_FaultMessage.LEN > 0 THEN]]></Line>
+<Line Number="463"><![CDATA[    MB_Input[66] := HMI_FaultMessage.DATA[0] * 256;]]></Line>
+<Line Number="464"><![CDATA[END_IF;]]></Line>
+<Line Number="465"><![CDATA[IF HMI_FaultMessage.LEN > 1 THEN]]></Line>
+<Line Number="466"><![CDATA[    MB_Input[66] := MB_Input[66] + HMI_FaultMessage.DATA[1];]]></Line>
+<Line Number="467"><![CDATA[END_IF;]]></Line>
+<Line Number="468"><![CDATA[MB_Input[67] := 0;]]></Line>
+<Line Number="469"><![CDATA[IF HMI_FaultMessage.LEN > 2 THEN]]></Line>
+<Line Number="470"><![CDATA[    MB_Input[67] := HMI_FaultMessage.DATA[2] * 256;]]></Line>
+<Line Number="471"><![CDATA[END_IF;]]></Line>
+<Line Number="472"><![CDATA[IF HMI_FaultMessage.LEN > 3 THEN]]></Line>
+<Line Number="473"><![CDATA[    MB_Input[67] := MB_Input[67] + HMI_FaultMessage.DATA[3];]]></Line>
+<Line Number="474"><![CDATA[END_IF;]]></Line>
+<Line Number="475"><![CDATA[MB_Input[68] := 0;]]></Line>
+<Line Number="476"><![CDATA[IF HMI_FaultMessage.LEN > 4 THEN]]></Line>
+<Line Number="477"><![CDATA[    MB_Input[68] := HMI_FaultMessage.DATA[4] * 256;]]></Line>
+<Line Number="478"><![CDATA[END_IF;]]></Line>
+<Line Number="479"><![CDATA[IF HMI_FaultMessage.LEN > 5 THEN]]></Line>
+<Line Number="480"><![CDATA[    MB_Input[68] := MB_Input[68] + HMI_FaultMessage.DATA[5];]]></Line>
+<Line Number="481"><![CDATA[END_IF;]]></Line>
+<Line Number="482"><![CDATA[MB_Input[69] := 0;]]></Line>
+<Line Number="483"><![CDATA[IF HMI_FaultMessage.LEN > 6 THEN]]></Line>
+<Line Number="484"><![CDATA[    MB_Input[69] := HMI_FaultMessage.DATA[6] * 256;]]></Line>
+<Line Number="485"><![CDATA[END_IF;]]></Line>
+<Line Number="486"><![CDATA[IF HMI_FaultMessage.LEN > 7 THEN]]></Line>
+<Line Number="487"><![CDATA[    MB_Input[69] := MB_Input[69] + HMI_FaultMessage.DATA[7];]]></Line>
+<Line Number="488"><![CDATA[END_IF;]]></Line>
+<Line Number="489"><![CDATA[MB_Input[70] := 0;]]></Line>
+<Line Number="490"><![CDATA[IF HMI_FaultMessage.LEN > 8 THEN]]></Line>
+<Line Number="491"><![CDATA[    MB_Input[70] := HMI_FaultMessage.DATA[8] * 256;]]></Line>
+<Line Number="492"><![CDATA[END_IF;]]></Line>
+<Line Number="493"><![CDATA[IF HMI_FaultMessage.LEN > 9 THEN]]></Line>
+<Line Number="494"><![CDATA[    MB_Input[70] := MB_Input[70] + HMI_FaultMessage.DATA[9];]]></Line>
+<Line Number="495"><![CDATA[END_IF;]]></Line>
+<Line Number="496"><![CDATA[MB_Input[71] := 0;]]></Line>
+<Line Number="497"><![CDATA[IF HMI_FaultMessage.LEN > 10 THEN]]></Line>
+<Line Number="498"><![CDATA[    MB_Input[71] := HMI_FaultMessage.DATA[10] * 256;]]></Line>
+<Line Number="499"><![CDATA[END_IF;]]></Line>
+<Line Number="500"><![CDATA[IF HMI_FaultMessage.LEN > 11 THEN]]></Line>
+<Line Number="501"><![CDATA[    MB_Input[71] := MB_Input[71] + HMI_FaultMessage.DATA[11];]]></Line>
+<Line Number="502"><![CDATA[END_IF;]]></Line>
+<Line Number="503"><![CDATA[MB_Input[72] := 0;]]></Line>
+<Line Number="504"><![CDATA[IF HMI_FaultMessage.LEN > 12 THEN]]></Line>
+<Line Number="505"><![CDATA[    MB_Input[72] := HMI_FaultMessage.DATA[12] * 256;]]></Line>
+<Line Number="506"><![CDATA[END_IF;]]></Line>
+<Line Number="507"><![CDATA[IF HMI_FaultMessage.LEN > 13 THEN]]></Line>
+<Line Number="508"><![CDATA[    MB_Input[72] := MB_Input[72] + HMI_FaultMessage.DATA[13];]]></Line>
+<Line Number="509"><![CDATA[END_IF;]]></Line>
+<Line Number="510"><![CDATA[MB_Input[73] := 0;]]></Line>
+<Line Number="511"><![CDATA[IF HMI_FaultMessage.LEN > 14 THEN]]></Line>
+<Line Number="512"><![CDATA[    MB_Input[73] := HMI_FaultMessage.DATA[14] * 256;]]></Line>
+<Line Number="513"><![CDATA[END_IF;]]></Line>
+<Line Number="514"><![CDATA[IF HMI_FaultMessage.LEN > 15 THEN]]></Line>
+<Line Number="515"><![CDATA[    MB_Input[73] := MB_Input[73] + HMI_FaultMessage.DATA[15];]]></Line>
+<Line Number="516"><![CDATA[END_IF;]]></Line>
+<Line Number="517"><![CDATA[MB_Input[74] := 0;]]></Line>
+<Line Number="518"><![CDATA[IF HMI_FaultMessage.LEN > 16 THEN]]></Line>
+<Line Number="519"><![CDATA[    MB_Input[74] := HMI_FaultMessage.DATA[16] * 256;]]></Line>
+<Line Number="520"><![CDATA[END_IF;]]></Line>
+<Line Number="521"><![CDATA[IF HMI_FaultMessage.LEN > 17 THEN]]></Line>
+<Line Number="522"><![CDATA[    MB_Input[74] := MB_Input[74] + HMI_FaultMessage.DATA[17];]]></Line>
+<Line Number="523"><![CDATA[END_IF;]]></Line>
+<Line Number="524"><![CDATA[MB_Input[75] := 0;]]></Line>
+<Line Number="525"><![CDATA[IF HMI_FaultMessage.LEN > 18 THEN]]></Line>
+<Line Number="526"><![CDATA[    MB_Input[75] := HMI_FaultMessage.DATA[18] * 256;]]></Line>
+<Line Number="527"><![CDATA[END_IF;]]></Line>
+<Line Number="528"><![CDATA[IF HMI_FaultMessage.LEN > 19 THEN]]></Line>
+<Line Number="529"><![CDATA[    MB_Input[75] := MB_Input[75] + HMI_FaultMessage.DATA[19];]]></Line>
+<Line Number="530"><![CDATA[END_IF;]]></Line>
+<Line Number="531"><![CDATA[MB_Input[76] := 0;]]></Line>
+<Line Number="532"><![CDATA[IF HMI_FaultMessage.LEN > 20 THEN]]></Line>
+<Line Number="533"><![CDATA[    MB_Input[76] := HMI_FaultMessage.DATA[20] * 256;]]></Line>
+<Line Number="534"><![CDATA[END_IF;]]></Line>
+<Line Number="535"><![CDATA[IF HMI_FaultMessage.LEN > 21 THEN]]></Line>
+<Line Number="536"><![CDATA[    MB_Input[76] := MB_Input[76] + HMI_FaultMessage.DATA[21];]]></Line>
+<Line Number="537"><![CDATA[END_IF;]]></Line>
+<Line Number="538"><![CDATA[MB_Input[77] := 0;]]></Line>
+<Line Number="539"><![CDATA[IF HMI_FaultMessage.LEN > 22 THEN]]></Line>
+<Line Number="540"><![CDATA[    MB_Input[77] := HMI_FaultMessage.DATA[22] * 256;]]></Line>
+<Line Number="541"><![CDATA[END_IF;]]></Line>
+<Line Number="542"><![CDATA[IF HMI_FaultMessage.LEN > 23 THEN]]></Line>
+<Line Number="543"><![CDATA[    MB_Input[77] := MB_Input[77] + HMI_FaultMessage.DATA[23];]]></Line>
+<Line Number="544"><![CDATA[END_IF;]]></Line>
+<Line Number="545"><![CDATA[MB_Input[78] := 0;]]></Line>
+<Line Number="546"><![CDATA[IF HMI_FaultMessage.LEN > 24 THEN]]></Line>
+<Line Number="547"><![CDATA[    MB_Input[78] := HMI_FaultMessage.DATA[24] * 256;]]></Line>
+<Line Number="548"><![CDATA[END_IF;]]></Line>
+<Line Number="549"><![CDATA[IF HMI_FaultMessage.LEN > 25 THEN]]></Line>
+<Line Number="550"><![CDATA[    MB_Input[78] := MB_Input[78] + HMI_FaultMessage.DATA[25];]]></Line>
+<Line Number="551"><![CDATA[END_IF;]]></Line>
+<Line Number="552"><![CDATA[MB_Input[79] := 0;]]></Line>
+<Line Number="553"><![CDATA[IF HMI_FaultMessage.LEN > 26 THEN]]></Line>
+<Line Number="554"><![CDATA[    MB_Input[79] := HMI_FaultMessage.DATA[26] * 256;]]></Line>
+<Line Number="555"><![CDATA[END_IF;]]></Line>
+<Line Number="556"><![CDATA[IF HMI_FaultMessage.LEN > 27 THEN]]></Line>
+<Line Number="557"><![CDATA[    MB_Input[79] := MB_Input[79] + HMI_FaultMessage.DATA[27];]]></Line>
+<Line Number="558"><![CDATA[END_IF;]]></Line>
+<Line Number="559"><![CDATA[MB_Input[80] := 0;]]></Line>
+<Line Number="560"><![CDATA[IF HMI_FaultMessage.LEN > 28 THEN]]></Line>
+<Line Number="561"><![CDATA[    MB_Input[80] := HMI_FaultMessage.DATA[28] * 256;]]></Line>
+<Line Number="562"><![CDATA[END_IF;]]></Line>
+<Line Number="563"><![CDATA[IF HMI_FaultMessage.LEN > 29 THEN]]></Line>
+<Line Number="564"><![CDATA[    MB_Input[80] := MB_Input[80] + HMI_FaultMessage.DATA[29];]]></Line>
+<Line Number="565"><![CDATA[END_IF;]]></Line>
+<Line Number="566"><![CDATA[MB_Input[81] := 0;]]></Line>
+<Line Number="567"><![CDATA[IF HMI_FaultMessage.LEN > 30 THEN]]></Line>
+<Line Number="568"><![CDATA[    MB_Input[81] := HMI_FaultMessage.DATA[30] * 256;]]></Line>
+<Line Number="569"><![CDATA[END_IF;]]></Line>
+<Line Number="570"><![CDATA[IF HMI_FaultMessage.LEN > 31 THEN]]></Line>
+<Line Number="571"><![CDATA[    MB_Input[81] := MB_Input[81] + HMI_FaultMessage.DATA[31];]]></Line>
+<Line Number="572"><![CDATA[END_IF;]]></Line>
+<Line Number="573"><![CDATA[MB_Input[82] := 0;]]></Line>
+<Line Number="574"><![CDATA[IF HMI_FaultMessage.LEN > 32 THEN]]></Line>
+<Line Number="575"><![CDATA[    MB_Input[82] := HMI_FaultMessage.DATA[32] * 256;]]></Line>
+<Line Number="576"><![CDATA[END_IF;]]></Line>
+<Line Number="577"><![CDATA[IF HMI_FaultMessage.LEN > 33 THEN]]></Line>
+<Line Number="578"><![CDATA[    MB_Input[82] := MB_Input[82] + HMI_FaultMessage.DATA[33];]]></Line>
+<Line Number="579"><![CDATA[END_IF;]]></Line>
+<Line Number="580"><![CDATA[MB_Input[83] := 0;]]></Line>
+<Line Number="581"><![CDATA[IF HMI_FaultMessage.LEN > 34 THEN]]></Line>
+<Line Number="582"><![CDATA[    MB_Input[83] := HMI_FaultMessage.DATA[34] * 256;]]></Line>
+<Line Number="583"><![CDATA[END_IF;]]></Line>
+<Line Number="584"><![CDATA[IF HMI_FaultMessage.LEN > 35 THEN]]></Line>
+<Line Number="585"><![CDATA[    MB_Input[83] := MB_Input[83] + HMI_FaultMessage.DATA[35];]]></Line>
+<Line Number="586"><![CDATA[END_IF;]]></Line>
+<Line Number="587"><![CDATA[MB_Input[84] := 0;]]></Line>
+<Line Number="588"><![CDATA[IF HMI_FaultMessage.LEN > 36 THEN]]></Line>
+<Line Number="589"><![CDATA[    MB_Input[84] := HMI_FaultMessage.DATA[36] * 256;]]></Line>
+<Line Number="590"><![CDATA[END_IF;]]></Line>
+<Line Number="591"><![CDATA[IF HMI_FaultMessage.LEN > 37 THEN]]></Line>
+<Line Number="592"><![CDATA[    MB_Input[84] := MB_Input[84] + HMI_FaultMessage.DATA[37];]]></Line>
+<Line Number="593"><![CDATA[END_IF;]]></Line>
+<Line Number="594"><![CDATA[MB_Input[85] := 0;]]></Line>
+<Line Number="595"><![CDATA[IF HMI_FaultMessage.LEN > 38 THEN]]></Line>
+<Line Number="596"><![CDATA[    MB_Input[85] := HMI_FaultMessage.DATA[38] * 256;]]></Line>
+<Line Number="597"><![CDATA[END_IF;]]></Line>
+<Line Number="598"><![CDATA[IF HMI_FaultMessage.LEN > 39 THEN]]></Line>
+<Line Number="599"><![CDATA[    MB_Input[85] := MB_Input[85] + HMI_FaultMessage.DATA[39];]]></Line>
+<Line Number="600"><![CDATA[END_IF;]]></Line>
+<Line Number="601"><![CDATA[MB_Input[86] := 0;]]></Line>
+<Line Number="602"><![CDATA[IF HMI_FaultMessage.LEN > 40 THEN]]></Line>
+<Line Number="603"><![CDATA[    MB_Input[86] := HMI_FaultMessage.DATA[40] * 256;]]></Line>
+<Line Number="604"><![CDATA[END_IF;]]></Line>
+<Line Number="605"><![CDATA[IF HMI_FaultMessage.LEN > 41 THEN]]></Line>
+<Line Number="606"><![CDATA[    MB_Input[86] := MB_Input[86] + HMI_FaultMessage.DATA[41];]]></Line>
+<Line Number="607"><![CDATA[END_IF;]]></Line>
+<Line Number="608"><![CDATA[MB_Input[87] := 0;]]></Line>
+<Line Number="609"><![CDATA[IF HMI_FaultMessage.LEN > 42 THEN]]></Line>
+<Line Number="610"><![CDATA[    MB_Input[87] := HMI_FaultMessage.DATA[42] * 256;]]></Line>
+<Line Number="611"><![CDATA[END_IF;]]></Line>
+<Line Number="612"><![CDATA[IF HMI_FaultMessage.LEN > 43 THEN]]></Line>
+<Line Number="613"><![CDATA[    MB_Input[87] := MB_Input[87] + HMI_FaultMessage.DATA[43];]]></Line>
+<Line Number="614"><![CDATA[END_IF;]]></Line>
+<Line Number="615"><![CDATA[MB_Input[88] := 0;]]></Line>
+<Line Number="616"><![CDATA[IF HMI_FaultMessage.LEN > 44 THEN]]></Line>
+<Line Number="617"><![CDATA[    MB_Input[88] := HMI_FaultMessage.DATA[44] * 256;]]></Line>
+<Line Number="618"><![CDATA[END_IF;]]></Line>
+<Line Number="619"><![CDATA[IF HMI_FaultMessage.LEN > 45 THEN]]></Line>
+<Line Number="620"><![CDATA[    MB_Input[88] := MB_Input[88] + HMI_FaultMessage.DATA[45];]]></Line>
+<Line Number="621"><![CDATA[END_IF;]]></Line>
+<Line Number="622"><![CDATA[MB_Input[89] := 0;]]></Line>
+<Line Number="623"><![CDATA[IF HMI_FaultMessage.LEN > 46 THEN]]></Line>
+<Line Number="624"><![CDATA[    MB_Input[89] := HMI_FaultMessage.DATA[46] * 256;]]></Line>
+<Line Number="625"><![CDATA[END_IF;]]></Line>
+<Line Number="626"><![CDATA[IF HMI_FaultMessage.LEN > 47 THEN]]></Line>
+<Line Number="627"><![CDATA[    MB_Input[89] := MB_Input[89] + HMI_FaultMessage.DATA[47];]]></Line>
+<Line Number="628"><![CDATA[END_IF;]]></Line>
+<Line Number="629"><![CDATA[MB_Input[90] := 0;]]></Line>
+<Line Number="630"><![CDATA[IF HMI_Clock.LEN > 0 THEN]]></Line>
+<Line Number="631"><![CDATA[    MB_Input[90] := HMI_Clock.DATA[0] * 256;]]></Line>
+<Line Number="632"><![CDATA[END_IF;]]></Line>
+<Line Number="633"><![CDATA[IF HMI_Clock.LEN > 1 THEN]]></Line>
+<Line Number="634"><![CDATA[    MB_Input[90] := MB_Input[90] + HMI_Clock.DATA[1];]]></Line>
+<Line Number="635"><![CDATA[END_IF;]]></Line>
+<Line Number="636"><![CDATA[MB_Input[91] := 0;]]></Line>
+<Line Number="637"><![CDATA[IF HMI_Clock.LEN > 2 THEN]]></Line>
+<Line Number="638"><![CDATA[    MB_Input[91] := HMI_Clock.DATA[2] * 256;]]></Line>
+<Line Number="639"><![CDATA[END_IF;]]></Line>
+<Line Number="640"><![CDATA[IF HMI_Clock.LEN > 3 THEN]]></Line>
+<Line Number="641"><![CDATA[    MB_Input[91] := MB_Input[91] + HMI_Clock.DATA[3];]]></Line>
+<Line Number="642"><![CDATA[END_IF;]]></Line>
+<Line Number="643"><![CDATA[MB_Input[92] := 0;]]></Line>
+<Line Number="644"><![CDATA[IF HMI_Clock.LEN > 4 THEN]]></Line>
+<Line Number="645"><![CDATA[    MB_Input[92] := HMI_Clock.DATA[4] * 256;]]></Line>
+<Line Number="646"><![CDATA[END_IF;]]></Line>
+<Line Number="647"><![CDATA[IF HMI_Clock.LEN > 5 THEN]]></Line>
+<Line Number="648"><![CDATA[    MB_Input[92] := MB_Input[92] + HMI_Clock.DATA[5];]]></Line>
+<Line Number="649"><![CDATA[END_IF;]]></Line>
+<Line Number="650"><![CDATA[MB_Input[93] := 0;]]></Line>
+<Line Number="651"><![CDATA[IF HMI_Clock.LEN > 6 THEN]]></Line>
+<Line Number="652"><![CDATA[    MB_Input[93] := HMI_Clock.DATA[6] * 256;]]></Line>
+<Line Number="653"><![CDATA[END_IF;]]></Line>
+<Line Number="654"><![CDATA[IF HMI_Clock.LEN > 7 THEN]]></Line>
+<Line Number="655"><![CDATA[    MB_Input[93] := MB_Input[93] + HMI_Clock.DATA[7];]]></Line>
+<Line Number="656"><![CDATA[END_IF;]]></Line>
+<Line Number="657"><![CDATA[MB_Input[94] := 0;]]></Line>
+<Line Number="658"><![CDATA[IF HMI_PartID.LEN > 0 THEN]]></Line>
+<Line Number="659"><![CDATA[    MB_Input[94] := HMI_PartID.DATA[0] * 256;]]></Line>
+<Line Number="660"><![CDATA[END_IF;]]></Line>
+<Line Number="661"><![CDATA[IF HMI_PartID.LEN > 1 THEN]]></Line>
+<Line Number="662"><![CDATA[    MB_Input[94] := MB_Input[94] + HMI_PartID.DATA[1];]]></Line>
+<Line Number="663"><![CDATA[END_IF;]]></Line>
+<Line Number="664"><![CDATA[MB_Input[95] := 0;]]></Line>
+<Line Number="665"><![CDATA[IF HMI_PartID.LEN > 2 THEN]]></Line>
+<Line Number="666"><![CDATA[    MB_Input[95] := HMI_PartID.DATA[2] * 256;]]></Line>
+<Line Number="667"><![CDATA[END_IF;]]></Line>
+<Line Number="668"><![CDATA[IF HMI_PartID.LEN > 3 THEN]]></Line>
+<Line Number="669"><![CDATA[    MB_Input[95] := MB_Input[95] + HMI_PartID.DATA[3];]]></Line>
+<Line Number="670"><![CDATA[END_IF;]]></Line>
+<Line Number="671"><![CDATA[MB_Input[96] := 0;]]></Line>
+<Line Number="672"><![CDATA[IF HMI_PartID.LEN > 4 THEN]]></Line>
+<Line Number="673"><![CDATA[    MB_Input[96] := HMI_PartID.DATA[4] * 256;]]></Line>
+<Line Number="674"><![CDATA[END_IF;]]></Line>
+<Line Number="675"><![CDATA[IF HMI_PartID.LEN > 5 THEN]]></Line>
+<Line Number="676"><![CDATA[    MB_Input[96] := MB_Input[96] + HMI_PartID.DATA[5];]]></Line>
+<Line Number="677"><![CDATA[END_IF;]]></Line>
+<Line Number="678"><![CDATA[MB_Input[97] := 0;]]></Line>
+<Line Number="679"><![CDATA[IF HMI_PartID.LEN > 6 THEN]]></Line>
+<Line Number="680"><![CDATA[    MB_Input[97] := HMI_PartID.DATA[6] * 256;]]></Line>
+<Line Number="681"><![CDATA[END_IF;]]></Line>
+<Line Number="682"><![CDATA[IF HMI_PartID.LEN > 7 THEN]]></Line>
+<Line Number="683"><![CDATA[    MB_Input[97] := MB_Input[97] + HMI_PartID.DATA[7];]]></Line>
+<Line Number="684"><![CDATA[END_IF;]]></Line>
+<Line Number="685"><![CDATA[MB_Input[98] := 0;]]></Line>
+<Line Number="686"><![CDATA[IF HMI_PartID.LEN > 8 THEN]]></Line>
+<Line Number="687"><![CDATA[    MB_Input[98] := HMI_PartID.DATA[8] * 256;]]></Line>
+<Line Number="688"><![CDATA[END_IF;]]></Line>
+<Line Number="689"><![CDATA[IF HMI_PartID.LEN > 9 THEN]]></Line>
+<Line Number="690"><![CDATA[    MB_Input[98] := MB_Input[98] + HMI_PartID.DATA[9];]]></Line>
+<Line Number="691"><![CDATA[END_IF;]]></Line>
+<Line Number="692"><![CDATA[MB_Input[99] := 0;]]></Line>
+<Line Number="693"><![CDATA[IF HMI_PartID.LEN > 10 THEN]]></Line>
+<Line Number="694"><![CDATA[    MB_Input[99] := HMI_PartID.DATA[10] * 256;]]></Line>
+<Line Number="695"><![CDATA[END_IF;]]></Line>
+<Line Number="696"><![CDATA[IF HMI_PartID.LEN > 11 THEN]]></Line>
+<Line Number="697"><![CDATA[    MB_Input[99] := MB_Input[99] + HMI_PartID.DATA[11];]]></Line>
+<Line Number="698"><![CDATA[END_IF;]]></Line>
+<Line Number="699"><![CDATA[MB_Input[100] := 0;]]></Line>
+<Line Number="700"><![CDATA[IF HMI_Result.LEN > 0 THEN]]></Line>
+<Line Number="701"><![CDATA[    MB_Input[100] := HMI_Result.DATA[0] * 256;]]></Line>
+<Line Number="702"><![CDATA[END_IF;]]></Line>
+<Line Number="703"><![CDATA[IF HMI_Result.LEN > 1 THEN]]></Line>
+<Line Number="704"><![CDATA[    MB_Input[100] := MB_Input[100] + HMI_Result.DATA[1];]]></Line>
+<Line Number="705"><![CDATA[END_IF;]]></Line>
+<Line Number="706"><![CDATA[MB_Input[101] := 0;]]></Line>
+<Line Number="707"><![CDATA[IF HMI_Result.LEN > 2 THEN]]></Line>
+<Line Number="708"><![CDATA[    MB_Input[101] := HMI_Result.DATA[2] * 256;]]></Line>
+<Line Number="709"><![CDATA[END_IF;]]></Line>
+<Line Number="710"><![CDATA[IF HMI_Result.LEN > 3 THEN]]></Line>
+<Line Number="711"><![CDATA[    MB_Input[101] := MB_Input[101] + HMI_Result.DATA[3];]]></Line>
+<Line Number="712"><![CDATA[END_IF;]]></Line>
+<Line Number="713"><![CDATA[MB_Input[102] := 0;]]></Line>
+<Line Number="714"><![CDATA[IF HMI_Result.LEN > 4 THEN]]></Line>
+<Line Number="715"><![CDATA[    MB_Input[102] := HMI_Result.DATA[4] * 256;]]></Line>
+<Line Number="716"><![CDATA[END_IF;]]></Line>
+<Line Number="717"><![CDATA[IF HMI_Result.LEN > 5 THEN]]></Line>
+<Line Number="718"><![CDATA[    MB_Input[102] := MB_Input[102] + HMI_Result.DATA[5];]]></Line>
+<Line Number="719"><![CDATA[END_IF;]]></Line>
+<Line Number="720"><![CDATA[MB_Input[103] := 0;]]></Line>
+<Line Number="721"><![CDATA[IF HMI_Result.LEN > 6 THEN]]></Line>
+<Line Number="722"><![CDATA[    MB_Input[103] := HMI_Result.DATA[6] * 256;]]></Line>
+<Line Number="723"><![CDATA[END_IF;]]></Line>
+<Line Number="724"><![CDATA[IF HMI_Result.LEN > 7 THEN]]></Line>
+<Line Number="725"><![CDATA[    MB_Input[103] := MB_Input[103] + HMI_Result.DATA[7];]]></Line>
+<Line Number="726"><![CDATA[END_IF;]]></Line>
+<Line Number="727"><![CDATA[MB_Input[104] := 0;]]></Line>
+<Line Number="728"><![CDATA[IF Cell_operation.LEN > 0 THEN]]></Line>
+<Line Number="729"><![CDATA[    MB_Input[104] := Cell_operation.DATA[0] * 256;]]></Line>
+<Line Number="730"><![CDATA[END_IF;]]></Line>
+<Line Number="731"><![CDATA[IF Cell_operation.LEN > 1 THEN]]></Line>
+<Line Number="732"><![CDATA[    MB_Input[104] := MB_Input[104] + Cell_operation.DATA[1];]]></Line>
+<Line Number="733"><![CDATA[END_IF;]]></Line>
+<Line Number="734"><![CDATA[MB_Input[105] := 0;]]></Line>
+<Line Number="735"><![CDATA[IF Cell_operation.LEN > 2 THEN]]></Line>
+<Line Number="736"><![CDATA[    MB_Input[105] := Cell_operation.DATA[2] * 256;]]></Line>
+<Line Number="737"><![CDATA[END_IF;]]></Line>
+<Line Number="738"><![CDATA[IF Cell_operation.LEN > 3 THEN]]></Line>
+<Line Number="739"><![CDATA[    MB_Input[105] := MB_Input[105] + Cell_operation.DATA[3];]]></Line>
+<Line Number="740"><![CDATA[END_IF;]]></Line>
+<Line Number="741"><![CDATA[MB_Input[106] := 0;]]></Line>
+<Line Number="742"><![CDATA[IF Cell_operation.LEN > 4 THEN]]></Line>
+<Line Number="743"><![CDATA[    MB_Input[106] := Cell_operation.DATA[4] * 256;]]></Line>
+<Line Number="744"><![CDATA[END_IF;]]></Line>
+<Line Number="745"><![CDATA[IF Cell_operation.LEN > 5 THEN]]></Line>
+<Line Number="746"><![CDATA[    MB_Input[106] := MB_Input[106] + Cell_operation.DATA[5];]]></Line>
+<Line Number="747"><![CDATA[END_IF;]]></Line>
+<Line Number="748"><![CDATA[MB_Input[107] := 0;]]></Line>
+<Line Number="749"><![CDATA[IF Cell_operation.LEN > 6 THEN]]></Line>
+<Line Number="750"><![CDATA[    MB_Input[107] := Cell_operation.DATA[6] * 256;]]></Line>
+<Line Number="751"><![CDATA[END_IF;]]></Line>
+<Line Number="752"><![CDATA[IF Cell_operation.LEN > 7 THEN]]></Line>
+<Line Number="753"><![CDATA[    MB_Input[107] := MB_Input[107] + Cell_operation.DATA[7];]]></Line>
+<Line Number="754"><![CDATA[END_IF;]]></Line>
+<Line Number="755"><![CDATA[MB_Input[108] := 0;]]></Line>
+<Line Number="756"><![CDATA[IF Cell_operation.LEN > 8 THEN]]></Line>
+<Line Number="757"><![CDATA[    MB_Input[108] := Cell_operation.DATA[8] * 256;]]></Line>
+<Line Number="758"><![CDATA[END_IF;]]></Line>
+<Line Number="759"><![CDATA[IF Cell_operation.LEN > 9 THEN]]></Line>
+<Line Number="760"><![CDATA[    MB_Input[108] := MB_Input[108] + Cell_operation.DATA[9];]]></Line>
+<Line Number="761"><![CDATA[END_IF;]]></Line>
+<Line Number="762"><![CDATA[MB_Input[109] := 0;]]></Line>
+<Line Number="763"><![CDATA[IF Cell_operation.LEN > 10 THEN]]></Line>
+<Line Number="764"><![CDATA[    MB_Input[109] := Cell_operation.DATA[10] * 256;]]></Line>
+<Line Number="765"><![CDATA[END_IF;]]></Line>
+<Line Number="766"><![CDATA[IF Cell_operation.LEN > 11 THEN]]></Line>
+<Line Number="767"><![CDATA[    MB_Input[109] := MB_Input[109] + Cell_operation.DATA[11];]]></Line>
+<Line Number="768"><![CDATA[END_IF;]]></Line>
+<Line Number="769"><![CDATA[MB_Input[110] := 0;]]></Line>
+<Line Number="770"><![CDATA[IF Cell_operation.LEN > 12 THEN]]></Line>
+<Line Number="771"><![CDATA[    MB_Input[110] := Cell_operation.DATA[12] * 256;]]></Line>
+<Line Number="772"><![CDATA[END_IF;]]></Line>
+<Line Number="773"><![CDATA[IF Cell_operation.LEN > 13 THEN]]></Line>
+<Line Number="774"><![CDATA[    MB_Input[110] := MB_Input[110] + Cell_operation.DATA[13];]]></Line>
+<Line Number="775"><![CDATA[END_IF;]]></Line>
+<Line Number="776"><![CDATA[MB_Input[111] := 0;]]></Line>
+<Line Number="777"><![CDATA[IF Cell_operation.LEN > 14 THEN]]></Line>
+<Line Number="778"><![CDATA[    MB_Input[111] := Cell_operation.DATA[14] * 256;]]></Line>
+<Line Number="779"><![CDATA[END_IF;]]></Line>
+<Line Number="780"><![CDATA[IF Cell_operation.LEN > 15 THEN]]></Line>
+<Line Number="781"><![CDATA[    MB_Input[111] := MB_Input[111] + Cell_operation.DATA[15];]]></Line>
+<Line Number="782"><![CDATA[END_IF;]]></Line>
+<Line Number="783"><![CDATA[MB_Input[112] := 0;]]></Line>
+<Line Number="784"><![CDATA[IF Cell_operation.LEN > 16 THEN]]></Line>
+<Line Number="785"><![CDATA[    MB_Input[112] := Cell_operation.DATA[16] * 256;]]></Line>
+<Line Number="786"><![CDATA[END_IF;]]></Line>
+<Line Number="787"><![CDATA[IF Cell_operation.LEN > 17 THEN]]></Line>
+<Line Number="788"><![CDATA[    MB_Input[112] := MB_Input[112] + Cell_operation.DATA[17];]]></Line>
+<Line Number="789"><![CDATA[END_IF;]]></Line>
+<Line Number="790"><![CDATA[MB_Input[113] := 0;]]></Line>
+<Line Number="791"><![CDATA[IF Cell_operation.LEN > 18 THEN]]></Line>
+<Line Number="792"><![CDATA[    MB_Input[113] := Cell_operation.DATA[18] * 256;]]></Line>
+<Line Number="793"><![CDATA[END_IF;]]></Line>
+<Line Number="794"><![CDATA[IF Cell_operation.LEN > 19 THEN]]></Line>
+<Line Number="795"><![CDATA[    MB_Input[113] := MB_Input[113] + Cell_operation.DATA[19];]]></Line>
+<Line Number="796"><![CDATA[END_IF;]]></Line>
+<Line Number="797"><![CDATA[MB_Input[114] := 0;]]></Line>
+<Line Number="798"><![CDATA[IF Cell_operation.LEN > 20 THEN]]></Line>
+<Line Number="799"><![CDATA[    MB_Input[114] := Cell_operation.DATA[20] * 256;]]></Line>
+<Line Number="800"><![CDATA[END_IF;]]></Line>
+<Line Number="801"><![CDATA[IF Cell_operation.LEN > 21 THEN]]></Line>
+<Line Number="802"><![CDATA[    MB_Input[114] := MB_Input[114] + Cell_operation.DATA[21];]]></Line>
+<Line Number="803"><![CDATA[END_IF;]]></Line>
+<Line Number="804"><![CDATA[MB_Input[115] := 0;]]></Line>
+<Line Number="805"><![CDATA[IF Cell_operation.LEN > 22 THEN]]></Line>
+<Line Number="806"><![CDATA[    MB_Input[115] := Cell_operation.DATA[22] * 256;]]></Line>
+<Line Number="807"><![CDATA[END_IF;]]></Line>
+<Line Number="808"><![CDATA[IF Cell_operation.LEN > 23 THEN]]></Line>
+<Line Number="809"><![CDATA[    MB_Input[115] := MB_Input[115] + Cell_operation.DATA[23];]]></Line>
+<Line Number="810"><![CDATA[END_IF;]]></Line>
+<Line Number="811"><![CDATA[MB_Input[116] := 0;]]></Line>
+<Line Number="812"><![CDATA[IF Cell_mode.LEN > 0 THEN]]></Line>
+<Line Number="813"><![CDATA[    MB_Input[116] := Cell_mode.DATA[0] * 256;]]></Line>
+<Line Number="814"><![CDATA[END_IF;]]></Line>
+<Line Number="815"><![CDATA[IF Cell_mode.LEN > 1 THEN]]></Line>
+<Line Number="816"><![CDATA[    MB_Input[116] := MB_Input[116] + Cell_mode.DATA[1];]]></Line>
+<Line Number="817"><![CDATA[END_IF;]]></Line>
+<Line Number="818"><![CDATA[MB_Input[117] := 0;]]></Line>
+<Line Number="819"><![CDATA[IF Cell_mode.LEN > 2 THEN]]></Line>
+<Line Number="820"><![CDATA[    MB_Input[117] := Cell_mode.DATA[2] * 256;]]></Line>
+<Line Number="821"><![CDATA[END_IF;]]></Line>
+<Line Number="822"><![CDATA[IF Cell_mode.LEN > 3 THEN]]></Line>
+<Line Number="823"><![CDATA[    MB_Input[117] := MB_Input[117] + Cell_mode.DATA[3];]]></Line>
+<Line Number="824"><![CDATA[END_IF;]]></Line>
+<Line Number="825"><![CDATA[MB_Input[118] := 0;]]></Line>
+<Line Number="826"><![CDATA[IF Cell_mode.LEN > 4 THEN]]></Line>
+<Line Number="827"><![CDATA[    MB_Input[118] := Cell_mode.DATA[4] * 256;]]></Line>
+<Line Number="828"><![CDATA[END_IF;]]></Line>
+<Line Number="829"><![CDATA[IF Cell_mode.LEN > 5 THEN]]></Line>
+<Line Number="830"><![CDATA[    MB_Input[118] := MB_Input[118] + Cell_mode.DATA[5];]]></Line>
+<Line Number="831"><![CDATA[END_IF;]]></Line>
+<Line Number="832"><![CDATA[MB_Input[119] := 0;]]></Line>
+<Line Number="833"><![CDATA[IF Cell_mode.LEN > 6 THEN]]></Line>
+<Line Number="834"><![CDATA[    MB_Input[119] := Cell_mode.DATA[6] * 256;]]></Line>
+<Line Number="835"><![CDATA[END_IF;]]></Line>
+<Line Number="836"><![CDATA[IF Cell_mode.LEN > 7 THEN]]></Line>
+<Line Number="837"><![CDATA[    MB_Input[119] := MB_Input[119] + Cell_mode.DATA[7];]]></Line>
+<Line Number="838"><![CDATA[END_IF;]]></Line>
+<Line Number="839"><![CDATA[MB_Input[120] := 16#4148;]]></Line>
+<Line Number="840"><![CDATA[MB_Input[121] := 0;]]></Line>
+<Line Number="841"><![CDATA[MB_Input[122] := 0;]]></Line>
+<Line Number="842"><![CDATA[MB_Input[123] := 16#4148;]]></Line></STContent></Routine></Routines></Program></Programs>
+<Tasks><Task Name="DemoTask" Type="PERIODIC" Rate="100" Priority="10" Watchdog="500" DisableUpdateOutputs="true" InhibitTask="false"><ScheduledPrograms><ScheduledProgram Name="Station"/></ScheduledPrograms></Task></Tasks>
+<CST MasterID="0"/>
+<WallClockTime LocalTimeAdjustment="0" TimeZone="0"/>
+<Trends/>
+<DataLogs/>
+<TimeSynchronize Priority1="128" Priority2="128" PTPEnable="false"/>
+<EthernetPorts>
+<EthernetPort Port="1" Label="A1" PortEnabled="true"/>
+<EthernetPort Port="2" Label="A2" PortEnabled="true"/>
+</EthernetPorts>
+<OpcUaInfo EnabledPorts=""/>
+</Controller>
+</RSLogix5000Content>
