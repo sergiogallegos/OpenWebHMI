@@ -1,3 +1,9 @@
+import {
+  initial,
+  transition,
+  parseSnapshot,
+  values,
+} from "../lib/agentPreview";
 import preview from "../../../../examples/authoring/assembly.preview.json";
 import { ConnectGateway } from "../modules/ConnectGateway";
 import { cleanup, render, screen } from "@testing-library/react";
@@ -188,6 +194,23 @@ it("runs the CLI fixture offline and stops on a simulated fault", async () => {
   expect(screen.getByText("Offline")).toBeTruthy();
   await user.click(button("Clear fault"));
   expect(button("Advance one cycle").disabled).toBe(true);
+  await user.click(button("Alarms"));
+  expect(screen.getByText("Fault raised")).toBeTruthy();
+  expect(screen.getByText("Fault cleared")).toBeTruthy();
+  await user.click(button("Manual"));
+  expect(button("Start").disabled).toBe(true);
+  await user.click(button("Single cycle"));
+  await user.click(button("Production"));
+  expect(screen.getByLabelText("Accepted parts").textContent).toBe("2");
+  expect(screen.getByLabelText("Bar chart")).toBeTruthy();
+  await user.click(button("I/O"));
+  expect(screen.getByText(/HMI_vision_Online/)).toBeTruthy();
+  await user.click(button("Maintenance"));
+  expect(screen.getByLabelText("Fault events").textContent).toBe("1");
+  await user.click(button("Auto"));
+  await user.click(button("Start"));
+  expect(button("Manual").disabled).toBe(true);
+  await user.click(button("Stop"));
   const unsafe = structuredClone(preview);
   Object.assign(unsafe.view.root.props, {
     logo: "https://invalid.example/image",
@@ -196,4 +219,26 @@ it("runs the CLI fixture offline and stops on a simulated fault", async () => {
   await screen.findByRole("alert");
   expect(document.querySelector("img[src^='https:']")).toBeNull();
   expect(onConnect).not.toHaveBeenCalled();
+});
+
+it("keeps simulated mode gates, reject counts and alarm history consistent", () => {
+  const snapshot = parseSnapshot(JSON.stringify(preview));
+  let state = transition(initial, "start");
+  expect(transition(state, "manual")).toBe(state);
+  for (let cycle = 0; cycle < 5; cycle++) state = transition(state, "tick");
+  const feedback = values(snapshot, state);
+  expect(feedback["cell/accepted"].value.value).toBe(4);
+  expect(feedback["cell/rejected"].value.value).toBe(1);
+  expect(feedback["cell/yield"].value.value).toBe(80);
+  state = transition(transition(state, "stop"), "manual");
+  expect(transition(state, "start")).toBe(state);
+  for (let event = 0; event < 51; event++) {
+    state = transition(state, "fault");
+    expect(transition(state, "single")).toBe(state);
+    state = transition(state, "clear");
+  }
+  expect(state.journal).toHaveLength(100);
+  expect(state.journal[0].event).toBe(102);
+  expect(state.faults).toBe(51);
+  expect(state.running).toBe(false);
 });

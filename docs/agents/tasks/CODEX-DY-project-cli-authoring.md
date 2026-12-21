@@ -85,6 +85,10 @@ Original brief and open status are preserved; implementation remains pending.
 
 Added offline project init, catalog, inspect, validate and preview with versioned JSON diagnostics. Verified synthetic controls in local Chrome on macOS. Rust workspace and three frontend runs passed. Authenticated workspace service, diff, migration, revision submission, other OS/browser checks and physical PLC testing remain pending.
 
+### 2026-12-20 20:07  codex [GPT-6]
+
+Exercised the seven-page assembly snapshot, manual cycles, synthetic rejects, fault history, I/O, maintenance, PNG logo and compact import in Chrome on macOS. Rust workspace passed 194 tests. All 199 frontend tests passed three times. Builds passed with frontend chunk warnings. Individual faceplates, live data and cross-browser validation remain pending.
+
 ## Claude review
 
 ## Verdict

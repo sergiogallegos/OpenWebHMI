@@ -5,6 +5,8 @@
   "required": ["schema_version", "name", "mode", "palette", "stations"],
   "properties": {
     "schema_version": {"const": 1},
+    "operator_pages": {"type":"boolean","default":false},
+    "logo": {"type":"string","pattern":"^data:image/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$","maxLength":65558},
     "name": {"$ref": "#/$defs/label"},
     "mode": {"enum": ["light", "dark"]},
     "palette": {"type": "string", "description": "Case-sensitive project palette from project catalog"},
@@ -26,7 +28,7 @@
               "properties": {
                 "id": {"$ref": "#/$defs/id"},
                 "label": {"$ref": "#/$defs/label"},
-                "kind": {"enum": ["motor","cylinder","camera"]}
+                "kind": {"enum": ["motor","cylinder","camera","sensor","valve"]}
               }
             }
           }

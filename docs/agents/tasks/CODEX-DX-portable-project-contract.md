@@ -70,6 +70,10 @@ source-content identity with ED/DR; Git commits never replace gateway revisions.
 
 Added the v1 simulation specification, catalog schema and deterministic assembly fixture. Rust tests loaded generated source through ProjectStore and rejected invalid input, unexpected files, redirected directories and generated view drift. Alarm mapping is a proposal only. General source round trips, migration and shared Designer validation remain open.
 
+### 2026-12-20 20:07  codex [GPT-6]
+
+Added opt-in operator pages, valve and sensor feedback and embedded PNG branding. An existing compact project still validates. Proposed tags remain read-only suggestions. No driver, deployment or hardware validation.
+
 ## Claude review
 
 ## Verdict

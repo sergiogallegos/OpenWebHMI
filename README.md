@@ -48,7 +48,7 @@ These bounds are *the* design constraint. If anything in this repo implies bigge
 
 ## Try offline HMI generation
 
-The [experimental agent guide](docs/agent-projects.md) includes a copyable prompt and a two-station project. Generate the files with the Rust CLI and open the snapshot in Designer under **Preview project**. This prototype supports local simulation only.
+The [experimental agent guide](docs/agent-projects.md) includes a copyable prompt and a two-station project. Generate the files with the Rust CLI and open the snapshot in Designer under **Preview project**. The seven-page sample includes Auto and Manual controls, production yield, alarm history, I/O feedback and maintenance counts. This prototype supports local simulation only.
 
 ## Graphics and project branding
 

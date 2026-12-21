@@ -1,4 +1,5 @@
 use crate::{Result, SOURCE, error};
+use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashSet};
@@ -10,6 +11,10 @@ pub(super) struct Machine {
     pub(super) name: String,
     pub(super) palette: String,
     mode: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    operator_pages: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    logo: Option<String>,
     stations: Vec<Station>,
 }
 
@@ -35,6 +40,31 @@ enum Kind {
     Motor,
     Cylinder,
     Camera,
+    Sensor,
+    Valve,
+}
+
+const OPERATOR_PAGES: [&str; 4] = ["Production", "Alarms", "I/O", "Maintenance"];
+
+fn valid_logo(value: &str) -> bool {
+    let Some(encoded) = value.strip_prefix("data:image/png;base64,") else {
+        return false;
+    };
+    if encoded.len() > 65536 {
+        return false;
+    }
+    let Ok(bytes) = STANDARD.decode(encoded) else {
+        return false;
+    };
+    bytes.len() >= 45
+        && bytes.starts_with(b"\x89PNG\r\n\x1a\n")
+        && &bytes[12..16] == b"IHDR"
+        && &bytes[bytes.len() - 8..bytes.len() - 4] == b"IEND"
+        && bytes[16..24]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|side| matches!(u32::from_be_bytes(*side), 1..=2048))
 }
 
 fn binding(prop: &str, path: &str) -> Value {
@@ -64,6 +94,96 @@ fn pretty(value: impl Serialize) -> Result<String> {
         .map_err(|e| error("serialize", SOURCE, e))
 }
 
+fn command(action: &str, label: &str, appearance: &str, reason: &str) -> Value {
+    json!({
+        "id": action, "kind": "MachineCommand",
+        "props": {
+            "label": label, "action": format!("simulation.{action}"),
+            "appearance": appearance, "blockedReason": reason
+        },
+        "bindings": [
+            binding("permitted", &format!("{action}/allowed")),
+            binding("actual", &format!("{action}/active"))
+        ],
+        "children": []
+    })
+}
+
+fn metric(id: &str, label: &str) -> Value {
+    json!({
+        "id": id, "kind":"KpiCard", "props":{"label":label},
+        "bindings":[binding("value",id)], "children":[]
+    })
+}
+
+fn operator_pages(signals: &[Value], labels: Vec<String>) -> [Value; 4] {
+    let paths = signals
+        .iter()
+        .map(|signal| &signal["path"])
+        .collect::<Vec<_>>();
+    let mut production = page(
+        "production",
+        vec![
+            page(
+                "counts",
+                vec![
+                    metric("accepted", "Accepted parts"),
+                    metric("rejected", "Rejected parts"),
+                    metric("yield", "First pass yield (%)"),
+                ],
+            ),
+            page(
+                "recent",
+                vec![
+                    json!({
+                        "id":"trend-title","kind":"Label","props":{"text":"Yield by cycle (%) · last 8 cycles"},
+                        "bindings":[], "children":[]
+                    }),
+                    json!({
+                        "kind":"BarChart","id":"recent-yield","props":{"max":100},
+                        "bindings":[binding("data","trend")],"children":[]
+                    }),
+                ],
+            ),
+        ],
+    );
+    production["props"]["direction"] = json!("row");
+    [
+        production,
+        page(
+            "alarms",
+            vec![
+                metric("active", "Active alarms"),
+                json!({
+                    "id":"journal","kind":"DataGrid",
+                    "props":{"columns":[
+                        {"key":"event","type":"number","label":"Event"},
+                        {"key":"cycle","type":"number","label":"Cycle"},
+                        {"key":"state","type":"string","label":"Station fault history"}
+                    ]},
+                    "bindings":[binding("rows","journal")],"children":[]
+                }),
+            ],
+        ),
+        page(
+            "io",
+            vec![json!({
+                "kind":"IoMonitor","id":"signals",
+                "props":{"title":"Simulated feedback · proposed BOOL tags","tagPaths":paths,"labels":labels},
+                "bindings":[],"children":[]
+            })],
+        ),
+        page(
+            "maintenance",
+            vec![
+                metric("faults", "Fault events"),
+                metric("since", "Cycles since last fault or startup"),
+                metric("manual-cycles", "Manual cycles"),
+            ],
+        ),
+    ]
+}
+
 impl Machine {
     fn validate(&self) -> Result<()> {
         let invalid = |message: &str| error("spec", SOURCE, message);
@@ -77,6 +197,14 @@ impl Machine {
             return Err(invalid("Provide a name and 1 to 6 stations"));
         }
         let mut pages = HashSet::from(["overview".to_owned()]);
+        if self.operator_pages {
+            pages.extend(OPERATOR_PAGES.map(|name| name.to_lowercase()));
+        }
+        if self.logo.as_deref().is_some_and(|value| !valid_logo(value)) {
+            return Err(invalid(
+                "Expected an embedded PNG logo up to 48 KiB and 2048 px per side",
+            ));
+        }
         let mut ids = HashSet::new();
         let mut check = |id: &str, label: &str| {
             if !label_valid(label)
@@ -99,7 +227,7 @@ impl Machine {
                 || !pages.insert(station.label.to_lowercase())
             {
                 return Err(invalid(
-                    "Use unique station names other than Overview and 1 to 12 devices per station",
+                    "Avoid duplicate or reserved page names and 1 to 12 devices per station",
                 ));
             }
             for device in &station.equipment {
@@ -121,6 +249,7 @@ impl Machine {
             "children": [],
         })];
         let mut signals = vec![];
+        let mut labels = Vec::new();
         let mut details = vec![];
         for station in &self.stations {
             pages.push(&station.label);
@@ -141,9 +270,15 @@ impl Machine {
                 let (suffix, on, off) = match device.kind {
                     Kind::Motor => ("Running", "Running", "Stopped"),
                     Kind::Cylinder => ("Extended", "Extended", "Retracted"),
+                    Kind::Sensor => ("Detected", "Detected", "Clear"),
+                    Kind::Valve => ("Open", "Open", "Closed"),
                     Kind::Camera => ("Online", "Online", "Offline"),
                 };
                 let path = format!("device/{}", device.id);
+                labels.push(format!(
+                    "{} · {} · HMI_{}_{suffix}",
+                    station.label, device.label, device.id
+                ));
                 signals.push(json!({
                     "station": station.id,
                     "kind": device.kind,
@@ -167,18 +302,30 @@ impl Machine {
             }
             details.push(page(&format!("page-{}", station.id), devices));
         }
-        let commands = ["start", "stop"].map(|action| json!({
-            "id": action,
-            "kind": "MachineCommand",
-            "props": {
-                "label": if action == "start" { "Start" } else { "Stop" },
-                "action": format!("simulation.{action}"),
-                "appearance": action,
-                "blockedReason": "Check simulation state"
-            },
-            "bindings": [binding("permitted",&format!("{action}/allowed")),binding("actual",&format!("{action}/active"))],
-            "children": [],
-        }));
+        let mut commands = vec![
+            command("start", "Start", "start", "Check simulation state"),
+            command("stop", "Stop", "stop", "Check simulation state"),
+        ];
+        if self.operator_pages {
+            pages.extend(OPERATOR_PAGES);
+            details.extend(operator_pages(&signals, labels));
+            commands.insert(
+                0,
+                json!({
+                    "kind": "ModeSelector", "id": "modes", "props": {"label": "Operating mode"},
+                    "bindings": [], "children": [
+                        command("auto", "Auto", "mode", "Stop and clear fault first"),
+                        command("manual", "Manual", "mode", "Stop and clear fault first")
+                    ]
+                }),
+            );
+            commands.push(command(
+                "single",
+                "Single cycle",
+                "normal",
+                "Select Manual and clear fault",
+            ));
+        }
         let mut children = vec![
             json!({
                 "id": "controls",
@@ -190,7 +337,7 @@ impl Machine {
             page("overview", overview),
         ];
         children.extend(details);
-        let view = json!({
+        let mut view = json!({
             "schema_version": 1,
             "id": "machine",
             "title": self.name,
@@ -203,6 +350,9 @@ impl Machine {
                 "children": children
             },
         });
+        if let Some(logo) = &self.logo {
+            view["root"]["props"]["logo"] = json!(logo);
+        }
         Ok(json!({
             "view": view,
             "signals": signals,

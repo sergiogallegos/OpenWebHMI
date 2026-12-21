@@ -3593,6 +3593,7 @@ dependencies = [
 name = "openwebhmi-cli"
 version = "0.0.1"
 dependencies = [
+ "base64 0.23.1",
  "openwebhmi-project-store",
  "serde",
  "serde_json",

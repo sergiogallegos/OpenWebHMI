@@ -1,0 +1,24 @@
+.agent-preview
+  .machine-content
+  [aria-label="Container"]:has(> [aria-label="Bar chart"]) {
+  flex: 2 1 320px;
+  max-width: 580px;
+}
+.agent-preview
+  .machine-content
+  [aria-label="Container"]:has(> [aria-label="Bar chart"])
+  svg {
+  max-height: 32dvh;
+}
+.agent-preview
+  .machine-content
+  [aria-label="Container"]:has(> [aria-label="Container"])
+  > :first-child {
+  flex: 1 1 200px;
+}
+.agent-preview .machine-content [aria-label="Bar chart"] {
+  flex: 0 0 calc(32dvh + 18px);
+}
+.agent-preview .machine-content [aria-label="Bar chart"] rect {
+  fill: var(--primary-color);
+}

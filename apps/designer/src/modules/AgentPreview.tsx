@@ -10,6 +10,7 @@ import {
 import { paletteStyle } from "./ProjectPalette";
 import { LegalSource } from "./LegalSource";
 import "./MachineWizard.css";
+import "./AgentPreview.css";
 
 interface SimulationProps {
   snapshot: Snapshot;
@@ -35,6 +36,9 @@ function Simulation({ snapshot }: SimulationProps) {
         boundValues={values(snapshot, state)}
         machineActions={
           new Map([
+            ["simulation.auto", { request: () => send("auto") }],
+            ["simulation.manual", { request: () => send("manual") }],
+            ["simulation.single", { request: () => send("single") }],
             ["simulation.start", { request: () => send("start") }],
             ["simulation.stop", { request: () => send("stop") }],
           ])
@@ -76,7 +80,7 @@ export function AgentPreview({ close }: AgentPreviewProps) {
   }
   return (
     <main
-      className="mw"
+      className="mw agent-preview"
       data-project-theme={snapshot?.palette}
       data-theme={snapshot?.mode}
       style={{

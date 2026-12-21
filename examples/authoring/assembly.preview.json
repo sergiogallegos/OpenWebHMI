@@ -97,6 +97,56 @@
           "bindings": [],
           "children": [
             {
+              "bindings": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": { "kind": "tag", "path": "cell/auto/allowed" }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": { "kind": "tag", "path": "cell/auto/active" }
+                    }
+                  ],
+                  "children": [],
+                  "id": "auto",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.auto",
+                    "appearance": "mode",
+                    "blockedReason": "Stop and clear fault first",
+                    "label": "Auto"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": { "kind": "tag", "path": "cell/manual/allowed" }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": { "kind": "tag", "path": "cell/manual/active" }
+                    }
+                  ],
+                  "children": [],
+                  "id": "manual",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.manual",
+                    "appearance": "mode",
+                    "blockedReason": "Stop and clear fault first",
+                    "label": "Manual"
+                  }
+                }
+              ],
+              "id": "modes",
+              "kind": "ModeSelector",
+              "props": { "label": "Operating mode" }
+            },
+            {
               "bindings": [
                 {
                   "prop": "permitted",
@@ -136,6 +186,27 @@
                 "appearance": "stop",
                 "blockedReason": "Check simulation state",
                 "label": "Stop"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "permitted",
+                  "source": { "kind": "tag", "path": "cell/single/allowed" }
+                },
+                {
+                  "prop": "actual",
+                  "source": { "kind": "tag", "path": "cell/single/active" }
+                }
+              ],
+              "children": [],
+              "id": "single",
+              "kind": "MachineCommand",
+              "props": {
+                "action": "simulation.single",
+                "appearance": "normal",
+                "blockedReason": "Select Manual and clear fault",
+                "label": "Single cycle"
               }
             }
           ],
@@ -348,12 +419,227 @@
           "id": "page-inspect",
           "kind": "Container",
           "props": { "background": "transparent", "gap": 12, "padding": 12 }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "value",
+                      "source": { "kind": "tag", "path": "cell/accepted" }
+                    }
+                  ],
+                  "children": [],
+                  "id": "accepted",
+                  "kind": "KpiCard",
+                  "props": { "label": "Accepted parts" }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "value",
+                      "source": { "kind": "tag", "path": "cell/rejected" }
+                    }
+                  ],
+                  "children": [],
+                  "id": "rejected",
+                  "kind": "KpiCard",
+                  "props": { "label": "Rejected parts" }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "value",
+                      "source": { "kind": "tag", "path": "cell/yield" }
+                    }
+                  ],
+                  "children": [],
+                  "id": "yield",
+                  "kind": "KpiCard",
+                  "props": { "label": "First pass yield (%)" }
+                }
+              ],
+              "id": "counts",
+              "kind": "Container",
+              "props": { "background": "transparent", "gap": 12, "padding": 12 }
+            },
+            {
+              "bindings": [],
+              "children": [
+                {
+                  "bindings": [],
+                  "children": [],
+                  "id": "trend-title",
+                  "kind": "Label",
+                  "props": { "text": "Yield by cycle (%) · last 8 cycles" }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "data",
+                      "source": { "kind": "tag", "path": "cell/trend" }
+                    }
+                  ],
+                  "children": [],
+                  "id": "recent-yield",
+                  "kind": "BarChart",
+                  "props": { "max": 100 }
+                }
+              ],
+              "id": "recent",
+              "kind": "Container",
+              "props": { "background": "transparent", "gap": 12, "padding": 12 }
+            }
+          ],
+          "id": "production",
+          "kind": "Container",
+          "props": {
+            "background": "transparent",
+            "direction": "row",
+            "gap": 12,
+            "padding": 12
+          }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": { "kind": "tag", "path": "cell/active" }
+                }
+              ],
+              "children": [],
+              "id": "active",
+              "kind": "KpiCard",
+              "props": { "label": "Active alarms" }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "rows",
+                  "source": { "kind": "tag", "path": "cell/journal" }
+                }
+              ],
+              "children": [],
+              "id": "journal",
+              "kind": "DataGrid",
+              "props": {
+                "columns": [
+                  { "key": "event", "label": "Event", "type": "number" },
+                  { "key": "cycle", "label": "Cycle", "type": "number" },
+                  {
+                    "key": "state",
+                    "label": "Station fault history",
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          ],
+          "id": "alarms",
+          "kind": "Container",
+          "props": { "background": "transparent", "gap": 12, "padding": 12 }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [],
+              "children": [],
+              "id": "signals",
+              "kind": "IoMonitor",
+              "props": {
+                "labels": [
+                  "Loading · Feed motor · HMI_feed_Running",
+                  "Loading · Index motor · HMI_index_Running",
+                  "Loading · Clamp cylinder · HMI_clamp_Extended",
+                  "Loading · Lift cylinder · HMI_lift_Extended",
+                  "Inspection · Discharge motor · HMI_exit_Running",
+                  "Inspection · Locator cylinder · HMI_locate_Extended",
+                  "Inspection · Reject cylinder · HMI_reject_Extended",
+                  "Inspection · Inspection camera · HMI_vision_Online"
+                ],
+                "tagPaths": [
+                  "cell/device/feed",
+                  "cell/device/index",
+                  "cell/device/clamp",
+                  "cell/device/lift",
+                  "cell/device/exit",
+                  "cell/device/locate",
+                  "cell/device/reject",
+                  "cell/device/vision"
+                ],
+                "title": "Simulated feedback · proposed BOOL tags"
+              }
+            }
+          ],
+          "id": "io",
+          "kind": "Container",
+          "props": { "background": "transparent", "gap": 12, "padding": 12 }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": { "kind": "tag", "path": "cell/faults" }
+                }
+              ],
+              "children": [],
+              "id": "faults",
+              "kind": "KpiCard",
+              "props": { "label": "Fault events" }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": { "kind": "tag", "path": "cell/since" }
+                }
+              ],
+              "children": [],
+              "id": "since",
+              "kind": "KpiCard",
+              "props": { "label": "Cycles since last fault or startup" }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": { "kind": "tag", "path": "cell/manual-cycles" }
+                }
+              ],
+              "children": [],
+              "id": "manual-cycles",
+              "kind": "KpiCard",
+              "props": { "label": "Manual cycles" }
+            }
+          ],
+          "id": "maintenance",
+          "kind": "Container",
+          "props": { "background": "transparent", "gap": 12, "padding": 12 }
         }
       ],
       "id": "machine",
       "kind": "MachineLayout",
       "props": {
-        "pages": ["Overview", "Loading", "Inspection"],
+        "pages": [
+          "Overview",
+          "Loading",
+          "Inspection",
+          "Production",
+          "Alarms",
+          "I/O",
+          "Maintenance"
+        ],
         "title": "Assembly Cell"
       }
     },

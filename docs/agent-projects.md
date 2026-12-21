@@ -4,7 +4,7 @@ This experimental workflow creates a simulation for a station-based machine. An 
 
 ## Give your coding agent this prompt
 
-> Read docs/agent-projects.md and use the offline OpenWebHMI project CLI. Create an Assembly Cell HMI in a fresh folder with the Fern light palette. Loading has feed and index motors plus clamp and lift cylinders. Inspection has a discharge motor, locator and reject cylinders and a camera. Use the standard overview, station pages, cycle counter and simulation controls. Preserve stable IDs from examples/authoring/assembly.json. Suggest read-only Rockwell feedback names. Validate the project, generate a preview and test Start, cycle, fault, clear and Stop in Designer. Give me the project path, preview file, screenshots, observed results and any assumptions or unsupported requests. Do not contact a PLC, run project scripts, publish or deploy.
+> Read docs/agent-projects.md and use the offline OpenWebHMI project CLI. Create an Assembly Cell HMI in a fresh folder with the Fern light palette. Loading has feed and index motors plus clamp and lift cylinders. Inspection has a discharge motor, locator and reject cylinders and a camera. Set operator_pages to true. Include the overview, station pages, production, alarms, I/O, maintenance and Auto and Manual controls. Preserve stable IDs from examples/authoring/assembly.json. Suggest read-only Rockwell feedback names. Validate the project, generate a preview and test both modes, cycle counts, alarm history, I/O and maintenance in Designer. Give me the project path, preview file, screenshots, observed results and any assumptions or unsupported requests. Do not contact a PLC, run project scripts, publish or deploy.
 
 For another machine, change the station names and equipment in the prompt. Ask for clarification when a signal's meaning is unclear. Report unsupported requirements explicitly. Do not substitute another device type.
 
@@ -38,13 +38,20 @@ Open the printed address and select **Preview project** before login, or append 
 3. Open **Inspection**. Confirm the camera is online. Advance another cycle and check that the cylinders retract.
 4. Select **Simulate fault**. Both stations report a fault, the camera goes offline, the alarm count reaches 1 and Start is blocked.
 5. Select **Clear fault**. The alarm count returns to 0. The machine stays stopped until a new Start. Start, press **Stop** and verify the count stays at 2.
+6. Open **Alarms**. Check that the active count is zero and the journal contains both the raised and cleared events for cycle 2. The newest event appears first.
+7. Select **Manual** while stopped. Start stays disabled. Press **Single cycle** three times. In **Production**, verify four accepted parts, one reject and 80% yield at cycle 5. Each bar shows cumulative yield at the indicated cycle, up to eight cycles.
+8. Check **Maintenance** for one fault event, three cycles since the fault and three manual cycles. Open **I/O** and compare all eight device labels and proposed feedback names with `mapping.json`. Quality and age reflect the local fixture.
+9. Return to **Auto**, press Start and verify mode changes and Single cycle are blocked until Stop. A fault blocks both modes from cycling. Clearing it preserves the selected mode and leaves the cell stopped.
+
+Every fifth simulated part is rejected. Manual cycles increment the counts without starting continuous operation. Auto advances only when the operator presses **Advance one cycle**. The last 100 alarm transitions stay in browser memory until the preview is reloaded. No acknowledgment or historian service runs.
 
 This simple fixture toggles all cylinders together and applies a global fault. Camera status is synthetic. The simulation does not model machine sequencing, camera acquisition or PLC interlocks.
 
 ## Agent contract
 
 - `project catalog` returns the standard graphics metadata, palette names and `machine_schema`. Use [the example](../examples/authoring/assembly.json) for the exact input shape. Generated layouts use a subset of the catalog.
-- Use schema version 1, a named palette such as OpenWebHMI or Fern and light or dark mode. Provide 1–6 stations with 1–12 devices each. Supported kinds are `motor`, `cylinder` and `camera`. Keep IDs globally unique and match `[a-z][a-z0-9_]{0,18}`. Use trimmed labels of 1–48 characters without controls. Station labels must be unique ignoring case. Overview is reserved.
+- Use schema version 1, a named palette such as OpenWebHMI or Fern and light or dark mode. Provide 1–6 stations with 1–12 devices each. Supported kinds are `motor`, `cylinder`, `camera`, `valve` and `sensor`. Keep IDs globally unique and match `[a-z][a-z0-9_]{0,18}`. Use trimmed labels of 1–48 characters without controls. Station labels must be unique ignoring case. Overview is reserved. With `"operator_pages": true`, also reserve Production, Alarms, I/O and Maintenance. Omit the option for the compact overview and stations layout.
+- For approved local branding, set `logo` to a `data:image/png;base64,` URL containing a PNG up to 48 KiB with dimensions up to 2048 pixels per side. The CLI checks the signature, dimensions and header and end markers. Confirm the image renders in Designer. Leave the field out for the default OpenWebHMI mark. External URLs and file paths are rejected.
 - `init` requires a new destination. On a write failure inspect the partial folder and retry in a fresh directory. The CLI never overwrites an existing project. No scripts, Git hooks or package installations are invoked.
 - Commit the entire generated directory to its own repository if desired. The editable source is `machine.spec.json`. Preserve IDs when changing labels. Regenerate into a new sibling directory, compare the two trees and review the changes before replacing anything. Keep credentials and runtime state elsewhere.
 - `validate`, `inspect` and `preview` check this scaffold against the installed generator. They reject additional files except the root Git directory, symlinks inside the source tree, and drift in generated files. They accept CRLF line endings. Validation is specific to generated projects. It cannot validate arbitrary Designer exports or preserve manual edits during regeneration. Use a trusted local directory without concurrent writers.
@@ -54,9 +61,9 @@ This simple fixture toggles all cylinders together and applies a global fault. C
 
 The project loader reads `project.toml`, `views/machine.json`, `theme/theme.json` and a disabled Python example under `scripts/`. The offline preview only needs the exported snapshot. It never enables a driver or runs the Python file.
 
-`mapping.json` proposes one BOOL feedback name per device. A motor uses Running, a cylinder uses Extended and a camera uses Online. These are suggestions for engineering review. Station readiness, status, cycles, commands, permissives and fault state are local simulation values. `alarm-proposal.json` stays outside the active alarm configuration until a real tag exists. The preview computes its own fault count.
+`mapping.json` proposes one BOOL feedback name per device. A motor uses Running, a cylinder uses Extended a camera uses Online, a valve uses Open and a sensor uses Detected. These are suggestions for engineering review. Station readiness, status, cycles, commands, permissives and fault state are local simulation values. `alarm-proposal.json` stays outside the active alarm configuration until a real tag exists. The preview computes its own fault count.
 
-Custom logos in this generator, arbitrary screens, round-trip Designer edits, automatic migration, live PLC configuration, deployment packages and authenticated publication remain future work. The [Rockwell demo guide](rockwell-cell.md) describes a separate example with a different tag contract. Do not apply that mapping directly to this project.
+Individual device command faceplates, arbitrary screens, round-trip Designer edits, automatic migration, live PLC configuration, deployment packages and authenticated publication remain future work. The [Rockwell demo guide](rockwell-cell.md) describes a separate example with a different tag contract. Do not apply that mapping directly to this project.
 
 ## Repeat the checks
 

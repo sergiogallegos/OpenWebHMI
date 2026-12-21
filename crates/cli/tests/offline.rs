@@ -1,4 +1,5 @@
 //! Headless project contract.
+use base64::{Engine, engine::general_purpose::STANDARD};
 use openwebhmi_project_store::ProjectStore;
 use serde_json::Value;
 use std::{fs, path::Path, process::Command};
@@ -25,6 +26,18 @@ fn portable_assembly() {
     run(root, &["project", "validate", "assembly"], 0);
     let snapshot = run(root, &["project", "preview", "assembly"], 0);
     assert_eq!(snapshot["signals"].as_array().unwrap().len(), 8);
+    assert_eq!(
+        snapshot["view"]["root"]["props"]["pages"],
+        serde_json::json!([
+            "Overview",
+            "Loading",
+            "Inspection",
+            "Production",
+            "Alarms",
+            "I/O",
+            "Maintenance"
+        ])
+    );
     let fixture: Value = serde_json::from_str(include_str!(
         "../../../examples/authoring/assembly.preview.json"
     ))
@@ -89,4 +102,44 @@ fn rejects_redirected_directories_and_extra_source() {
     fs::rename(root.join("elsewhere"), &path).unwrap();
     fs::write(path.join("extra.py"), "raise RuntimeError()").unwrap();
     assert_eq!(run(root, &validate, 2)["code"], "unexpected");
+}
+
+#[test]
+fn optional_operator_pages_and_branding() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let mut source: Value = serde_json::from_str(SPEC).unwrap();
+    source.as_object_mut().unwrap().remove("operator_pages");
+    source["stations"][0]["equipment"][0]["kind"] = serde_json::json!("sensor");
+    source["stations"][0]["equipment"][1]["kind"] = serde_json::json!("valve");
+    fs::write(root.join("input.json"), source.to_string()).unwrap();
+    run(
+        root,
+        &["project", "init", "compact", "--spec", "input.json"],
+        0,
+    );
+    let compact = run(root, &["project", "preview", "compact"], 0);
+    assert_eq!(
+        compact["view"]["root"]["props"]["pages"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(compact["signals"][0]["suggested_tag"], "HMI_feed_Detected");
+    assert_eq!(compact["signals"][1]["suggested_tag"], "HMI_index_Open");
+    source["logo"] = serde_json::json!("https://invalid.example/logo.png");
+    let init = ["project", "init", "branded", "--spec", "input.json"];
+    fs::write(root.join("input.json"), source.to_string()).unwrap();
+    assert_eq!(run(root, &init, 2)["code"], "spec");
+    let logo = STANDARD.encode(include_bytes!(
+        "../../../apps/designer/src-tauri/icons/icon.png"
+    ));
+    source["logo"] = serde_json::json!(format!("data:image/png;base64,{logo}"));
+    fs::write(root.join("input.json"), source.to_string()).unwrap();
+    run(root, &init, 0);
+    assert_eq!(
+        run(root, &["project", "preview", "branded"], 0)["view"]["root"]["props"]["logo"],
+        source["logo"]
+    );
 }
