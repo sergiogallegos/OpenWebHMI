@@ -1,3 +1,4 @@
+import { starter, type MachineProfile } from "../lib/machineProfile";
 import { AgentPreview } from "./AgentPreview";
 import { GraphicsCatalog } from "./GraphicsCatalog";
 import { useState } from "react";
@@ -25,16 +26,28 @@ export function ConnectGateway({
   const [catalog, setCatalog] = useState(() =>
     new URLSearchParams(window.location.search).has("graphics"),
   );
-  const [wizard, setWizard] = useState(() =>
-    new URLSearchParams(window.location.search).has("machine"),
+  const [wizard, setWizard] = useState<MachineProfile | null>(() =>
+    new URLSearchParams(window.location.search).has("machine") ? starter : null,
   );
   const [url, setUrl] = useState(defaultUrl);
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
 
   if (preview) return <AgentPreview close={() => setPreview(false)} />;
-  if (catalog) return <GraphicsCatalog close={() => setCatalog(false)} />;
-  if (wizard) return <MachineWizard close={() => setWizard(false)} />;
+  if (catalog)
+    return (
+      <GraphicsCatalog
+        close={() => setCatalog(false)}
+        createMachine={(profile) => {
+          setCatalog(false);
+          setWizard(profile);
+        }}
+      />
+    );
+  if (wizard)
+    return (
+      <MachineWizard initialProfile={wizard} close={() => setWizard(null)} />
+    );
   return (
     <main style={styles.page}>
       <form
@@ -82,7 +95,7 @@ export function ConnectGateway({
           type="button"
           disabled={connecting}
           style={{ ...styles.button, background: "white", color: "#1f4e79" }}
-          onClick={() => setWizard(true)}
+          onClick={() => setWizard(starter)}
         >
           New machine
         </button>

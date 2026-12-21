@@ -15,6 +15,18 @@ The wizard never connects to the endpoint. A stopped driver cannot switch the ru
 
 Use the [graphics catalog](graphics-catalog.md) to select components. Identity accepts a palette, mode and optional logo. For a themed runtime, download theme.json at Export and save it in the project’s theme directory. See [project branding](theme-editor.md#project-palettes-and-logos).
 
+## Catalog starters
+
+Choose a layout in the [project catalog](https://openwebhmi.com/#palettes) and download its starter. In the [interactive demo](https://openwebhmi.com/play/), select any theme and light or dark mode, then use **Designer starter** (the download icon on small screens). The offline ZIP offers the same download. A running cycle, inspection record or simulated fault is never saved in the profile.
+
+1. Launch Designer as described in section 2. Open **New machine → Identity → Use a custom profile** and select the downloaded `.profile.json`.
+2. Set a unique project ID, name and optional logo. The six-page Machine HMI starts offline at 1920 px with your palette and mode. Adjust equipment, pages and panel width before exporting.
+3. Compare **Disconnected** and **Simulate**, then export the profile, view, theme and project. The offline project has no driver. Controller mapping is a separate engineering step.
+
+Agents can fetch `https://openwebhmi.com/starters/<lowercase-theme>-<light-or-dark>.profile.json`, for example `sky-dark.profile.json`. Preserve the exact palette name inside the JSON. Keep the controller offline while adapting the project.
+
+The profile reuses the machine frame, themed navigation and standard page widgets. To adapt the exact inspection graphics, start from [Cell](../apps/runtime-web/src/cell/Cell.tsx), [the overview panels](../apps/runtime-web/src/cell/InspectionOverview.tsx) and [the drawings](../apps/runtime-web/src/cell/CellDrawings.tsx). Run section 1 with `/automated-cell-1.html?theme=Sky&mode=dark`. Those panels use local simulation records and need project-specific bindings for real equipment.
+
 ## 1. Try the inspection line
 
 Use Git, Node.js from [the version file](../.node-version) and pnpm from [package.json](../package.json). On a PC or laptop, open a terminal and run these commands. Skip cloning if you already have the checkout.

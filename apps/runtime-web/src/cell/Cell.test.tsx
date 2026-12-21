@@ -314,3 +314,33 @@ it("requests full screen for the whole demo without restarting the cell", () => 
     Reflect.deleteProperty(document, "fullscreenEnabled");
   }
 });
+
+it("downloads an offline Designer starter for every theme and appearance", () => {
+  vi.useFakeTimers();
+  render(<Cell />);
+  for (const palette of Object.keys(projectPalettes)) {
+    fireEvent.change(screen.getByLabelText("Project theme"), {
+      target: { value: palette },
+    });
+    for (const mode of ["light", "dark"]) {
+      fireEvent.change(screen.getByLabelText("Theme mode"), {
+        target: { value: mode },
+      });
+      const link = screen.getByRole("link", {
+        name: "Download Designer starter",
+      }) as HTMLAnchorElement;
+      expect(link.download).toBe(
+        palette.toLowerCase() + "-" + mode + ".profile.json",
+      );
+      expect(
+        JSON.parse(decodeURIComponent(link.href.split(",")[1])),
+      ).toMatchObject({
+        palette,
+        paletteMode: mode,
+        width: 1920,
+        controller: "Offline",
+        template: "Machine HMI",
+      });
+    }
+  }
+});

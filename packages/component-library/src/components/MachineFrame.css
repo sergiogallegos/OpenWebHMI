@@ -714,3 +714,11 @@ body:has(#root > main > section > .machine-frame) {
     padding-inline: 10px;
   }
 }
+
+[data-project-theme="OpenWebHMI"] .machine-frame {
+  --kpi-line: var(--primary-color);
+}
+[data-project-theme="OpenWebHMI"] .machine-frame .command-start:enabled {
+  background: var(--primary-color);
+  color: var(--on-primary);
+}

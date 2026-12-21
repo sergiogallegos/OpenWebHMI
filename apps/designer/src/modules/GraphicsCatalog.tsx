@@ -1,3 +1,7 @@
+import {
+  catalogProfile,
+  type MachineProfile,
+} from "../../../../examples/machine-profiles/catalog";
 import { useState } from "react";
 import {
   graphicsCatalog,
@@ -8,8 +12,9 @@ import "./GraphicsCatalog.css";
 
 interface CatalogProps {
   close: () => void;
+  createMachine: (profile: MachineProfile) => void;
 }
-export function GraphicsCatalog({ close }: CatalogProps) {
+export function GraphicsCatalog({ close, createMachine }: CatalogProps) {
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("");
   const [kind, setKind] = useState("Button");
@@ -104,6 +109,12 @@ export function GraphicsCatalog({ close }: CatalogProps) {
                 </select>
               </label>
             </div>
+            <button
+              className="graphics-create"
+              onClick={() => createMachine(catalogProfile(name, mode))}
+            >
+              New machine with {name}
+            </button>
             <div
               className="graphics-sample"
               data-project-theme={name}

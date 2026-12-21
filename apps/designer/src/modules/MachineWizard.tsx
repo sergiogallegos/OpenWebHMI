@@ -1,10 +1,7 @@
 import { previewValue } from "../lib/previewValue";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ProjectPalette, paletteStyle } from "./ProjectPalette";
-import {
-  ViewRenderer,
-  projectPalettes,
-} from "@openwebhmi/component-library";
+import { ViewRenderer, projectPalettes } from "@openwebhmi/component-library";
 import type { Theme, View } from "@openwebhmi/protocol";
 import {
   initial,
@@ -12,7 +9,6 @@ import {
   transition,
 } from "../../../../examples/projects/automated-cell-1/simulation";
 import {
-  starter,
   templates,
   generateMachine,
   validateProfile,
@@ -146,8 +142,12 @@ function Preview({
   );
 }
 
-export function MachineWizard({ close }: { close: () => void }) {
-  const [profile, setProfile] = useState(starter);
+interface MachineWizardProps {
+  close: () => void;
+  initialProfile: MachineProfile;
+}
+export function MachineWizard({ close, initialProfile }: MachineWizardProps) {
+  const [profile, setProfile] = useState(initialProfile);
   const [saved, setSaved] = useState(revisions);
   const [step, setStep] = useState(0);
   const [simulate, setSimulate] = useState(false);
@@ -391,6 +391,7 @@ export function MachineWizard({ close }: { close: () => void }) {
                     />
                   </label>
                   <p>
+                    Load a starter from the homepage catalog or the demo here.
                     Change the project ID to clone this configuration. Revisions
                     stay on this browser.
                   </p>

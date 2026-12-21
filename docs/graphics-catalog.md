@@ -2,6 +2,8 @@
 
 Open Designer and select **Graphics catalog** before signing in. To run locally after installing workspace dependencies, use `pnpm --dir apps/designer exec vite --host 127.0.0.1` and append `/?graphics` to the printed address. Search by purpose, kind, access or binding. Select a graphic to inspect its default design preview, properties, binding names and starter view JSON. The preview has no gateway session. Some graphics require children, data or an open state to show content.
 
+To start a machine directly, select **Project palette** and **Preview mode**, then **New machine with …**. This opens the offline six-page wizard in the selected style. The highlighted component is a preview and is not inserted automatically. See [downloadable starters](machine-profiles.md#catalog-starters).
+
 In the project view editor, **Add child** uses the same categories. ModeSelector accepts MachineCommand children. CommandBar accepts MachineCommand and ModeSelector. Some layouts require specific slot order. See [machine profiles](machine-profiles.md) and the [sample authoring rules](../examples/projects/automated-cell-1/AGENTS.md).
 
 ## Choosing a graphic

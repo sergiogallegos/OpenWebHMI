@@ -73,7 +73,9 @@ it("uses palette foreground and surface for numeric entry", () => {
 });
 
 it("keeps the demo palette and checks both modes of every project preset", () => {
+  expect(projectPalettes.OpenWebHMI.dark.accent).toBe("#80b3ff");
   expect(projectPalettes.OpenWebHMI.light).toMatchObject({
+    accent: "#0050cc",
     primary_color: "#0066ff",
     background: "#f5f7fa",
     surface: "#ffffff",

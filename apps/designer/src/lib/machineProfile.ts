@@ -2,80 +2,22 @@ import { projectPalettes } from "@openwebhmi/component-library";
 import type { ComponentNode, View } from "@openwebhmi/protocol";
 import sample from "../../../../examples/projects/automated-cell-1/views/machine.json";
 
-export const pageNames = [
-  "Overview",
-  "Quality",
-  "Diagnostics",
-  "I/O",
-  "Camera",
-  "History",
-];
-export const templates = {
-  "Machine HMI": pageNames,
-  "Production line": ["Overview", "Quality", "Diagnostics", "I/O", "History"],
-  "Process control": ["Diagnostics", "I/O", "History"],
-  "Monitoring dashboard": ["I/O", "Diagnostics"],
-  Blank: ["Overview"],
-};
-export const channels = [
-  "infeed",
-  "vision",
-  "outfeedClear",
-  "running",
-  "auto",
-  "fault",
-  "startAllowed",
-];
-export const channelNames = [
-  "Infeed ready",
-  "Vision online",
-  "Outfeed clear",
-  "Drive running",
-  "Automatic mode",
-  "Fault latch",
-  "Start permitted",
-];
-export interface MachineProfile {
-  version: 1;
-  palette?: string;
-  paletteMode?: "light" | "dark";
-  logo?: string;
-  access: "All authenticated" | "Viewer" | "Operator" | "Designer";
-  id: string;
-  name: string;
-  template: keyof typeof templates;
-  controller: "Offline" | "Rockwell";
-  host: string;
-  slot: number;
-  addresses: string[];
-  devices: string[];
-  pages: string[];
-  commands: boolean;
-  width: number;
-}
-export const starter: MachineProfile = {
-  version: 1,
-  access: "All authenticated",
-  id: "cell-01",
-  name: "Automated Cell 1",
-  template: "Machine HMI",
-  controller: "Offline",
-  host: "127.0.0.1",
-  slot: 0,
-  addresses: [
-    "InfeedReady",
-    "VisionOnline",
-    "OutfeedClear",
-    "Running",
-    "AutoMode",
-    "Fault",
-    "StartAllowed",
-  ],
-  devices: channels.slice(0, 4),
-  pages: [...pageNames],
-  commands: true,
-  width: 1280,
-};
+import {
+  templates,
+  starter,
+  channels,
+  channelNames,
+  pageNames,
+  type MachineProfile,
+} from "../../../../examples/machine-profiles/catalog";
+export {
+  starter,
+  templates,
+  channels,
+  pageNames,
+  channelNames,
+  type MachineProfile,
+} from "../../../../examples/machine-profiles/catalog";
 
 export const maxLogoBytes = 48 * 1024;
 export function validLogo(value: string) {

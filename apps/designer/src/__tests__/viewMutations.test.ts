@@ -1,4 +1,8 @@
-import { collectTagPaths } from "@openwebhmi/component-library";
+import { catalogProfile } from "../../../../examples/machine-profiles/catalog";
+import {
+  collectTagPaths,
+  projectPalettes,
+} from "@openwebhmi/component-library";
 import {
   generateMachine,
   starter,
@@ -193,4 +197,19 @@ it("keeps a small embedded PNG in the exported machine and rejects invalid data 
     logo + "A".repeat(65536),
   ])
     expect(() => generateMachine({ ...starter, logo: value })).toThrow();
+});
+
+it("starts at Full HD and exports every catalog style without a driver", () => {
+  expect(starter.width).toBe(1920);
+  for (const palette of Object.keys(projectPalettes)) {
+    for (const paletteMode of ["light", "dark"] as const) {
+      const output = generateMachine(catalogProfile(palette, paletteMode));
+      expect(output.theme).toEqual({
+        ...projectPalettes[palette],
+        mode: paletteMode,
+      });
+      expect(output.project).not.toContain("drivers");
+      expect(output.view.root.props).toMatchObject({ pages: starter.pages });
+    }
+  }
 });

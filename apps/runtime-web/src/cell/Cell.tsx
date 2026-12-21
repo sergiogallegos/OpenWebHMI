@@ -1,3 +1,7 @@
+import {
+  catalogProfile,
+  starterFilename,
+} from "../../../../examples/machine-profiles/catalog";
 import { useState, useEffect, useReducer } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
@@ -200,6 +204,31 @@ function DemoPreview({ children, name, setName }: DemoPreviewProps) {
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
+        <a
+          className="starter-download"
+          aria-label="Download Designer starter"
+          title="Import in Designer → New machine → Identity → Use a custom profile"
+          download={starterFilename(name, mode)}
+          href={
+            "data:application/json;charset=utf-8," +
+            encodeURIComponent(
+              JSON.stringify(catalogProfile(name, mode), null, 2),
+            )
+          }
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            stroke="currentColor"
+            strokeWidth="2"
+            fill="none"
+          >
+            <path d="M12 2v13m-6-6 6 6 6-6M4 15v6h16v-6" />
+          </svg>
+          <span>Designer starter</span>
+        </a>
         {document.fullscreenEnabled && (
           <button
             className="enter-fullscreen"
