@@ -97,6 +97,7 @@ the build-script change alone does not prove offline editor operation.
 53. Add InspectionConveyor under a Container and bind running, outfeedClear and vision. Check the generated Rockwell project against the loopback fixture. Check drive, inspection head and outfeed status against the three inputs. Missing or bad feedback must show unavailable.
 54. Before login, open Graphics catalog or append `/?graphics` to the Designer URL. Search for permissive, inspect MachineCommand and check its two bindings. Preview different palettes and modes without sending commands. Verify grouped Add child options in the project view editor.
 55. Open New machine with `/?machine`, compare OpenWebHMI, Fern and Tide, and embed a small approved PNG. Check preview, save and reload a revision, then download the profile, machine.json and theme.json. Verify the logo is in the view and the mode in the theme. Check a saved theme with a local gateway and verify Reset and Cancel in Theme.
+56. Open **Preview project** before login or use `/?preview`. Import [assembly.preview.json](../../examples/authoring/assembly.preview.json). Follow the [offline simulation checks](../../docs/agent-projects.md). At 1100 × 590 scroll Inspection and confirm the header, left navigation and controls stay fixed. Import malformed JSON and check the previous view remains available.
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

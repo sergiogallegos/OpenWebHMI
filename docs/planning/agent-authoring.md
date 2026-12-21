@@ -1,6 +1,8 @@
 # Open projects and agent-assisted authoring
 
-Status: accepted product direction, 2026-09-27; implementation pending. The Designer
+The [DX/DY offline prototype](../agent-projects.md) handles a limited simulation scaffold and local snapshot import. Shared editing, migration and publication remain planned.
+
+Accepted product direction, 2026-09-27. The Designer
 is the visual engineering environment for an OpenWebHMI application. Engineers,
 terminal tools and coding agents must be able to author the same project without
 automating clicks or editing private gateway databases. This extends the

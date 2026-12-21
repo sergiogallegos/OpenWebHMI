@@ -3,9 +3,9 @@ id: CODEX-DX
 title: Define portable project source and offline schema contract
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-27
-last-update: 2026-10-24 codex [GPT-6]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-DX — Define portable project source and offline schema contract
@@ -65,6 +65,10 @@ checkouts, stable IDs, deterministic formatting, source/dependency/asset inclusi
 and secret/runtime-state exclusion. Clean clones must reconstruct authoring content
 without private databases. Coordinate the two-developer fixture with DY/DZ and
 source-content identity with ED/DR; Git commits never replace gateway revisions.
+
+### 2026-12-20 19:55  codex [GPT-6]
+
+Added the v1 simulation specification, catalog schema and deterministic assembly fixture. Rust tests loaded generated source through ProjectStore and rejected invalid input, unexpected files, redirected directories and generated view drift. Alarm mapping is a proposal only. General source round trips, migration and shared Designer validation remain open.
 
 ## Claude review
 

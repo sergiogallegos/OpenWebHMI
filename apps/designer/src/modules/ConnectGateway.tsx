@@ -1,3 +1,4 @@
+import { AgentPreview } from "./AgentPreview";
 import { GraphicsCatalog } from "./GraphicsCatalog";
 import { useState } from "react";
 import { MachineWizard } from "./MachineWizard";
@@ -18,6 +19,9 @@ export function ConnectGateway({
   error,
   onConnect,
 }: ConnectGatewayProps) {
+  const [preview, setPreview] = useState(() =>
+    new URLSearchParams(window.location.search).has("preview"),
+  );
   const [catalog, setCatalog] = useState(() =>
     new URLSearchParams(window.location.search).has("graphics"),
   );
@@ -28,6 +32,7 @@ export function ConnectGateway({
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
 
+  if (preview) return <AgentPreview close={() => setPreview(false)} />;
   if (catalog) return <GraphicsCatalog close={() => setCatalog(false)} />;
   if (wizard) return <MachineWizard close={() => setWizard(false)} />;
   return (
@@ -88,6 +93,14 @@ export function ConnectGateway({
           onClick={() => setCatalog(true)}
         >
           Graphics catalog
+        </button>
+        <button
+          type="button"
+          disabled={connecting}
+          style={{ ...styles.button, background: "white", color: "#1f4e79" }}
+          onClick={() => setPreview(true)}
+        >
+          Preview project
         </button>
         {error ? (
           <div role="alert" style={styles.error}>

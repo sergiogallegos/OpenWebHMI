@@ -1,0 +1,63 @@
+# From a machine description to a local HMI
+
+This experimental workflow creates a simulation for a station-based machine. An external coding agent translates the prompt into a JSON specification. The Rust CLI builds the project deterministically. Designer renders the resulting view with the shared HMI components. No AI account, model or controller is required once you have the specification.
+
+## Give your coding agent this prompt
+
+> Read docs/agent-projects.md and use the offline OpenWebHMI project CLI. Create an Assembly Cell HMI in a fresh folder with the Fern light palette. Loading has feed and index motors plus clamp and lift cylinders. Inspection has a discharge motor, locator and reject cylinders and a camera. Use the standard overview, station pages, cycle counter and simulation controls. Preserve stable IDs from examples/authoring/assembly.json. Suggest read-only Rockwell feedback names. Validate the project, generate a preview and test Start, cycle, fault, clear and Stop in Designer. Give me the project path, preview file, screenshots, observed results and any assumptions or unsupported requests. Do not contact a PLC, run project scripts, publish or deploy.
+
+For another machine, change the station names and equipment in the prompt. Ask for clarification when a signal's meaning is unclear. Report unsupported requirements explicitly. Do not substitute another device type.
+
+## Try the sample
+
+With the repository toolchains installed, run from the repository root. The build may need to fetch locked dependencies. The built CLI runs offline without Node, Python, a gateway or a model provider. Use an empty **parent** workspace you control. The example uses a temporary directory on macOS or Linux.
+
+```sh
+cargo build --locked -p openwebhmi-cli
+work=$(mktemp -d)
+echo "$work"
+target/debug/owhmi project catalog > "$work/catalog.json"
+target/debug/owhmi project init "$work/assembly" --spec examples/authoring/assembly.json
+target/debug/owhmi project validate "$work/assembly"
+target/debug/owhmi project inspect "$work/assembly" > "$work/inspection.json"
+target/debug/owhmi project preview "$work/assembly" > "$work/preview.json"
+```
+
+Check the exit code after each command. Stop on failure. Keep redirected files outside the generated folder. Use a permanent location for work you want to keep. On Windows use the built `target\debug\owhmi.exe` and an available destination path.
+
+For the browser preview, install repository dependencies with `pnpm install --frozen-lockfile` once, then run the following command.
+
+```sh
+pnpm --dir apps/designer exec vite --host 127.0.0.1
+```
+
+Open the printed address and select **Preview project** before login, or append `?preview`. Choose the generated preview JSON. To try the example without building Rust, use [assembly.preview.json](../examples/authoring/assembly.preview.json) directly.
+
+1. Check the offline simulation badge and the initial stopped state. **Advance one cycle** is disabled.
+2. Press **Start** and advance one cycle. The counter reads 1. Open **Loading** and verify the feed motor is running and the clamp is extended.
+3. Open **Inspection**. Confirm the camera is online. Advance another cycle and check that the cylinders retract.
+4. Select **Simulate fault**. Both stations report a fault, the camera goes offline, the alarm count reaches 1 and Start is blocked.
+5. Select **Clear fault**. The alarm count returns to 0. The machine stays stopped until a new Start. Start, press **Stop** and verify the count stays at 2.
+
+This simple fixture toggles all cylinders together and applies a global fault. Camera status is synthetic. The simulation does not model machine sequencing, camera acquisition or PLC interlocks.
+
+## Agent contract
+
+- `project catalog` returns the standard graphics metadata, palette names and `machine_schema`. Use [the example](../examples/authoring/assembly.json) for the exact input shape. Generated layouts use a subset of the catalog.
+- Use schema version 1, a named palette such as OpenWebHMI or Fern and light or dark mode. Provide 1–6 stations with 1–12 devices each. Supported kinds are `motor`, `cylinder` and `camera`. Keep IDs globally unique and match `[a-z][a-z0-9_]{0,18}`. Use trimmed labels of 1–48 characters without controls. Station labels must be unique ignoring case. Overview is reserved.
+- `init` requires a new destination. On a write failure inspect the partial folder and retry in a fresh directory. The CLI never overwrites an existing project. No scripts, Git hooks or package installations are invoked.
+- Commit the entire generated directory to its own repository if desired. The editable source is `machine.spec.json`. Preserve IDs when changing labels. Regenerate into a new sibling directory, compare the two trees and review the changes before replacing anything. Keep credentials and runtime state elsewhere.
+- `validate`, `inspect` and `preview` check this scaffold against the installed generator. They reject additional files except the root Git directory, symlinks inside the source tree, and drift in generated files. They accept CRLF line endings. Validation is specific to generated projects. It cannot validate arbitrary Designer exports or preserve manual edits during regeneration. Use a trusted local directory without concurrent writers.
+- All commands emit JSON on stdout with `schema_version: 1` and `ok`. Exit 0 means success. Exit 2 includes `code`, `file` and `message`. For `spec`, correct the source. For `drift` or `unexpected`, review the named file before regenerating. For `destination`, choose a fresh path. Input files and browser imports are limited to 1 MiB.
+
+## What the project contains
+
+The project loader reads `project.toml`, `views/machine.json`, `theme/theme.json` and a disabled Python example under `scripts/`. The offline preview only needs the exported snapshot. It never enables a driver or runs the Python file.
+
+`mapping.json` proposes one BOOL feedback name per device. A motor uses Running, a cylinder uses Extended and a camera uses Online. These are suggestions for engineering review. Station readiness, status, cycles, commands, permissives and fault state are local simulation values. `alarm-proposal.json` stays outside the active alarm configuration until a real tag exists. The preview computes its own fault count.
+
+Custom logos in this generator, arbitrary screens, round-trip Designer edits, automatic migration, live PLC configuration, deployment packages and authenticated publication remain future work. The [Rockwell demo guide](rockwell-cell.md) describes a separate example with a different tag contract. Do not apply that mapping directly to this project.
+
+## Repeat the checks
+
+Run `cargo test --locked -p openwebhmi-cli` and `pnpm --filter @openwebhmi/designer test ProjectExplorer`. Rust compares the generated snapshot with the checked-in fixture and loads the source using ProjectStore. Designer tests import the same fixture, exercise the controls and reject a remote image property. Repeat the browser steps for a new machine and report any skipped checks.

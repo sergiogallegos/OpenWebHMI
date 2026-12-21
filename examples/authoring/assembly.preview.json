@@ -1,0 +1,363 @@
+{
+  "mode": "light",
+  "ok": true,
+  "palette": "Fern",
+  "schema_version": 1,
+  "signals": [
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "motor",
+      "path": "cell/device/feed",
+      "station": "load",
+      "suggested_tag": "HMI_feed_Running"
+    },
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "motor",
+      "path": "cell/device/index",
+      "station": "load",
+      "suggested_tag": "HMI_index_Running"
+    },
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "cylinder",
+      "path": "cell/device/clamp",
+      "station": "load",
+      "suggested_tag": "HMI_clamp_Extended"
+    },
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "cylinder",
+      "path": "cell/device/lift",
+      "station": "load",
+      "suggested_tag": "HMI_lift_Extended"
+    },
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "motor",
+      "path": "cell/device/exit",
+      "station": "inspect",
+      "suggested_tag": "HMI_exit_Running"
+    },
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "cylinder",
+      "path": "cell/device/locate",
+      "station": "inspect",
+      "suggested_tag": "HMI_locate_Extended"
+    },
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "cylinder",
+      "path": "cell/device/reject",
+      "station": "inspect",
+      "suggested_tag": "HMI_reject_Extended"
+    },
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "camera",
+      "path": "cell/device/vision",
+      "station": "inspect",
+      "suggested_tag": "HMI_vision_Online"
+    }
+  ],
+  "simulation": true,
+  "view": {
+    "id": "machine",
+    "root": {
+      "bindings": [
+        {
+          "prop": "status",
+          "source": { "kind": "tag", "path": "cell/status" }
+        },
+        {
+          "prop": "message",
+          "source": { "kind": "tag", "path": "cell/message" }
+        },
+        {
+          "prop": "alarms",
+          "source": { "kind": "tag", "path": "cell/alarms" }
+        },
+        {
+          "prop": "operator",
+          "source": { "kind": "tag", "path": "cell/operator" }
+        },
+        { "prop": "clock", "source": { "kind": "tag", "path": "cell/clock" } }
+      ],
+      "children": [
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "permitted",
+                  "source": { "kind": "tag", "path": "cell/start/allowed" }
+                },
+                {
+                  "prop": "actual",
+                  "source": { "kind": "tag", "path": "cell/start/active" }
+                }
+              ],
+              "children": [],
+              "id": "start",
+              "kind": "MachineCommand",
+              "props": {
+                "action": "simulation.start",
+                "appearance": "start",
+                "blockedReason": "Check simulation state",
+                "label": "Start"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "permitted",
+                  "source": { "kind": "tag", "path": "cell/stop/allowed" }
+                },
+                {
+                  "prop": "actual",
+                  "source": { "kind": "tag", "path": "cell/stop/active" }
+                }
+              ],
+              "children": [],
+              "id": "stop",
+              "kind": "MachineCommand",
+              "props": {
+                "action": "simulation.stop",
+                "appearance": "stop",
+                "blockedReason": "Check simulation state",
+                "label": "Stop"
+              }
+            }
+          ],
+          "id": "controls",
+          "kind": "CommandBar",
+          "props": { "label": "Simulation controls" }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": { "kind": "tag", "path": "cell/cycles" }
+                }
+              ],
+              "children": [],
+              "id": "cycles",
+              "kind": "KpiCard",
+              "props": { "label": "Completed cycles" }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/station/load" }
+                }
+              ],
+              "children": [],
+              "id": "station-load",
+              "kind": "DeviceCard",
+              "props": {
+                "detailPage": "Loading",
+                "faultText": "Check station",
+                "healthyText": "Ready",
+                "label": "Loading"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/station/inspect" }
+                }
+              ],
+              "children": [],
+              "id": "station-inspect",
+              "kind": "DeviceCard",
+              "props": {
+                "detailPage": "Inspection",
+                "faultText": "Check station",
+                "healthyText": "Ready",
+                "label": "Inspection"
+              }
+            }
+          ],
+          "id": "overview",
+          "kind": "Container",
+          "props": { "background": "transparent", "gap": 12, "padding": 12 }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/device/feed" }
+                }
+              ],
+              "children": [],
+              "id": "device-feed",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Stopped",
+                "healthyText": "Running",
+                "label": "Feed motor",
+                "neutralWhenFalse": true
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/device/index" }
+                }
+              ],
+              "children": [],
+              "id": "device-index",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Stopped",
+                "healthyText": "Running",
+                "label": "Index motor",
+                "neutralWhenFalse": true
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/device/clamp" }
+                }
+              ],
+              "children": [],
+              "id": "device-clamp",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Retracted",
+                "healthyText": "Extended",
+                "label": "Clamp cylinder",
+                "neutralWhenFalse": true
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/device/lift" }
+                }
+              ],
+              "children": [],
+              "id": "device-lift",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Retracted",
+                "healthyText": "Extended",
+                "label": "Lift cylinder",
+                "neutralWhenFalse": true
+              }
+            }
+          ],
+          "id": "page-load",
+          "kind": "Container",
+          "props": { "background": "transparent", "gap": 12, "padding": 12 }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/device/exit" }
+                }
+              ],
+              "children": [],
+              "id": "device-exit",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Stopped",
+                "healthyText": "Running",
+                "label": "Discharge motor",
+                "neutralWhenFalse": true
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/device/locate" }
+                }
+              ],
+              "children": [],
+              "id": "device-locate",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Retracted",
+                "healthyText": "Extended",
+                "label": "Locator cylinder",
+                "neutralWhenFalse": true
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/device/reject" }
+                }
+              ],
+              "children": [],
+              "id": "device-reject",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Retracted",
+                "healthyText": "Extended",
+                "label": "Reject cylinder",
+                "neutralWhenFalse": true
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": { "kind": "tag", "path": "cell/device/vision" }
+                }
+              ],
+              "children": [],
+              "id": "device-vision",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Offline",
+                "healthyText": "Online",
+                "label": "Inspection camera",
+                "neutralWhenFalse": false
+              }
+            }
+          ],
+          "id": "page-inspect",
+          "kind": "Container",
+          "props": { "background": "transparent", "gap": 12, "padding": 12 }
+        }
+      ],
+      "id": "machine",
+      "kind": "MachineLayout",
+      "props": {
+        "pages": ["Overview", "Loading", "Inspection"],
+        "title": "Assembly Cell"
+      }
+    },
+    "schema_version": 1,
+    "title": "Assembly Cell"
+  }
+}

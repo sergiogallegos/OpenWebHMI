@@ -12,7 +12,7 @@ Updated 2026-12-20. Task files record review status. A public preview can be ava
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 12 palettes and logo export submitted. CD retains accessibility and pack coverage. |
 | P0 | Controller validation · DA, CR | Loopback evidence only. Await authorized hardware access for read-only comparison against the [mapping](../rockwell-cell.md). |
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
-| P1 | Agent authoring · DX, DY | Start with a portable project, offline generation and validation, and a synthetic preview. |
+| P1 | Agent authoring · DX, DY | [Local prototype](../agent-projects.md) generates and validates a simulation project with Designer snapshot preview. Next work covers editable source round trips and change review. |
 | P1 | Shared edits and deployment · DZ, DR, ED | Draft conflict detection, revision checks, target preflight and rollback follow the offline workflow. |
 | P1 | Reusable machines · EM–EQ, EF | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | P2 | Production · ER–ET | Preview features are partial. Durable records, physical imaging and maintenance workflows remain open. |
@@ -27,7 +27,7 @@ clarifies standalone local HMI project repositories, optional GitHub branches an
 pull-request review, shared visual/agent source, offline CI and two-developer
 conflict/clean-checkout proof under DX/DY/DZ. ED/DR preserve candidate identity and
 explicit authorized deployment; Git push/merge never publishes implicitly.
-Implementation remains pending; the existing open tasks retain their statuses.
+DX and DY have a local scaffold prototype. Team editing and deployment remain pending.
 
 **Beta horizon and future edge + cloud direction (2026-10-24):** the
 [roadmap](../roadmap.md#beta-planning-horizon--updated-2026-10-24) records at least
@@ -76,8 +76,8 @@ All implementation tasks remain open.
 | CODEX-ED | Add target-aware project publishing and offline deployment | codex | open | 2026-10-24 codex [GPT-6] | [`CODEX-ED-project-target-deployment.md`](tasks/CODEX-ED-project-target-deployment.md) |
 | CODEX-EF | Prove paired custom component authoring and packaging | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EF-component-authoring-contract.md`](tasks/CODEX-EF-component-authoring-contract.md) |
 | CODEX-DW | Record open project and agent-assisted Designer architecture | codex | submitted | 2026-09-27 codex [GPT-6] | [`CODEX-DW-agent-authoring-direction.md`](tasks/CODEX-DW-agent-authoring-direction.md) |
-| CODEX-DX | Define portable project source and offline schema contract | codex | open | 2026-10-24 codex [GPT-6] | [`CODEX-DX-portable-project-contract.md`](tasks/CODEX-DX-portable-project-contract.md) |
-| CODEX-DY | Add headless project CLI and local browser preview service | codex | open | 2026-10-24 codex [GPT-6] | [`CODEX-DY-project-cli-authoring.md`](tasks/CODEX-DY-project-cli-authoring.md) |
+| CODEX-DX | Define portable project source and offline schema contract | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DX-portable-project-contract.md`](tasks/CODEX-DX-portable-project-contract.md) |
+| CODEX-DY | Add headless project CLI and local browser preview service | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DY-project-cli-authoring.md`](tasks/CODEX-DY-project-cli-authoring.md) |
 | CODEX-DZ | Synchronize Designer drafts with external project edits | codex | open | 2026-10-24 codex [GPT-6] | [`CODEX-DZ-designer-external-edits.md`](tasks/CODEX-DZ-designer-external-edits.md) |
 | CODEX-DL | Accepted engine foundation, capacity research and restart program | codex | submitted | 2026-09-27 codex [GPT-6] | [`CODEX-DL-accepted-engine-capacity-plan.md`](tasks/CODEX-DL-accepted-engine-capacity-plan.md) |
 | CODEX-DM | Extract pure domain and storage-independent wire schema | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-DM-domain-schema-boundaries.md`](tasks/CODEX-DM-domain-schema-boundaries.md) |

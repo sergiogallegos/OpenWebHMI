@@ -1,0 +1,22 @@
+[package]
+name = "openwebhmi-cli"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Offline machine project authoring for OpenWebHMI."
+publish = false
+
+[[bin]]
+name = "owhmi"
+path = "src/main.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+openwebhmi-project-store = { path = "../project-store" }
+tempfile.workspace = true

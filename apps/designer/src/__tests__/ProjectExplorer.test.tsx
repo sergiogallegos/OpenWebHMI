@@ -1,3 +1,4 @@
+import preview from "../../../../examples/authoring/assembly.preview.json";
 import { ConnectGateway } from "../modules/ConnectGateway";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -152,4 +153,47 @@ it("keeps project branding scoped to the wizard and offers a standalone theme", 
   expect(
     screen.getByRole("button", { name: "Download theme.json" }),
   ).toBeTruthy();
+});
+
+it("runs the CLI fixture offline and stops on a simulated fault", async () => {
+  const user = userEvent.setup();
+  const onConnect = vi.fn();
+  render(
+    <ConnectGateway
+      defaultUrl=""
+      error={null}
+      connecting={false}
+      onConnect={onConnect}
+    />,
+  );
+  const button = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLButtonElement;
+  await user.click(button("Preview project"));
+  const upload = (data: unknown) =>
+    user.upload(
+      screen.getByLabelText("Preview JSON"),
+      new File([JSON.stringify(data)], "preview.json", {
+        type: "application/json",
+      }),
+    );
+  await upload(preview);
+  await screen.findByText("Assembly Cell");
+  await user.click(button("Start"));
+  await user.click(button("Advance one cycle"));
+  expect(screen.getByLabelText("Completed cycles").textContent).toBe("1");
+  await user.click(button("Inspection"));
+  expect(screen.getByText("Inspection camera")).toBeTruthy();
+  await user.click(button("Simulate fault"));
+  expect(button("Start").disabled).toBe(true);
+  expect(screen.getByText("Offline")).toBeTruthy();
+  await user.click(button("Clear fault"));
+  expect(button("Advance one cycle").disabled).toBe(true);
+  const unsafe = structuredClone(preview);
+  Object.assign(unsafe.view.root.props, {
+    logo: "https://invalid.example/image",
+  });
+  await upload(unsafe);
+  await screen.findByRole("alert");
+  expect(document.querySelector("img[src^='https:']")).toBeNull();
+  expect(onConnect).not.toHaveBeenCalled();
 });

@@ -1,9 +1,9 @@
+import { previewValue } from "../lib/previewValue";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ProjectPalette, paletteStyle } from "./ProjectPalette";
 import {
   ViewRenderer,
   projectPalettes,
-  type BoundValue,
 } from "@openwebhmi/component-library";
 import type { Theme, View } from "@openwebhmi/protocol";
 import {
@@ -50,18 +50,6 @@ function download(name: string, source: string) {
   link.download = name;
   link.click();
   URL.revokeObjectURL(link.href);
-}
-function previewValue(value: string | number | boolean): BoundValue {
-  return {
-    ts: Date.now(),
-    quality: "good",
-    value:
-      typeof value === "number"
-        ? { type: "real", value }
-        : typeof value === "string"
-          ? { type: "string", value }
-          : { type: "bool", value },
-  };
 }
 function Preview({
   profile,

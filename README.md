@@ -46,6 +46,10 @@ These bounds are *the* design constraint. If anything in this repo implies bigge
 
 > **Status: pre-alpha.** The architecture, roadmap, and feature scope are committed. Code is being written. Don't deploy this anywhere that matters yet.
 
+## Try offline HMI generation
+
+The [experimental agent guide](docs/agent-projects.md) includes a copyable prompt and a two-station project. Generate the files with the Rust CLI and open the snapshot in Designer under **Preview project**. This prototype supports local simulation only.
+
 ## Graphics and project branding
 
 Open **Graphics catalog** in Designer to search components by operator goal. Use **New machine** to preview project palettes and add an approved logo. See the [agent workflow and contribution guide](docs/graphics-catalog.md) and [project palettes](docs/theme-editor.md).
@@ -79,7 +83,7 @@ OpenWebHMI's goal is a credible open-source platform a small or mid-size plant c
 - **Gateway**: Rust + Tokio (single binary, embedded SQLite)
 - **Drivers**: Rust, in-process plugin model. Five v1 drivers: Rockwell EtherNet/IP (via `rust-ethernet-ip`), OPC UA (via `async-opcua`), Modbus TCP/RTU (via `tokio-modbus`), MQTT incl. Sparkplug B (via `rumqttc` + `prost`), and Beckhoff TwinCAT ADS (via `ads`).
 - **Designer / IDE**: React + TypeScript in the browser; optional Tauri desktop shell
-- **Open authoring target**: shared text projects for visual editing, terminal tools and external agents, with offline validation and explicit publishing. [Plan and implementation tasks](docs/planning/agent-authoring.md); not implemented yet.
+- **Open authoring target**: shared text projects for visual editing, terminal tools and external agents, with offline validation and explicit publishing. [Plan and implementation tasks](docs/planning/agent-authoring.md). The [offline prototype](docs/agent-projects.md) covers generated simulation projects.
 - **HMI runtime**: React + TypeScript in the browser
 - **Scripting**: CPython 3.11+ worker subprocesses over JSON-RPC for crash isolation
 - **Wire protocol**: JSON over WebSocket (single duplex stream per client)

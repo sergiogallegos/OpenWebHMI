@@ -4,6 +4,7 @@ members = [
     "crates/alarm-engine",
     "crates/audit-log",
     "crates/backup",
+    "crates/cli",
     "crates/driver-api",
     "crates/driver-ads",
     "crates/driver-opcua",

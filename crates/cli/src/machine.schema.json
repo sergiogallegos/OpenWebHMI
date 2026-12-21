@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "name", "mode", "palette", "stations"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "name": {"$ref": "#/$defs/label"},
+    "mode": {"enum": ["light", "dark"]},
+    "palette": {"type": "string", "description": "Case-sensitive project palette from project catalog"},
+    "stations": {
+      "type": "array", "minItems": 1, "maxItems": 6,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "equipment"],
+        "properties": {
+          "id": {"$ref": "#/$defs/id"},
+          "label": {"$ref": "#/$defs/label"},
+          "equipment": {
+            "type": "array", "minItems": 1, "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "label", "kind"],
+              "properties": {
+                "id": {"$ref": "#/$defs/id"},
+                "label": {"$ref": "#/$defs/label"},
+                "kind": {"enum": ["motor","cylinder","camera"]}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type":"string","pattern":"^[a-z][a-z0-9_]{0,18}$","description":"Unique across stations and devices"},
+    "label": {"type":"string","minLength":1,"maxLength":48,"description":"Trimmed, no control characters. Station labels must be unique and cannot be Overview."}
+  }
+}

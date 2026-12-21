@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "name": "Assembly Cell",
+  "palette": "Fern",
+  "mode": "light",
+  "stations": [
+    {
+      "id": "load",
+      "label": "Loading",
+      "equipment": [
+        { "id": "feed", "label": "Feed motor", "kind": "motor" },
+        { "id": "index", "label": "Index motor", "kind": "motor" },
+        { "id": "clamp", "label": "Clamp cylinder", "kind": "cylinder" },
+        { "id": "lift", "label": "Lift cylinder", "kind": "cylinder" }
+      ]
+    },
+    {
+      "id": "inspect",
+      "label": "Inspection",
+      "equipment": [
+        { "id": "exit", "label": "Discharge motor", "kind": "motor" },
+        { "id": "locate", "label": "Locator cylinder", "kind": "cylinder" },
+        { "id": "reject", "label": "Reject cylinder", "kind": "cylinder" },
+        { "id": "vision", "label": "Inspection camera", "kind": "camera" }
+      ]
+    }
+  ]
+}

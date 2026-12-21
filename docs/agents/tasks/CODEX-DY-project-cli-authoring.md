@@ -3,9 +3,9 @@ id: CODEX-DY
 title: Add headless project CLI and local browser preview service
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-27
-last-update: 2026-10-24 codex [GPT-6]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-DY — Add headless project CLI and local browser preview service
@@ -80,6 +80,10 @@ Document explicit developer Git initialization/remote/push actions and structure
 agent validation/preview results. Prove clean-checkout reproduction with DX/DZ;
 no implicit hooks, network access, production credentials or LLM are required.
 Original brief and open status are preserved; implementation remains pending.
+
+### 2026-12-20 19:55  codex [GPT-6]
+
+Added offline project init, catalog, inspect, validate and preview with versioned JSON diagnostics. Verified synthetic controls in local Chrome on macOS. Rust workspace and three frontend runs passed. Authenticated workspace service, diff, migration, revision submission, other OS/browser checks and physical PLC testing remain pending.
 
 ## Claude review
 

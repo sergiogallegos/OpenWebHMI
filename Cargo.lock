@@ -3590,6 +3590,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "openwebhmi-cli"
+version = "0.0.1"
+dependencies = [
+ "openwebhmi-project-store",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml 1.1.8+spec-1.1.0",
+]
+
+[[package]]
 name = "openwebhmi-designer"
 version = "0.0.1"
 dependencies = [
