@@ -1,5 +1,7 @@
 # Change a generated HMI and compare revisions
 
+After review, [export the candidate and rehearse a local rollback](offline-packages.md).
+
 Use this workflow with a simulation project that passes `owhmi project validate`. Each edit creates a separate candidate. The source remains available for comparison and rollback. The commands never open a controller connection, execute a script or change a running system.
 
 ## Prompt for a coding agent

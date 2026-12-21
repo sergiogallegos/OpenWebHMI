@@ -200,6 +200,9 @@ scope. They are optional project services, outside the engine.
 
 ## Preview and deployment
 
+Current implementation covers [offline simulation packages and local rollback rehearsals](../offline-packages.md). Authenticated publication and live verification remain planned. The following describes the intended contract.
+
+
 The Designer and CLI expose the same operations and versioned results:
 
 1. Preview locally with simulated or recorded data; explicit script tests use a test context.

@@ -3,9 +3,9 @@ id: CODEX-ED
 title: Add target-aware project publishing and offline deployment
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-29
-last-update: 2026-10-24 codex [GPT-6]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-ED — Add target-aware project publishing and offline deployment
@@ -70,6 +70,10 @@ the activated candidate through DR using the expected gateway revision. Git
 push/merge is not publication authority. Explicitly granted deployment automation
 uses the shared authorization path; stale/denied requests preserve production.
 Original brief and open status are preserved; implementation remains pending.
+
+### 2026-12-20 20:44  codex [GPT-6]
+
+Implemented deterministic simulation packages, CLI import and inspection, local target preflight, reviewed install, verification and rollback, plus Designer preview. Workspace Rust tests passed (201), frontend tests passed three times (203 each). In local Chrome the added station appeared at generation 2 and disappeared after rollback at generation 3. Authenticated gateway publication through DR, real host checks and hardware validation remain pending.
 
 ## Claude review
 

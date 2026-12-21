@@ -1,6 +1,8 @@
 //! Offline authoring of simulation-only machine projects.
 #![deny(missing_docs)]
 mod machine;
+mod package;
+mod target;
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use machine::Machine;
@@ -30,14 +32,18 @@ fn read(path: &Path, file: &str) -> Result<String> {
     if !path.symlink_metadata().map_err(failure)?.is_file() {
         return Err(error("read", file, "Expected regular file"));
     }
+    bounded(&File::open(path).map_err(failure)?, file, 1_048_576)
+}
+
+fn bounded(input: &File, file: &str, limit: usize) -> Result<String> {
+    let failure = |reason: std::io::Error| error("read", file, reason);
     let mut text = String::new();
-    File::open(path)
-        .map_err(failure)?
-        .take(1_048_577)
+    input
+        .take(limit as u64 + 1)
         .read_to_string(&mut text)
         .map_err(failure)?;
-    if text.len() > 1_048_576 {
-        return Err(error("read", file, "File exceeds 1 MiB"));
+    if text.len() > limit {
+        return Err(error("read", file, "File exceeds size limit"));
     }
     Ok(text)
 }
@@ -85,6 +91,29 @@ struct Project {
 
 type Palettes = serde_json::Map<String, Value>;
 
+fn check_destination(path: &Path, inputs: &[&Path]) -> Result<()> {
+    let dest = path.display().to_string();
+    let failure = |reason: std::io::Error| error("destination", &dest, reason);
+    if !inputs.is_empty() {
+        let parent = path
+            .parent()
+            .filter(|dir| !dir.as_os_str().is_empty())
+            .unwrap_or(Path::new("."))
+            .canonicalize()
+            .map_err(failure)?;
+        for input in inputs {
+            if parent.starts_with(input.canonicalize().map_err(failure)?) {
+                return Err(error(
+                    "destination",
+                    &dest,
+                    "Choose a destination outside the input trees",
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 impl Project {
     fn generate(machine: Machine, palettes: &Palettes) -> Result<Self> {
         let mut theme = palettes
@@ -130,23 +159,7 @@ impl Project {
     fn write(&self, path: &Path, inputs: &[&Path]) -> Result<()> {
         let dest = path.display().to_string();
         let failure = |reason: std::io::Error| error("destination", &dest, reason);
-        if !inputs.is_empty() {
-            let parent = path
-                .parent()
-                .filter(|dir| !dir.as_os_str().is_empty())
-                .unwrap_or(Path::new("."))
-                .canonicalize()
-                .map_err(failure)?;
-            for input in inputs {
-                if parent.starts_with(input.canonicalize().map_err(failure)?) {
-                    return Err(error(
-                        "destination",
-                        &dest,
-                        "Choose a new folder outside both input trees",
-                    ));
-                }
-            }
-        }
+        check_destination(path, inputs)?;
         fs::create_dir(path).map_err(failure)?;
         for (name, content) in &self.files {
             let target = path.join(name);
@@ -228,6 +241,8 @@ fn run(args: &[String]) -> Result<Value> {
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
     let load = |path: &str| Project::load(Path::new(path), &palettes);
     match args.as_slice() {
+        ["target", rest @ ..] => target::run(rest, &palettes),
+        ["package", rest @ ..] => package::run(rest, &palettes),
         ["project", "catalog"] => {
             let graphics: Value =
                 serde_json::from_str(GRAPHICS).map_err(|e| error("catalog", "graphics.json", e))?;
@@ -300,7 +315,7 @@ fn run(args: &[String]) -> Result<Value> {
         _ => Err(error(
             "usage",
             "",
-            "owhmi project catalog | init DEST --spec INPUT.json | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
+            "owhmi package | target | project catalog | init DEST --spec INPUT.json | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
         )),
     }
 }

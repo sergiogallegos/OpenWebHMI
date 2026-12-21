@@ -385,3 +385,253 @@ fn patch_catalog_and_review_preserve_custom_tags_and_branding() {
     assert_eq!(run(root, &EDIT, 2)["code"], "spec");
     assert!(!root.join("candidate").exists());
 }
+
+fn packages(root: &Path) {
+    setup_edit(root);
+    run(root, &EDIT, 0);
+    for name in ["base", "candidate"] {
+        run(
+            root,
+            &["package", "export", name, "--out", &format!("{name}.owhmi")],
+            0,
+        );
+    }
+}
+
+fn init_target(root: &Path, dir: &str, bytes: &str) {
+    run(
+        root,
+        &[
+            "target",
+            "init",
+            dir,
+            "--name",
+            "Bench",
+            "--capacity-bytes",
+            bytes,
+        ],
+        0,
+    );
+}
+
+fn install(root: &Path, package: &str) -> Value {
+    let check = run(root, &["target", "preflight", "bench", package], 0);
+    run(
+        root,
+        &[
+            "target",
+            "install",
+            "bench",
+            package,
+            "--reviewed",
+            check["review_id"].as_str().unwrap(),
+        ],
+        0,
+    )
+}
+
+#[test]
+fn deterministic_package_round_trip() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    packages(root);
+    let revision = run(root, &["project", "validate", "base"], 0)["revision"].clone();
+    fs::create_dir(root.join("base/.git")).unwrap();
+    fs::write(root.join("base/.git/config"), "private-token").unwrap();
+    run(
+        root,
+        &["package", "export", "base", "--out", "again.owhmi"],
+        0,
+    );
+    assert_eq!(
+        fs::read(root.join("base.owhmi")).unwrap(),
+        fs::read(root.join("again.owhmi")).unwrap()
+    );
+    let manifest = run(root, &["package", "inspect", "base.owhmi"], 0);
+    assert_eq!(manifest["revision"], revision);
+    assert_eq!(manifest["simulation"], true);
+    assert_eq!(manifest["resources"].as_array().unwrap().len(), 10);
+    let import = ["package", "import", "base.owhmi", "--out", "restored"];
+    run(root, &import, 0);
+    assert_eq!(run(root, &import, 2)["code"], "destination");
+    assert_eq!(
+        run(root, &["project", "validate", "restored"], 0)["revision"],
+        revision
+    );
+    assert!(!root.join("restored/.git").exists());
+}
+
+#[test]
+fn target_rehearsal_requires_fresh_review_and_preserves_previous() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    packages(root);
+    init_target(root, "bench", "4000000");
+    let original = install(root, "base.owhmi");
+    assert_eq!(
+        run(root, &["target", "preflight", "bench", "--rollback"], 2)["code"],
+        "no_previous"
+    );
+    let plan = run(
+        root,
+        &["target", "preflight", "bench", "candidate.owhmi"],
+        0,
+    );
+    assert_eq!(
+        plan["diff"]["changes"]["signals"]["added"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+    let current = install(root, "candidate.owhmi");
+    assert_eq!(current["previous_revision"], original["revision"]);
+    assert_eq!(
+        run(root, &["target", "preview", "bench"], 0)["revision"],
+        current["revision"]
+    );
+    let rollback = run(root, &["target", "preflight", "bench", "--rollback"], 0);
+    let undo = [
+        "target",
+        "rollback",
+        "bench",
+        "--reviewed",
+        rollback["review_id"].as_str().unwrap(),
+    ];
+    let restored = run(root, &undo, 0);
+    assert_eq!(restored["revision"], original["revision"]);
+    assert_eq!(restored["previous_revision"], current["revision"]);
+    assert_eq!(restored["generation"], 3);
+    assert_eq!(run(root, &undo, 2)["code"], "stale_review");
+    assert_eq!(
+        run(
+            root,
+            &[
+                "target",
+                "install",
+                "bench",
+                "candidate.owhmi",
+                "--reviewed",
+                plan["review_id"].as_str().unwrap()
+            ],
+            2
+        )["code"],
+        "stale_review"
+    );
+    assert_eq!(
+        run(root, &["target", "status", "bench"], 0)["revision"],
+        original["revision"]
+    );
+}
+
+#[test]
+fn damaged_packages_and_incompatible_targets_leave_state_intact() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    packages(root);
+    init_target(root, "bench", "4000000");
+    install(root, "base.owhmi");
+    let state = fs::read(root.join("bench/state.json")).unwrap();
+    let text = fs::read_to_string(root.join("candidate.owhmi")).unwrap();
+    for input in [
+        text.replace("views/machine.json", "../outside.json"),
+        text.replace("scripts/summary.py", "scripts/other.py"),
+        text.replace("Assembly Cell", "Other"),
+        text[..text.len() / 2].to_string(),
+        " ".repeat(1_048_577),
+    ] {
+        fs::write(root.join("broken.owhmi"), input).unwrap();
+        run(root, &["target", "preflight", "bench", "broken.owhmi"], 2);
+        run(
+            root,
+            &["package", "import", "broken.owhmi", "--out", "broken"],
+            2,
+        );
+        assert!(!root.join("broken").exists());
+        assert!(!root.join("outside.json").exists());
+    }
+    init_target(root, "small", "64");
+    assert_eq!(
+        run(
+            root,
+            &["target", "preflight", "small", "candidate.owhmi"],
+            2
+        )["code"],
+        "capacity"
+    );
+    let profile = root.join("bench/profile.json");
+    let mut settings: Value = serde_json::from_slice(&fs::read(&profile).unwrap()).unwrap();
+    settings["allow_changes"] = serde_json::json!(false);
+    fs::write(&profile, settings.to_string()).unwrap();
+    assert_eq!(
+        run(
+            root,
+            &["target", "preflight", "bench", "candidate.owhmi"],
+            2
+        )["code"],
+        "denied"
+    );
+    settings["allow_changes"] = serde_json::json!(true);
+    settings["component_version"] = serde_json::json!("other");
+    fs::write(&profile, settings.to_string()).unwrap();
+    assert_eq!(
+        run(
+            root,
+            &["target", "preflight", "bench", "candidate.owhmi"],
+            2
+        )["code"],
+        "incompatible"
+    );
+    assert_eq!(fs::read(root.join("bench/state.json")).unwrap(), state);
+}
+
+#[test]
+fn locked_target_rejects_competing_updates_and_verifies_the_selected_revision() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    packages(root);
+    assert_eq!(
+        fs::read(root.join("base.owhmi")).unwrap().as_slice(),
+        include_bytes!("../../../examples/authoring/assembly.owhmi")
+    );
+    init_target(root, "bench", "4000000");
+    let original = install(root, "base.owhmi");
+    let check = run(
+        root,
+        &["target", "preflight", "bench", "candidate.owhmi"],
+        0,
+    );
+    let command = [
+        "target",
+        "install",
+        "bench",
+        "candidate.owhmi",
+        "--reviewed",
+        check["review_id"].as_str().unwrap(),
+    ];
+    let lock = fs::File::open(root.join("bench/profile.json")).unwrap();
+    lock.try_lock().unwrap();
+    assert_eq!(run(root, &command, 2)["code"], "busy");
+    drop(lock);
+    fs::write(root.join("bench/.interrupted"), "truncated").unwrap();
+    let verify = [
+        "target",
+        "verify",
+        "bench",
+        "--revision",
+        original["revision"].as_str().unwrap(),
+    ];
+    assert_eq!(run(root, &verify, 0)["verified"], true);
+    run(root, &command, 0);
+    assert_eq!(run(root, &verify, 2)["code"], "revision_mismatch");
+    let state = fs::read(root.join("bench/state.json")).unwrap();
+    let profile = root.join("bench/profile.json");
+    let mut settings: Value = serde_json::from_slice(&fs::read(&profile).unwrap()).unwrap();
+    settings["components"] = serde_json::json!(["MachineLayout"]);
+    fs::write(&profile, settings.to_string()).unwrap();
+    assert_eq!(
+        run(root, &["target", "preflight", "bench", "--rollback"], 2)["code"],
+        "incompatible"
+    );
+    assert_eq!(fs::read(root.join("bench/state.json")).unwrap(), state);
+}

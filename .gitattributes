@@ -1,3 +1,4 @@
 *.pdf binary
 
 examples/authoring/logix/*.L5X text eol=lf
+examples/authoring/*.owhmi binary

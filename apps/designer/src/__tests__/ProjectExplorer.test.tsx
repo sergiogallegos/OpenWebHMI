@@ -1,3 +1,5 @@
+import { webcrypto } from "node:crypto";
+import { readFileSync } from "node:fs";
 import {
   initial,
   transition,
@@ -347,4 +349,56 @@ it("rejects redirected faceplate actions and forbids sensor or camera output", (
   expect(
     transition(active, { device: valve, enable: false }).activeDevice,
   ).toBe("");
+});
+
+it("opens an offline package and keeps the last valid preview on a damaged file", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  try {
+    const user = userEvent.setup();
+    const onConnect = vi.fn();
+    render(
+      <ConnectGateway
+        defaultUrl=""
+        error={null}
+        connecting={false}
+        onConnect={onConnect}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Preview project" }));
+    const open = (text: string) =>
+      user.upload(
+        screen.getByLabelText("Preview JSON"),
+        new File([text], "assembly.owhmi"),
+      );
+    const text = readFileSync(
+      "../../examples/authoring/assembly.owhmi",
+      "utf8",
+    );
+    await open(text);
+    await screen.findByText("Assembly Cell");
+    expect(screen.getByText("Offline package · 10 files")).toBeTruthy();
+    await open(text.replace("Feed motor", "Corrupt motor"));
+    await screen.findByRole("alert");
+    expect(screen.getByText("Assembly Cell")).toBeTruthy();
+    const target = {
+      target: "Bench",
+      simulation: true,
+      generation: 2,
+      revision: preview.revision,
+    };
+    expect(() =>
+      parseSnapshot(
+        JSON.stringify({
+          ...preview,
+          target: { ...target, revision: "wrong" },
+        }),
+      ),
+    ).toThrow("target");
+    expect(
+      parseSnapshot(JSON.stringify({ ...preview, target })).target?.generation,
+    ).toBe(2);
+    expect(onConnect).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

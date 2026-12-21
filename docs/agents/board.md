@@ -14,7 +14,7 @@ Updated 2026-12-20. Task files record review status. A public preview can be ava
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
 | P1 | Agent authoring · DX, DY | [Offline generator](../agent-projects.md) supports a seven-page assembly simulation with manual and automatic modes and [optional simulation faceplates](../agent-projects.md#check-a-device-faceplate). [Offline edits and revision comparison](../agent-edits.md) now support separate reviewed candidates. Designer round trips and live draft conflicts remain open. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
-| P1 | Shared edits and deployment · DZ, DR, ED | Draft conflict detection, revision checks, target preflight and rollback follow the offline workflow. |
+| P1 | Shared edits and deployment · DZ, DR, ED | Offline package preflight and rollback rehearsals available. Shared draft conflicts and authenticated gateway publication remain open. |
 | P1 | Reusable machines · EM–EQ, EF | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | P2 | Production · ER–ET | Preview features are partial. Durable records, physical imaging and maintenance workflows remain open. |
 
@@ -74,7 +74,7 @@ All implementation tasks remain open.
 | CODEX-EA | Reconcile project engineering scripting and deployment direction | codex | submitted | 2026-09-29 codex [GPT-6] | [`CODEX-EA-project-engineering-direction.md`](tasks/CODEX-EA-project-engineering-direction.md) |
 | CODEX-EB | Implement bounded Python jobs and PDF CSV report artifacts | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EB-script-jobs-report-artifacts.md`](tasks/CODEX-EB-script-jobs-report-artifacts.md) |
 | CODEX-EC | Prepare reproducible optional Python project environments | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EC-python-environment-preparation.md`](tasks/CODEX-EC-python-environment-preparation.md) |
-| CODEX-ED | Add target-aware project publishing and offline deployment | codex | open | 2026-10-24 codex [GPT-6] | [`CODEX-ED-project-target-deployment.md`](tasks/CODEX-ED-project-target-deployment.md) |
+| CODEX-ED | Add target-aware project publishing and offline deployment | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ED-project-target-deployment.md`](tasks/CODEX-ED-project-target-deployment.md) |
 | CODEX-EF | Prove paired custom component authoring and packaging | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EF-component-authoring-contract.md`](tasks/CODEX-EF-component-authoring-contract.md) |
 | CODEX-DW | Record open project and agent-assisted Designer architecture | codex | submitted | 2026-09-27 codex [GPT-6] | [`CODEX-DW-agent-authoring-direction.md`](tasks/CODEX-DW-agent-authoring-direction.md) |
 | CODEX-DX | Define portable project source and offline schema contract | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DX-portable-project-contract.md`](tasks/CODEX-DX-portable-project-contract.md) |

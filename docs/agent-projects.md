@@ -2,7 +2,7 @@
 
 This experimental workflow creates a simulation for a station-based machine. An external coding agent translates the prompt into a JSON specification. The Rust CLI builds the project deterministically. Designer renders the resulting view with the shared HMI components. No AI account, model or controller is required once you have the specification.
 
-Already have a generated HMI? [Edit a candidate, compare revisions and simulate the changes](agent-edits.md).
+Already have a generated HMI? [Edit a candidate, compare revisions and simulate the changes](agent-edits.md). [Transfer a package and rehearse rollback](offline-packages.md).
 
 ## Give your coding agent this prompt
 

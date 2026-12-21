@@ -5,7 +5,7 @@ import {
   transition,
   simulationActions,
   values,
-  parseSnapshot,
+  parsePreviewFile,
   type Snapshot,
 } from "../lib/agentPreview";
 import { paletteStyle } from "./ProjectPalette";
@@ -62,7 +62,7 @@ export function AgentPreview({ close }: AgentPreviewProps) {
         reader.onerror = () => reject(Error("Unable to read preview"));
         reader.readAsText(file);
       });
-      setSnapshot(parseSnapshot(source));
+      setSnapshot(await parsePreviewFile(source));
       setInstance((value) => value + 1);
       setError("");
     } catch (reason) {
@@ -93,12 +93,21 @@ export function AgentPreview({ close }: AgentPreviewProps) {
             Revision {snapshot.revision.slice(0, 12)}
           </code>
         )}
+        {snapshot?.packageFiles && (
+          <span>Offline package · {snapshot.packageFiles} files</span>
+        )}
+        {snapshot?.target && (
+          <span>
+            Target · {snapshot.target.name} · generation{" "}
+            {snapshot.target.generation}
+          </span>
+        )}
         <label>
           Preview JSON{" "}
           <input
             disabled={loading}
             type="file"
-            accept=".json,application/json"
+            accept=".json,.owhmi,application/json"
             onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
@@ -152,8 +161,8 @@ export function AgentPreview({ close }: AgentPreviewProps) {
         <section className="mw-shell">
           <h2>Review a generated HMI</h2>
           <p>
-            Run this command from the parent of your project, then choose the
-            resulting file above.
+            Open a .owhmi package above or run this command from the parent of
+            your project and choose the resulting file above.
           </p>
           <pre>owhmi project preview assembly &gt; preview.json</pre>
           <p>

@@ -101,6 +101,7 @@ the build-script change alone does not prove offline editor operation.
 57. In the expanded assembly preview, verify Auto and Manual are mutually exclusive. Run five cycles including three manual cycles. Check 80% yield, two fault transitions after raising and clearing one fault, eight simulated I/O rows and three manual cycles. Confirm a previous compact snapshot still opens.
 58. Follow the [faceplate walkthrough](../../docs/agent-projects.md#check-a-device-faceplate) in Preview project. Verify keyboard expansion, per-device permissions, Stop from another page, fault recovery, and feedback-only camera and sensor cards. Repeat with a dark palette and check the status badge.
 59. Generate the [final inspection candidate](../../docs/agent-edits.md). Import its preview with a base revision. Expand Review changes and compare the IDs and added devices with the CLI diff. Verify the eight-page simulation, then try a mismatched candidate revision and confirm the previous preview remains open.
+60. Open the [assembly package and target previews](../../docs/offline-packages.md). Confirm the package count, generation 2 with Final inspection and generation 3 without it. Damage a resource and confirm the error leaves the last valid preview usable.
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

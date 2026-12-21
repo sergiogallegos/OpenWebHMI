@@ -10,6 +10,8 @@ interface Signal {
   suggested_tag: string;
 }
 export interface Snapshot {
+  packageFiles?: number;
+  target?: { name: string; generation: number };
   revision?: string;
   review?: Review;
   view: View;
@@ -369,7 +371,26 @@ export function parseSnapshot(text: string): Snapshot {
   if (paths.size) throw Error("Missing simulation bindings");
   const current =
     data.revision === undefined ? undefined : revision(data.revision);
+  let target: Snapshot["target"];
+  if (data.target !== undefined) {
+    const status = data.target;
+    if (
+      !record(status) ||
+      !current ||
+      status.revision !== current ||
+      status.simulation !== true ||
+      typeof status.target !== "string" ||
+      !status.target.trim() ||
+      Array.from(status.target).length > 48 ||
+      typeof status.generation !== "number" ||
+      !Number.isSafeInteger(status.generation) ||
+      status.generation < 1
+    )
+      throw Error("Invalid target revision or generation");
+    target = { name: status.target, generation: status.generation };
+  }
   return {
+    target,
     revision: current,
     review:
       data.review === undefined ? undefined : readReview(data.review, current),
@@ -378,6 +399,91 @@ export function parseSnapshot(text: string): Snapshot {
     palette: data.palette,
     mode: data.mode,
   };
+}
+
+const packagePaths = [
+  ".gitignore",
+  "AGENTS.md",
+  "alarm-proposal.json",
+  "machine.spec.json",
+  "mapping.json",
+  "project.toml",
+  "scripts/scripts.json",
+  "scripts/summary.py",
+  "theme/theme.json",
+  "views/machine.json",
+];
+const encoder = new TextEncoder();
+async function checksum(bytes: Uint8Array<ArrayBuffer>) {
+  if (!globalThis.crypto?.subtle)
+    throw Error("Open Designer on localhost or HTTPS to check packages");
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return btoa(String.fromCharCode(...new Uint8Array(hash)))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
+}
+
+export async function parsePreviewFile(text: string): Promise<Snapshot> {
+  const data: unknown = JSON.parse(text);
+  if (!record(data) || !("manifest" in data)) return parseSnapshot(text);
+  const { manifest, files } = data;
+  if (
+    !record(manifest) ||
+    !record(files) ||
+    manifest.format !== "openwebhmi.simulation" ||
+    manifest.package_version !== 1 ||
+    manifest.project_schema !== 1 ||
+    manifest.simulation !== true ||
+    !record(manifest.requirements) ||
+    manifest.requirements.python !== false ||
+    ![
+      manifest.requirements.drivers,
+      manifest.requirements.services,
+      manifest.requirements.secret_refs,
+    ].every((list) => Array.isArray(list) && !list.length) ||
+    !Array.isArray(manifest.resources) ||
+    manifest.resources.length !== packagePaths.length ||
+    Object.keys(files).length !== packagePaths.length
+  )
+    throw Error("Unsupported simulation package");
+  const contents: Record<string, string> = {};
+  for (const [index, path] of packagePaths.entries()) {
+    const resource: unknown = manifest.resources[index];
+    const source = files[path];
+    if (
+      !record(resource) ||
+      resource.path !== path ||
+      typeof source !== "string"
+    )
+      throw Error("Unexpected package resource");
+    const bytes = encoder.encode(source);
+    if (
+      bytes.length !== resource.bytes ||
+      (await checksum(bytes)) !== resource.sha256
+    )
+      throw Error("Damaged package resource " + path);
+    contents[path] = source;
+  }
+  if (
+    (await checksum(encoder.encode(JSON.stringify(contents)))) !==
+    manifest.revision
+  )
+    throw Error("Package revision mismatch");
+  const machine = JSON.parse(contents["machine.spec.json"]);
+  const snapshot = parseSnapshot(
+    JSON.stringify({
+      simulation: true,
+      ok: true,
+      schema_version: 1,
+      revision: manifest.revision,
+      palette: machine.palette,
+      mode: machine.mode,
+      view: JSON.parse(contents["views/machine.json"]),
+      signals: JSON.parse(contents["mapping.json"]),
+    }),
+  );
+  return { ...snapshot, packageFiles: packagePaths.length };
 }
 
 interface JournalRow {
