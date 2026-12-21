@@ -2,13 +2,13 @@
   "OpenWebHMI": {
     "mode": "light",
     "light": {
-      "primary_color": "#0066ff",
+      "primary_color": "#008cc2",
       "secondary_color": "#ffffff",
       "background": "#f5f7fa",
       "surface": "#ffffff",
       "text_primary": "#0a0e1a",
       "text_secondary": "#4a5568",
-      "accent": "#0050cc",
+      "accent": "#00658e",
       "error": "#c5352c",
       "warning": "#e47543",
       "font_family": "system-ui, sans-serif",
@@ -17,13 +17,13 @@
       "border_radius": 7
     },
     "dark": {
-      "primary_color": "#0050cc",
+      "primary_color": "#008cc2",
       "secondary_color": "#0a0e1a",
       "background": "#0a0e1a",
       "surface": "#131826",
       "text_primary": "#f5f7fa",
       "text_secondary": "#cbd6e2",
-      "accent": "#80b3ff",
+      "accent": "#65d1fa",
       "error": "#b42325",
       "warning": "#efaa36",
       "font_family": "system-ui, sans-serif",

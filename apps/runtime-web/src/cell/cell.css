@@ -67,6 +67,11 @@ body {
     display: inline;
   }
 }
+.demo-preview[data-project-theme="OpenWebHMI"] {
+  --cell-link: var(--accent);
+  --cell-action: var(--button-primary);
+  --cell-action-text: var(--on-button-primary);
+}
 .demo-preview {
   color-scheme: light;
   background: var(--background);
@@ -113,8 +118,8 @@ body {
   text-decoration: underline;
 }
 .demo-preview .setup-fields .setup-go {
-  background: var(--primary-color);
-  color: var(--on-primary);
+  background: var(--button-primary);
+  color: var(--on-button-primary);
 }
 .demo-preview[data-theme="dark"] .setup-fields [role="alert"] {
   color: #ffb5ae;
@@ -197,7 +202,7 @@ article > section[aria-label="Equipment"] > div {
   margin-right: 8px;
 }
 .machine-frame .details {
-  color: #0050cc;
+  color: var(--cell-link, #0050cc);
   border: none;
   font-size: 15px;
   min-height: 56px;
@@ -266,7 +271,7 @@ summary {
 }
 .cell-feedback,
 .cell-setup a {
-  color: #0050cc;
+  color: var(--cell-link, #0050cc);
   font-weight: 600;
   text-decoration: none;
 }
@@ -320,7 +325,7 @@ summary {
 }
 .setup-fields summary {
   font-weight: 600;
-  color: #0050cc;
+  color: var(--cell-link, #0050cc);
 }
 .setup-fields details label {
   margin-top: 8px;
@@ -335,8 +340,8 @@ summary {
 }
 .setup-fields .setup-go,
 .setup-fields button:enabled {
-  background: #0050cc;
-  color: white;
+  background: var(--cell-action, #0050cc);
+  color: var(--cell-action-text, white);
   text-align: center;
   border: 0;
   border-radius: 7px;
@@ -395,7 +400,7 @@ summary {
   min-width: 0;
   border-radius: 3px;
   height: 40px;
-  background: var(--primary-color, #0066ff);
+  background: var(--primary-color, #008cc2);
   display: grid;
   place-content: center;
   color: white;

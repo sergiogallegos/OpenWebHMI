@@ -73,10 +73,13 @@ it("uses palette foreground and surface for numeric entry", () => {
 });
 
 it("keeps the demo palette and checks both modes of every project preset", () => {
-  expect(projectPalettes.OpenWebHMI.dark.accent).toBe("#80b3ff");
+  expect(projectPalettes.OpenWebHMI.dark).toMatchObject({
+    primary_color: "#008cc2",
+    accent: "#65d1fa",
+  });
   expect(projectPalettes.OpenWebHMI.light).toMatchObject({
-    accent: "#0050cc",
-    primary_color: "#0066ff",
+    accent: "#00658e",
+    primary_color: "#008cc2",
     background: "#f5f7fa",
     surface: "#ffffff",
     text_primary: "#0a0e1a",
@@ -117,11 +120,18 @@ it("keeps the demo palette and checks both modes of every project preset", () =>
         Object.keys(DEFAULT_THEME.light).sort(),
       );
       const css = themeProperties(colors);
+      expect(css["--on-button-primary"]).toBe(
+        name === "OpenWebHMI" ? "#ffffff" : css["--on-primary"],
+      );
+      if (name !== "OpenWebHMI") {
+        expect(css["--button-primary"]).toBe(colors.primary_color);
+      }
       for (const [ink, paper] of [
         [colors.text_primary, colors.surface],
         [colors.text_secondary, colors.surface],
         [colors.text_secondary, colors.background],
         [css["--on-primary"], colors.primary_color],
+        [css["--on-button-primary"], css["--button-primary"]],
         [css["--on-secondary"], colors.secondary_color],
         [css["--on-error"], colors.error],
       ]) {

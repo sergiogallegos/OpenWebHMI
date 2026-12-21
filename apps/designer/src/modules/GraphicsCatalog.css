@@ -29,7 +29,7 @@
   margin-top: 20px;
 }
 .graphics article > small {
-  color: #0050cc;
+  color: #00658e;
   font-weight: 650;
 }
 .graphics :is(aside, article) {
@@ -74,11 +74,11 @@
   margin-bottom: 2px;
 }
 .graphics aside button:hover {
-  background: #e6efff;
+  background: #e0f4fc;
 }
 .graphics aside button[aria-current],
 .graphics > header button {
-  background: #0050cc;
+  background: #0079a9;
   color: white;
 }
 .graphics-controls > * {
@@ -135,7 +135,7 @@
 
 .graphics .graphics-create {
   cursor: pointer;
-  background: #0066ff;
+  background: #0079a9;
   color: white;
   border: 0;
   border-radius: 6px;
@@ -145,5 +145,6 @@
   padding: 10px 16px;
 }
 .graphics .graphics-create:hover {
-  background: #0050cc;
+  background: #00658e;
+  color: white;
 }

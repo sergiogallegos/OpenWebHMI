@@ -331,8 +331,8 @@
     color: var(--on-error);
   }
   .part-readout button {
-    background: var(--primary-color);
-    color: var(--on-primary);
+    background: var(--button-primary);
+    color: var(--on-button-primary);
     min-height: 44px;
   }
   progress {

@@ -32,7 +32,7 @@ Custom variables are a code-level extension for now: add the variable to `packag
 
 ## Project palettes and logos
 
-**OpenWebHMI** is the default for new machine exports and for the Designer Theme editor when there is no saved theme. The official demo and documentation keep their existing appearance. An unthemed runtime continues to use its legacy fallbacks. Default light colors include blue `#0066ff`, canvas `#f5f7fa`, white `#ffffff`, text `#0a0e1a`, muted text `#4a5568` and accent `#0050cc`. The dark accent is `#80b3ff`. Navigation and Start use blue. Stop and alarms retain their own colors. Green indicates healthy signals and positive feedback.
+**OpenWebHMI** is the default for new machine exports and for the Designer Theme editor when there is no saved theme. The official demo and documentation keep their existing appearance. An unthemed runtime continues to use its legacy fallbacks. Default light colors include blue `#008cc2`, canvas `#f5f7fa`, white `#ffffff`, text `#0a0e1a`, muted text `#4a5568` and accent `#00658e`. The dark accent is `#65d1fa`. Blue HMI buttons use white labels and icons. Large desktop navigation and Start use the brand blue. Compact buttons and selected modes use `#0079a9` for contrast. Stop and alarms retain their own colors. Green indicates healthy signals and positive feedback.
 
 | Palette | Appearance |
 |---|---|

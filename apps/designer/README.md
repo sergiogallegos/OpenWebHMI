@@ -111,6 +111,8 @@ the build-script change alone does not prove offline editor operation.
 
 65. Choose Sky and Dark in Graphics catalog. Select **New machine with Sky** and verify the wizard opens in Sky dark mode without a gateway connection. Download a Tide dark starter from the project catalog and a Sky light starter from the interactive demo. Import each via **New machine → Identity → Use a custom profile**. Confirm the 1920 px width, chosen mode, six pages and offline controller. Change the project ID and verify the exported theme and view. On OpenWebHMI check blue navigation and Start in both modes.
 
+66. Select OpenWebHMI in both modes and confirm that the navigation, Start and selected modes show white text and icons on blue. Check that Configuration fits on desktop and phone. Verify the Process display keeps its neutral controls and blue readings.
+
 ## Manual smoke -- Beckhoff TwinCAT 3
 
 Current scope: `backend: "auto"` prefers the Windows TwinCAT-router backend through Beckhoff `TcAdsDll.dll` when TwinCAT is installed, and falls back to the pure Rust `ads = 0.4.4` plain ADS-over-TCP backend otherwise. Direct plain TCP to an XAE-created Secure ADS target is expected to fail; use the router backend for those routes.

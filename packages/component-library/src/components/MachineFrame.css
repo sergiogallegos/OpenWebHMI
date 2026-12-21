@@ -47,7 +47,7 @@
     letter-spacing: -0.6px;
   }
   header svg {
-    color: #0066ff;
+    color: #008cc2;
   }
   h1,
   h2,
@@ -62,9 +62,9 @@
   }
   header b {
     margin-left: auto;
-    border: 1px solid #c4d9ff;
-    background: #e6efff;
-    color: #0050cc;
+    border: 1px solid #a1def4;
+    background: #e0f4fc;
+    color: #00658e;
     padding: 7px 12px;
     border-radius: 6px;
     text-transform: uppercase;
@@ -109,10 +109,10 @@
     font-size: 15px;
   }
   nav button:hover {
-    background: #e6efff;
+    background: #e0f4fc;
   }
   nav [aria-current] {
-    background: #0066ff;
+    background: #0079a9;
     color: white;
   }
   sup {
@@ -163,9 +163,9 @@
   }
   .selected:disabled {
     opacity: 1;
-    background: #e6f1ff;
-    color: #125bc0;
-    border-color: #3f82db;
+    background: #e0f4fc;
+    color: #00658e;
+    border-color: #008cc2;
   }
   .command-start:enabled,
   .command-stop:enabled {
@@ -717,6 +717,23 @@ body:has(#root > main > section > .machine-frame) {
 
 [data-project-theme="OpenWebHMI"] .machine-frame {
   --kpi-line: var(--primary-color);
+
+  > nav button,
+  .commands :is(.selected, .command-start:enabled) {
+    --primary-color: var(--button-primary);
+    --on-primary: var(--on-button-primary);
+  }
+
+  @media (min-width: 1340px) and (min-height: 700px) {
+    grid-template-columns: 228px minmax(0, 1fr);
+
+    > nav button,
+    .commands .command-start:enabled {
+      --primary-color: inherit;
+      font-size: 19px;
+      font-weight: 700;
+    }
+  }
 }
 [data-project-theme="OpenWebHMI"] .machine-frame .command-start:enabled {
   background: var(--primary-color);

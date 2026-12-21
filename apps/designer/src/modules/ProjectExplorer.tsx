@@ -187,9 +187,9 @@ const styles = {
   smallButton: {
     minHeight: 30,
     padding: "4px 8px",
-    border: "1px solid #1f4e79",
+    border: "1px solid #0079a9",
     borderRadius: 6,
-    background: "#1f4e79",
+    background: "#0079a9",
     color: "#ffffff",
     fontSize: 12,
     fontWeight: 700,

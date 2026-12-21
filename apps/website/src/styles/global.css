@@ -1,9 +1,11 @@
 /* OpenWebHMI website — design tokens + base styles */
 
 :root {
-  --brand: #0066ff;
-  --brand-dark: #0050cc;
-  --brand-soft: #e6efff;
+  --brand: #008cc2;
+  --brand-link: #00658e;
+  --brand-hover: #004968;
+  --brand-dark: #00658e;
+  --brand-soft: #e0f4fc;
 
   --bg: #ffffff;
   --header-bg: rgba(255, 255, 255, 0.92);
@@ -52,7 +54,9 @@
     --text-muted: #a0aec0;
     --text-subtle: #718096;
 
-    --brand-soft: #0a1f47;
+    --brand-link: #65d1fa;
+    --brand-hover: #a6e7ff;
+    --brand-soft: #073248;
 
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
@@ -86,13 +90,13 @@ main {
 }
 
 a {
-  color: var(--brand);
+  color: var(--brand-link);
   text-decoration: none;
   transition: color 120ms ease;
 }
 
 a:hover {
-  color: var(--brand-dark);
+  color: var(--brand-hover);
   text-decoration: underline;
 }
 
@@ -217,6 +221,8 @@ th {
 .button.primary {
   background: var(--brand);
   color: #fff;
+  font-size: 19px;
+  font-weight: 700;
 }
 
 .button.primary:hover {
@@ -245,7 +251,7 @@ th {
   font-size: 0.78rem;
   font-weight: 600;
   background: var(--brand-soft);
-  color: var(--brand);
+  color: var(--brand-link);
   letter-spacing: 0.02em;
   text-transform: uppercase;
 }
@@ -276,6 +282,11 @@ th {
 
   .container {
     padding: 0 16px;
+  }
+
+  .button.primary {
+    background: #0079a9;
+    font-size: 1rem;
   }
 
   .button {

@@ -84,7 +84,7 @@ function buttonStyle(style: ButtonProps["style"]) {
     case "secondary":
       return { background: "var(--surface, #ffffff)", borderColor: "var(--secondary-color, #9aa5b1)", color: "var(--text-primary, #1f2933)" };
     default:
-      return { background: "var(--primary-color, #1f4e79)", borderColor: "var(--primary-color, #163a5a)", color: "var(--on-primary, #ffffff)" };
+      return { background: "var(--button-primary, var(--primary-color, #1f4e79))", borderColor: "var(--button-primary, var(--primary-color, #163a5a))", color: "var(--on-button-primary, var(--on-primary, #ffffff))" };
   }
 }
 

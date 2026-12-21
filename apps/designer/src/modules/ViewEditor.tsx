@@ -281,7 +281,7 @@ const styles = {
     background: "#ffffff",
   },
   selectedCard: {
-    borderColor: "#1f4e79",
+    borderColor: "#008cc2",
     boxShadow: "0 0 0 2px #d9ebff",
   },
   cardHeader: {

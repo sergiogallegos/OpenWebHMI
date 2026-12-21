@@ -288,8 +288,8 @@ const styles = {
     background: "#fff",
   },
   segmentActive: {
-    background: "var(--primary-color, #1f4e79)",
-    color: "var(--on-primary, #fff)",
+    background: "var(--button-primary, #0079a9)",
+    color: "var(--on-button-primary, #fff)",
   },
   grid: {
     display: "grid",
@@ -324,10 +324,10 @@ const styles = {
   primary: {
     minHeight: 34,
     padding: "6px 12px",
-    border: "1px solid var(--primary-color, #1f4e79)",
+    border: "1px solid var(--button-primary, #0079a9)",
     borderRadius: 6,
-    background: "var(--primary-color, #1f4e79)",
-    color: "var(--on-primary, #fff)",
+    background: "var(--button-primary, #0079a9)",
+    color: "var(--on-button-primary, #fff)",
     fontWeight: 700,
   },
   secondary: {

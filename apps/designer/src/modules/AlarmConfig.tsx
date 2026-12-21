@@ -373,9 +373,9 @@ const styles = {
   primary: {
     minHeight: 32,
     padding: "5px 10px",
-    border: "1px solid #1f4e79",
+    border: "1px solid #0079a9",
     borderRadius: 6,
-    background: "#1f4e79",
+    background: "#0079a9",
     color: "#ffffff",
     fontWeight: 700,
   },
@@ -409,7 +409,7 @@ const styles = {
     textAlign: "left" as const,
   },
   selected: {
-    borderColor: "#1f4e79",
+    borderColor: "#008cc2",
     background: "#eef6ff",
   },
   form: {

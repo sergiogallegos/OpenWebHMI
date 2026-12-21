@@ -132,7 +132,7 @@ const styles = {
     color: "var(--text-secondary, #52606d)",
     cursor: "pointer",
   },
-  tabActive: { background: "var(--primary-color, #dbeafe)", color: "var(--on-primary, #1e3a8a)", fontWeight: 700 },
+  tabActive: { background: "var(--button-primary, var(--primary-color, #dbeafe))", color: "var(--on-button-primary, var(--on-primary, #1e3a8a))", fontWeight: 700 },
   panel: { minHeight: 80 },
   empty: { color: "var(--text-secondary, #697586)", fontSize: 13 },
 };

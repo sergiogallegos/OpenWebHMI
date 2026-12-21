@@ -1,4 +1,4 @@
-"""Rebuild the shareable machine HMI brochure from the local website gallery.
+"""Rebuild the product overview and machine HMI brochure from the local website gallery.
 
 Run with Python 3 and ReportLab. The website uses the same PDF as the standalone copy.
 """
@@ -12,7 +12,7 @@ from reportlab.pdfbase.pdfmetrics import stringWidth
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ROOT / "apps/website/public"
 OUTPUT = ROOT / "output/pdf/OpenWebHMI-brochure.pdf"
-BLUE, INK, GRAY = "#0066FF", "#0A0E1A", "#4A5568"
+BLUE, INK, GRAY = "#008CC2", "#0A0E1A", "#4A5568"
 GREEN, CLOUD, WHITE = "#00B894", "#F5F7FA", "#FFFFFF"
 URL = "https://openwebhmi.com"
 REPO = "https://github.com/sergiogallegos/OpenWebHMI"
@@ -36,14 +36,14 @@ def text(x, top, value, size=16, color=INK, weight="Helvetica", limit=604):
     pdf.drawString(x, 800 - top, value)
 
 
-def link(x, top, label, dest, color=BLUE):
+def link(x, top, label, dest, color="#00658E"):
     text(x, top, label, 14, color, "Helvetica-Bold")
     pdf.linkURL(dest, (x, 796 - top, x + stringWidth(label, "Helvetica-Bold", 14), 816 - top))
 
 
 def header(number, section, dark=False):
     color = WHITE if dark else INK
-    brand = WHITE if dark else BLUE
+    brand = BLUE
     box(0, 0, 640, 800, INK if dark else WHITE)
     for x, offset in [(38, 0), (62, -5)]:
         box(x, 32, 3, 22, brand)
@@ -52,7 +52,7 @@ def header(number, section, dark=False):
     pdf.circle(51.5, 757, 3, fill=1, stroke=0)
     text(74, 50, "OpenWebHMI", 20, color, "Helvetica-Bold")
     text(485, 48, f"PRE-ALPHA   /   0{number}", 12, color, "Helvetica-Bold")
-    text(38, 98, section.upper(), 13, GREEN if dark else "#0050CC", "Helvetica-Bold")
+    text(38, 98, section.upper(), 13, GREEN if dark else "#00658E", "Helvetica-Bold")
     box(38, 747, 564, 1, "#344155" if dark else "#DCE4EF")
     link(38, 778, "openwebhmi.com", URL, color)
     link(447, 778, "Explore the source  +", REPO, color)
@@ -146,3 +146,20 @@ text(38, 722, "AGPL-3.0-only core   /   MPL-2.0 protocol packages", 14, GRAY)
 pdf.showPage()
 pdf.save()
 copyfile(OUTPUT, PUBLIC / OUTPUT.name)
+
+pdf = Canvas(str(ROOT / "brand/OpenWebHMI.pdf"), pagesize=(640, 800),
+             invariant=True, pageCompression=True)
+pdf.setTitle("OpenWebHMI | Product overview")
+pdf.setAuthor("OpenWebHMI")
+header(1, "Open-source HMI and SCADA")
+text(38, 146, "Build a machine HMI with AI agents.", 32, INK, "Helvetica-Bold")
+text(38, 178, "Describe the machine, review the screens and test in a browser.", 17, GRAY)
+shot("overview", 202)
+text(38, 596, "Try Automated Cell 1", 23, INK, "Helvetica-Bold")
+text(38, 624, "Run a cycle, trace a rejected part or simulate a jam. No PLC required.", 16, GRAY)
+box(38, 646, 564, 54, BLUE, 9)
+text(56, 680, "Launch the demo at openwebhmi.com/play/", 20, WHITE, "Helvetica-Bold")
+pdf.linkURL(URL + "/play/", (38, 100, 602, 154))
+text(38, 729, "AGPL-3.0-only core   /   MPL-2.0 protocol packages", 14, GRAY)
+pdf.showPage()
+pdf.save()

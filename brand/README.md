@@ -6,18 +6,20 @@ Logo marks and favicons for the project.
 
 | File | Use |
 |---|---|
-| [`openwebhmi-mark-blue.svg`](openwebhmi-mark-blue.svg) | Primary mark on light backgrounds (web pages, README). Color: `#0066ff`. |
+| [`openwebhmi-mark-blue.svg`](openwebhmi-mark-blue.svg) | Primary mark on light backgrounds (web pages, README). Color: `#008cc2`. |
 | [`openwebhmi-mark-black.svg`](openwebhmi-mark-black.svg) | Primary mark on light backgrounds when monochrome is required (printed docs, watermarks). Color: `#1d1d1f`. |
 | [`openwebhmi-mark-white.svg`](openwebhmi-mark-white.svg) | Primary mark on dark backgrounds. Used by the README's `prefers-color-scheme: dark` source. |
 | [`openwebhmi-favicon-blue.svg`](openwebhmi-favicon-blue.svg) | Favicon for `apps/runtime-web` and the future docs site. Slightly thicker strokes and a square center for crispness at small sizes. |
 | [`openwebhmi-favicon-black.svg`](openwebhmi-favicon-black.svg) | Favicon, monochrome variant. |
+
+The [product overview](OpenWebHMI.pdf) and [demo brochure](../apps/website/public/OpenWebHMI-brochure.pdf) are built from the website screenshots with `python3 scripts/build_machine_brochure.py` (requires ReportLab).
 
 ## Design intent
 
 - **Concept**: two opposing brackets framing a centered glyph — "the platform that frames live plant data".
 - **Bracket strokes**: 4px (mark) / 6px (favicon), butt caps, mitered joins, stroke-aligned for crisp rendering.
 - **Center glyph**: a circle in the mark; a square in the favicon (the favicon prioritizes pixel snap at 16/32/48px sizes).
-- **Primary color**: `#0066ff`. Background-aware via `<picture>` + `prefers-color-scheme` in markdown that supports it.
+- **Primary color**: `#008cc2` (sRGB 0, 140, 194). Website, Designer and HMI buttons use white labels, with a deeper blue (`#0079a9`) for compact controls. Use `#00658e` for small links on white and `#65d1fa` on dark surfaces. Background-aware via `<picture>` + `prefers-color-scheme` in markdown that supports it.
 - **Canvas**: 64×64 viewBox; scales cleanly to any size.
 
 ## Usage

@@ -98,7 +98,12 @@ function foreground(color: string) {
 export function themeProperties(
   variables: ThemeVariables,
 ): Record<string, string> {
+  // White labels need a deeper fill than the brand blue at small sizes.
+  const buttonPrimary =
+    variables.primary_color === "#008cc2" ? "#0079a9" : variables.primary_color;
   return {
+    "--button-primary": buttonPrimary,
+    "--on-button-primary": foreground(buttonPrimary),
     "--on-primary": foreground(variables.primary_color),
     "--on-secondary": foreground(variables.secondary_color),
     "--on-error": foreground(variables.error),

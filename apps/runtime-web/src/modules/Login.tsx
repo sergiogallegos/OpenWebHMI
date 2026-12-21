@@ -105,7 +105,7 @@ const styles = {
     border: 0,
     borderRadius: 6,
     padding: "10px 12px",
-    background: "#2563eb",
+    background: "#0079a9",
     color: "#ffffff",
     font: "inherit",
     fontWeight: 700,

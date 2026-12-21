@@ -94,7 +94,7 @@ export function ConnectGateway({
         <button
           type="button"
           disabled={connecting}
-          style={{ ...styles.button, background: "white", color: "#1f4e79" }}
+          style={{ ...styles.button, background: "white", color: "#00658e" }}
           onClick={() => setWizard(starter)}
         >
           New machine
@@ -102,7 +102,7 @@ export function ConnectGateway({
         <button
           type="button"
           disabled={connecting}
-          style={{ ...styles.button, background: "white", color: "#1f4e79" }}
+          style={{ ...styles.button, background: "white", color: "#00658e" }}
           onClick={() => setCatalog(true)}
         >
           Graphics catalog
@@ -110,7 +110,7 @@ export function ConnectGateway({
         <button
           type="button"
           disabled={connecting}
-          style={{ ...styles.button, background: "white", color: "#1f4e79" }}
+          style={{ ...styles.button, background: "white", color: "#00658e" }}
           onClick={() => setPreview(true)}
         >
           Preview project
@@ -165,9 +165,9 @@ const styles = {
   },
   button: {
     minHeight: 36,
-    border: "1px solid #1f4e79",
+    border: "1px solid #0079a9",
     borderRadius: 6,
-    background: "#1f4e79",
+    background: "#0079a9",
     color: "#ffffff",
     fontWeight: 700,
   },

@@ -496,8 +496,8 @@ const styles = {
     padding: "4px 10px",
     border: "1px solid #1f4e79",
     borderRadius: 6,
-    background: "var(--primary-color, #1f4e79)",
-    color: "var(--on-primary, #ffffff)",
+    background: "var(--button-primary, var(--primary-color, #1f4e79))",
+    color: "var(--on-button-primary, var(--on-primary, #ffffff))",
     fontWeight: 700,
   },
   secondary: {

@@ -198,7 +198,7 @@ const styles = {
     fontSize: 12,
   },
   state: {
-    color: "#1f4e79",
+    color: "#00658e",
     fontSize: 12,
     fontWeight: 700,
   },

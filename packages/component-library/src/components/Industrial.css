@@ -134,7 +134,7 @@
   content: "−";
 }
 .ow-faceplate summary:focus-visible {
-  outline: 3px solid var(--primary-color, #0066ff);
+  outline: 3px solid var(--primary-color, #008cc2);
   outline-offset: -3px;
 }
 .ow-faceplate summary span {
@@ -158,7 +158,7 @@
   color: var(--text-secondary, #50627c);
 }
 .ow-faceplate-body button[aria-pressed="true"] {
-  box-shadow: inset 0 0 0 2px var(--primary-color, #0066ff);
+  box-shadow: inset 0 0 0 2px var(--primary-color, #008cc2);
 }
 
 .ow-quality-text {

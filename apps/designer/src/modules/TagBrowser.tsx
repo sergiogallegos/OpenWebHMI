@@ -63,7 +63,7 @@ const styles = {
     fontSize: 12,
   },
   selected: {
-    borderColor: "#1f4e79",
+    borderColor: "#008cc2",
     background: "#eef6ff",
   },
 };

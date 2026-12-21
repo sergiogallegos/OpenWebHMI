@@ -40,7 +40,7 @@ body:has(.mw) {
   margin: 0;
 }
 .mw-top span {
-  color: #0066ff;
+  color: #008cc2;
 }
 .mw-top b {
   margin-right: auto;
@@ -123,7 +123,7 @@ body:has(.mw) {
 .mw-form input[type="checkbox"] {
   width: 17px;
   height: 17px;
-  accent-color: #0066ff;
+  accent-color: #008cc2;
   cursor: pointer;
 }
 .mw-steps {
@@ -140,15 +140,15 @@ body:has(.mw) {
 }
 .mw .mw-next,
 .mw-row button[aria-pressed="true"] {
-  background: #0066ff;
-  border-color: #0066ff;
+  background: #0079a9;
+  border-color: #0079a9;
   color: white;
 }
 .mw-steps button[aria-current],
 .mw-row button:hover:enabled,
 .mw-form button:hover:enabled {
-  color: #0050cc;
-  background: #e6efff;
+  color: #00658e;
+  background: #e0f4fc;
 }
 .mw-row button:disabled {
   opacity: 0.55;
