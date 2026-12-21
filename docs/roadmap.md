@@ -8,6 +8,10 @@ This is a **plan**, not a contract. Sequencing reflects what unlocks the next ph
 
 The [Automated Cell 1 walkthrough](machine-profiles.md) covers the current offline sample, wizard and simulator-tested monitoring export. Physical hardware qualification, complete screen parity and managed deployment remain open.
 
+## Gateway integration order
+
+[First run and driver delivery](planning/first-run-and-drivers.md) prioritizes Rockwell EtherNet/IP hardware validation, then OPC UA, Modbus TCP/RTU, MQTT and Beckhoff ADS. Native Siemens S7 follows those five as a post-v1 extension. The current gateway project path still selects Rockwell. Driver crates and simulator coverage are separate from end-to-end support.
+
 ## Beta planning horizon — updated 2026-10-24
 
 The planning assumption is **at least another year before a public beta**:
@@ -182,7 +186,7 @@ Deliverables:
 
 **Goal:** a small real plant could deploy this. Plugin SDK is real. Docs cover everything a contributor needs. **Picks up any Phase 2 stretch deliverables that slipped** (visual canvas, snap/undo/redo, the remaining 4 components, theme editor) before tagging 1.0.
 
-> **Driver scope expansion (2026-04-30).** The original Phase 4 plan listed OPC UA as the only second driver. Per maintainer direction, Phase 4 now ships **four new drivers** alongside Rockwell: OPC UA, Modbus (TCP+RTU), MQTT (generic + Sparkplug B), and Beckhoff ADS. Each lands as a real driver crate + simulator harness + simulator-driven CI integration tests + wiki entry + designer manual smoke step. Real-hardware validation remains the pre-1.0 gate for `driver-rockwell` only; the simulator-validation bar is the merge gate for the others. Drivers are independent — they can land in any order in parallel.
+> **Driver scope expansion (2026-04-30).** The original Phase 4 plan listed OPC UA as the only second driver. Per maintainer direction, Phase 4 now ships **four new drivers** alongside Rockwell: OPC UA, Modbus (TCP+RTU), MQTT (generic + Sparkplug B), and Beckhoff ADS. Each lands as a real driver crate + simulator harness + simulator-driven CI integration tests + wiki entry + designer manual smoke step. Real-hardware validation remains the pre-1.0 gate for `driver-rockwell` only; the simulator-validation bar is the merge gate for the others. See the gateway integration order above for commissioning priorities.
 
 Deliverables:
 - **Four new drivers** (committed v1 scope, tracked separately):

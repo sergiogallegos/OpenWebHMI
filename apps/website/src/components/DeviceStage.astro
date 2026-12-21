@@ -1,0 +1,117 @@
+<figure class="device-stage">
+  <div class="devices">
+    <div class="panel">
+      <img src="/screenshots/automated-cell-1-overview.png" width="1440" height="900" fetchpriority="high" alt="Machine panel showing the Automated Cell 1 inspection overview and equipment status" />
+      <span aria-hidden="true">OpenWebHMI</span>
+    </div>
+    <div class="laptop">
+      <img src="/screenshots/automated-cell-1-history.png" width="1440" height="900" alt="Laptop showing inspection history with part IDs and results" />
+    </div>
+    <div class="phone">
+      <img src="/screenshots/automated-cell-1-phone.png" width="780" height="1688" alt="Phone viewport showing inspection counts and first-pass yield" />
+    </div>
+  </div>
+  <figcaption>Automated Cell 1 · Browser simulation in illustrated device frames</figcaption>
+</figure>
+
+<style>
+  .device-stage {
+    width: min(100%, 920px);
+    margin: 12px auto 0;
+    container-type: inline-size;
+  }
+  .devices {
+    position: relative;
+    aspect-ratio: 100 / 55;
+    background: radial-gradient(ellipse 62% 8% at 49% 93%, #15254438, transparent 76%);
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: .28cqw;
+  }
+  .panel, .phone, .laptop {
+    position: absolute;
+    background: #121c29;
+    box-sizing: border-box;
+    box-shadow: 0 1.25cqw 2.5cqw #0d1c3833;
+  }
+  .panel {
+    left: 18%;
+    top: 0;
+    width: 70%;
+    padding: 2.15% 2.65% 3.2%;
+    border-radius: 1.1cqw;
+    background: linear-gradient(145deg, #364354, #192332 45%, #293748);
+    border: .28cqw solid #526073;
+    box-shadow: inset 0 0 0 .12cqw #121a24, 0 .55cqw #111a26, 0 2cqw 4cqw #12234a30;
+  }
+  .panel img {
+    box-shadow: 0 0 0 .5cqw #0b121d, 0 0 0 .62cqw #505c6e;
+  }
+  .panel span {
+    position: absolute;
+    bottom: .6cqw;
+    right: 5cqw;
+    color: #e0e7f2;
+    font: bold 1.05cqw/1.4 system-ui;
+    letter-spacing: .04em;
+  }
+  .panel span::after {
+    content: "";
+    display: inline-block;
+    width: .5cqw;
+    height: .5cqw;
+    background: #69e9b8;
+    border-radius: 50%;
+    margin-left: 1cqw;
+  }
+  .panel::before {
+    content: "";
+    position: absolute;
+    left: .8cqw;
+    top: .8cqw;
+    width: .72cqw;
+    height: .72cqw;
+    border-radius: 50%;
+    background: #8997a7;
+    box-shadow: 67.1cqw 0 #8997a7, 0 43cqw #8997a7, 67.1cqw 43cqw #8997a7;
+  }
+  .laptop {
+    left: 3.5%;
+    bottom: 7%;
+    width: 39%;
+    padding: 1.05% .85% 1.4%;
+    border-radius: 1.25cqw 1.25cqw .25cqw .25cqw;
+    outline: .19cqw solid #8190a4;
+  }
+  .laptop::after {
+    content: "";
+    position: absolute;
+    width: 118%;
+    left: -9%;
+    height: 1.5cqw;
+    top: 100%;
+    background: linear-gradient(#e2e8f0, #a5b1c2 57%, #657287);
+    border-radius: .16cqw .16cqw 2cqw 2cqw;
+    box-shadow: 0 .6cqw 1cqw #19233738;
+  }
+  .phone {
+    right: 2%;
+    bottom: 3%;
+    width: 16.2%;
+    padding: .78%;
+    border-radius: 2.55cqw;
+    outline: .22cqw solid #718095;
+  }
+  .phone img {
+    border-radius: 1.85cqw;
+  }
+  figcaption {
+    margin-top: 12px;
+    color: var(--text-muted);
+    font-size: .88rem;
+    text-align: center;
+  }
+</style>

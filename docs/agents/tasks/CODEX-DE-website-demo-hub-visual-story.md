@@ -85,6 +85,10 @@ story using reproducible media and instructions generated from shipped behavior.
 
 3136cbc and eb7e86a delivered the public walkthrough and browser launch. Full release linkage, versioned media and deployment evidence remain open.
 
+### 2026-12-20 21:25  codex [GPT-6]
+
+Added an original homepage device illustration with Automated Cell 1 simulation captures. Verified the built website in Chrome at widths 390, 768 and 1440. Device frames are illustrative. Physical panel and phone testing, bundled gateway delivery and real PLC proof remain open.
+
 ## Claude review
 
 ## Verdict

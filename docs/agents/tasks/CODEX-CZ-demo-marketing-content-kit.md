@@ -73,6 +73,10 @@ social posts, and presentation material.
 
 3136cbc delivered captures and a downloadable brochure. Versioned capture automation, degraded-state coverage and recorded video evidence remain open.
 
+### 2026-12-20 21:25  codex [GPT-6]
+
+Captured the mobile overview in Chrome at 390 × 844 with scale 2. Documented the three-device website composition and capture steps. Deterministic release capture automation remains pending.
+
 ## Claude review
 
 ## Verdict

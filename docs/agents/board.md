@@ -12,10 +12,13 @@ Updated 2026-12-20. Task files record review status. A public preview can be ava
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 12 palettes and logo export submitted. CD retains accessibility and pack coverage. |
 | P0 | Controller validation · DA, CR | Loopback evidence only. Await authorized hardware access for read-only comparison against the [mapping](../rockwell-cell.md). |
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
+| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Resolve connection health and dispatch. OPC UA follows Rockwell hardware validation, then Modbus, MQTT and ADS. |
+| P1 | Portable setup and read-only preview · EY, EZ | Prove a toolchain-free gateway start and a read-only live binding session. |
 | P1 | Agent authoring · DX, DY | [Offline generator](../agent-projects.md) supports a seven-page assembly simulation with manual and automatic modes and [optional simulation faceplates](../agent-projects.md#check-a-device-faceplate). [Offline edits and revision comparison](../agent-edits.md) now support separate reviewed candidates. Designer round trips and live draft conflicts remain open. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
 | P1 | Shared edits and deployment · DZ, DR, ED | Offline package preflight and rollback rehearsals available. [Authenticated screen text revisions](../screen-revisions.md) support conflict checks and rollback. Full project publication remains open. |
 | P1 | Reusable machines · EM–EQ, EF | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
+| Post-v1 | Native Siemens S7 · EX | After the five v1 targets, qualify direct S7 against a documented CPU and firmware matrix. |
 | P2 | Production · ER–ET | Preview features are partial. Durable records, physical imaging and maintenance workflows remain open. |
 
 **Historical toolchain tasks.** BB is superseded. The repository pins Rust 1.100.0 in 34b8cb9. Earlier upgrade briefs are historical review items. Do not downgrade.
@@ -62,7 +65,7 @@ DX/DY/DZ and EF integrate source/SDK contracts. EE local database scripting is
 Phase 5; ML, native UI rewrites and remote OS provisioning remain deferred.
 All implementation tasks remain open.
 
-**Driver scope expansion (2026-04-30).** Phase 4 now ships **four new drivers** (in addition to Rockwell from Phase 1): OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), and Beckhoff ADS. Each lands as a real driver crate + simulator harness + simulator-driven CI integration tests + wiki entry + designer manual smoke step. Real-hardware validation remains the pre-1.0 gate. Drivers are independent — they can run in parallel.
+**Driver scope expansion (2026-04-30).** Phase 4 now ships **four new drivers** (in addition to Rockwell from Phase 1): OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), and Beckhoff ADS. Each lands as a real driver crate + simulator harness + simulator-driven CI integration tests + wiki entry + designer manual smoke step. Real-hardware validation remains the pre-1.0 gate. Driver work can proceed independently. Follow the [gateway integration sequence](../planning/first-run-and-drivers.md) for commissioning.
 
 | Id | Title | Owner | Status | Last update | File |
 |---|---|---|---|---|---|
@@ -290,6 +293,9 @@ Use the [graphics catalog](../graphics-catalog.md) and [palette guide](../theme-
 | CODEX-EU | Graphics catalog and component contribution guide | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-EU-graphics-catalog.md`](tasks/CODEX-EU-graphics-catalog.md) |
 | CODEX-EV | Project palettes and machine branding | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-EV-project-palettes.md`](tasks/CODEX-EV-project-palettes.md) |
 | CODEX-EW | Optional Logix project inventory for agent mapping | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EW-logix-inventory.md`](tasks/CODEX-EW-logix-inventory.md) |
+| CODEX-EX | Native Siemens S7 after the five v1 driver targets | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-EX-siemens-s7.md`](tasks/CODEX-EX-siemens-s7.md) |
+| CODEX-EY | Portable local gateway and simulated first run | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-EY-portable-first-run.md`](tasks/CODEX-EY-portable-first-run.md) |
+| CODEX-EZ | Read-only live values in the authoring canvas | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-EZ-live-authoring-preview.md`](tasks/CODEX-EZ-live-authoring-preview.md) |
 
 ### Phase 5 dependency graph
 
