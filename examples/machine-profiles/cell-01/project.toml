@@ -1,0 +1,47 @@
+schema_version = 1
+name = "cell-01"
+
+[[drivers]]
+id = "cell-01"
+type = "rockwell"
+
+[drivers.config]
+host = "127.0.0.1"
+slot = 0
+poll_rate_ms = 500
+connection_timeout_ms = 5000
+
+[[tags]]
+path = "cell-01/infeed"
+driver = "cell-01"
+address = "InfeedReady"
+
+[[tags]]
+path = "cell-01/vision"
+driver = "cell-01"
+address = "VisionOnline"
+
+[[tags]]
+path = "cell-01/outfeedClear"
+driver = "cell-01"
+address = "OutfeedClear"
+
+[[tags]]
+path = "cell-01/running"
+driver = "cell-01"
+address = "Running"
+
+[[tags]]
+path = "cell-01/auto"
+driver = "cell-01"
+address = "AutoMode"
+
+[[tags]]
+path = "cell-01/fault"
+driver = "cell-01"
+address = "Fault"
+
+[[tags]]
+path = "cell-01/startAllowed"
+driver = "cell-01"
+address = "StartAllowed"

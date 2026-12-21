@@ -394,3 +394,31 @@ function sampleView(): View {
     },
   };
 }
+
+it("keeps command targets and values off the wire", () => {
+  const request = {
+    kind: "command.request",
+    request_id: "once",
+    action: "machine.start",
+  };
+  expect(isClientMessage(request)).toBe(true);
+  expect(isClientMessage({ ...request, value: true })).toBe(false);
+  expect(isClientMessage({ ...request, path: "cell/start" })).toBe(false);
+  expect(
+    isServerMessage({
+      kind: "command.ready",
+      project_id: "cell",
+      view_id: "main",
+      request_id: "once",
+      actions: ["machine.start"],
+    }),
+  ).toBe(true);
+  const result = {
+    kind: "command.result",
+    request_id: "once",
+    outcome: "accepted",
+    reason: "accepted",
+  };
+  expect(isServerMessage(result)).toBe(true);
+  expect(isServerMessage({ ...result, outcome: "running" })).toBe(false);
+});

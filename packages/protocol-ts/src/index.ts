@@ -104,6 +104,7 @@ export type AuditEntry = {
 
 /** Messages accepted by the gateway from a runtime or designer client. */
 export type ClientMessage =
+  | { kind: "command.request"; request_id: string; action: string }
   | { kind: "auth.login"; username: string; password: string }
   | { kind: "auth.logout" }
   | {
@@ -186,6 +187,8 @@ export type ClientMessage =
 
 /** Messages emitted by the gateway to runtime or designer clients. */
 export type ServerMessage =
+  | { kind: "command.ready"; project_id: string; view_id: string; request_id: string; actions: string[] }
+  | { kind: "command.result"; request_id: string; outcome: "accepted" | "rejected" | "timeout"; reason: string }
   | {
       kind: "auth.result";
       session_token?: string | null;
@@ -340,6 +343,8 @@ export function isClientMessage(value: unknown): value is ClientMessage {
   }
 
   switch (value.kind) {
+    case "command.request":
+      return Object.keys(value).length === 3 && typeof value.request_id === "string" && typeof value.action === "string";
     case "auth.login":
       return (
         typeof value.username === "string" &&
@@ -463,6 +468,12 @@ export function isServerMessage(value: unknown): value is ServerMessage {
   }
 
   switch (value.kind) {
+    case "command.ready":
+      return typeof value.project_id === "string" && typeof value.view_id === "string"
+        && typeof value.request_id === "string" && isStringArray(value.actions);
+    case "command.result":
+      return typeof value.request_id === "string" && typeof value.reason === "string"
+        && (value.outcome === "accepted" || value.outcome === "rejected" || value.outcome === "timeout");
     case "auth.result":
       return (
         isStringArray(value.roles) &&

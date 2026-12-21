@@ -1,3 +1,22 @@
+import { InspectionConveyor } from "./components/InspectionConveyor";
+import {
+  CommandBar,
+  OperatorSession,
+  IoMonitor,
+  CameraViewer,
+  InspectionTable,
+} from "./components/Operations";
+import {
+  MachineStatusBar,
+  OperatorMessage,
+  ModeSelector,
+  DeviceCard,
+  KpiCard,
+  ResultIndicator,
+} from "./components/Industrial";
+import { PermissiveList, SignalChip } from "./components/SignalChip";
+import { MachineCommand } from "./components/MachineCommand";
+import { MachineLayout } from "./components/MachineLayout";
 import type { ComponentDefinition } from "./types";
 import { AlarmBanner } from "./components/AlarmBanner";
 import { AlarmTable } from "./components/AlarmTable";
@@ -26,39 +45,12 @@ import { Trend } from "./components/Trend";
 import { ValueDisplay } from "./components/ValueDisplay";
 import { materialPack } from "./packs/material";
 
-export const componentRegistry: Record<string, ComponentDefinition> = {
-  [Label.kind]: Label,
-  [ValueDisplay.kind]: ValueDisplay,
-  [NumericInput.kind]: NumericInput,
-  [Indicator.kind]: Indicator,
-  [Image.kind]: Image,
-  [Container.kind]: Container,
-  [AlarmTable.kind]: AlarmTable,
-  [Trend.kind]: Trend,
-  [Gauge.kind]: Gauge,
-  [ProgressBar.kind]: ProgressBar,
-  [Slider.kind]: Slider,
-  [Dropdown.kind]: Dropdown,
-  [ToggleSwitch.kind]: ToggleSwitch,
-  [Button.kind]: Button,
-  [MultiState.kind]: MultiState,
-  [AlarmBanner.kind]: AlarmBanner,
-  [Tabs.kind]: Tabs,
-  [Modal.kind]: Modal,
-  [DataGrid.kind]: DataGrid,
-  [BarChart.kind]: BarChart,
-  [PieChart.kind]: PieChart,
-  [Card.kind]: Card,
-  [Spinner.kind]: Spinner,
-  [Divider.kind]: Divider,
-  [Stepper.kind]: Stepper,
-};
-
-export const components = [
+export const components: readonly ComponentDefinition[] = [
   Label,
   ValueDisplay,
   NumericInput,
   Indicator,
+  InspectionConveyor,
   Image,
   Container,
   AlarmTable,
@@ -80,7 +72,27 @@ export const components = [
   Spinner,
   Divider,
   Stepper,
+  CommandBar,
+  OperatorSession,
+  IoMonitor,
+  CameraViewer,
+  InspectionTable,
+  MachineLayout,
+  MachineCommand,
+  SignalChip,
+  PermissiveList,
+  MachineStatusBar,
+  OperatorMessage,
+  ModeSelector,
+  DeviceCard,
+  KpiCard,
+  ResultIndicator,
 ] as const;
+
+export const componentRegistry: Record<string, ComponentDefinition> =
+  Object.fromEntries(
+    components.map((component) => [component.kind, component]),
+  );
 
 const packs: Record<string, Record<string, ComponentDefinition>> = {
   default: componentRegistry,
@@ -104,7 +116,9 @@ export function getComponentDefinition(
     const warningKey = `${normalizedPackId}:${typeId}`;
     if (!warnedFallbacks.has(warningKey)) {
       warnedFallbacks.add(warningKey);
-      console.warn(`${normalizedPackId} pack: ${typeId} rendered with default style; not in pack`);
+      console.warn(
+        `${normalizedPackId} pack: ${typeId} rendered with default style; not in pack`,
+      );
     }
   }
   return fallback;

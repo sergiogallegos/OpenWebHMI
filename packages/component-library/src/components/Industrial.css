@@ -1,0 +1,117 @@
+.ow-state,
+.ow-modes,
+.ow-result,
+.ow-device {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.ow-kpi,
+.ow-device {
+  box-sizing: border-box;
+  min-width: 0;
+  flex: 1;
+  background: var(--surface, #fff);
+  color: var(--text-primary, #122942);
+}
+.ow-kpi {
+  border: 1px solid #d5dfeb;
+  border-top: 4px solid;
+  border-radius: 12px;
+  padding: 16px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ow-kpi > span {
+  color: var(--text-secondary, #50627c);
+  font-size: 14px;
+}
+.ow-kpi output {
+  display: block;
+  font-size: clamp(24px, 2.6vw, 36px);
+  font-weight: 650;
+  letter-spacing: -1px;
+  margin-top: 6px;
+}
+.ow-kpi output span {
+  color: var(--text-secondary, #52606d);
+  font-size: 0.6em;
+  margin-left: 5px;
+}
+.ow-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  background: #e7edf5;
+  color: #44526a;
+}
+.ow-badge:before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ow-badge[data-tone="good"] {
+  background: #d2f5e9;
+  color: #067254;
+}
+.ow-badge[data-tone="fault"],
+.ow-message[role="alert"] {
+  background: #ffe1dc;
+  color: #a6271c;
+}
+.ow-message[role="alert"] {
+  border-radius: 6px;
+  font-weight: 600;
+  padding: 6px 10px;
+}
+.ow-device,
+.machine-frame button.ow-device {
+  width: 100%;
+  padding: 8px 16px;
+  min-height: 50px;
+  font-size: 15px;
+  border: 0;
+  border-bottom: 1px solid #ebeff4;
+  border-radius: 0;
+  justify-content: space-between;
+  font-weight: 500;
+}
+.ow-result {
+  min-height: 56px;
+  padding: 0 20px;
+}
+.ow-modes {
+  gap: 10px;
+}
+.ow-modes button {
+  min-height: 48px;
+}
+.ow-modes .selected {
+  background: #e6f1ff;
+  color: #125bc0;
+  border: 1px solid #3f82db;
+}
+.ow-line-status {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  width: 100%;
+  gap: 12px;
+}
+.ow-line-status > div {
+  background: var(--surface, white);
+  border: 1px solid #d5dfeb;
+  border-radius: 10px;
+  padding: 16px;
+  font-weight: 600;
+}
+.ow-line-status dd {
+  margin: 12px 0 0;
+}

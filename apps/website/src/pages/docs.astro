@@ -16,6 +16,12 @@ const sections: { name: string; description: string; docs: DocLink[] }[] = [
     name: "Project overview",
     description: "What OpenWebHMI is, what it isn't, where it's going.",
     docs: [
+      { title: "Rockwell agent runbook", description: "Create or map 18 Logix tags and validate, stage and verify the monitoring project.", href: `${BLOB}/docs/rockwell-cell.md`, audience: "everyone" },
+      { title: "Automated Cell 1", description: "Interactive demo, offline ZIP, screenshots, agent setup and Rockwell limitations.", href: "/demo", audience: "everyone" },
+      { title: "Machine profiles", description: "Generate projects, verify the monitoring profile and plan physical checks.", href: `${BLOB}/docs/machine-profiles.md`, audience: "everyone" },
+      { title: "Product brochure (PDF)", description: "Seven illustrated pages for offline reading and sharing.", href: "/OpenWebHMI-brochure.pdf", audience: "everyone" },
+      { title: "Machine commands", description: "Gateway policy, action feedback and industrial widgets.", href: `${BLOB}/docs/machine-commands.md`, audience: "contributors" },
+      { title: "Adapt the machine example", description: "Agent instructions for creating another offline machine project.", href: `${BLOB}/examples/projects/automated-cell-1/AGENTS.md`, audience: "agents" },
       {
         title: "README",
         description: "Quick orientation: vision, stack, scope envelope, roadmap headline.",

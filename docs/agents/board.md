@@ -231,7 +231,7 @@ does not pull post-1.0 implementation into the current release.
 | CODEX-CO | Module SDK and module-owned storage contract | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CO-module-sdk-storage-contract.md`](tasks/CODEX-CO-module-sdk-storage-contract.md) |
 | CODEX-CP | Versioned project templates and deterministic scenario engine | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CP-project-templates-scenario-engine.md`](tasks/CODEX-CP-project-templates-scenario-engine.md) |
 | CODEX-CQ | Optional equipment model and manufacturing fact/projection layer | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CQ-equipment-manufacturing-facts.md`](tasks/CODEX-CQ-equipment-manufacturing-facts.md) |
-| CODEX-CR | Server-authoritative machine command gateway and action ACLs | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CR-command-gateway-action-acl.md`](tasks/CODEX-CR-command-gateway-action-acl.md) |
+| CODEX-CR | Server-authoritative machine command gateway and action ACLs | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-CR-command-gateway-action-acl.md`](tasks/CODEX-CR-command-gateway-action-acl.md) |
 | CODEX-CS | Manufacturing component pack and interactive line layout | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CS-manufacturing-components-line-layout.md`](tasks/CODEX-CS-manufacturing-components-line-layout.md) |
 | CODEX-CT | Production monitoring, targets, machine state, and timeline module | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CT-production-state-timeline.md`](tasks/CODEX-CT-production-state-timeline.md) |
 | CODEX-CU | Alarm maturity and equipment-aware fault analytics | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CU-alarm-fault-analytics.md`](tasks/CODEX-CU-alarm-fault-analytics.md) |
@@ -240,10 +240,28 @@ does not pull post-1.0 implementation into the current release.
 | CODEX-CX | Quality-aware hierarchical OEE module | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CX-oee-module.md`](tasks/CODEX-CX-oee-module.md) |
 | CODEX-CY | Default-bundled fictional manufacturing demo and product-ready release gate | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CY-manufacturing-demo-integration.md`](tasks/CODEX-CY-manufacturing-demo-integration.md) |
 | CODEX-CZ | Demo marketing capture pipeline and public content kit | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CZ-demo-marketing-content-kit.md`](tasks/CODEX-CZ-demo-marketing-content-kit.md) |
-| CODEX-DA | Generic Rockwell demo PLC profile, controller package, and hardware proof | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DA-rockwell-demo-plc-profile.md`](tasks/CODEX-DA-rockwell-demo-plc-profile.md) |
+| CODEX-DA | Generic Rockwell demo PLC profile, controller package, and hardware proof | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DA-rockwell-demo-plc-profile.md`](tasks/CODEX-DA-rockwell-demo-plc-profile.md) |
 | CODEX-DB | Omarchy Linux first public demo deployment and video proof | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DB-omarchy-first-demo-video.md`](tasks/CODEX-DB-omarchy-first-demo-video.md) |
 | CODEX-DE | Website demo hub and shipped-product visual story | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DE-website-demo-hub-visual-story.md`](tasks/CODEX-DE-website-demo-hub-visual-story.md) |
 | CODEX-DF | Website discoverability, social previews, and launch metadata | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DF-website-discovery-social-metadata.md`](tasks/CODEX-DF-website-discovery-social-metadata.md) |
+
+### Machine HMI work
+
+[Automated Cell 1](../../examples/projects/automated-cell-1/README.md) is a standalone offline example.
+EL can be tried independently. EM–ET track reusable platform work under the existing
+Phase 5 gates. CY retains bundled release acceptance and CZ/DE retain the wider capture and website work.
+
+| Id | Title | Owner | Status | Last update | File |
+|---|---|---|---|---|---|
+| CODEX-EL | Automated Cell 1 offline operator demo | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EL-automated-cell-1.md`](tasks/CODEX-EL-automated-cell-1.md) |
+| CODEX-EM | P0 Operator commands and permissive feedback | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EM-machine-actions.md`](tasks/CODEX-EM-machine-actions.md) |
+| CODEX-EN | P0 Persistent machine layout and navigation | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EN-machine-layout.md`](tasks/CODEX-EN-machine-layout.md) |
+| CODEX-EO | P1 Industrial widget pack | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EO-industrial-widgets.md`](tasks/CODEX-EO-industrial-widgets.md) |
+| CODEX-EP | P1 Equipment templates and machine profiles | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EP-machine-profiles.md`](tasks/CODEX-EP-machine-profiles.md) |
+| CODEX-EQ | P1 Designer machine wizard and disconnected preview | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EQ-machine-wizard.md`](tasks/CODEX-EQ-machine-wizard.md) |
+| CODEX-ER | P2 Inspection records and production reports | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-ER-inspection-records.md`](tasks/CODEX-ER-inspection-records.md) |
+| CODEX-ES | P2 Industrial imaging and identification | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-ES-device-viewer.md`](tasks/CODEX-ES-device-viewer.md) |
+| CODEX-ET | P2 Maintenance and I/O diagnostics | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-ET-maintenance-diagnostics.md`](tasks/CODEX-ET-maintenance-diagnostics.md) |
 
 ### Phase 5 dependency graph
 

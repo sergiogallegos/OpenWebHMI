@@ -1,3 +1,4 @@
+import type { MachineAction } from "@openwebhmi/component-library";
 import {
   isServerMessage,
   type ClientMessage,
@@ -69,7 +70,23 @@ const OPEN = 1;
 const INITIAL_BACKOFF_MS = 250;
 const MAX_BACKOFF_MS = 8_000;
 
+type Offer = Extract<ServerMessage, { kind: "command.ready" }>;
+type CommandListener = (actions: ReadonlyMap<string, MachineAction>) => void;
+
 export class GatewayClient {
+  private readonly commandListeners = new Map<string, Set<CommandListener>>();
+  private offer?: Offer;
+  private pendingCommand?: {
+    action: string;
+    timer: ReturnType<typeof setTimeout>;
+  };
+  private commandResult?: {
+    action: string;
+    result: MachineAction["result"];
+    reason: string;
+  };
+  private consumed = false;
+
   private ws: WebSocketLike | null = null;
   private reconnectDelayMs = INITIAL_BACKOFF_MS;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -123,15 +140,17 @@ export class GatewayClient {
     this.ws = ws;
 
     ws.onopen = () => {
+      if (this.ws !== ws) return;
       this.reconnectDelayMs = INITIAL_BACKOFF_MS;
       this.setState("connected");
       this.resubscribeAll();
     };
-    ws.onmessage = (event: MessageEvent<string>) =>
-      this.handleMessage(event.data);
-    ws.onclose = () => this.scheduleReconnect();
-    ws.onerror = () => {
-      this.scheduleReconnect();
+    ws.onmessage = (event: MessageEvent<string>) => {
+      if (this.ws === ws && this.currentState === "connected")
+        this.handleMessage(event.data);
+    };
+    ws.onclose = ws.onerror = () => {
+      if (this.ws === ws) this.scheduleReconnect();
     };
   }
 
@@ -235,7 +254,106 @@ export class GatewayClient {
     return () => this.closeView(projectId, viewId, callback);
   }
 
+  onMachineActions(
+    projectId: string,
+    viewId: string,
+    listener: CommandListener,
+  ) {
+    const key = viewKey(projectId, viewId);
+    const listeners =
+      this.commandListeners.get(key) ?? new Set<CommandListener>();
+    listeners.add(listener);
+    this.commandListeners.set(key, listeners);
+    this.publishCommands();
+    return () => {
+      listeners.delete(listener);
+      if (!listeners.size) this.commandListeners.delete(key);
+    };
+  }
+
+  private publishCommands() {
+    const offer = this.offer;
+    for (const [key, listeners] of this.commandListeners) {
+      const actions = new Map<string, MachineAction>();
+      if (offer && viewKey(offer.project_id, offer.view_id) === key) {
+        for (const action of offer.actions) {
+          const previous =
+            this.commandResult?.action === action
+              ? this.commandResult
+              : undefined;
+          actions.set(action, {
+            request: () => this.requestCommand(offer, action),
+            unavailable: this.consumed
+              ? this.pendingCommand
+                ? "Request pending"
+                : "Awaiting authorization"
+              : undefined,
+            result:
+              this.pendingCommand?.action === action
+                ? "pending"
+                : previous?.result,
+            detail: previous?.reason,
+          });
+        }
+      }
+      for (const listener of listeners) listener(actions);
+    }
+  }
+
+  private requestCommand(offer: Offer, action: string) {
+    if (
+      this.offer !== offer ||
+      this.consumed ||
+      this.currentState !== "connected" ||
+      this.ws?.readyState !== OPEN
+    )
+      return;
+    this.consumed = true;
+    this.commandResult = undefined;
+    this.pendingCommand = {
+      action,
+      timer: setTimeout(() => {
+        this.finishCommand({
+          kind: "command.result",
+          request_id: offer.request_id,
+          outcome: "timeout",
+          reason: "no_response",
+        });
+      }, 8000),
+    };
+    this.publishCommands();
+    this.send({
+      kind: "command.request",
+      action,
+      request_id: offer.request_id,
+    });
+  }
+
+  private finishCommand(
+    message: Extract<ServerMessage, { kind: "command.result" }>,
+  ) {
+    if (!this.pendingCommand || this.offer?.request_id !== message.request_id)
+      return;
+    clearTimeout(this.pendingCommand.timer);
+    this.commandResult = {
+      action: this.pendingCommand.action,
+      result: message.outcome,
+      reason: message.reason,
+    };
+    this.pendingCommand = undefined;
+    this.publishCommands();
+  }
+
+  private clearCommands() {
+    if (this.pendingCommand) clearTimeout(this.pendingCommand.timer);
+    this.offer = undefined;
+    this.pendingCommand = undefined;
+    this.commandResult = undefined;
+    this.publishCommands();
+  }
+
   requestView(projectId: string, viewId: string) {
+    this.clearCommands();
     this.send({ kind: "view.open", project_id: projectId, view_id: viewId });
   }
 
@@ -254,6 +372,7 @@ export class GatewayClient {
 
     if (callbacks.size === 0) {
       this.viewCallbacks.delete(key);
+      this.clearCommands();
       this.send({ kind: "view.close", project_id: projectId, view_id: viewId });
     }
   }
@@ -402,6 +521,19 @@ export class GatewayClient {
     }
 
     switch (parsed.kind) {
+      case "command.ready":
+        if (
+          !this.pendingCommand &&
+          this.viewCallbacks.has(viewKey(parsed.project_id, parsed.view_id))
+        ) {
+          this.offer = parsed;
+          this.consumed = false;
+          this.publishCommands();
+        }
+        break;
+      case "command.result":
+        this.finishCommand(parsed);
+        break;
       case "tag.update":
         this.dispatchTagUpdate(parsed);
         break;
@@ -581,6 +713,7 @@ export class GatewayClient {
 
   private setState(state: ConnectionState) {
     this.currentState = state;
+    if (state !== "connected") this.clearCommands();
     for (const callback of this.stateCallbacks) {
       callback(state);
     }

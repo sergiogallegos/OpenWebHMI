@@ -38,7 +38,7 @@ The "Set up your application" form Cloudflare shows after **Connect to Git**:
 Use the table above. Specifically:
 
 - **Project name**: `openwebhmi`. This becomes your `*.workers.dev` subdomain (`openwebhmi.<account>.workers.dev`) before the custom domain takes over.
-- **Build command**: `pnpm --filter @openwebhmi/website build`. Single line — no `pnpm install` prefix (Cloudflare runs install for us automatically). Astro's `build` script runs `astro check && astro build`.
+- **Build command**: `pnpm --filter @openwebhmi/website build`. Single line — no `pnpm install` prefix (Cloudflare runs install for us automatically). Use a full workspace checkout with Python 3.11+. The build packages the simulation and ZIP before running `astro check && astro build`. Publish from a publicly accessible source revision. Disable HTML/script rewriting on /play/ to preserve the embedded script hash. Check the interactive page, legal links, extracted ZIP, PDF and feedback form after deploy.
 - **Deploy command**: `npx wrangler deploy --config apps/website/wrangler.toml`. Wrangler reads the config from that path; `[assets].directory = "./dist"` resolves to `apps/website/dist`.
 - **Builds for non-production branches**: leave checked. PRs get preview deploys at unique URLs.
 

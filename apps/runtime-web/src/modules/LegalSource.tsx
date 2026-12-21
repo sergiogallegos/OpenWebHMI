@@ -14,10 +14,10 @@ export function LegalSource() {
       <a href={sourceUrl} target="_blank" rel="noreferrer">
         Corresponding source
       </a>
-      <a href="/legal/LICENSE" target="_blank" rel="noreferrer">
+      <a href="./legal/LICENSE" target="_blank" rel="noreferrer">
         License text
       </a>
-      <a href="/legal/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">
+      <a href="./legal/THIRD_PARTY_NOTICES.md" target="_blank" rel="noreferrer">
         Third-party notices
       </a>
     </footer>

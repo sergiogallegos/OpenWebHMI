@@ -165,6 +165,8 @@ pnpm install
 cargo build --workspace   # available once Phase 0 crates land
 ```
 
+For a browser-only HMI run `pnpm --dir apps/runtime-web demo:cell`. The [machine profiles guide](machine-profiles.md) also describes the seven-BOOL Rockwell example, separate from the original Phase 1 demo below.
+
 ### 4.3 Running the gateway with the simulator
 
 (Available from Phase 1 onward.)

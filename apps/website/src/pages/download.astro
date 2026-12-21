@@ -21,6 +21,18 @@ const BLOB = `${REPO}/blob/main`;
     </header>
 
     <section class="download-section">
+      <h2>Automated Cell 1</h2>
+      <p>Launch the simulation online or extract the ZIP and open index.html. Neither needs a PLC, Node or Rust. Use a source checkout for the gateway configuration workflow.</p>
+      <p><a class="button primary" href="/play/">Launch simulation →</a> <a class="button secondary" href="/OpenWebHMI-demo.zip" download>Download demo · ZIP</a></p>
+      <p><a class="button primary" href="/OpenWebHMI-brochure.pdf" download>Download brochure · PDF</a> <a class="button secondary" href="/demo">Run the demo →</a></p>
+    </section>
+
+    <section class="download-section">
+      <h2>Rockwell agent resources</h2>
+      <p><a href="/rockwell-tags.csv" download>Download the 18-tag contract (CSV)</a> · <a href={`${BLOB}/docs/rockwell-cell.md`}>Read the mapping and deployment runbook ↗</a></p>
+      <p>The mapping tool prepares an editable monitoring project. The included verifier uses a local EtherNet/IP simulator.</p>
+    </section>
+    <section class="download-section">
       <h2>Prerequisites</h2>
       <ul class="prereqs">
         <li>
@@ -108,19 +120,10 @@ cargo build --workspace</code></pre>
 
     <section class="download-section">
       <span class="badge">In development</span>
-      <h2>Product-ready reference demo</h2>
-      <p>
-        The planned default bundle is a fictional manufacturing HMI that runs
-        offline with deterministic simulated PLC data. An explicit real
-        Rockwell profile will drive the same screens and logical tags from a
-        physical PLC. Profile selection will be visible, and a failed PLC
-        connection will not silently switch to simulation.
-      </p>
-      <p class="muted">
-        The first showcase is planned on Linux, with Omarchy as the initial
-        recording environment—not an exclusive dependency, support guarantee,
-        or official partnership.
-      </p>
+      <h2>Physical controller validation</h2>
+      <p>The <a href="/demo#rockwell">Rockwell monitoring walkthrough</a>
+      covers local simulator verification and planning for authorized read-only
+      checks. Physical PLC validation remains open.</p>
     </section>
 
     <section class="download-section">
@@ -129,7 +132,7 @@ cargo build --workspace</code></pre>
         As of October 2026, the planning horizon allows at least another year
         before a public beta: October 2027 or later, subject to scope and
         validation. There is no announced beta release date. Source builds and
-        private demos support development and feedback before that milestone.
+        the interactive machine simulation support development and feedback before that milestone.
       </p>
       <p class="muted">
         The initial beta focuses on local SCADA/HMI. Optional edge + cloud

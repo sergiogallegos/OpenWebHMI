@@ -21,7 +21,8 @@ const BLOB = `${REPO}/blob/main`;
         in public for small and mid-size industrial systems.
       </p>
       <div class="hero-actions">
-        <a class="button primary" href="/download">Build from source →</a>
+        <a class="button primary" href="/play/">Launch HMI demo →</a>
+        <a class="button secondary" href="/download">Build from source</a>
         <a
           class="button secondary"
           href="https://github.com/sergiogallegos/OpenWebHMI"
@@ -33,6 +34,36 @@ const BLOB = `${REPO}/blob/main`;
         AGPL core · MPL protocol packages · no JVM · no per-server fees
       </p>
     </div>
+  </section>
+
+  <section class="container section" id="automated-cell-1">
+    <span class="badge">Offline simulation</span>
+    <h2>Automated Cell 1</h2>
+    <p class="muted">
+      Follow parts through an optical inspection cell. Stop the conveyor, run a
+      single cycle in Manual, or simulate a jam and walk through recovery.
+      The sample runs in your browser with fictional data and no PLC connection.
+    </p>
+    <p><a class="button primary" href="/play/">Launch live simulation →</a> <a class="button secondary" href="/demo/">Setup and limitations</a></p>
+    <div class="cell-gallery">
+      <a href="/screenshots/automated-cell-1-overview.png">
+        <img src="/screenshots/automated-cell-1-overview.png" width="1440" height="900" loading="lazy" alt="Running cell with recent inspection results, inspection totals, equipment status and mode controls" />
+        Operator overview ↗
+      </a>
+      <a href="/screenshots/automated-cell-1-history.png">
+        <img src="/screenshots/automated-cell-1-history.png" width="1440" height="900" loading="lazy" alt="Inspection records by time, part ID, product, operating mode and result" />
+        Inspection history ↗
+      </a>
+      <a href="/screenshots/automated-cell-1-camera.png">
+        <img src="/screenshots/automated-cell-1-camera.png" width="1440" height="900" loading="lazy" alt="Simulated optical inspection showing the rotor, part ID, frame age and device result" />
+        Simulated camera ↗
+      </a>
+      <a href="/screenshots/automated-cell-1-diagnostics.png">
+        <img src="/screenshots/automated-cell-1-diagnostics.png" width="1440" height="900" loading="lazy" alt="Start conditions and read-only input and output monitor with signal quality and age" />
+        Diagnostics ↗
+      </a>
+    </div>
+    <p><a href="/demo">Walkthrough and local setup →</a> · <a href="/OpenWebHMI-brochure.pdf" download>Download the product brochure (PDF)</a></p>
   </section>
 
   <section class="container section">
@@ -53,14 +84,11 @@ const BLOB = `${REPO}/blob/main`;
         </p>
       </article>
       <article>
-        <span class="badge">In development</span>
-        <h3>Default reference demo</h3>
-        <p>
-          One fictional manufacturing HMI will ship with deterministic offline
-          simulation and an explicit real Rockwell PLC profile using the same
-          screens and logical tags. It will never silently fall back between
-          profiles.
-        </p>
+        <span class="badge">Available in source</span>
+        <h3>Machine profiles</h3>
+        <p>Try the offline inspection line or create a project in Designer.
+          A separate monitoring profile exercises the Rockwell driver with a
+          local EtherNet/IP simulator. Physical verification is still open.</p>
       </article>
       <article>
         <span class="badge">Direction</span>
@@ -375,6 +403,19 @@ const BLOB = `${REPO}/blob/main`;
 </BaseLayout>
 
 <style>
+  .cell-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+    gap: 24px;
+    margin-block: 24px;
+  }
+  .cell-gallery img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 10px;
+    margin-bottom: 10px;
+  }
   .hero {
     padding: 72px 0 60px;
     border-bottom: 1px solid var(--border);

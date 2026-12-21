@@ -1,0 +1,372 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f5f7fa;
+  color: #0a0e1a;
+  font:
+    16px -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#root > .machine-frame {
+  height: 100dvh;
+  min-height: 0;
+  font: inherit;
+}
+.signal,
+h3 {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+h3 {
+  margin: 0;
+  letter-spacing: -0.5px;
+}
+.metrics section > div {
+  border: none !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr);
+}
+article,
+.records {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 2px 4px #162e4906;
+  overflow: hidden;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2.55fr) minmax(260px, 1fr);
+  gap: 20px;
+  flex: 1;
+}
+article {
+  display: flex;
+  flex-direction: column;
+}
+h3,
+.signal,
+article p {
+  padding: 0 22px;
+  min-height: 58px;
+  justify-content: space-between;
+}
+h3 {
+  font-size: 18px;
+  border-bottom: 1px solid #e2eaf3;
+}
+small {
+  font-size: 14px;
+  color: #55708c;
+  font-weight: 500;
+}
+article > section[aria-label="Equipment"] {
+  display: flex;
+  flex: 1;
+}
+article > section[aria-label="Equipment"] > div {
+  flex: 1;
+}
+.signal {
+  border-bottom: 1px solid #ebeff4;
+  font-size: 15px;
+  flex: 1;
+  min-height: 50px;
+}
+.signal strong:before,
+.pill:before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 100%;
+  background: currentColor;
+  margin-right: 8px;
+}
+.machine-frame .details {
+  color: #0050cc;
+  border: none;
+  font-size: 15px;
+  min-height: 56px;
+}
+details {
+  padding: 6px 22px;
+  color: #52647a;
+  font-size: 12px;
+}
+summary {
+  cursor: pointer;
+}
+.records {
+  overflow: auto;
+}
+.records th,
+.records td {
+  padding: 13px 20px !important;
+}
+@media (max-width: 810px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .metrics section > div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+#root > .machine-frame .command-reason {
+  display: none !important;
+}
+
+#root > section > .machine-frame {
+  height: 100%;
+  min-height: 0;
+}
+@media (max-height: 840px) {
+  .machine-frame .machine-content {
+    padding: 14px 2%;
+    gap: 12px;
+  }
+  .machine-frame .commands {
+    padding: 10px 2%;
+  }
+  .machine-frame .ow-kpi {
+    padding: 12px;
+  }
+  .signal {
+    min-height: 42px;
+  }
+  .machine-frame .details {
+    min-height: 46px;
+  }
+}
+.machine-frame .strip > section:last-child {
+  margin-left: auto;
+}
+.machine-frame .commands .ow-bar {
+  gap: 10px;
+}
+@media (max-height: 840px) {
+  .records th,
+  .records td {
+    padding: 9px 16px !important;
+  }
+}
+.cell-feedback,
+.cell-setup a {
+  color: #0050cc;
+  font-weight: 600;
+  text-decoration: none;
+}
+.cell-setup {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+.setup-fields {
+  display: grid;
+  gap: 13px;
+  padding: 20px;
+  font-size: 15px;
+  line-height: 1.5;
+  color: #4a5568;
+  min-width: 0;
+}
+.setup-fields label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 550;
+  flex-wrap: wrap;
+}
+.setup-fields input,
+.setup-fields textarea,
+.setup-fields code {
+  padding: 9px 12px;
+  border: 1px solid #cbd5e0;
+  border-radius: 7px;
+  color: #0a0e1a;
+  background: #f5f7fa;
+  max-width: 100%;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.setup-fields input:not([type="checkbox"]) {
+  width: 54%;
+}
+.setup-fields textarea {
+  width: 100%;
+  min-height: 154px;
+  line-height: 1.4;
+  resize: vertical;
+}
+.setup-fields details {
+  padding: 0;
+  font-size: 14px;
+}
+.setup-fields summary {
+  font-weight: 600;
+  color: #0050cc;
+}
+.setup-fields details label {
+  margin-top: 8px;
+}
+.setup-fields .setup-check {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+}
+.setup-check input {
+  width: 18px;
+  height: 18px;
+}
+.setup-fields .setup-go,
+.setup-fields button:enabled {
+  background: #0050cc;
+  color: white;
+  text-align: center;
+  border: 0;
+  border-radius: 7px;
+  padding: 12px;
+}
+.setup-fields [role="alert"] {
+  color: #a6271c;
+}
+@media (max-width: 900px) {
+  .cell-setup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.recent-quality {
+  display: grid;
+  align-content: space-evenly;
+  flex: 1;
+  gap: 20px;
+  padding: 20px 24px;
+  border-bottom: 1px solid #e2e8f0;
+  color: #52647a;
+  font-size: 14px;
+}
+.quality-summary {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+}
+.quality-summary > div + div {
+  border-left: 1px solid #dae3ef;
+  padding-left: 16%;
+}
+.quality-summary strong {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(24px, 2.2vw, 32px);
+  color: #122942;
+}
+.quality-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.quality-label b {
+  color: #122942;
+  font-size: 16px;
+}
+.quality-strip {
+  display: flex;
+  gap: clamp(2px, 0.25vw, 5px);
+  margin: 12px 0;
+}
+.quality-strip span {
+  flex: 1;
+  min-width: 0;
+  border-radius: 3px;
+  height: 40px;
+  background: #078467;
+  display: grid;
+  place-content: center;
+  color: white;
+  font-weight: 700;
+}
+.quality-strip [data-result="Reject"] {
+  background: #c5352c;
+}
+
+#root > .machine-frame {
+  .layout {
+    flex: 1 0 auto;
+  }
+  .records {
+    overflow: visible;
+  }
+  .commands .scenario {
+    min-width: 145px;
+  }
+  @media (max-width: 1150px) {
+    .commands {
+      padding: 10px;
+      gap: 6px;
+    }
+    .commands button {
+      padding: 0 12px;
+    }
+    .strip {
+      gap: 12px;
+    }
+  }
+  @media (max-width: 1060px) {
+    .commands button {
+      padding: 0 7px;
+      font-size: 14px;
+    }
+    .commands i {
+      display: none;
+    }
+  }
+  @media (max-width: 680px) {
+    .commands {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 6px;
+    }
+    .commands section,
+    .ow-bar,
+    .ow-modes {
+      display: contents;
+    }
+    .commands button {
+      margin: 0;
+      padding: 0 2px;
+      font-size: 13px;
+    }
+    .commands .scenario {
+      grid-column: span 2;
+      min-width: 0;
+    }
+    .strip {
+      gap: 4px 10px;
+    }
+    .strip > section {
+      font-size: 12px;
+    }
+    .recent-quality {
+      padding: 16px 12px;
+      font-size: 13px;
+    }
+    .quality-summary > div + div {
+      padding-left: 12px;
+    }
+    .quality-strip {
+      font-size: 10px;
+    }
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

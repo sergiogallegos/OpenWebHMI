@@ -1,0 +1,34 @@
+[[tag]]
+name = "InfeedReady"
+type = "BOOL"
+behavior = { kind = "latch", value = true }
+
+[[tag]]
+name = "VisionOnline"
+type = "BOOL"
+behavior = { kind = "latch", value = true }
+
+[[tag]]
+name = "OutfeedClear"
+type = "BOOL"
+behavior = { kind = "latch", value = true }
+
+[[tag]]
+name = "Running"
+type = "BOOL"
+behavior = { kind = "latch", value = true }
+
+[[tag]]
+name = "AutoMode"
+type = "BOOL"
+behavior = { kind = "latch", value = true }
+
+[[tag]]
+name = "Fault"
+type = "BOOL"
+behavior = { kind = "latch", value = false }
+
+[[tag]]
+name = "StartAllowed"
+type = "BOOL"
+behavior = { kind = "latch", value = false }

@@ -3,9 +3,9 @@ id: CODEX-CR
 title: Server-authoritative machine command gateway and action ACLs
 owner: codex
 phase: 5
-status: open
+status: in-progress
 created: 2026-09-01
-last-update: 2026-09-01 codex [gpt-5]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-CR — Machine command gateway
@@ -51,6 +51,16 @@ path for supervisory actions; web clients must not choose their own authority.
 - Safety logic, hard real-time control, recipe workflow, or protocol-specific commands.
 
 ## Codex log
+
+### 2026-12-20 15:47  codex [GPT-6]
+
+Implemented an opt-in fixed Boolean command profile with per-view and per-role grants, live identity checks, deployment-owned target mapping, driver preflight, bounded dispatch, single-use identifiers and journaled decisions. Affected protocol test failed before implementation. Numeric actions, electronic signatures, simultaneous raw write support and hardware qualification remain outside this version.
+
+See [the implementation notes](../../machine-commands.md). Frontend checks passed locally including 165 tests three times. No hardware connection or publication.
+
+### 2026-12-20 15:47  codex [GPT-6]
+
+One concurrent run timed out in websocket_gateway_requires_auth_and_accepts_valid_session. Three consecutive serial runs passed with 65 Rust tests each across gateway, protocol, audit and the targeted loopback EtherNet/IP simulator test. Affected all-feature Clippy, workspace formatting and frontend builds passed. No full Rust workspace suite or hardware run.
 
 ## Claude review
 

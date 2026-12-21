@@ -1,0 +1,23 @@
+{
+  "project": "automated-cell-1",
+  "commands": [
+    {
+      "action": "machine.start",
+      "view": "machine",
+      "roles": ["Operator"],
+      "request": "cell/startRequest",
+      "permissive": "cell/startAllowed",
+      "feedback": "cell/running",
+      "timeout_ms": 1500
+    },
+    {
+      "action": "machine.stop",
+      "view": "machine",
+      "roles": ["Operator"],
+      "request": "cell/stopRequest",
+      "permissive": "cell/stopAllowed",
+      "feedback": "cell/stopped",
+      "timeout_ms": 1500
+    }
+  ]
+}

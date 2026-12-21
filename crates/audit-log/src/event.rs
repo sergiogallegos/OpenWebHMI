@@ -51,6 +51,21 @@ pub enum AuditEvent {
         /// Username if the expired token could be associated.
         username: String,
     },
+    /// A supervisory command lifecycle event.
+    MachineCommand {
+        /// Server-issued correlation id.
+        request_id: String,
+        /// Equipment-qualified action name.
+        action: String,
+        /// Deployment project.
+        project_id: String,
+        /// Open view or an empty string for unsolicited requests.
+        view_id: String,
+        /// Request, authorization, or terminal dispatch result.
+        stage: String,
+        /// Server decision or dispatch code.
+        reason: String,
+    },
     /// Tag write attempt.
     TagWrite {
         /// Full tag path.
@@ -142,6 +157,7 @@ impl AuditEvent {
             Self::AuthLogin { .. } => "AuthLogin",
             Self::AuthLogout { .. } => "AuthLogout",
             Self::SessionExpired { .. } => "SessionExpired",
+            Self::MachineCommand { .. } => "MachineCommand",
             Self::TagWrite { .. } => "TagWrite",
             Self::ProjectSave { .. } => "ProjectSave",
             Self::ProjectExport { .. } => "ProjectExport",

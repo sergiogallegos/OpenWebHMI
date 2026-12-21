@@ -6,6 +6,8 @@
 
 This is a **plan**, not a contract. Sequencing reflects what unlocks the next phase, not what would feel completion-shaped to ship in isolation. See [`docs/architecture.md`](architecture.md) for the system being built.
 
+The [Automated Cell 1 walkthrough](machine-profiles.md) covers the current offline sample, wizard and simulator-tested monitoring export. Physical hardware qualification, complete screen parity and managed deployment remain open.
+
 ## Beta planning horizon — updated 2026-10-24
 
 The planning assumption is **at least another year before a public beta**:

@@ -231,11 +231,36 @@ pub enum Quality {
     Stale,
 }
 
+/// One single-use command offer issued for an open view.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommandRequest {
+    /// Server-issued single-use identifier.
+    pub request_id: String,
+    /// Server-configured equipment action.
+    pub action: String,
+}
+
+/// Driver acknowledgement, never machine feedback.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CommandOutcome {
+    /// Driver reported write completion.
+    Accepted,
+    /// Command was denied or dispatch failed.
+    Rejected,
+    /// Completion is unknown. Do not retry automatically.
+    Timeout,
+}
+
 /// Messages from a client to the gateway.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
 #[non_exhaustive]
 pub enum ClientMessage {
+    /// Request a server-defined action without specifying a tag or value.
+    #[serde(rename = "command.request")]
+    CommandRequest(CommandRequest),
     /// Authenticate with username/password credentials.
     #[serde(rename = "auth.login")]
     AuthLogin {
@@ -477,6 +502,28 @@ pub enum ClientMessage {
 #[serde(tag = "kind")]
 #[non_exhaustive]
 pub enum ServerMessage {
+    /// Actions available on the current connection and view.
+    #[serde(rename = "command.ready")]
+    CommandReady {
+        /// Active project.
+        project_id: String,
+        /// Authorized view.
+        view_id: String,
+        /// Identifier valid for one request.
+        request_id: String,
+        /// Authorized action identifiers.
+        actions: Vec<String>,
+    },
+    /// Terminal command result.
+    #[serde(rename = "command.result")]
+    CommandResult {
+        /// Request correlation identifier.
+        request_id: String,
+        /// Driver or authorization outcome.
+        outcome: CommandOutcome,
+        /// Stable result code.
+        reason: String,
+    },
     /// Authentication result.
     #[serde(rename = "auth.result")]
     AuthResult {
@@ -710,6 +757,19 @@ pub enum ServerMessage {
 mod tests {
     use super::*;
     use openwebhmi_project_store::{Binding, BindingSource, Component};
+
+    #[test]
+    fn command_requests_cannot_supply_a_write_target_or_value() {
+        let mut frame =
+            serde_json::json!({"kind":"command.request","request_id":"once","action":"cell.start"});
+        let request: ClientMessage = serde_json::from_value(frame.clone()).unwrap();
+        assert_eq!(serde_json::to_value(request).unwrap(), frame);
+        for key in ["path", "value", "role", "project_id", "view_id"] {
+            frame[key] = serde_json::json!("unexpected");
+            assert!(serde_json::from_value::<ClientMessage>(frame.clone()).is_err());
+            frame.as_object_mut().unwrap().remove(key);
+        }
+    }
 
     #[test]
     fn client_subscribe_round_trips_with_stable_wire_form() {

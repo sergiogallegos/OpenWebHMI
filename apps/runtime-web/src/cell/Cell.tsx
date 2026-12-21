@@ -1,0 +1,357 @@
+import { useState, useEffect, useReducer } from "react";
+import type { ComponentNode, View } from "@openwebhmi/protocol";
+import {
+  MachineFrame,
+  MachineCommand,
+  type BoundValue,
+} from "@openwebhmi/component-library";
+import diagnostics from "../../../../examples/projects/automated-cell-1/views/diagnostics.json";
+import machine from "../../../../examples/projects/automated-cell-1/views/machine.json";
+import home from "../../../../examples/projects/automated-cell-1/views/home.json";
+import history from "../../../../examples/projects/automated-cell-1/views/history.json";
+import { ViewRenderer } from "../ViewRenderer";
+import { LegalSource } from "../modules/LegalSource";
+import { InspectionFrame } from "./InspectionFrame";
+import { Configuration, defaultProfile, feedback } from "./Configuration";
+
+import {
+  initial,
+  snapshot,
+  transition,
+  enabled,
+  blockedReason,
+  cycleSeconds,
+  type Command,
+} from "../../../../examples/projects/automated-cell-1/simulation";
+
+function section(id: string, title: string): View {
+  const view = machine as View;
+  const pending: ComponentNode[] = [view.root];
+  for (const node of pending) {
+    if (node.id === id) return { ...view, id, title, root: node };
+    pending.push(...node.children);
+  }
+  throw new Error("Missing machine section " + id);
+}
+const operator = section("operator", "Instructions");
+const controls = section("controls", "Command controls");
+const session = section("session", "Operator");
+const monitor = section("monitor", "Signals");
+const camera = section("camera", "Camera image");
+const equipment = section("equipment", "Equipment");
+const result = section("result", "Inspection result");
+
+const icons = {
+  Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  History: "M3 12a9 9 0 1 1 3 6.7 M3 5v7h7 M12 7v5l4 2",
+  Camera: "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  Diagnostics: "M2 12h5l3-8 4 16 3-8h5",
+  Configuration:
+    "M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11 M13 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M18 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M10 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  Alarms: "M4 17h16l-2-4V9a6 6 0 0 0-12 0v4z M10 20q2 2 4 0",
+};
+type Page = keyof typeof icons;
+function actionId(name: string) {
+  return "machine." + name.toLowerCase().replace(" ", "-");
+}
+function bound(value: string | number): BoundValue {
+  return {
+    value:
+      typeof value === "string"
+        ? { type: "string", value }
+        : { type: "real", value },
+    quality: "good",
+    ts: Date.now(),
+  };
+}
+function RecentQuality({ records }: { records: typeof initial.records }) {
+  const accepted = records.filter((record) => record.result === "Pass").length;
+  const lastReject = records.findIndex((record) => record.result === "Reject");
+  const streak = lastReject === -1 ? records.length : lastReject;
+  return (
+    <section className="recent-quality" aria-label="Recent quality">
+      <div className="quality-summary">
+        <div>
+          <span>Recent yield</span>
+          <strong>{((100 * accepted) / records.length).toFixed(1)}%</strong>
+        </div>
+        <div>
+          <span>Passed</span>
+          <strong>{accepted}</strong>
+        </div>
+        <div>
+          <span>Rejects</span>
+          <strong>{records.length - accepted}</strong>
+        </div>
+      </div>
+      <div>
+        <div className="quality-label">
+          <b>Last {records.length} inspections</b>
+          <span>Newest →</span>
+        </div>
+        <div
+          className="quality-strip"
+          role="img"
+          aria-label={
+            lastReject === -1
+              ? "All parts passed"
+              : "Rejected parts: " +
+                records
+                  .filter((record) => record.result === "Reject")
+                  .map((record) => record.part)
+                  .join(", ")
+          }
+        >
+          {records
+            .slice()
+            .reverse()
+            .map((record) => (
+              <span
+                key={record.part}
+                title={
+                  record.part + " · " + record.result + " · " + record.time
+                }
+                data-result={record.result}
+              >
+                {record.result === "Reject" ? "×" : ""}
+              </span>
+            ))}
+        </div>
+        <div className="quality-label">
+          <span>
+            {streak} consecutive {streak === 1 ? "pass" : "passes"}
+          </span>
+          <span>
+            {lastReject === -1
+              ? "No rejects in window"
+              : "Last reject · " + records[lastReject].part}
+          </span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+interface CellProps {
+  local?: boolean;
+}
+export function Cell({ local = false }: CellProps) {
+  const [profile, setProfile] = useState(defaultProfile);
+  const [{ state, capturedAt }, dispatch] = useReducer(
+    (
+      previous: { state: typeof initial; capturedAt: number },
+      event: { name: Command | "refresh"; time: number },
+    ) => {
+      if (event.name === "refresh")
+        return { ...previous, capturedAt: event.time };
+      const state = transition(previous.state, event.name);
+      return {
+        state,
+        capturedAt:
+          state.records === previous.state.records
+            ? previous.capturedAt
+            : event.time,
+      };
+    },
+    initial,
+    (state) => ({ state, capturedAt: Date.now() }),
+  );
+  const send = (name: Command | "refresh") =>
+    dispatch({ name, time: Date.now() });
+  const [page, setPage] = useState<Page>(
+    () =>
+      (Object.keys(icons) as Page[]).find(
+        (name) =>
+          name.toLowerCase() ===
+          new URLSearchParams(window.location.search).get("screen"),
+      ) ?? "Overview",
+  );
+  const { running, fault, mode, records } = state;
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => send("tick"), cycleSeconds * 1000);
+    return () => window.clearInterval(timer);
+  }, [running]);
+  const { status, message, values } = snapshot(state);
+  const signal = (value: boolean): BoundValue => ({
+    value: { type: "bool", value },
+    quality: "good",
+    ts: Date.now(),
+  });
+  const actions = new Map(
+    (["Start", "Stop", "Manual", "Auto", "Single cycle", "Reset"] as const).map(
+      (name) => [actionId(name), { request: () => send(name) }],
+    ),
+  );
+  const runtime = {
+    projectId: "automated-cell-1",
+    simulation: true,
+    operatorSession: { name: "Demo operator", roles: ["Operator"] },
+    cameras: new Map([
+      [
+        "inspection",
+        {
+          frame: {
+            capturedAt,
+            part: records[0].part,
+            result: records[0].result,
+            image: (
+              <InspectionFrame rejected={records[0].result === "Reject"} />
+            ),
+          },
+          refresh: () => send("refresh"),
+        },
+      ],
+    ]),
+    connected: true,
+    machineActions: actions,
+    boundValues: Object.fromEntries(
+      Object.entries(values).map(([path, value]) => [
+        path,
+        typeof value === "boolean" ? signal(value) : bound(value),
+      ]),
+    ),
+    onWriteTag: () => {},
+    onReadHistory: async () => [],
+    onSubscribeAlarms: () => () => {},
+    onAckAlarm: () => {},
+  };
+  if (new URLSearchParams(window.location.search).get("screen") === "layout") {
+    return (
+      <>
+        <ViewRenderer {...runtime} view={machine as View} />
+        <LegalSource />
+      </>
+    );
+  }
+  const scenario = fault === "jam" ? "Clear jam" : "Simulate jam";
+  const latest = records[0];
+  const pages = Object.keys(icons) as Page[];
+  return (
+    <MachineFrame
+      title="Automated Cell 1"
+      badge="Offline simulation"
+      shift="Shift A"
+      clock={latest.time}
+      pages={pages}
+      icons={icons}
+      active={pages.indexOf(page)}
+      onSelect={(index) => setPage(pages[index])}
+      alarms={fault ? "1" : "0"}
+      status={status}
+      message={message}
+      indicators={<ViewRenderer {...runtime} view={operator} />}
+      commands={
+        <>
+          <ViewRenderer {...runtime} view={controls} />
+          <MachineCommand.Render
+            props={{
+              ...MachineCommand.defaultProps,
+              label: "Reset",
+              action: actionId("Reset"),
+              blockedReason: blockedReason(state, "Reset"),
+            }}
+            bindings={{
+              permitted: signal(enabled(state, "Reset")),
+              actual: signal(false),
+            }}
+            context={{
+              mode: "runtime",
+              connected: true,
+              machineActions: actions,
+              onWriteTag: runtime.onWriteTag,
+            }}
+          />
+          <i />
+          <button
+            className="scenario"
+            disabled={!enabled(state, scenario)}
+            onClick={() => send(scenario)}
+          >
+            {scenario}
+          </button>
+        </>
+      }
+      footer={
+        <>
+          <span className="healthy">Local simulator</span>
+          <span>Mode · {mode}</span>
+          <span>{fault ? "1 active alarm" : "No active alarms"}</span>
+          <a
+            className="cell-feedback"
+            href={feedback}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Give feedback ↗
+          </a>
+          <ViewRenderer {...runtime} view={session} />
+        </>
+      }
+      extra={
+        <details>
+          <summary>License and source</summary>
+          <LegalSource />
+        </details>
+      }
+    >
+      {(page === "Overview" || page === "History") && (
+        <div className={page === "Overview" ? "metrics" : "records"}>
+          <ViewRenderer
+            {...runtime}
+            view={(page === "Overview" ? home : history) as View}
+          />
+        </div>
+      )}
+      {page === "Overview" && (
+        <div className="layout">
+          <article>
+            <h3>
+              Inspection quality <small>Rotor R4</small>
+            </h3>
+            <RecentQuality records={records} />
+            <ViewRenderer {...runtime} view={result} />
+          </article>
+          <article>
+            <h3>Equipment</h3>
+            <ViewRenderer {...runtime} view={equipment} />
+            <button className="details" onClick={() => setPage("Diagnostics")}>
+              View diagnostics →
+            </button>
+          </article>
+        </div>
+      )}
+      {page === "History" && (
+        <p>
+          Last 35 simulated inspections · Select a column to sort. Reload to
+          restore the sample shift.
+        </p>
+      )}
+      {page === "Camera" && <ViewRenderer {...runtime} view={camera} />}
+      {page === "Diagnostics" && (
+        <>
+          <ViewRenderer {...runtime} view={diagnostics as View} />
+          <ViewRenderer {...runtime} view={monitor} />
+        </>
+      )}
+      {page === "Configuration" && (
+        <Configuration local={local} profile={profile} update={setProfile} />
+      )}
+      {page === "Alarms" && (
+        <article>
+          <h3>
+            Active alarms <small>{fault ? 1 : 0} active</small>
+          </h3>
+          <div className="signal">
+            {fault ? "A01 · Outfeed obstruction" : "No active alarms"}
+          </div>
+          <p>
+            {fault
+              ? message
+              : "Use Simulate jam to exercise the fault sequence."}
+          </p>
+        </article>
+      )}
+    </MachineFrame>
+  );
+}

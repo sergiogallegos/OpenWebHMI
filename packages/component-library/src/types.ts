@@ -43,7 +43,34 @@ export type HistoryReadOptions = {
   maxPoints: number;
 };
 
+export interface MachineAction {
+  request: () => void;
+  unavailable?: string;
+  detail?: string;
+  result?: "pending" | "accepted" | "rejected" | "timeout";
+}
+
+export interface CameraSource {
+  frame?: {
+    image: React.ReactElement;
+    capturedAt: number;
+    part: string;
+    result?: string;
+  };
+  refresh?: () => void;
+}
+
+export interface SessionIdentity {
+  name: string;
+  roles: readonly string[];
+}
+
 export type RuntimeContext = {
+  operatorSession?: SessionIdentity;
+  cameras?: ReadonlyMap<string, CameraSource>;
+  connected?: boolean;
+  simulation?: boolean;
+  machineActions?: ReadonlyMap<string, MachineAction>;
   mode: "runtime";
   onWriteTag: (path: string, value: TagValue) => void;
   liveValues?: Record<string, BoundValue | undefined>;

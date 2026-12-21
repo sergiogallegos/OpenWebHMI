@@ -1,0 +1,112 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+const repo = "https://github.com/sergiogallegos/OpenWebHMI";
+const source = repo + "/tree/main";
+const photos = [
+  ["manual","Run one part","Press Stop, select Manual and press Single cycle. Check that the count and part ID each advance once."],
+  ["history","Find a rejected part","Choose History, filter for Reject and search for AC-1272. The table counts matching observations from the latest 35 parts. Overview keeps the shift totals."],
+  ["camera","Check the image","Camera pairs a simulated rotor image with the current part. Stop for 15 seconds to see the frame expire. Refresh does not advance production."],
+  ["alarms","Recover from a jam","Select Auto, start the line and press Simulate jam. Inspect Alarms. Clear jam removes the obstruction. Reset clears the latched fault. A separate Start resumes production."],
+  ["diagnostics","Explain a blocked start","Compare the three start conditions before and after reset. The I/O monitor shows the value, quality and age of each signal."],
+  ["layout","Inspect the editable layout","Add ?screen=layout to the demo URL. Six pages share one command bar. The recent quality panel and fault controls live in the demo host."],
+];
+const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
+---
+<BaseLayout title="Automated Cell 1 · Machine HMI demo" description="Run the first OpenWebHMI machine example locally, generate an editable project and try the Rockwell driver with a loopback simulator.">
+<div class="container tour">
+  <span class="badge">Machine HMI · Pre-alpha</span>
+  <h1>Automated Cell 1</h1>
+  <p class="lede">Follow a rotor from infeed through inspection. Run a part by hand, investigate a jam and check the results. The sample runs on your computer without a PLC or account.</p>
+  <div class="actions"><a href="/play/" class="button primary">Launch interactive demo →</a><a href="/OpenWebHMI-demo.zip" download class="button secondary">Offline demo · ZIP</a><a href="/OpenWebHMI-brochure.pdf" download class="button secondary">Download brochure · PDF</a></div>
+  <p><strong>No installation needed.</strong> Try Stop → Manual → Single cycle. Then switch to Auto, start and simulate a jam. For the ZIP, extract everything and open <code>index.html</code>. Keep the legal folder with it.</p>
+  <p><a href={repo+"/issues/new?template=cell-feedback.yml"}>Share demo feedback ↗</a> · <a href="#limitations">Read the limitations ↓</a> · <a href="#run">Set up from source ↓</a></p>
+  <a href={shot("overview")}><img src={shot("overview")} width="1440" height="900" alt="OpenWebHMI running Automated Cell 1 with recent inspection results and four shift metrics"/></a>
+  <nav aria-label="Demo topics"><a href="#tour">Operator walkthrough</a><a href="#designer">New Machine Wizard</a><a href="#rockwell">Rockwell driver</a><a href="#tests">Implementation and tests</a></nav>
+  <section id="run">
+    <h2>Run from source on your own PC</h2>
+    <p>Choose your own laptop, industrial PC or monitor. OpenWebHMI is free and open source, with no per-screen license fee. Hardware, hosting and optional AI tools may cost extra.</p>
+    <h3>Start with your coding agent</h3>
+    <p>Give Codex, Claude Code or your preferred agent this prompt. Review proposed changes before applying them.</p>
+    <pre><code>Clone https://github.com/sergiogallegos/OpenWebHMI into a fresh directory. Read AGENTS.md and examples/projects/automated-cell-1/AGENTS.md. Check Node and pnpm versions, install frozen dependencies, launch Automated Cell 1 locally and verify a manual cycle and jam recovery. Report the URL and any failures. Stay in simulation. Do not contact equipment or publish anything.</code></pre>
+    <h3>Terminal steps</h3>
+    <p>Install Git, Node.js 24.22.1 and pnpm 12.14.0. Use a terminal in a writable folder on Windows, macOS or Linux. The first install requires internet access. The browser simulation needs no Rust build.</p>
+    <pre><code>git clone https://github.com/sergiogallegos/OpenWebHMI.git
+cd OpenWebHMI
+pnpm install --frozen-lockfile
+pnpm --dir apps/runtime-web demo:cell</code></pre>
+    <p>Open the printed local address with <code>/automated-cell-1.html</code> appended if the browser stays closed. Look for <strong>Offline simulation</strong>. A cycle takes four seconds. Reload to reset the sample shift. Press Ctrl+C in the terminal to stop the server.</p>
+  </section>
+  <section id="tour"><h2>Try a shift</h2>
+    <p>On Overview, compare the shift totals with the last 35 inspections. Each mark represents one part. A red × marks a reject. The newest part is on the right. At startup, 34 of 35 passed (97.1%), while shift yield is 98.1%. Open any screenshot at full size.</p>
+    <div class="shots">{photos.map(([id,title,copy],index)=><article><a href={shot(id)}><img width="1440" height="900" loading="lazy" src={shot(id)} alt={title+" in Automated Cell 1"}/></a><h3>{index+1}. {title}</h3><p>{copy}</p></article>)}</div>
+  </section>
+  <section id="designer">
+    <h2>Make a machine profile</h2>
+    <p>Open another terminal in the repository and start Designer. Select <strong>New machine</strong> before login. Name your project, choose a starting layout and panel width, then select equipment and pages.</p>
+    <pre><code>pnpm --dir apps/designer exec vite --host 127.0.0.1</code></pre>
+    <div class="shots">{[["disconnected","Disconnected preview","Missing data stays unavailable. No gateway login or device connection is needed."],["wizard","Simulation preview","Select Simulate and Advance one cycle. Save a revision, change the ID and save again to try a second configuration."],["rockwell","Monitoring profile","Choose Rockwell to select a controller address, slot and controller-scoped BOOL names. The generated pages are for observation."],["export","Project files","Download the profile, reusable widget and project files. The view access setting is stored in machine.json. Exporting files never starts a driver."]].map(([id,title,copy])=><article><a href={shot(id)}><img width="1440" height="900" loading="lazy" src={shot(id)} alt={title+" in Designer"}/></a><h3>{title}</h3><p>{copy}</p></article>)}</div>
+    <p><a href={source+"/docs/machine-profiles.md"}>Read the profile and deployment guide ↗</a></p>
+  </section>
+  <section id="limitations">
+    <h2>What this preview can do</h2>
+    <div class="shots">
+      <article><a href={shot("setup")}><img src={shot("setup")} width="1440" height="900" loading="lazy" alt="Browser simulation showing the agent prompt in Configuration"/></a><h3>Website and offline ZIP</h3><p>Copy the setup prompt and run a local simulation with your coding agent.</p></article>
+      <article><a href={shot("configuration")}><img src={shot("configuration")} width="1440" height="900" loading="lazy" alt="Local Configuration tab with IP address, slot, tag mapping and profile download"/></a><h3>Local source demo</h3><p>Prepare a profile and open a separately deployed, authenticated gateway monitor.</p></article>
+    </div>
+    <p>The online and ZIP demos simulate local data. Reload resets the shift, history retains 35 records and camera images are illustrations. Neither demo connects to a PLC. The project is pre-alpha, with no physical controller qualification or safety certification.</p>
+    <p>In a local source checkout, select <strong>Configuration</strong> to enter the controller IP, slot and tag names. Download the profile and have your agent validate and stage it. Only after starting the reviewed gateway, confirm the deployed target and choose <strong>Open gateway monitor</strong>. Return to simulation explicitly. The deployed gateway controls the actual endpoint.</p>
+    <p>Rockwell monitoring uses <a href="https://github.com/sergiogallegos/rust-ethernet-ip">rust-ethernet-ip 1.2.1</a>, an open-source MIT-licensed library. The generated monitoring view has no machine commands, camera transport or production historian.</p>
+    <p><a href={repo+"/issues/new?template=cell-feedback.yml"}>Tell us what worked and what was confusing ↗</a>. Keep private plant details out of public reports.</p>
+  </section>
+  <section id="rockwell">
+    <h2>Map Automated Cell 1 to Rockwell tags</h2>
+    <p>Give your coding agent the <a href={source+"/docs/rockwell-cell.md"}>agent runbook</a> and <a href="/rockwell-tags.csv" download>18-tag contract (CSV)</a>. For a new controller project, the contract lists the requested names, types, examples and meanings. For an existing machine, map those logical signals to approved controller tags. The example values are test data.</p>
+    <div class="shots">
+      <article><a href={shot("gateway")}><img src={shot("gateway")} width="1440" height="900" loading="lazy" alt="Gateway runtime with equipment status and shift metrics from the local Rockwell simulator"/></a><h3>Driver-backed overview</h3><p>The generated project reads totals, status and last-part feedback through the gateway. These captures use the local EtherNet/IP simulator.</p></article>
+      <article><a href={shot("signals")}><img src={shot("signals")} width="1440" height="900" loading="lazy" alt="Gateway I/O monitor showing seven good Boolean readings from the local simulator"/></a><h3>Check each signal</h3><p>Use I/O to compare the seven Boolean signals with the source. Verify the remaining numeric and text values on Overview and Quality.</p></article>
+    </div>
+    <h3>Generate the full monitoring example</h3>
+    <p>From the repository root, use Python 3.11 or newer, the pinned Node and Rust versions and a fresh output directory. The tool runs offline and refuses to overwrite an existing revision. No controller changes are made.</p>
+    <pre><code>python3 scripts/rockwell_cell.py init ac1.json
+python3 scripts/rockwell_cell.py check ac1.json
+python3 scripts/rockwell_cell.py stage ac1.json --out ac1-r1
+cargo build --locked -p sim-rockwell -p openwebhmi-gateway
+node scripts/verify_rockwell_cell.ts ac1.json</code></pre>
+    <p>Use the simulator commands below with <code>ac1-r1/Sim.toml</code>, <code>ac1-r1/projects/ac1/project.toml</code> and <code>/?project=ac1&amp;view=machine</code>. Keep private addresses out of source control. The controller-backed project is for monitoring. It contains no Start or Stop writes, camera feed or simulated history.</p>
+    <h3>Smaller seven-signal wizard example</h3>
+    <p>This separate example uses the Rust gateway and an EtherNet/IP simulator on loopback. Install the <a href={source+"/rust-toolchain.toml"}>pinned Rust toolchain</a> and follow the <a href={source+"/docs/contributing.md"}>build prerequisites</a>. Run one command per terminal from the repository root. Stop any existing services using these ports first.</p>
+    <pre><code>cargo run --locked -p sim-rockwell -- --bind 127.0.0.1 --port 44818 --config examples/machine-profiles/Sim.toml</code></pre>
+    <pre><code>cargo run --locked -p openwebhmi-gateway -- --dev-insecure --project examples/machine-profiles/cell-01/project.toml</code></pre>
+    <pre><code>pnpm --dir apps/runtime-web exec vite --host 127.0.0.1</code></pre>
+    <p>Append <code>/?project=cell-01&amp;view=machine</code> to the runtime address. Sign in with your local account. A fresh gateway database logs a one-time admin password. Check seven signals under I/O. In this fixture Running is true and Fault is false. Use the development secret option only on isolated loopback.</p>
+    <h3>Before using a physical PLC</h3>
+    <p>Hardware commissioning remains unverified. Work with the responsible controls engineer on an authorized test system. Use a separate project and approved read-only BOOL tags, verify the route and slot, configure authentication and restrict network access. Use a Viewer account. Compare the values with the engineering workstation and stop on any mismatch. Keep the simulation and live configurations separate.</p>
+    <p><a href={source+"/docs/machine-profiles.md#physical-logix-monitoring"}>Review the physical connection checklist ↗</a> · <a href="https://www.rockwellautomation.com/en-us/docs/studio-5000-logix-designer/37-01/contents-ditamap/about_external_access.html">Rockwell External Access reference ↗</a></p>
+  </section>
+  <section id="tests">
+    <h2>How it works and what was tested</h2>
+    <p>The <a href={source+"/examples/projects/automated-cell-1"}>sample project</a> pairs editable JSON views with a TypeScript state machine. The browser and Designer share a renderer. The standalone demo supplies synthetic observations and local images. Neither the browser example nor the wizard initiates PLC traffic.</p>
+    <p>Automated checks cover manual cycles, fault reset, signal quality, camera expiry, inspection filters, profile validation and widget import. Authenticated loopback checks read the seven BOOL signals and the expanded 18-signal set through the Rockwell driver. No physical PLC or camera was used.</p>
+    <pre><code>pnpm -r typecheck
+pnpm -r test
+pnpm --dir apps/runtime-web build:cell</code></pre>
+    <p><a href={source+"/examples/projects/automated-cell-1/AGENTS.md"}>Adapt the project with an AI agent ↗</a> · <a href={source+"/docs/machine-commands.md"}>Understand gateway commands ↗</a></p>
+  </section>
+</div>
+</BaseLayout>
+<style>
+.tour{padding-block:56px;max-width:1020px}
+h1{font-size:clamp(38px,6vw,68px);letter-spacing:-.045em;margin:16px 0}
+.lede{font-size:1.25rem;max-width:760px}
+.actions,nav{display:flex;flex-wrap:wrap;gap:16px;margin:28px 0}
+nav{justify-content:space-between}
+section{scroll-margin-top:92px;border-top:1px solid var(--border);padding:30px 0}
+h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.03em}
+p{line-height:1.65;color:var(--text-muted)}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:24px}
+img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}
+.shots h3{margin:16px 0 4px}
+.shots p{margin-top:4px}
+pre{padding:16px;border-radius:10px;background:var(--surface);overflow:auto;border:1px solid var(--border);white-space:pre-wrap;overflow-wrap:anywhere}
+code{overflow-wrap:anywhere}
+</style>

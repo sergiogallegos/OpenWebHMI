@@ -2,6 +2,10 @@
 
 > Status: v1 design with implementation gaps. The [September 2026 architecture review](planning/2026-09-architecture-review.md) records verified code boundaries, the web-first designer direction, and the dependency-light core migration. Descriptions below are design targets unless confirmed there; they are not a feature-completion report.
 
+### Implemented machine example
+
+The [machine profile generator](machine-profiles.md) runs before Designer login. Designer and runtime share the component library’s ViewRenderer and the example’s deterministic reducer. A profile generates schema-v1 views and project TOML locally. Gateway startup remains an explicit step. The Rockwell example exposes only monitoring controls. Named writes use the separate [command gateway](machine-commands.md).
+
 ## 1. Mission
 
 Open-source, web-first **SCADA / HMI** platform for small and mid-size industrial systems, of comparable capability to Inductive Automation **Ignition**, with **FactoryTalk Optix** as a secondary reference. Browser-first designer with an optional desktop shell, gateway-centric runtime, plant-floor connectivity via five v1 drivers: Rockwell EtherNet/IP, OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), and Beckhoff TwinCAT (ADS). Designed so the community can extend drivers, components, and scripting libraries without forking.
@@ -310,7 +314,11 @@ A React SPA loaded from the gateway HTTP endpoint. On boot:
 4. Render component tree; subscribe to bound tags.
 5. As user navigates, mount/unmount views → subscribe/unsubscribe tags.
 
-Operator inputs become `tag.write` commands. The gateway requires the session to have write permission and an open view that admits its roles and explicitly exposes the configured tag through a write control. Closing the view removes that grant. Project artifact changes invalidate the cached policy before the next write. A requested write and the observed PLC state are separate.
+Standard tag controls use `tag.write` by default. The gateway requires the session to have write permission and an open view that admits its roles and explicitly exposes the configured tag through a write control. Closing the view removes that grant. Project artifact changes invalidate the cached policy before the next write. A requested write and the observed PLC state are separate.
+
+The opt-in [machine command profile](machine-commands.md) replaces WebSocket
+tag writes with audited, single-use named actions. A driver acknowledgement
+and the independently observed machine state have separate meanings.
 
 ### 4.12 Component Library (`packages/component-library`)
 

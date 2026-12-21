@@ -33,7 +33,8 @@ const materialButton: ComponentDefinition<ButtonProps> = {
     const bound = bindings.target;
     const boundTarget = tagValueToPrimitive(bound?.value);
     const target = typeof boundTarget === "string" ? boundTarget : props.target ?? "";
-    const disabled = !target || (bound !== undefined && bound.quality !== "good") || context.mode === "designer";
+    const disabled = context.mode === "designer" || context.connected === false ||
+      !target || ("target" in bindings && bound?.quality !== "good");
     const writeValue = Array.isArray(props.writeValue)
       ? props.writeValue[0] ?? { type: "bool", value: true }
       : props.writeValue;

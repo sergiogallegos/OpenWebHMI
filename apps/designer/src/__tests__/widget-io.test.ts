@@ -1,3 +1,5 @@
+import sample from "../../../../examples/projects/automated-cell-1/machine.owhmi-widget?raw";
+import machine from "../../../../examples/projects/automated-cell-1/views/machine.json";
 import { describe, expect, it } from "vitest";
 import type { ComponentNode } from "@openwebhmi/protocol";
 import { exportWidgetJson, importWidget } from "../modules/widget-io";
@@ -115,3 +117,47 @@ function sampleWidget(): ComponentNode {
     children: [],
   };
 }
+
+it("round trips the offline machine layout, commands and page bindings", () => {
+  const root = machine.root as ComponentNode;
+  const exported = exportWidgetJson(root, { now: () => 0 });
+  expect(sample).toBe(exported);
+  const { widget, warnings } = importWidget(sample, {
+    tagPaths: [
+      "singleAllowed",
+      "singleComplete",
+      "manual",
+      "auto",
+      "autoAllowed",
+      "manualAllowed",
+      "faultMessage",
+      "part",
+      "result",
+      "infeed",
+      "vision",
+      "outfeedClear",
+      "fault",
+      "message",
+
+      "state",
+      "clock",
+      "alarms",
+      "operator",
+      "startAllowed",
+      "running",
+      "stopAllowed",
+      "stopped",
+      "total",
+      "passed",
+      "records",
+      "failed",
+      "yield",
+    ].map((name) => "cell/" + name),
+  });
+  expect(warnings).toEqual([]);
+  expect(exportWidgetJson(widget, { now: () => 0 })).toBe(exported);
+});
+
+it("warns about missing I/O channels declared outside bindings", () => {
+  expect(importWidget(sample, { tagPaths: ["cell/auto"] }).warnings.join(" ")).toContain("cell/fault`");
+});

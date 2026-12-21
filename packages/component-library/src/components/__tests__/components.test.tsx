@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TagValue } from "@openwebhmi/protocol";
-import { componentRegistry } from "../../registry";
+import { componentRegistry, components } from "../../registry";
 import type { AlarmEvent, BoundValue, DesignerContext, RuntimeContext } from "../../types";
 import { AlarmBanner } from "../AlarmBanner";
 import { BarChart } from "../BarChart";
@@ -51,26 +51,46 @@ afterEach(() => {
 });
 
 describe("componentRegistry", () => {
+  it("offers every registered kind in the Designer palette", () => {
+    expect(components.map(component => component.kind).sort()).toEqual(Object.keys(componentRegistry).sort());
+  });
+
   it("exports the registered components by kind", () => {
     expect(Object.keys(componentRegistry).sort()).toEqual([
       "AlarmBanner",
       "AlarmTable",
       "BarChart",
       "Button",
+      "CameraViewer",
       "Card",
+      "CommandBar",
       "Container",
       "DataGrid",
+      "DeviceCard",
       "Divider",
       "Dropdown",
       "Gauge",
       "Image",
       "Indicator",
+      "InspectionConveyor",
+      "InspectionTable",
+      "IoMonitor",
+      "KpiCard",
       "Label",
+      "MachineCommand",
+      "MachineLayout",
+      "MachineStatusBar",
       "Modal",
+      "ModeSelector",
       "MultiState",
       "NumericInput",
+      "OperatorMessage",
+      "OperatorSession",
+      "PermissiveList",
       "PieChart",
       "ProgressBar",
+      "ResultIndicator",
+      "SignalChip",
       "Slider",
       "Spinner",
       "Stepper",
@@ -628,3 +648,514 @@ function alarmEvent(overrides: Partial<AlarmEvent>): AlarmEvent {
 function expectBadQuality(element: HTMLElement) {
   expect(element.style.borderColor).toBe("rgb(214, 69, 69)");
 }
+
+describe("Machine controls", () => {
+  it("keeps action results independent from feedback and refuses unsafe requests", () => {
+    const command = componentRegistry.MachineCommand;
+    const request = vi.fn();
+    const write = vi.fn();
+    const display = (
+      actual: BoundValue | undefined,
+      permitted: BoundValue | undefined,
+      connected: boolean,
+      result?: "pending" | "accepted" | "rejected" | "timeout",
+      unavailable?: string,
+    ) => (
+      <command.Render
+        props={command.defaultProps}
+        bindings={{ actual, permitted }}
+        context={{
+          mode: "runtime",
+          connected,
+          onWriteTag: write,
+          machineActions: new Map([
+            ["machine.start", { request, unavailable, result }],
+          ]),
+        }}
+      />
+    );
+    const { rerender } = render(display(goodBool, goodBool, false));
+    const button = screen.getByRole("button", {
+      name: "Start",
+    }) as HTMLButtonElement;
+    for (const blocked of [
+      display(goodBool, goodBool, false),
+      display(goodBool, undefined, true),
+      display(undefined, goodBool, true),
+      display(badBool, goodBool, true),
+      display(goodBool, badBool, true),
+      display(goodBool, goodString, true),
+      display(goodBool, goodBool, true, "pending"),
+      display(goodBool, goodBool, true, undefined, "Operator role required"),
+    ]) {
+      rerender(blocked);
+      expect(button.disabled).toBe(true);
+      button.click();
+    }
+    expect(request).not.toHaveBeenCalled();
+    const stopped = bound({ type: "bool", value: false }, "good");
+    for (const result of ["accepted", "rejected", "timeout"] as const) {
+      rerender(display(stopped, goodBool, true, result));
+      expect(button.textContent).toContain(result);
+      expect(button.getAttribute("aria-pressed")).toBe("false");
+    }
+    button.click();
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("preserves fault instructions and the command slot during keyboard navigation", async () => {
+    const user = userEvent.setup();
+    const layout = componentRegistry.MachineLayout;
+    const display = (status: BoundValue) => (
+      <layout.Render
+        props={layout.defaultProps}
+        context={{ ...runtimeContext, connected: true }}
+        bindings={{ status, message: goodString }}
+      >
+        <button type="button">Reset</button>
+        <span>First page</span>
+        <span>Drive detail</span>
+      </layout.Render>
+    );
+    const { rerender } = render(
+      display(bound({ type: "string", value: "Faulted" }, "good")),
+    );
+    const reset = screen.getByRole("button", { name: "Reset" });
+    screen.getByRole("button", { name: "Diagnostics" }).focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("Drive detail")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Reset" })).toBe(reset);
+    expect(screen.getByRole("status").textContent).toBe("Bound");
+    expect(screen.getByText("Faulted")).toBeTruthy();
+    rerender(display(badString));
+    expect(screen.queryByText("Faulted")).toBeNull();
+    expect(screen.getAllByText("Data unavailable").length).toBeGreaterThan(0);
+  });
+});
+
+it("counts only good Boolean permissives and clears chip states offline", () => {
+  const list = componentRegistry.PermissiveList;
+  const display = (connected: boolean) => (
+    <list.Render
+      props={{
+        title: "Permissives",
+        tagPaths: ["yes", "no", "unknown", "missing", "wrong"],
+        labels: ["Ready", "Clear"],
+      }}
+      bindings={{}}
+      context={{
+        ...runtimeContext,
+        connected,
+        liveValues: {
+          yes: goodBool,
+          no: bound({ type: "bool", value: false }, "good"),
+          unknown: bound({ type: "bool", value: true }, "stale"),
+          wrong: goodNumber,
+        },
+      }}
+    />
+  );
+  const { rerender } = render(display(true));
+  expect(screen.getByText("Permissives · 1 / 5 met")).toBeTruthy();
+  expect(screen.getByText("Blocked")).toBeTruthy();
+  expect(screen.getAllByText("Unavailable")).toHaveLength(3);
+  rerender(display(false));
+  expect(screen.getAllByText("Unavailable")).toHaveLength(5);
+});
+
+describe("industrial controls", () => {
+  const {
+    MachineStatusBar,
+    OperatorMessage,
+    KpiCard,
+    ResultIndicator,
+    DeviceCard,
+    ModeSelector,
+    MachineCommand,
+  } = componentRegistry;
+  const message = (value: string) => bound({ type: "string", value }, "good");
+  const off = bound({ type: "bool", value: false }, "good");
+
+  it("prioritizes an alarm until its source explicitly clears", () => {
+    const display = (alarm?: BoundValue) => (
+      <OperatorMessage.Render
+        props={{}}
+        context={runtimeContext}
+        bindings={{ message: goodString, alarm }}
+      />
+    );
+    const { rerender } = render(display(message("Clear jam")));
+    expect(screen.getByRole("alert").textContent).toBe("Clear jam");
+    for (const alarm of [
+      undefined,
+      badString,
+      goodBool,
+      { ...goodString, quality: "stale" as const },
+    ]) {
+      rerender(display(alarm));
+      expect(screen.getByRole("status").textContent).toBe(
+        "Alarm status unavailable",
+      );
+    }
+    rerender(display(message("")));
+    expect(screen.getByRole("status").textContent).toBe("Bound");
+  });
+
+  it("suppresses misleading states when quality, type or connectivity is lost", () => {
+    const display = (
+      connected: boolean,
+      quality: BoundValue["quality"],
+      invalid = false,
+    ) => {
+      const context = { ...runtimeContext, connected };
+      const value = (input: BoundValue) => ({
+        ...(invalid ? off : input),
+        quality,
+      });
+      return (
+        <>
+          <MachineStatusBar.Render
+            props={{}}
+            context={context}
+            bindings={{
+              state: value(message("Running")),
+              mode: value(message("Auto")),
+              alarms: value(bound({ type: "real", value: 0 }, "good")),
+            }}
+          />
+          <DeviceCard.Render
+            props={DeviceCard.defaultProps}
+            context={context}
+            bindings={{ healthy: invalid ? goodString : value(goodBool) }}
+          />
+          <KpiCard.Render
+            props={{ ...KpiCard.defaultProps, decimals: 2, unit: "%" }}
+            context={context}
+            bindings={{ value: value(goodNumber) }}
+          />
+          <ResultIndicator.Render
+            props={ResultIndicator.defaultProps}
+            context={context}
+            bindings={{
+              part: value(goodString),
+              value: value(message("Pass")),
+            }}
+          />
+        </>
+      );
+    };
+    const { container, rerender } = render(display(true, "good"));
+    for (const label of [
+      "Running",
+      "Mode · Auto",
+      "Alarms · 0",
+      "Online",
+      "12.35%",
+      "Pass",
+    ])
+      expect(container.textContent).toContain(label);
+    for (const tree of [
+      display(false, "good"),
+      display(true, "bad"),
+      display(true, "uncertain"),
+      display(true, "stale"),
+      display(true, "good", true),
+    ]) {
+      rerender(tree);
+      expect(container.textContent?.match(/Unavailable/g)).toHaveLength(6);
+      expect(container.querySelector('[data-tone="good"]')).toBeNull();
+    }
+  });
+
+  it("ties inspection results to a valid part when configured", () => {
+    const display = (result: string, part?: BoundValue) => (
+      <ResultIndicator.Render
+        context={runtimeContext}
+        props={ResultIndicator.defaultProps}
+        bindings={{ value: message(result), part }}
+      />
+    );
+    const { rerender } = render(display("Pass"));
+    expect(screen.getByText("Unavailable")).toBeTruthy();
+    for (const [result, tone] of [
+      ["Pending", "neutral"],
+      ["Fail", "fault"],
+      ["Reject", "fault"],
+      ["Pass", "good"],
+    ]) {
+      rerender(display(result, goodString));
+      expect(screen.getByText(result).getAttribute("data-tone")).toBe(tone);
+    }
+    rerender(display("Unknown", goodString));
+    expect(screen.getByText("Unavailable")).toBeTruthy();
+  });
+
+  it("requires one actual mode and blocks group requests while pending", () => {
+    const request = vi.fn();
+    const onWriteTag = vi.fn();
+    const display = (
+      auto: BoundValue,
+      manual?: BoundValue,
+      pending = false,
+    ) => {
+      const context: RuntimeContext = {
+        mode: "runtime",
+        connected: true,
+        onWriteTag,
+        machineActions: new Map([
+          [
+            "Auto",
+            { request, result: pending ? ("pending" as const) : undefined },
+          ],
+          ["Manual", { request }],
+        ]),
+      };
+      return (
+        <ModeSelector.Render
+          props={ModeSelector.defaultProps}
+          context={context}
+          bindings={{}}
+        >
+          <MachineCommand.Render
+            props={{
+              ...MachineCommand.defaultProps,
+              label: "Auto",
+              action: "Auto",
+            }}
+            context={context}
+            bindings={{ actual: auto, permitted: goodBool }}
+          />
+          <MachineCommand.Render
+            props={{
+              ...MachineCommand.defaultProps,
+              label: "Manual",
+              action: "Manual",
+            }}
+            context={context}
+            bindings={{ actual: manual, permitted: goodBool }}
+          />
+        </ModeSelector.Render>
+      );
+    };
+    const { rerender } = render(display(goodBool, off));
+    const button = (name: string) =>
+      screen.getByRole("button", { name }) as HTMLButtonElement;
+    expect(button("Auto").disabled).toBe(true);
+    fireEvent.click(button("Manual"));
+    expect(button("Auto").getAttribute("aria-pressed")).toBe("true");
+    for (const state of [
+      display(goodBool, off, true),
+      display(goodBool, goodBool),
+      display(off, off),
+      display(goodBool),
+      display(goodBool, badBool),
+    ]) {
+      rerender(state);
+      for (const name of ["Auto", "Manual"]) {
+        expect(button(name).disabled).toBe(true);
+        fireEvent.click(button(name));
+      }
+    }
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(onWriteTag).not.toHaveBeenCalled();
+  });
+});
+
+describe("machine operations", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const {
+    CommandBar,
+    MachineCommand,
+    OperatorSession,
+    IoMonitor,
+    CameraViewer,
+    InspectionTable,
+  } = componentRegistry;
+  const context: RuntimeContext = { ...runtimeContext, connected: true };
+  const text = (value: string) => bound({ type: "string", value }, "good");
+
+  it("preserves command permissions and rejects unrelated controls", () => {
+    const request = vi.fn();
+    const display = (permitted: BoundValue) => (
+      <CommandBar.Render
+        props={CommandBar.defaultProps}
+        context={context}
+        bindings={{}}
+      >
+        <MachineCommand.Render
+          props={MachineCommand.defaultProps}
+          bindings={{ actual: goodBool, permitted }}
+          context={{
+            ...context,
+            machineActions: new Map([["machine.start", { request }]]),
+          }}
+        />
+      </CommandBar.Render>
+    );
+    const { rerender } = render(display(badBool));
+    fireEvent.click(screen.getByRole("button"));
+    expect(request).not.toHaveBeenCalled();
+    rerender(display(goodBool));
+    fireEvent.click(screen.getByRole("button"));
+    expect(request).toHaveBeenCalledTimes(1);
+    rerender(
+      <CommandBar.Render
+        props={CommandBar.defaultProps}
+        context={context}
+        bindings={{}}
+      >
+        <button>Write</button>
+      </CommandBar.Render>,
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("uses only host identity and hides it when disconnected", () => {
+    const display = (runtime: RuntimeContext) => (
+      <OperatorSession.Render
+        props={{ ...OperatorSession.defaultProps, name: "Forged" }}
+        context={runtime}
+        bindings={{ name: goodString }}
+      />
+    );
+    const { rerender } = render(display(context));
+    expect(screen.getByText("Session unavailable")).toBeTruthy();
+    const operatorSession = { name: "Taylor", roles: ["Operator"] };
+    rerender(display({ ...context, operatorSession }));
+    expect(screen.getByText("Taylor · Operator")).toBeTruthy();
+    rerender(display({ ...context, operatorSession, connected: false }));
+    expect(screen.queryByText(/Taylor/)).toBeNull();
+  });
+
+  it("shows channel age and quality without exposing stale readings or write controls", () => {
+    vi.useFakeTimers();
+    const display = (connected: boolean) => (
+      <IoMonitor.Render
+        props={{
+          title: "Signals",
+          tagPaths: ["input", "output", "spare"],
+          labels: ["Guard"],
+        }}
+        bindings={{}}
+        context={{
+          ...context,
+          connected,
+          liveValues: {
+            input: { ...goodBool, ts: Date.now() - 5000 },
+            output: { ...goodString, quality: "stale" },
+          },
+        }}
+      />
+    );
+    const { rerender } = render(display(true));
+    expect(screen.getByText("Guard").closest("tr")?.textContent).toContain(
+      "truegood5 s",
+    );
+    expect(screen.getByText("stale")).toBeTruthy();
+    expect(screen.getByText("missing")).toBeTruthy();
+    expect(screen.queryByText("Bound")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(display(false));
+    expect(screen.getAllByText("offline")).toHaveLength(3);
+    expect(screen.queryByText("true")).toBeNull();
+  });
+
+  it("hides mismatched, unverified and disconnected camera images", () => {
+    const frame = {
+      part: "P1",
+      capturedAt: Date.now(),
+      image: <span>Snapshot</span>,
+      result: "Pass",
+    };
+    const cameras = new Map([["inspection", { frame }]]);
+    const display = (part?: BoundValue, connected = true) => (
+      <CameraViewer.Render
+        props={CameraViewer.defaultProps}
+        bindings={{ part }}
+        context={{ ...context, connected, cameras }}
+      />
+    );
+    const { rerender } = render(display(text("P1")));
+    expect(screen.getByText("Snapshot")).toBeTruthy();
+    rerender(display(text("P2")));
+    expect(screen.getByText("Part mismatch")).toBeTruthy();
+    for (const next of [
+      display(),
+      display(badString),
+      display(text("P1"), false),
+    ]) {
+      rerender(next);
+      expect(screen.queryByText("Snapshot")).toBeNull();
+      expect(screen.queryByText(/Device result/)).toBeNull();
+    }
+  });
+
+  it("filters repeat part IDs without merging observations or counting pending as failed", () => {
+    const records = ["Pass", "Pending", "Fail"].map((result) => ({
+      time: "12:00",
+      part: "AX",
+      model: "R4",
+      mode: "Auto",
+      result,
+    }));
+    const display = (rows?: BoundValue) => (
+      <InspectionTable.Render
+        props={InspectionTable.defaultProps}
+        bindings={{ rows }}
+        context={context}
+      />
+    );
+    const { rerender } = render(display(text(JSON.stringify(records))));
+    expect(
+      screen.getByText("3 records · 1 passed · 1 failed · 1 pending"),
+    ).toBeTruthy();
+    expect(screen.getAllByText("AX")).toHaveLength(3);
+    fireEvent.change(screen.getByLabelText("Find part"), {
+      target: { value: "other" },
+    });
+    expect(screen.getByText("No data")).toBeTruthy();
+    for (const rows of [
+      badString,
+      undefined,
+      text("["),
+      text("[{}]"),
+      goodBool,
+    ]) {
+      rerender(display(rows));
+      expect(screen.getByText("Inspection records unavailable")).toBeTruthy();
+    }
+  });
+});
+
+it("requires independent live feedback for the inspection line", () => {
+  const line = componentRegistry.InspectionConveyor;
+  const display = (vision?: BoundValue, connected = true) => (
+    <line.Render
+      context={{ ...runtimeContext, connected }}
+      props={{}}
+      bindings={{
+        vision,
+        running: goodBool,
+        outfeedClear: bound({ type: "bool", value: false }, "good"),
+      }}
+    />
+  );
+  const { rerender } = render(display(goodBool));
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.getByText("Running")).toBeTruthy();
+  expect(screen.getByText("Blocked")).toBeTruthy();
+  expect(screen.getByText("Online")).toBeTruthy();
+  for (const next of [
+    display(),
+    display(goodBool, false),
+    display(goodNumber),
+    display(badBool),
+  ]) {
+    rerender(next);
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("unavailable");
+  }
+});

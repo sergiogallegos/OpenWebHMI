@@ -6,6 +6,8 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "build:cell": "vite build --config vite.cell.config.ts",
+    "demo:cell": "vite --host 127.0.0.1 --open /automated-cell-1.html",
     "dev": "vite --host 0.0.0.0",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"

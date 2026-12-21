@@ -9,7 +9,13 @@ Form-based Phase 2 designer for authoring view JSON through the gateway. This is
 - Tauri v2 platform prerequisites only for desktop builds: <https://v2.tauri.app/start/prerequisites/>
 - Python 3.11+ on `PATH` for project scripts (`OPENWEBHMI_PYTHON` can point at a specific interpreter). `numpy` and `pandas` are recommended optional packages for future scripting work.
 
-## Run
+## New Machine Wizard
+
+Run `pnpm --dir apps/designer exec vite --host 127.0.0.1`. Open the printed address and select **New machine** before login. Append `?machine` for a direct link. The wizard works without Rust or a connection. See the [profile guide](../../docs/machine-profiles.md) for simulation, cloning, file export and the separate Rockwell example.
+
+For the expanded inspection display, use the [agent-driven Rockwell mapping tool](../../docs/rockwell-cell.md).
+
+## Run with the gateway
 
 Start the gateway and runtime from the repo root, then run:
 
@@ -83,6 +89,12 @@ the build-script change alone does not prove offline editor operation.
 45. Write to `851:MAIN.bRun` from a `ToggleSwitch` and to a numeric primitive from `NumericInput`; confirm TwinCAT Online view reflects the writes.
 46. Stop the TwinCAT runtime or remove the AMS route, confirm bad-quality updates or connection errors surface, then restore the runtime and confirm the driver can be reconnected.
 47. Ctrl-C the gateway while simulator, runtime preview, alarms, historian, and audit writes are active; confirm it exits within 6 s and `PRAGMA integrity_check;` reports `ok` for the history, alarm, and audit SQLite databases.
+48. In a disposable view with an empty Container root, import `examples/projects/automated-cell-1/machine.owhmi-widget`. Expect missing tag warnings if the sample namespace is absent. Edit the machine title and page names, add another page under MachineLayout, save and reopen. Navigate with Tab and Enter. Verify the command row persists and actions without a host stay disabled. Disconnect the gateway and verify that fixed-target Buttons also disable.
+49. Add SignalChip and PermissiveList under a Container. Bind the chip to a Boolean and paste the list of Boolean paths and matching labels. Verify true, false and unavailable states in the runtime preview. A lost connection must never leave a green permissive.
+50. Import the updated machine widget into a fresh Container. In Add child, check that MachineStatusBar, OperatorMessage, ModeSelector, DeviceCard, KpiCard and ResultIndicator are available. Under ModeSelector only MachineCommand should appear. Change a KPI label, bind the alarm message and edit a device label. Save, reopen and check that the status header stays above all six pages. In the offline layout, stop the drive, select Manual and run Single cycle. Confirm that the part ID and count advance together.
+51. Inspect CommandBar in the sample. Check that only ModeSelector and MachineCommand are offered as children. Edit the IoMonitor channel names, the CameraViewer source ID, the InspectionTable page size and OperatorSession role visibility. Save and reopen. Check that a missing camera or session stays unavailable. In the offline demo, filter History by Reject, check Diagnostics for signal quality and age, then stop the line. Check that Camera hides the frame after 15 seconds and Refresh restores the same part without advancing production.
+52. Before connecting, open New machine. Check unavailable states, select Simulate and advance a cycle. Save a revision, clone the ID, remove a device and inspect Diagnostics and I/O. Restore the first revision. Switch to Rockwell and check the disconnected preview. Confirm duplicate BOOL names block export. Download the four artifacts and import the profile in another browser session. Confirm the view rule survives in machine.json and no production connection starts.
+53. Add InspectionConveyor under a Container and bind running, outfeedClear and vision. Check the generated Rockwell project against the loopback fixture. Check drive, inspection head and outfeed status against the three inputs. Missing or bad feedback must show unavailable.
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

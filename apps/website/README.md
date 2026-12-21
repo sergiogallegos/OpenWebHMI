@@ -1,12 +1,14 @@
 # `@openwebhmi/website` — marketing + docs site
 
-The public-facing OpenWebHMI website. Built with [Astro 5](https://astro.build/) as static HTML; no JS framework runtime, no SSR. The output deploys to any static host (GitHub Pages, Cloudflare Pages, Vercel, Netlify) for free.
+The public-facing OpenWebHMI website. Built with [Astro 7](https://astro.build/) as static HTML; no SSR. The standalone /play/ route embeds the browser simulator built by runtime-web. The output deploys to any static host (GitHub Pages, Cloudflare Pages, Vercel, Netlify) for free.
 
 ## Pages
 
 | Path | Purpose |
 |---|---|
 | `/` | Landing — hero, why, scope envelope, stack comparison, phase status. |
+| `/play/` | Interactive simulation. The offline ZIP contains the same page and legal files. |
+| `/demo` | Illustrated machine demo, Designer wizard, local driver walkthrough and downloadable PDF. |
 | `/docs` | Documentation index. Links to canonical markdown in the repo. A first-class docs site (search, versioned reference) ships in Phase 4. |
 | `/download` | "How to build from source" today. Pre-built installers ship in Phase 4. |
 | `/about` | Mission, contribution model, AI-collaboration workflow, license, maintainer. |
@@ -19,6 +21,8 @@ pnpm install
 pnpm --filter @openwebhmi/website dev
 # → http://localhost:4321
 ```
+
+Use Python 3.11+ and the workspace Node and pnpm versions. Both dev and build run `pnpm run demo` in the site package. This builds the runtime example and packages it with `scripts/package_cell.py`. Restart dev after changing runtime code. Generated HTML, legal files and ZIP are ignored by Git. Rebuild the tracked brochure separately with ReportLab and `python3 scripts/build_machine_brochure.py` from the repo root.
 
 `astro check` runs as part of `build` so type errors block deploy.
 
@@ -83,3 +87,7 @@ cp brand/openwebhmi-mark-blue.svg    apps/website/public/og-image.svg
 - Authentication (Phase 3 platform feature, not a website concern).
 - User accounts / dashboards.
 - Backend services for the website itself — keep it static.
+
+## Machine demo and brochure
+
+The [demo page](src/pages/demo.astro) links fifteen 1440 × 900 captures in `public/screenshots`. Use the [capture guide](../../examples/projects/automated-cell-1/AGENTS.md) after visual changes. With Python and ReportLab installed, run `python3 scripts/build_machine_brochure.py` at the repository root. Review the eight pages and links, then rebuild the site with `pnpm --dir apps/website build`. The downloadable artifact is `public/OpenWebHMI-brochure.pdf`. The matching standalone copy in `output/pdf` can be uploaded as a document after publication. The guide link targets the public /demo/ route.

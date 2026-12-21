@@ -1,0 +1,19 @@
+signal,address,type,example,meaning
+infeed,InfeedReady,BOOL,true,True when the infeed is ready
+vision,VisionOnline,BOOL,true,True when the inspection head is online
+outfeedClear,OutfeedClear,BOOL,true,True when no part blocks the outfeed
+running,Running,BOOL,true,Actual drive running feedback
+auto,AutoMode,BOOL,true,Automatic mode is selected
+fault,Fault,BOOL,false,Fault latch remains true until cleared and reset
+startAllowed,StartAllowed,BOOL,false,Controller permits a new start request
+state,HMI_State,STRING,"""Running""",Machine state such as Running or Stopped or Faulted
+message,HMI_Message,STRING,"""Inspection in progress""",Normal instruction for the operator
+faultMessage,HMI_FaultMessage,STRING,"""""",Priority instruction while faulted or empty when clear
+alarms,HMI_AlarmCount,DINT,0,Number of active alarms
+clock,HMI_Clock,STRING,"""09:25:36""",Display time from the controller in HH:MM:SS
+total,HMI_Inspected,DINT,1284,Inspected parts in the current shift
+passed,HMI_Accepted,DINT,1260,Accepted parts in the same shift
+failed,HMI_Rejected,DINT,24,Rejected parts in the same shift
+yield,HMI_YieldPct,REAL,98.13,First-pass yield in percent from 0 to 100
+part,HMI_PartID,STRING,"""AC-1284""",Last completed inspection identifier
+result,HMI_Result,STRING,"""Pass""",Pass or Reject or Fail or Pending for the displayed part

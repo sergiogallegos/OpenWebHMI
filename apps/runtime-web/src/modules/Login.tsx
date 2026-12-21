@@ -1,10 +1,11 @@
+import type { SessionIdentity } from "@openwebhmi/component-library";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import type { GatewayClient } from "../gatewayClient";
 
 type LoginProps = {
   client: GatewayClient;
-  onAuthenticated(token: string): void;
+  onAuthenticated(token: string, identity: SessionIdentity): void;
 };
 
 export function Login({ client, onAuthenticated }: LoginProps) {
@@ -23,7 +24,7 @@ export function Login({ client, onAuthenticated }: LoginProps) {
         setError(result.error ?? "Login failed");
         return;
       }
-      onAuthenticated(result.session_token);
+      onAuthenticated(result.session_token, { name: username, roles: result.roles });
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     } finally {

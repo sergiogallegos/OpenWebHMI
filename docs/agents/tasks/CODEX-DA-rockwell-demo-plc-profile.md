@@ -3,9 +3,9 @@ id: CODEX-DA
 title: Generic Rockwell demo PLC profile, controller package, and hardware proof
 owner: codex
 phase: 5
-status: open
+status: in-progress
 created: 2026-09-01
-last-update: 2026-09-01 codex [gpt-5]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-DA — Rockwell demo PLC profile
@@ -64,6 +64,14 @@ offline deterministic simulator.
 - Claiming support for untested controller/firmware combinations.
 
 ## Codex log
+
+### 2026-12-20 17:07  codex [GPT-6]
+
+Added a seven-BOOL wizard fixture and separate 18-signal agent mapping contract, inventory checks, project staging and local verifier. Authenticated loopback reads through the Rockwell driver passed three times for both sets. The expanded view uses real gateway subscriptions and monitoring controls only. Controller programming, commissioning, physical verification and production commands remain open.
+
+### 2026-12-20 17:35  codex [GPT-6]
+
+Added local Configuration for a private 18-tag Rockwell profile and explicit handoff to an authenticated monitor. Checked a browser-exported profile offline and passed four Python tests. Exercised the monitor and return to simulation against a separate staged loopback project in Chrome. No automatic retargeting, physical PLC validation or site deployment.
 
 ## Claude review
 

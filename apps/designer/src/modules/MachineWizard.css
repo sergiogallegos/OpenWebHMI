@@ -1,0 +1,185 @@
+body:has(.mw) {
+  margin: 0;
+  background: #f5f7fa;
+}
+.mw {
+  color: #0a0e1a;
+  font:
+    15px system-ui,
+    sans-serif;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.mw-shell,
+.mw-shell *:not(.machine-frame *) {
+  box-sizing: border-box;
+}
+.mw-shell {
+  width: min(1660px, 96%);
+  margin: 0 auto 30px;
+  flex: 1;
+}
+.mw-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.mw-row strong,
+.mw-title h1 {
+  margin-right: auto;
+}
+.mw-top {
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 13px 3%;
+  font-size: 18px;
+}
+.mw-top strong {
+  margin: 0;
+}
+.mw-top span {
+  color: #0066ff;
+}
+.mw-top b {
+  margin-right: auto;
+  color: #4a5568;
+  border-left: 1px solid #cbd5e0;
+  padding-left: 12px;
+  font-weight: 500;
+}
+.mw-title h1 {
+  font-size: 28px;
+  letter-spacing: -1px;
+}
+.mw-grid {
+  display: grid;
+  grid-template-columns: 390px minmax(0, 1fr);
+  gap: 24px;
+}
+.mw-card,
+.mw-preview {
+  border: 1px solid #e2e8f0;
+  background: white;
+  border-radius: 14px;
+  min-width: 0;
+  align-self: start;
+  overflow: hidden;
+}
+.mw-panel {
+  overflow: auto;
+  border-block: 1px solid #e2e8f0;
+}
+.mw-tools,
+.mw-actions {
+  padding: 14px 20px;
+}
+.mw-preview > p {
+  padding: 14px 20px;
+}
+.mw-form {
+  display: grid;
+  padding: 20px;
+  gap: 14px;
+}
+.mw-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 550;
+  min-width: 0;
+}
+.mw-form label:has(input[type="checkbox"]),
+.mw-map {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.mw-form .mw-map {
+  grid-template-columns: 120px minmax(0, 1fr);
+  align-items: center;
+}
+.mw-row button,
+.mw-form button,
+.mw-form input,
+.mw-form select,
+.mw-title select,
+.mw-steps button {
+  min-width: 0;
+  font:
+    500 14px system-ui,
+    sans-serif;
+  padding: 10px 12px;
+  color: #0a0e1a;
+  background: white;
+  border: 1px solid #cbd5e0;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.mw-form input {
+  cursor: text;
+}
+.mw-form input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: #0066ff;
+  cursor: pointer;
+}
+.mw-steps {
+  display: flex;
+  border-bottom: 1px solid #e2e8f0;
+}
+.mw-steps button {
+  flex: 1;
+  border: 0;
+  white-space: nowrap;
+  padding: 16px 4px;
+  border-radius: 0;
+  font-size: 12px;
+}
+.mw .mw-next,
+.mw-row button[aria-pressed="true"] {
+  background: #0066ff;
+  border-color: #0066ff;
+  color: white;
+}
+.mw-steps button[aria-current],
+.mw-row button:hover:enabled,
+.mw-form button:hover:enabled {
+  color: #0050cc;
+  background: #e6efff;
+}
+.mw-row button:disabled {
+  opacity: 0.55;
+}
+.mw-form p,
+.mw-preview > p {
+  color: #4a5568;
+  line-height: 1.55;
+  font-size: 14px;
+  margin: 0;
+}
+.mw-form [role="alert"] {
+  color: #a6271c;
+}
+.mw-actions + p {
+  padding-top: 0;
+}
+@media (max-width: 1000px) {
+  .mw-grid {
+    grid-template-columns: 1fr;
+  }
+  .mw-steps {
+    flex-wrap: wrap;
+  }
+  .mw-steps button {
+    min-width: 78px;
+  }
+}
+.mw-form:has(.mw-map) {
+  gap: 9px;
+}
+.mw-form .mw-map input {
+  padding-block: 7px;
+}

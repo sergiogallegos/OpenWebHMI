@@ -1,0 +1,89 @@
+.ow-bar,
+.ow-filters,
+.ow-camera figcaption,
+.ow-camera footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.ow-bar {
+  flex: 1;
+}
+.ow-monitor,
+.ow-inspections,
+.ow-camera {
+  border-radius: 12px;
+  overflow: auto;
+  background: var(--surface, #fff);
+  color: var(--text-primary, #122942);
+  font-variant-numeric: tabular-nums;
+}
+.ow-monitor table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 15px;
+}
+.ow-monitor caption,
+.ow-camera figcaption {
+  font-weight: 650;
+  font-size: 18px;
+  text-align: left;
+  padding: 16px 20px;
+}
+.ow-monitor th,
+.ow-monitor td {
+  padding: 10px 20px;
+  border-top: 1px solid #dbe5f0;
+  text-align: left;
+}
+.ow-monitor thead {
+  background: #eff4fa;
+  color: #415976;
+}
+.ow-monitor td[data-quality] {
+  color: #a6271c;
+}
+.ow-monitor td[data-quality="good"] {
+  color: #067254;
+}
+.ow-filters {
+  padding: 14px 18px 0;
+  font-size: 15px;
+}
+.ow-filters input,
+.ow-filters select {
+  border: 1px solid #bdccdf;
+  border-radius: 7px;
+  background: inherit;
+  color: inherit;
+  padding: 10px 12px;
+  font: inherit;
+  max-width: 100%;
+}
+.ow-filters span,
+.ow-camera strong,
+.ow-camera button {
+  margin-left: auto;
+}
+.ow-camera {
+  margin: 0;
+  flex: 1;
+}
+.ow-camera > div {
+  display: grid;
+  place-items: center;
+  background: #102033;
+  color: #f5f8fc;
+  min-height: 220px;
+}
+.ow-camera svg,
+.ow-camera img {
+  display: block;
+  width: 100%;
+  height: clamp(225px, 40vh, 460px);
+  object-fit: contain;
+}
+.ow-camera footer {
+  padding: 16px 20px;
+}

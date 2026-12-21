@@ -1,0 +1,396 @@
+.machine-frame {
+  font:
+    16px system-ui,
+    sans-serif;
+  color: #0a0e1a;
+  background: #f5f7fa;
+  width: 100%;
+  box-sizing: border-box;
+  & button {
+    box-sizing: border-box;
+  }
+  & {
+    display: grid;
+    grid-template-columns: 192px minmax(0, 1fr);
+    grid-template-rows: minmax(74px, auto) 1fr auto auto auto;
+    min-height: 480px;
+  }
+  header,
+  .strip,
+  .commands,
+  .heading,
+  header strong,
+  nav button {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  header,
+  .strip,
+  details {
+    grid-column: 1/-1;
+  }
+  header,
+  .strip,
+  nav {
+    background: white;
+    color: #0a0e1a;
+  }
+  header {
+    padding: 0 28px 0 18px;
+    border-bottom: 1px solid #e2e8f0;
+    gap: 28px;
+  }
+  header strong {
+    gap: 7px;
+    font-size: 19px;
+    letter-spacing: -0.6px;
+  }
+  header svg {
+    color: #0066ff;
+  }
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    letter-spacing: -0.5px;
+  }
+  h1 {
+    font-size: 21px;
+    border-left: 1px solid #e2e8f0;
+    padding-left: 24px;
+  }
+  header b {
+    margin-left: auto;
+    border: 1px solid #c4d9ff;
+    background: #e6efff;
+    color: #0050cc;
+    padding: 7px 12px;
+    border-radius: 6px;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: 1.2px;
+  }
+  time {
+    font:
+      18px ui-monospace,
+      monospace;
+  }
+  nav {
+    border-right: 1px solid #e2e8f0;
+    grid-row: 2/4;
+    padding: 26px 12px;
+  }
+  button {
+    cursor: pointer;
+    font: inherit;
+    font-weight: 600;
+    color: inherit;
+    border: 1px solid #b9c8da;
+    background: white;
+    padding: 0 20px;
+    min-height: 48px;
+    border-radius: 7px;
+  }
+  button:disabled {
+    opacity: 0.68;
+    cursor: default;
+  }
+  button:hover:enabled {
+    filter: brightness(0.92);
+  }
+  nav button {
+    width: 100%;
+    padding: 0 14px;
+    margin-bottom: 10px;
+    background: none;
+    border: none;
+    color: #4a5568;
+    font-size: 15px;
+  }
+  nav button:hover {
+    background: #e6efff;
+  }
+  nav [aria-current] {
+    background: #0066ff;
+    color: white;
+  }
+  sup {
+    color: white;
+    background: #cb3a31;
+    padding: 3px 6px;
+    border-radius: 4px;
+  }
+  .machine-content {
+    min-width: 0;
+    padding: 26px 3%;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+  .heading {
+    flex-wrap: wrap;
+    color: #4e637c;
+    font-size: 15px;
+  }
+  h2 {
+    font-size: 28px;
+    color: #0a0e1a;
+    margin-right: 8px;
+  }
+  .pill {
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 600;
+    background: #e2e9f4;
+  }
+  .commands {
+    background: white;
+    border-top: 1px solid #d6e1ed;
+    padding: 18px 3%;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .commands i {
+    height: 34px;
+    border-left: 1px solid #cbd6e2;
+    margin: 0 10px;
+  }
+  .commands button {
+    min-width: 106px;
+  }
+  .selected:disabled {
+    opacity: 1;
+    background: #e6f1ff;
+    color: #125bc0;
+    border-color: #3f82db;
+  }
+  .command-start:enabled,
+  .command-stop:enabled {
+    color: white;
+    background: #08795a;
+    border: none;
+  }
+  .command-stop:enabled {
+    background: #c5352c;
+  }
+  .commands .scenario {
+    margin-left: auto;
+    color: #a34c0c;
+    border-color: #dda477;
+    background: #fff8f0;
+  }
+  .strip {
+    padding: 14px 26px;
+    gap: 36px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 14px;
+    color: #4a5568;
+  }
+  .strip .healthy:before {
+    content: "";
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    background: #00b894;
+    border-radius: 50%;
+    margin-right: 10px;
+  }
+  .strip span:last-child {
+    margin-left: auto;
+  }
+  @media (max-width: 1150px) {
+    & {
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto 1fr auto auto auto;
+    }
+    nav {
+      grid-row: auto;
+      display: flex;
+      padding: 6px;
+    }
+    nav button {
+      justify-content: center;
+      margin: 0;
+    }
+    header {
+      padding: 12px;
+      gap: 14px;
+    }
+    .commands button {
+      min-width: 0;
+    }
+    .machine-content {
+      padding: 16px;
+      gap: 14px;
+    }
+  }
+  @media (max-width: 810px) {
+    header,
+    .strip,
+    nav {
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    nav button {
+      width: auto;
+      flex: 1;
+      gap: 6px;
+      padding: 0 6px;
+    }
+    header b {
+      margin-left: 0;
+    }
+    .commands i {
+      display: none;
+    }
+    .commands button {
+      padding: 0 12px;
+    }
+  }
+}
+
+.machine-frame .commands > [aria-label="Container"],
+.machine-frame .machine-content [aria-label="Container"] {
+  flex-wrap: wrap;
+  border: 0 !important;
+  border-radius: 10px !important;
+}
+.machine-frame
+  .machine-content
+  > [aria-label="Container"]
+  output[aria-label="Value display"] {
+  font-size: 32px;
+  font-weight: 600;
+  padding: 20px !important;
+  flex: 1;
+}
+
+.machine-frame .heading [aria-label="Container"] {
+  min-height: 0 !important;
+  align-items: center;
+}
+
+/* Only full-page runtime views own the viewport. Designer previews size to their panel. */
+body:has(#root > main > section > .machine-frame) {
+  margin: 0;
+}
+#root > main:has(> section > .machine-frame),
+#root:has(> section > .machine-frame) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0 !important;
+  padding: 0 !important;
+}
+#root > main:has(> section > .machine-frame) > header {
+  margin: 0 !important;
+  padding: 8px 16px;
+}
+:is(#root, #root > main) > section:has(> .machine-frame) {
+  flex: 1;
+  min-height: 0;
+}
+:is(#root, #root > main):has(> section > .machine-frame) > footer {
+  margin: 0 !important;
+  padding: 8px 16px !important;
+  max-height: 12dvh;
+  overflow: auto;
+}
+:is(#root, #root > main) > section > .machine-frame {
+  height: 100%;
+  min-height: 0;
+}
+:is(#root, #root > section, #root > main > section) > .machine-frame {
+  grid-template-rows: minmax(64px, auto) minmax(0, 1fr) auto auto auto;
+  > nav {
+    min-height: 0;
+    overflow: auto;
+  }
+  > .machine-content {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  > .machine-content > * {
+    flex-shrink: 0;
+  }
+  > details[open] {
+    max-height: 22dvh;
+    overflow: auto;
+  }
+  @media (min-width: 961px) and (max-width: 1150px) {
+    grid-template-columns: 165px minmax(0, 1fr);
+    > nav {
+      display: block;
+      grid-row: 2 / 4;
+      padding: 14px 6px;
+    }
+    > nav button {
+      justify-content: flex-start;
+      padding: 0 8px;
+      gap: 8px;
+    }
+  }
+  @media (max-width: 960px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    > nav button {
+      width: auto;
+      flex: 1;
+      gap: 6px;
+      padding: 0 6px;
+    }
+  }
+  @media (max-width: 810px), (max-height: 520px) {
+    > header {
+      padding: 6px 10px;
+      gap: 6px 12px;
+    }
+    > header strong,
+    > header h1 {
+      font-size: 15px;
+    }
+    > header strong svg {
+      width: 24px;
+      height: 26px;
+    }
+    > header h1 {
+      padding-left: 10px;
+    }
+    > header time,
+    > header span {
+      font-size: 13px;
+    }
+    > nav {
+      padding: 4px;
+      gap: 4px;
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
+    > nav button {
+      font-size: 13px;
+      min-height: 40px;
+      padding: 0 2px;
+      gap: 4px;
+    }
+    > nav svg {
+      display: none;
+    }
+    > .strip {
+      padding: 6px 10px;
+      gap: 6px 14px;
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 680px) {
+    > nav {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    > .machine-content {
+      scrollbar-gutter: auto;
+    }
+  }
+}

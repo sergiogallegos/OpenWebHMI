@@ -6,9 +6,14 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use openwebhmi_audit_log::AuditLog;
+use openwebhmi_auth::{Role, SessionManager, UserStore};
 use openwebhmi_gateway::{project, server, sim_provider};
+use openwebhmi_project_store::ProjectStore;
 use openwebhmi_protocol::{ClientMessage, Quality, ServerMessage, TagPath, TagValue};
+use openwebhmi_protocol::{CommandOutcome, CommandRequest};
 use openwebhmi_tag_engine::TagStore;
+use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::time::{sleep, timeout};
 use tokio_tungstenite::connect_async;
@@ -303,12 +308,8 @@ async fn spawn_sim(port: u16) -> Child {
 }
 
 fn sim_binary_path() -> Option<PathBuf> {
-    let mut path = std::env::current_exe().ok()?;
-    path.pop();
-    if path.file_name().and_then(|name| name.to_str()) == Some("deps") {
-        path.pop();
-    }
-    path.push("sim-rockwell");
+    let path = PathBuf::from(env!("CARGO_BIN_EXE_openwebhmi-gateway"))
+        .with_file_name(format!("sim-rockwell{}", std::env::consts::EXE_SUFFIX));
     path.exists().then_some(path)
 }
 
@@ -324,4 +325,288 @@ async fn wait_for_port(port: u16) {
         sleep(Duration::from_millis(50)).await;
     }
     panic!("simulator did not listen on port {port}");
+}
+
+#[tokio::test]
+async fn machine_command_reaches_loopback_rockwell_simulator() {
+    if std::env::var("OPENWEBHMI_SIM_RUNNING").as_deref() != Ok("1") {
+        eprintln!("skipping simulator test; set OPENWEBHMI_SIM_RUNNING=1");
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let id = "automated-cell-1";
+    let root = directory.path().join(id);
+    std::fs::create_dir_all(root.join("views")).unwrap();
+    let mut simulated = String::new();
+    let mut tags = String::new();
+    for name in [
+        "startRequest",
+        "startAllowed",
+        "running",
+        "stopRequest",
+        "stopAllowed",
+        "stopped",
+    ] {
+        let value = matches!(name, "startAllowed" | "stopped");
+        simulated.push_str(&format!(
+            r#"
+[[tag]]
+name="{name}"
+type="BOOL"
+behavior={{kind="latch",value={value}}}
+"#
+        ));
+        tags.push_str(&format!(
+            r#"
+[[tags]]
+path="cell/{name}"
+driver="cell"
+address="{name}"
+"#
+        ));
+    }
+    let config = directory.path().join("Sim.toml");
+    std::fs::write(&config, simulated).unwrap();
+    let (mut simulator, port) = start_configured_simulator(config).await;
+    std::fs::write(
+        root.join("project.toml"),
+        format!(
+            r#"schema_version=1
+name="Automated Cell 1"
+[[drivers]]
+id="cell"
+type="rockwell"
+[drivers.config]
+host="127.0.0.1:{port}"
+slot=0
+poll_rate_ms=100
+{tags}"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("views/machine.json"),
+        include_str!("../../../examples/projects/automated-cell-1/views/machine.json"),
+    )
+    .unwrap();
+    let store = ProjectStore::open(directory.path()).unwrap();
+    let project = store.load(id).unwrap();
+    let users = UserStore::memory().unwrap();
+    let user = users
+        .create_user("operator", "test-simulator", vec![Role::Operator])
+        .unwrap();
+    let sessions = SessionManager::new(b"sim-test".to_vec(), Duration::from_secs(120));
+    let token = sessions
+        .issue(&user.id, &user.username, &user.roles)
+        .unwrap();
+    let auth = server::AuthContext::new(users, sessions)
+        .with_machine_commands(
+            &project,
+            include_str!("../../../examples/projects/automated-cell-1/commands.example.json"),
+            AuditLog::memory().unwrap(),
+        )
+        .unwrap();
+    let live = TagStore::new();
+    let mut requests = live.subscribe("cell/startRequest");
+    let drivers = project::spawn_project(project, live.clone()).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let gateway = tokio::spawn(server::serve_with_project_store_driver_handles_and_auth(
+        listener,
+        live.clone(),
+        Some(store),
+        drivers,
+        auth,
+    ));
+    let wait = Duration::from_secs(5);
+    let initial = timeout(wait, requests.recv()).await.unwrap().unwrap();
+    assert_eq!(initial.value, TagValue::Bool(false));
+    let (mut socket, _) = connect_async(format!("ws://{address}/?token={token}"))
+        .await
+        .unwrap();
+    let open = ClientMessage::ViewOpen {
+        project_id: id.into(),
+        view_id: "machine".into(),
+    };
+    socket
+        .send(Message::Text(serde_json::to_string(&open).unwrap().into()))
+        .await
+        .unwrap();
+    let ServerMessage::CommandReady { request_id, .. } = next_message(&mut socket, wait).await
+    else {
+        panic!("missing action grant")
+    };
+    assert!(matches!(
+        next_message(&mut socket, wait).await,
+        ServerMessage::ViewDefinition { .. }
+    ));
+    let request = ClientMessage::CommandRequest(CommandRequest {
+        request_id,
+        action: "machine.start".into(),
+    });
+    socket
+        .send(Message::Text(
+            serde_json::to_string(&request).unwrap().into(),
+        ))
+        .await
+        .unwrap();
+    let result = next_message(&mut socket, wait).await;
+    assert!(
+        matches!(
+            result,
+            ServerMessage::CommandResult {
+                outcome: CommandOutcome::Accepted,
+                ..
+            }
+        ),
+        "{result:?}"
+    );
+    timeout(wait, async {
+        loop {
+            let observed = requests.recv().await.unwrap();
+            assert_eq!(observed.quality, Quality::Good);
+            if observed.value == TagValue::Bool(true) {
+                break;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        live.get("cell/running").unwrap().value,
+        TagValue::Bool(false)
+    );
+    gateway.abort();
+    simulator.kill().await.unwrap();
+}
+
+async fn start_configured_simulator(config: PathBuf) -> (Child, u16) {
+    let mut simulator =
+        Command::new(sim_binary_path().expect("build sim-rockwell before running simulator tests"))
+            .args(["--bind", "127.0.0.1", "--port", "0", "--config"])
+            .arg(config)
+            .env("RUST_LOG", "info")
+            .stdout(Stdio::piped())
+            .kill_on_drop(true)
+            .spawn()
+            .unwrap();
+    let mut lines = BufReader::new(simulator.stdout.take().unwrap()).lines();
+    let line = timeout(Duration::from_secs(5), lines.next_line())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let port = line
+        .split_once("127.0.0.1:")
+        .expect("listener address")
+        .1
+        .chars()
+        .take_while(char::is_ascii_digit)
+        .collect::<String>()
+        .parse::<u16>()
+        .unwrap();
+    (simulator, port)
+}
+
+#[tokio::test]
+async fn machine_profile_reads_loopback_rockwell_as_viewer() {
+    if std::env::var("OPENWEBHMI_SIM_RUNNING").as_deref() != Ok("1") {
+        eprintln!("skipping simulator test; set OPENWEBHMI_SIM_RUNNING=1");
+        return;
+    }
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("cell-01");
+    std::fs::create_dir_all(root.join("views")).unwrap();
+    std::fs::write(
+        root.join("project.toml"),
+        include_str!("../../../examples/machine-profiles/cell-01/project.toml"),
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("views/machine.json"),
+        include_str!("../../../examples/machine-profiles/cell-01/views/machine.json"),
+    )
+    .unwrap();
+    let store = ProjectStore::open(directory.path()).unwrap();
+    let mut project = store.load("cell-01").unwrap();
+    assert_eq!(project.drivers.len(), 1);
+    assert_eq!(project.drivers[0].config["host"], "127.0.0.1");
+    let config = directory.path().join("Sim.toml");
+    std::fs::write(
+        &config,
+        include_str!("../../../examples/machine-profiles/Sim.toml"),
+    )
+    .unwrap();
+    let (mut simulator, port) = start_configured_simulator(config).await;
+    project.drivers[0].config["host"] = format!("127.0.0.1:{port}").into();
+    let users = UserStore::memory().unwrap();
+    let user = users
+        .create_user("viewer", "test-simulator", vec![Role::Viewer])
+        .unwrap();
+    let sessions = SessionManager::new(b"sim-test".to_vec(), Duration::from_secs(120));
+    let token = sessions
+        .issue(&user.id, &user.username, &user.roles)
+        .unwrap();
+    let live = TagStore::new();
+    let drivers = project::spawn_project(project, live.clone()).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let gateway = tokio::spawn(server::serve_with_project_store_driver_handles_and_auth(
+        listener,
+        live,
+        Some(store),
+        drivers,
+        server::AuthContext::new(users, sessions),
+    ));
+    let (mut socket, _) = connect_async(format!("ws://{address}/?token={token}"))
+        .await
+        .unwrap();
+    let open = ClientMessage::ViewOpen {
+        project_id: "cell-01".into(),
+        view_id: "machine".into(),
+    };
+    socket
+        .send(Message::Text(serde_json::to_string(&open).unwrap().into()))
+        .await
+        .unwrap();
+    let wait = Duration::from_secs(5);
+    assert!(matches!(
+        next_message(&mut socket, wait).await,
+        ServerMessage::ViewDefinition { .. }
+    ));
+    let mut remaining = vec![
+        "cell-01/infeed",
+        "cell-01/vision",
+        "cell-01/outfeedClear",
+        "cell-01/running",
+        "cell-01/auto",
+        "cell-01/fault",
+        "cell-01/startAllowed",
+    ];
+    subscribe(&mut socket, &remaining).await;
+    timeout(wait, async {
+        while !remaining.is_empty() {
+            if let ServerMessage::TagUpdate {
+                path,
+                value,
+                quality: Quality::Good,
+                ..
+            } = next_message(&mut socket, wait).await
+                && remaining.contains(&path.as_str())
+            {
+                assert_eq!(
+                    value,
+                    TagValue::Bool(!matches!(
+                        path.as_str(),
+                        "cell-01/fault" | "cell-01/startAllowed"
+                    ))
+                );
+                remaining.retain(|item| *item != path.as_str());
+            }
+        }
+    })
+    .await
+    .unwrap();
+    gateway.abort();
+    simulator.kill().await.unwrap();
 }

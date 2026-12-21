@@ -1,3 +1,13 @@
+import { collectTagPaths } from "@openwebhmi/component-library";
+import {
+  generateMachine,
+  starter,
+  channels,
+  type MachineProfile,
+} from "../lib/machineProfile";
+import example from "../../../../examples/machine-profiles/cell-01.profile.json";
+import exampleView from "../../../../examples/machine-profiles/cell-01/views/machine.json";
+import projectText from "../../../../examples/machine-profiles/cell-01/project.toml?raw";
 import { describe, expect, it, vi } from "vitest";
 import type { View } from "@openwebhmi/protocol";
 import {
@@ -62,9 +72,9 @@ describe("viewMutations", () => {
       },
     ]);
 
-    expect(clearBinding(withBinding, "value", "value").root.children[1]?.bindings).toEqual(
-      [],
-    );
+    expect(
+      clearBinding(withBinding, "value", "value").root.children[1]?.bindings,
+    ).toEqual([]);
   });
 });
 
@@ -97,3 +107,56 @@ function sampleView(): View {
     },
   };
 }
+
+describe("machine profiles", () => {
+  it("matches the exported monitor fixture and scopes all channel paths", () => {
+    const generated = generateMachine(example as MachineProfile);
+    for (const path of collectTagPaths(generated.view)) {
+      const prefix = path.split("/")[0];
+      expect(generated.project).toContain('id = "' + prefix + '"');
+      expect(generated.project).toContain('driver = "' + prefix + '"');
+    }
+    expect(generated.view).toEqual(exampleView);
+    expect(generated.project).toBe(projectText);
+    expect(collectTagPaths(generated.view)).toHaveLength(7);
+    expect(JSON.stringify(generated.view)).not.toContain("MachineCommand");
+  });
+  it("clones a stable template with independent equipment and tag paths", () => {
+    const first = generateMachine(starter);
+    const second = generateMachine({
+      ...starter,
+      id: "cell-02",
+      devices: ["vision"],
+    });
+    expect(findNode(first.view, "equipment")?.children).toHaveLength(4);
+    expect(findNode(second.view, "equipment")?.children).toHaveLength(1);
+    expect(
+      collectTagPaths(second.view).every((path) => path.startsWith("cell-02/")),
+    ).toBe(true);
+    expect(collectTagPaths(second.view)).not.toContain("cell-02/infeed");
+    expect(generateMachine(starter)).toEqual(first);
+    expect(first.project).not.toContain("drivers");
+    expect(
+      generateMachine({ ...starter, access: "Viewer" }).view.allowedRoles,
+    ).toEqual(["Viewer", "Administrator"]);
+    expect(first.view.allowedRoles).toBeUndefined();
+  });
+  it("rejects ambiguous tags, invalid endpoints and command-enabled PLC exports", () => {
+    const live = example as MachineProfile;
+    for (const patch of [
+      { commands: true },
+      { slot: 256 },
+      { id: "../cell" },
+      { host: "192.168.0.999" },
+      { pages: ["Camera"] },
+      { version: 2 },
+      { addresses: channels.map(() => "Shared") },
+      { addresses: ["bad", ...live.addresses.slice(1, 6), "BAD"] },
+      { addresses: ["Test[0]", ...live.addresses.slice(1)] },
+    ]) {
+      expect(() =>
+        generateMachine({ ...live, ...patch } as MachineProfile),
+      ).toThrow();
+    }
+  });
+});

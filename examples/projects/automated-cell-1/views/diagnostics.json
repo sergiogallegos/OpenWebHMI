@@ -1,0 +1,16 @@
+{
+  "id": "diagnostics",
+  "title": "Drive diagnostics",
+  "schema_version": 1,
+  "root": {
+    "id": "start-conditions",
+    "kind": "PermissiveList",
+    "props": {
+      "title": "Start conditions",
+      "tagPaths": ["cell/auto", "cell/stopped", "cell/clear"],
+      "labels": ["Automatic mode", "Drive stopped", "Fault reset"]
+    },
+    "bindings": [],
+    "children": []
+  }
+}

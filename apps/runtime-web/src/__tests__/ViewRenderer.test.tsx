@@ -1,3 +1,4 @@
+import diagnostics from "../../../../examples/projects/automated-cell-1/views/diagnostics.json";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BoundValue } from "@openwebhmi/component-library";
@@ -100,6 +101,12 @@ describe("ViewRenderer", () => {
     );
   });
 
+  it("subscribes to all IoMonitor channels", () => {
+    const view = viewWithTrend();
+    view.root.children[0].kind = "IoMonitor";
+    expect(collectTagPaths(view)).toEqual(["rockwell-1/Counter", "rockwell-1/Pressure"]);
+  });
+
   it("collects Trend tag paths from props", () => {
     expect(collectTagPaths(viewWithTrend())).toEqual([
       "rockwell-1/Counter",
@@ -178,3 +185,45 @@ function realValue(value: number, quality: BoundValue["quality"]): BoundValue {
     ts: Date.UTC(2026, 3, 27),
   };
 }
+
+it.each([null, "material"])(
+  "blocks disconnected static buttons without replay in %s",
+  (packId) => {
+    const write = vi.fn();
+    const view = viewWithDisplay("Pressure");
+    view.root = {
+      id: "start",
+      kind: "Button",
+      props: { target: "demo/start" },
+      bindings: [],
+      children: [],
+    };
+    const display = (connected: boolean) => (
+      <ViewRenderer
+        view={view}
+        connected={connected}
+        projectId="demo"
+        packId={packId}
+        boundValues={{}}
+        onWriteTag={write}
+        onSubscribeAlarms={vi.fn()}
+        onAckAlarm={vi.fn()}
+        onReadHistory={vi.fn()}
+      />
+    );
+    const { rerender } = render(display(false));
+    const button = screen.getByRole("button", {
+      name: "Button",
+    }) as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    button.click();
+    rerender(display(true));
+    expect(write).not.toHaveBeenCalled();
+    button.click();
+    expect(write).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("subscribes to every permissive used by the diagnostic list", () => {
+  expect(collectTagPaths(diagnostics as View)).toEqual(["cell/auto", "cell/clear", "cell/stopped"]);
+});

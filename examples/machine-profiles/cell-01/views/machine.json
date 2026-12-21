@@ -1,0 +1,154 @@
+{
+  "id": "machine",
+  "title": "Automated Cell 1",
+  "schema_version": 1,
+  "root": {
+    "id": "machine",
+    "kind": "MachineLayout",
+    "props": {
+      "title": "Automated Cell 1",
+      "pages": [
+        "Diagnostics",
+        "I/O"
+      ],
+      "customHeader": false,
+      "status": "Monitoring",
+      "message": "Open I/O for signal quality"
+    },
+    "bindings": [],
+    "children": [
+      {
+        "id": "monitoring",
+        "kind": "Label",
+        "props": {
+          "text": "Monitoring only"
+        },
+        "bindings": [],
+        "children": []
+      },
+      {
+        "id": "equipment",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "padding": 0,
+          "gap": 0
+        },
+        "bindings": [],
+        "children": [
+          {
+            "id": "infeed",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Infeed sensor",
+              "healthyText": "Ready",
+              "faultText": "Fault",
+              "detailPage": "I/O",
+              "neutralWhenFalse": false
+            },
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell-01/infeed"
+                }
+              }
+            ],
+            "children": []
+          },
+          {
+            "id": "vision",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Vision head",
+              "healthyText": "Online",
+              "faultText": "Offline",
+              "detailPage": "I/O",
+              "neutralWhenFalse": false
+            },
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell-01/vision"
+                }
+              }
+            ],
+            "children": []
+          },
+          {
+            "id": "outfeedClear",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Outfeed",
+              "healthyText": "Clear",
+              "faultText": "Blocked",
+              "detailPage": "I/O",
+              "neutralWhenFalse": false
+            },
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell-01/outfeedClear"
+                }
+              }
+            ],
+            "children": []
+          },
+          {
+            "id": "running",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Drive",
+              "healthyText": "Running",
+              "faultText": "Stopped",
+              "detailPage": "I/O",
+              "neutralWhenFalse": true
+            },
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell-01/running"
+                }
+              }
+            ],
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "monitor",
+        "kind": "IoMonitor",
+        "props": {
+          "title": "I/O monitor",
+          "tagPaths": [
+            "cell-01/infeed",
+            "cell-01/vision",
+            "cell-01/outfeedClear",
+            "cell-01/running",
+            "cell-01/auto",
+            "cell-01/fault",
+            "cell-01/startAllowed"
+          ],
+          "labels": [
+            "Infeed ready",
+            "Vision online",
+            "Outfeed clear",
+            "Drive running",
+            "Automatic mode",
+            "Fault latch",
+            "Start permitted"
+          ]
+        },
+        "bindings": [],
+        "children": []
+      }
+    ]
+  }
+}

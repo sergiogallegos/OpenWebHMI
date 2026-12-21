@@ -1,3 +1,4 @@
+export { CommandBar, OperatorSession, IoMonitor, CameraViewer, InspectionTable } from "./components/Operations";
 export type {
   BindableProp,
   BoundValue,
@@ -7,6 +8,9 @@ export type {
   PropSchemaField,
   RenderProps,
   RuntimeContext,
+  CameraSource,
+  SessionIdentity,
+  MachineAction,
   AlarmEvent,
   AlarmSubscribeOptions,
   HistoryReadOptions,
@@ -62,3 +66,10 @@ export type { ImageProps } from "./components/Image";
 export { Image } from "./components/Image";
 export type { ContainerProps } from "./components/Container";
 export { Container } from "./components/Container";
+export { MachineCommand } from "./components/MachineCommand";
+export { MachineLayout, MachineFrame } from "./components/MachineLayout";
+export { PermissiveList, SignalChip } from "./components/SignalChip";
+export { MachineStatusBar, OperatorMessage, ModeSelector, DeviceCard, KpiCard, ResultIndicator } from "./components/Industrial";
+
+export { ViewRenderer, collectTagPaths } from "./ViewRenderer";
+export { InspectionConveyor, Conveyor } from "./components/InspectionConveyor";

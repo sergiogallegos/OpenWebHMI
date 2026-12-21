@@ -93,7 +93,14 @@ function ComponentCard({
   onWarning: (message: string) => void;
   view: View;
 }) {
-  const canHaveChildren = node.kind === "Container";
+  const canHaveChildren = ["Container", "MachineLayout", "ModeSelector", "CommandBar"].includes(
+    node.kind,
+  );
+  const availableChildren = node.kind === "ModeSelector"
+    ? components.filter((component) => component.kind === "MachineCommand")
+    : node.kind === "CommandBar"
+      ? components.filter((component) => ["ModeSelector", "MachineCommand"].includes(component.kind))
+      : components;
   const selected = node.id === selectedComponentId;
 
   return (
@@ -182,7 +189,7 @@ function ComponentCard({
             style={styles.select}
           >
             <option value="">Choose component</option>
-            {components.map((component) => (
+            {availableChildren.map((component) => (
               <option key={component.kind} value={component.kind}>
                 {component.kind}
               </option>

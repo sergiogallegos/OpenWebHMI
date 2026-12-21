@@ -1,0 +1,23 @@
+{
+  "id": "history",
+  "title": "Inspection history",
+  "schema_version": 1,
+  "root": {
+    "id": "records",
+    "kind": "InspectionTable",
+    "props": {
+      "pageSize": 6,
+      "showFilters": true
+    },
+    "bindings": [
+      {
+        "prop": "rows",
+        "source": {
+          "kind": "tag",
+          "path": "cell/records"
+        }
+      }
+    ],
+    "children": []
+  }
+}

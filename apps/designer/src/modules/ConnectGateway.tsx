@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MachineWizard } from "./MachineWizard";
 import { LegalSource } from "./LegalSource";
 
 /** Props for the gateway connection form. */
@@ -16,10 +17,14 @@ export function ConnectGateway({
   error,
   onConnect,
 }: ConnectGatewayProps) {
+  const [wizard, setWizard] = useState(() =>
+    new URLSearchParams(window.location.search).has("machine"),
+  );
   const [url, setUrl] = useState(defaultUrl);
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
 
+  if (wizard) return <MachineWizard close={() => setWizard(false)} />;
   return (
     <main style={styles.page}>
       <form
@@ -62,6 +67,14 @@ export function ConnectGateway({
         </label>
         <button type="submit" disabled={connecting} style={styles.button}>
           {connecting ? "Connecting" : "Connect"}
+        </button>
+        <button
+          type="button"
+          disabled={connecting}
+          style={{ ...styles.button, background: "white", color: "#1f4e79" }}
+          onClick={() => setWizard(true)}
+        >
+          New machine
         </button>
         {error ? (
           <div role="alert" style={styles.error}>

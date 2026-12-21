@@ -143,6 +143,12 @@ function tagBindingPaths(exported: ExportedWidget | ExportedWidgetChild): string
   const paths = exported.bindings.flatMap((binding) =>
     binding.source.kind === "tag" ? [binding.source.path] : [],
   );
+  if (["IoMonitor", "PermissiveList", "Trend"].includes(exported.widget_type)) {
+    const props = exported.props;
+    if (props && typeof props === "object" && "tagPaths" in props && Array.isArray(props.tagPaths)) {
+      paths.push(...props.tagPaths.filter((path): path is string => typeof path === "string"));
+    }
+  }
   for (const child of exported.children) {
     paths.push(...tagBindingPaths(child));
   }

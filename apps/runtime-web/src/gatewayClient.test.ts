@@ -1,3 +1,4 @@
+import type { MachineAction } from "@openwebhmi/component-library";
 import { describe, expect, it, vi } from "vitest";
 import { GatewayClient } from "./gatewayClient";
 
@@ -379,4 +380,103 @@ describe("GatewayClient", () => {
     vi.mocked(Math.random).mockRestore();
     vi.useRealTimers();
   });
+});
+
+it("consumes each command offer once, correlates results and never replays on reconnect", () => {
+  vi.useFakeTimers();
+  try {
+    MockWebSocket.instances = [];
+    const client = new GatewayClient({
+      url: "ws://localhost",
+      webSocketImpl: MockWebSocket,
+    });
+    let action: MachineAction | undefined;
+    client.onMachineActions("cell", "main", (actions) => {
+      action = actions.get("machine.start");
+    });
+    client.connect();
+    const first = MockWebSocket.instances[0]!;
+    first.open();
+    client.openView("cell", "main", vi.fn());
+    const deliver = (socket: MockWebSocket, message: unknown) =>
+      socket.onmessage?.(
+        new MessageEvent("message", { data: JSON.stringify(message) }),
+      );
+    const offer = {
+      kind: "command.ready",
+      project_id: "cell",
+      view_id: "main",
+      request_id: "one",
+      actions: ["machine.start"],
+    };
+    deliver(first, offer);
+    const original = action!.request;
+    original();
+    original();
+    expect(
+      first.sent
+        .map((frame) => JSON.parse(frame))
+        .filter((frame) => frame.kind === "command.request"),
+    ).toEqual([
+      { kind: "command.request", request_id: "one", action: "machine.start" },
+    ]);
+    expect(action!.result).toBe("pending");
+    const result = {
+      kind: "command.result",
+      request_id: "other",
+      outcome: "accepted",
+      reason: "accepted",
+    };
+    deliver(first, result);
+    expect(action!.result).toBe("pending");
+    deliver(first, { ...result, request_id: "one" });
+    expect(action!.result).toBe("accepted");
+    deliver(first, { ...offer, request_id: "two" });
+    action!.request();
+    vi.advanceTimersByTime(8000);
+    expect(action!.result).toBe("timeout");
+    first.close();
+    vi.advanceTimersByTime(1000);
+    const second = MockWebSocket.instances[1]!;
+    second.open();
+    deliver(first, offer);
+    original();
+    expect(action).toBeUndefined();
+    expect(second.sent.some((frame) => frame.includes("command.request"))).toBe(
+      false,
+    );
+    client.disconnect();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("authenticates on the dedicated login socket before the command session exists", async () => {
+  MockWebSocket.instances = [];
+  const client = new GatewayClient({
+    url: "ws://localhost",
+    webSocketImpl: MockWebSocket,
+  });
+  const login = client.login("operator", "test-only");
+  const socket = MockWebSocket.instances[0]!;
+  socket.open();
+  expect(socket.sent).toEqual([
+    JSON.stringify({
+      kind: "auth.login",
+      username: "operator",
+      password: "test-only",
+    }),
+  ]);
+  socket.onmessage?.(
+    new MessageEvent("message", {
+      data: JSON.stringify({
+        kind: "auth.result",
+        session_token: "temporary",
+        user_id: "operator",
+        roles: ["Operator"],
+        error: null,
+      }),
+    }),
+  );
+  expect((await login).session_token).toBe("temporary");
 });

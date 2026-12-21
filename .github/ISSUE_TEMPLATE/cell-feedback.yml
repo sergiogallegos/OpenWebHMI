@@ -1,0 +1,36 @@
+name: Automated Cell 1 feedback
+description: Report a demo problem or suggest an operator workflow.
+title: "[Automated Cell 1] "
+body:
+  - type: markdown
+    attributes:
+      value: "This report is public. Omit plant names, IP addresses, credentials, proprietary tags and sensitive screenshots. Report security issues privately using the repository security policy."
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did you try it?
+      options:
+        - Website simulation
+        - Downloaded simulation
+        - Source checkout
+        - Designer
+        - Local Rockwell monitoring
+    validations:
+      required: true
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What were you trying to do?
+      description: Include the screen and steps, or describe the workflow you would like.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Browser, operating system and screen size

@@ -49,6 +49,9 @@ struct Args {
     /// Optional Phase 1 project file.
     #[arg(long)]
     project: Option<PathBuf>,
+    /// Trusted deployment JSON for named Boolean commands. Disables raw WebSocket writes.
+    #[arg(long, requires = "project")]
+    machine_commands: Option<PathBuf>,
     /// Optional project-store root for designer/runtime project protocol.
     #[arg(long)]
     project_store: Option<PathBuf>,
@@ -139,6 +142,10 @@ async fn run_gateway(
     let driver_handles = if let Some(path) = args.project.as_ref() {
         let project = project::load(path)?;
         auth = auth.with_write_project(project.id.clone());
+        if let Some(policy) = args.machine_commands.as_ref() {
+            let json = std::fs::read_to_string(policy).context("reading machine commands")?;
+            auth = auth.with_machine_commands(&project, &json, audit_log.clone())?;
+        }
         spawn_history_recorder(
             &mut tasks,
             shutdown.clone(),
@@ -675,6 +682,7 @@ mod tests {
             backup_max_bytes: server::DEFAULT_BACKUP_MAX_BYTES,
             log_level: "off".to_string(),
             project: None,
+            machine_commands: None,
             project_store: None,
             auth_db: tempdir.path().join("auth.sqlite"),
             audit_db: tempdir.path().join("audit.sqlite"),
@@ -712,6 +720,7 @@ mod tests {
         );
         let args = Args {
             project: Some(project_path),
+            machine_commands: None,
             project_store: Some(tempdir.path().to_path_buf()),
             backup_bind: Some(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)),
             ..args
@@ -803,6 +812,7 @@ mod tests {
             backup_max_bytes: server::DEFAULT_BACKUP_MAX_BYTES,
             log_level: "off".to_string(),
             project: None,
+            machine_commands: None,
             project_store: None,
             auth_db: root.join("auth.sqlite"),
             audit_db: root.join("audit.sqlite"),

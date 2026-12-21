@@ -15,7 +15,7 @@ use openwebhmi_project_store::{
 };
 use openwebhmi_protocol::{DriverId, Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::TagStore;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time;
 use tracing::{info, warn};
 
@@ -30,6 +30,59 @@ pub type DriverHandles = HashMap<DriverId, DriverHandle>;
 #[derive(Debug, Clone)]
 pub struct DriverHandle {
     tx: mpsc::Sender<WriteCommand>,
+    online: watch::Receiver<Option<mpsc::Sender<Dispatch>>>,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct MachineWrite {
+    pub request: TagAddress,
+    pub permissive: TagAddress,
+    pub feedback: TagAddress,
+    pub timeout: Duration,
+}
+
+struct Dispatch {
+    write: MachineWrite,
+    deadline: time::Instant,
+    reply: oneshot::Sender<&'static str>,
+}
+
+impl MachineWrite {
+    async fn execute(&self, driver: &impl Driver, deadline: time::Instant) -> &'static str {
+        match driver.read(&self.request).await {
+            Ok(TagValue::Bool(false)) => {}
+            Ok(TagValue::Bool(true)) => return "already_asserted",
+            _ => return "invalid_request_tag",
+        }
+        if !matches!(driver.read(&self.feedback).await, Ok(TagValue::Bool(_))) {
+            return "feedback_unavailable";
+        }
+        if !matches!(
+            driver.read(&self.permissive).await,
+            Ok(TagValue::Bool(true))
+        ) {
+            return "not_permitted";
+        }
+        if time::Instant::now() >= deadline {
+            return "timeout";
+        }
+        match driver.write(&self.request, TagValue::Bool(true)).await {
+            Ok(()) => "accepted",
+            Err(_) => "write_failed",
+        }
+    }
+}
+
+impl Dispatch {
+    async fn run(self, driver: &impl Driver) {
+        if self.reply.is_closed() || time::Instant::now() >= self.deadline {
+            return;
+        }
+        let result = time::timeout_at(self.deadline, self.write.execute(driver, self.deadline))
+            .await
+            .unwrap_or("timeout");
+        let _ = self.reply.send(result);
+    }
 }
 
 /// One operator write command routed from a websocket client to a driver task.
@@ -51,6 +104,40 @@ pub enum WriteEnqueueError {
 }
 
 impl DriverHandle {
+    // Pin the connection and deadline before audit I/O. Only polling the
+    // returned future after authorization can enqueue the command.
+    pub(crate) fn dispatch(
+        &self,
+        write: MachineWrite,
+    ) -> impl Future<Output = &'static str> + use<> {
+        let connection = self.online.borrow().clone();
+        let deadline = time::Instant::now() + write.timeout;
+        async move {
+            let Some(sender) = connection else {
+                return "offline";
+            };
+            if time::Instant::now() >= deadline {
+                return "timeout";
+            }
+            let (reply, response) = oneshot::channel();
+            if sender
+                .try_send(Dispatch {
+                    write,
+                    deadline,
+                    reply,
+                })
+                .is_err()
+            {
+                return "busy_or_offline";
+            }
+            match time::timeout_at(deadline, response).await {
+                Ok(Ok(result)) => result,
+                Ok(Err(_)) => "offline",
+                Err(_) => "timeout",
+            }
+        }
+    }
+
     /// Try to enqueue a write without blocking the websocket handler.
     pub fn try_write(&self, command: WriteCommand) -> Result<(), WriteEnqueueError> {
         self.tx.try_send(command).map_err(|err| match err {
@@ -88,10 +175,11 @@ pub fn spawn_project(project: Project, store: TagStore) -> anyhow::Result<Driver
         }
 
         let (tx, rx) = mpsc::channel(WRITE_QUEUE_CAPACITY);
-        handles.insert(driver_id, DriverHandle { tx });
+        let (connection, online) = watch::channel(None);
+        handles.insert(driver_id, DriverHandle { tx, online });
         let store = store.clone();
         tokio::spawn(async move {
-            run_driver(driver, tags, store, rx).await;
+            run_driver(driver, tags, store, rx, connection).await;
         });
     }
 
@@ -173,6 +261,7 @@ async fn run_driver(
     tags: Vec<TagConfig>,
     store: TagStore,
     mut write_rx: mpsc::Receiver<WriteCommand>,
+    connection: watch::Sender<Option<mpsc::Sender<Dispatch>>>,
 ) {
     let status_path = status_path(&driver.id);
     publish_status(&store, &status_path, "connecting");
@@ -188,8 +277,10 @@ async fn run_driver(
                     &store,
                     rockwell,
                     &mut write_rx,
+                    &connection,
                 )
                 .await;
+                connection.send_replace(None);
                 publish_status(&store, &status_path, "disconnected");
             }
             Err(err) => {
@@ -221,6 +312,7 @@ async fn run_subscription_until_disconnect(
     store: &TagStore,
     driver: RockwellDriver,
     write_rx: &mut mpsc::Receiver<WriteCommand>,
+    connection: &watch::Sender<Option<mpsc::Sender<Dispatch>>>,
 ) {
     let addresses = tags
         .iter()
@@ -240,8 +332,12 @@ async fn run_subscription_until_disconnect(
         }
     };
 
+    // A new receiver per subscription prevents queued actions crossing a reconnect.
+    let (sender, mut commands) = mpsc::channel(1);
+    connection.send_replace(Some(sender));
     loop {
         tokio::select! {
+            Some(command) = commands.recv() => command.run(&driver).await,
             update = stream.next() => {
                 let Some(update) = update else {
                     publish_bad_for_tags(tags, store, "disconnected".to_string());
@@ -303,6 +399,16 @@ fn status_path(driver_id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::server::{AuthContext, serve_with_project_store_driver_handles_and_auth};
+    use futures_util::SinkExt;
+    use openwebhmi_audit_log::{AuditEvent, AuditLog};
+    use openwebhmi_auth::{Role, SessionManager, UserStore};
+    use openwebhmi_driver_api::MockDriver;
+    use openwebhmi_project_store::ArtifactKind;
+    use openwebhmi_protocol::{CommandOutcome, ServerMessage};
+    use serde_json::json;
+    use tokio_tungstenite::{connect_async, tungstenite::Message};
+
     use openwebhmi_project_store::store::validate_project;
 
     #[test]
@@ -347,5 +453,266 @@ mod tests {
                 .iter()
                 .any(|tag| tag.path == "rockwell-1/Pressure")
         );
+    }
+
+    fn signals() -> MachineWrite {
+        MachineWrite {
+            request: TagAddress::new("startRequest"),
+            feedback: TagAddress::new("running"),
+            permissive: TagAddress::new("startAllowed"),
+            timeout: Duration::from_secs(1),
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn machine_dispatch_expires_and_does_not_cross_connections() {
+        let (tx, _raw) = mpsc::channel(1);
+        let (connection, online) = watch::channel(None);
+        let handle = DriverHandle { tx, online };
+        assert_eq!(handle.dispatch(signals()).await, "offline");
+        let (sender, mut pending) = mpsc::channel(1);
+        connection.send_replace(Some(sender));
+        let driver = MockDriver::new(HashMap::from([
+            (signals().request, TagValue::Bool(false)),
+            (signals().feedback, TagValue::Bool(false)),
+            (signals().permissive, TagValue::Bool(true)),
+        ]));
+        assert_eq!(handle.dispatch(signals()).await, "timeout");
+        pending.recv().await.unwrap().run(&driver).await;
+        assert_eq!(
+            driver.read(&signals().request).await.unwrap(),
+            TagValue::Bool(false)
+        );
+        let delayed = handle.dispatch(signals());
+        time::advance(Duration::from_secs(2)).await;
+        assert_eq!(delayed.await, "timeout");
+        assert!(pending.try_recv().is_err());
+        let (replacement, mut next) = mpsc::channel(1);
+        let (outcome, ()) = tokio::join!(handle.dispatch(signals()), async {
+            let old = pending.recv().await.unwrap();
+            connection.send_replace(Some(replacement));
+            drop(old);
+        });
+        assert_eq!(outcome, "offline");
+        assert!(next.try_recv().is_err());
+        driver
+            .write(&signals().request, TagValue::Int(0))
+            .await
+            .unwrap();
+        assert_eq!(
+            signals()
+                .execute(&driver, time::Instant::now() + Duration::from_secs(1))
+                .await,
+            "invalid_request_tag"
+        );
+    }
+
+    #[tokio::test]
+    async fn machine_actions_use_authenticated_socket_and_audited_driver_result() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = ProjectStore::open(directory.path()).unwrap();
+        let project_id = "automated-cell-1";
+        store.save_artifact(project_id,ArtifactKind::ProjectMeta,json!({
+            "schema_version":1,"name":"Test","drivers":[{"id":"cell","type":"rockwell","config":{"host":"127.0.0.1","slot":0}}]
+        })).unwrap();
+        let tags = [
+            "startRequest",
+            "startAllowed",
+            "running",
+            "stopRequest",
+            "stopAllowed",
+            "stopped",
+        ]
+        .map(|name| json!({"path":format!("cell/{name}"),"driver":"cell","address":name}));
+        store
+            .save_artifact(project_id, ArtifactKind::Tags, json!(tags))
+            .unwrap();
+        let view = serde_json::from_str(include_str!(
+            "../../../examples/projects/automated-cell-1/views/machine.json"
+        ))
+        .unwrap();
+        store
+            .save_artifact(
+                project_id,
+                ArtifactKind::View {
+                    id: "machine".into(),
+                },
+                view,
+            )
+            .unwrap();
+        let project = store.load(project_id).unwrap();
+        let audit = AuditLog::memory().unwrap();
+        let mut entries = audit.subscribe();
+        let users = UserStore::memory().unwrap();
+        let operator = users
+            .create_user("operator", "simulation-only", vec![Role::Operator])
+            .unwrap();
+        let sessions = SessionManager::new(b"command-test".to_vec(), Duration::from_secs(120));
+        let token = sessions
+            .issue(&operator.id, &operator.username, &operator.roles)
+            .unwrap();
+        let viewer = sessions
+            .issue("observer", "observer", &[Role::Viewer])
+            .unwrap();
+        let policy =
+            include_str!("../../../examples/projects/automated-cell-1/commands.example.json");
+        let auth = AuthContext::new(users.clone(), sessions);
+        for invalid in [
+            policy.replace("1500", "0"),
+            policy.replace("1500", "5001"),
+            policy.replace("cell/startRequest", "cell/other"),
+            policy.replace("Operator", "Viewer"),
+            policy.replace(project_id, "other"),
+        ] {
+            assert!(
+                auth.clone()
+                    .with_machine_commands(&project, &invalid, audit.clone())
+                    .is_err()
+            );
+        }
+        let auth = auth
+            .with_machine_commands(&project, policy, audit.clone())
+            .unwrap();
+        let (tx, _raw) = mpsc::channel(1);
+        let (sender, mut commands) = mpsc::channel::<Dispatch>(1);
+        let (_connection, online) = watch::channel(Some(sender));
+        let handles = HashMap::from([(DriverId::from("cell"), DriverHandle { tx, online })]);
+        let driver = MockDriver::new(HashMap::from([
+            (signals().request, TagValue::Bool(false)),
+            (signals().feedback, TagValue::Bool(false)),
+            (signals().permissive, TagValue::Bool(false)),
+        ]));
+        let worker = driver.clone();
+        let consumer = tokio::spawn(async move {
+            while let Some(dispatch) = commands.recv().await {
+                dispatch.run(&worker).await;
+            }
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let gateway = tokio::spawn(serve_with_project_store_driver_handles_and_auth(
+            listener,
+            TagStore::new(),
+            Some(store.clone()),
+            handles,
+            auth,
+        ));
+        let open = json!({"kind":"view.open","project_id":project_id,"view_id":"machine"});
+        let request = |id: &str, action: &str| json!({"kind":"command.request","request_id":id,"action":action});
+        let (mut socket, _) = connect_async(format!("ws://{address}/?token={token}"))
+            .await
+            .unwrap();
+        macro_rules! send {
+            ($frame:expr) => {
+                socket
+                    .send(Message::Text($frame.to_string().into()))
+                    .await
+                    .unwrap()
+            };
+        }
+        macro_rules! receive {
+            () => {
+                serde_json::from_str::<ServerMessage>(
+                    &socket.next().await.unwrap().unwrap().into_text().unwrap(),
+                )
+                .unwrap()
+            };
+        }
+        macro_rules! ready {
+            () => {
+                match receive!() {
+                    ServerMessage::CommandReady { request_id, .. } => request_id,
+                    other => panic!("expected command offer, got {other:?}"),
+                }
+            };
+        }
+        send!(open);
+        let first = ready!();
+        assert!(matches!(receive!(), ServerMessage::ViewDefinition { .. }));
+        send!(
+            json!({"kind":"tag.write","path":"cell/startRequest","value":{"type":"bool","value":true}})
+        );
+        assert!(matches!(receive!(),ServerMessage::Error{code,..} if code=="auth.forbidden"));
+        send!(request(&first, "machine.start"));
+        assert!(
+            matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_permitted")
+        );
+        let second = ready!();
+        driver
+            .write(&signals().permissive, TagValue::Bool(true))
+            .await
+            .unwrap();
+        send!(request(&first, "machine.start"));
+        assert!(
+            matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_authorized")
+        );
+        assert_eq!(
+            driver.read(&signals().request).await.unwrap(),
+            TagValue::Bool(false)
+        );
+        send!(request(&second, "machine.start"));
+        assert!(
+            matches!(receive!(),ServerMessage::CommandResult{request_id,outcome:CommandOutcome::Accepted,..} if request_id==second)
+        );
+        assert_eq!(
+            driver.read(&signals().request).await.unwrap(),
+            TagValue::Bool(true)
+        );
+        assert_eq!(
+            driver.read(&signals().feedback).await.unwrap(),
+            TagValue::Bool(false)
+        );
+        let third = ready!();
+        send!(request(&third, "other.start"));
+        assert!(
+            matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_authorized")
+        );
+        let closed = ready!();
+        send!(json!({"kind":"view.close","project_id":project_id,"view_id":"machine"}));
+        send!(request(&closed, "machine.start"));
+        assert!(
+            matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_authorized")
+        );
+        send!(open);
+        let last = ready!();
+        assert!(matches!(receive!(), ServerMessage::ViewDefinition { .. }));
+        users.delete_user(&operator.id).unwrap();
+        send!(request(&last, "machine.start"));
+        assert!(
+            matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="authorization_changed")
+        );
+        drop(socket);
+        let (new_socket, _) = connect_async(format!("ws://{address}/?token={viewer}"))
+            .await
+            .unwrap();
+        socket = new_socket;
+        socket
+            .send(Message::Text(open.to_string().into()))
+            .await
+            .unwrap();
+        assert!(matches!(receive!(), ServerMessage::ViewDefinition { .. }));
+        socket
+            .send(Message::Text(
+                request(&last, "machine.start").to_string().into(),
+            ))
+            .await
+            .unwrap();
+        assert!(
+            matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_authorized")
+        );
+        for attempt in 0..7 {
+            for expected in ["request", "authorization", "result"] {
+                let entry = entries.try_recv().unwrap();
+                assert_eq!(
+                    entry.user.as_deref(),
+                    Some(if attempt == 6 { "observer" } else { "operator" })
+                );
+                assert!(
+                    matches!(entry.kind,AuditEvent::MachineCommand{stage,..} if stage==expected)
+                );
+            }
+        }
+        gateway.abort();
+        consumer.abort();
     }
 }

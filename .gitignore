@@ -55,3 +55,9 @@ examples/projects/_index.sqlite
 data/
 logs/
 *.log
+
+# Locally generated copy of the website brochure
+/output/pdf/OpenWebHMI-brochure.pdf
+/apps/website/public/play/
+/apps/website/public/OpenWebHMI-demo.zip
+/apps/website/.demo/

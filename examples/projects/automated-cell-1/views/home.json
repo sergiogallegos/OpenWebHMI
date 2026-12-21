@@ -1,0 +1,98 @@
+{
+  "id": "home",
+  "title": "Production totals",
+  "schema_version": 1,
+  "root": {
+    "id": "metrics",
+    "kind": "Container",
+    "props": {
+      "direction": "row",
+      "padding": 0,
+      "gap": 16,
+      "background": "transparent"
+    },
+    "bindings": [],
+    "children": [
+      {
+        "id": "total",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Inspected",
+          "decimals": 0,
+          "unit": "",
+          "accent": "#2872da"
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/total"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "passed",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Accepted",
+          "decimals": 0,
+          "unit": "",
+          "accent": "#0da87b"
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/passed"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "failed",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Rejected",
+          "decimals": 0,
+          "unit": "",
+          "accent": "#e47543"
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/failed"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "yield",
+        "kind": "KpiCard",
+        "props": {
+          "label": "First-pass yield",
+          "decimals": 1,
+          "unit": "%",
+          "accent": "#735cca"
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/yield"
+            }
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

@@ -46,6 +46,24 @@ These bounds are *the* design constraint. If anything in this repo implies bigge
 
 > **Status: pre-alpha.** The architecture, roadmap, and feature scope are committed. Code is being written. Don't deploy this anywhere that matters yet.
 
+## Try Automated Cell 1
+
+[Launch the simulation](https://openwebhmi.com/play/) · [Offline ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) · [Give feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml)
+
+The website and ZIP use simulation only. The local source demo adds a Configuration tab for [Rockwell profile setup and monitoring](docs/rockwell-cell.md). Physical PLC testing is pending.
+
+[Run the offline machine HMI](examples/projects/automated-cell-1/README.md) to inspect
+fictional parts, switch modes and recover from a simulated jam. After installing
+workspace dependencies, run `pnpm --dir apps/runtime-web demo:cell`. No PLC is required.
+
+[Machine profiles and Rockwell walkthrough](docs/machine-profiles.md) ·
+[Product brochure (PDF)](apps/website/public/OpenWebHMI-brochure.pdf) ·
+[Agent adaptation guide](examples/projects/automated-cell-1/AGENTS.md)
+
+[![Automated Cell 1 overview](apps/website/public/screenshots/automated-cell-1-overview.png)](examples/projects/automated-cell-1/README.md)
+
+For agent-driven PLC mapping, start with the [Rockwell agent runbook](docs/rockwell-cell.md) and [18-tag interface contract](examples/projects/automated-cell-1/rockwell-tags.csv).
+
 ## Why another one
 
 Industrial automation has been locked behind closed source and per-server licenses for decades. Tools like Ignition and Optix are excellent — and tens of thousands of dollars per gateway. There is no equivalent open-source platform with comparable reach: most open-source HMIs are either toy-scale, abandoned, or single-language stacks that don't address the SCADA + HMI surface.

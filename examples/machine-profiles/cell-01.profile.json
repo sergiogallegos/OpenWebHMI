@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "access": "All authenticated",
+  "id": "cell-01",
+  "name": "Automated Cell 1",
+  "template": "Machine HMI",
+  "controller": "Rockwell",
+  "host": "127.0.0.1",
+  "slot": 0,
+  "addresses": [
+    "InfeedReady",
+    "VisionOnline",
+    "OutfeedClear",
+    "Running",
+    "AutoMode",
+    "Fault",
+    "StartAllowed"
+  ],
+  "devices": [
+    "infeed",
+    "vision",
+    "outfeedClear",
+    "running"
+  ],
+  "pages": [
+    "Diagnostics",
+    "I/O"
+  ],
+  "commands": false,
+  "width": 1280
+}

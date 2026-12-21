@@ -1,3 +1,7 @@
+import type {
+  MachineAction,
+  SessionIdentity,
+} from "@openwebhmi/component-library";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_THEME,
@@ -5,26 +9,25 @@ import {
   themeToCss,
   type Theme,
 } from "@openwebhmi/protocol";
-import {
-  collectTagPaths,
-  ViewRenderer,
-} from "./ViewRenderer";
-import {
-  GatewayClient,
-  type ConnectionState,
-} from "./gatewayClient";
+import { collectTagPaths, ViewRenderer } from "./ViewRenderer";
+import { GatewayClient, type ConnectionState } from "./gatewayClient";
 import { Login } from "./modules/Login";
 import { LegalSource } from "./modules/LegalSource";
 import { useTagBindings } from "./useTagBindings";
 import { useViewSubscription } from "./useViewSubscription";
 
 const params = new URLSearchParams(window.location.search);
+const cellMonitor =
+  import.meta.env.DEV &&
+  params.get("cellMonitor") === "1" &&
+  ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
 const PROJECT_ID =
   params.get("project") ?? import.meta.env.VITE_PROJECT_ID ?? "phase1-demo";
 const INITIAL_VIEW =
   params.get("view") ?? import.meta.env.VITE_INITIAL_VIEW ?? "home";
 
 export function App() {
+  const [operatorSession, setOperatorSession] = useState<SessionIdentity>();
   const [sessionToken, setSessionToken] = useState(() =>
     window.localStorage.getItem("openwebhmi.sessionToken"),
   );
@@ -32,7 +35,8 @@ export function App() {
   if (clientRef.current === null) {
     clientRef.current = new GatewayClient({
       url: import.meta.env.VITE_GATEWAY_URL ?? "ws://localhost:8080",
-      tokenProvider: () => window.localStorage.getItem("openwebhmi.sessionToken"),
+      tokenProvider: () =>
+        window.localStorage.getItem("openwebhmi.sessionToken"),
     });
   }
   const client = clientRef.current;
@@ -48,6 +52,7 @@ export function App() {
     const offError = client.onError((error) => {
       if (error.code === "auth.required") {
         window.localStorage.removeItem("openwebhmi.sessionToken");
+        setOperatorSession(undefined);
         setSessionToken(null);
         client.disconnect();
       }
@@ -84,6 +89,14 @@ export function App() {
     };
   }, [client, connectionState, sessionToken]);
 
+  const [machineActions, setMachineActions] = useState<
+    ReadonlyMap<string, MachineAction>
+  >(new Map());
+  useEffect(
+    () => client.onMachineActions(PROJECT_ID, INITIAL_VIEW, setMachineActions),
+    [client],
+  );
+
   const { view, version, error } = useViewSubscription(
     client,
     PROJECT_ID,
@@ -92,8 +105,10 @@ export function App() {
   const tagPaths = useMemo(() => (view ? collectTagPaths(view) : []), [view]);
   const { boundValues, writeTag } = useTagBindings(client, tagPaths);
   const subscribeAlarms = useCallback(
-    (options: Parameters<GatewayClient["subscribeAlarms"]>[0], callback: Parameters<GatewayClient["subscribeAlarms"]>[1]) =>
-      client.subscribeAlarms(options, callback),
+    (
+      options: Parameters<GatewayClient["subscribeAlarms"]>[0],
+      callback: Parameters<GatewayClient["subscribeAlarms"]>[1],
+    ) => client.subscribeAlarms(options, callback),
     [client],
   );
   const ackAlarm = useCallback(
@@ -101,16 +116,23 @@ export function App() {
     [client],
   );
   const readHistory = useCallback(
-    (options: Parameters<GatewayClient["readHistory"]>[0]) => client.readHistory(options),
+    (options: Parameters<GatewayClient["readHistory"]>[0]) =>
+      client.readHistory(options),
     [client],
   );
 
   if (!sessionToken) {
     return (
       <>
+        {cellMonitor && (
+          <a href="/automated-cell-1.html?screen=configuration">
+            Return to simulation
+          </a>
+        )}
         <Login
           client={client}
-          onAuthenticated={(token) => {
+          onAuthenticated={(token, identity) => {
+            setOperatorSession(identity);
             window.localStorage.setItem("openwebhmi.sessionToken", token);
             setSessionToken(token);
           }}
@@ -130,6 +152,11 @@ export function App() {
             {version === null ? "" : ` · v${version}`}
           </div>
         </div>
+        {cellMonitor && (
+          <a href="/automated-cell-1.html?screen=configuration">
+            Return to simulation
+          </a>
+        )}
         <ConnectionBadge state={connectionState} />
       </header>
 
@@ -146,17 +173,22 @@ export function App() {
       ) : view ? (
         <ViewRenderer
           view={view}
+          connected={connectionState === "connected"}
+          operatorSession={operatorSession}
+          machineActions={cellMonitor ? undefined : machineActions}
           projectId={PROJECT_ID}
           boundValues={boundValues}
-          onWriteTag={writeTag}
+          onWriteTag={cellMonitor ? () => {} : writeTag}
           onSubscribeAlarms={subscribeAlarms}
-          onAckAlarm={ackAlarm}
+          onAckAlarm={cellMonitor ? () => {} : ackAlarm}
           onReadHistory={readHistory}
           packId={packId}
         />
       ) : (
         <section role="status" style={styles.loading}>
-          {connectionState === "connecting" ? "Connecting..." : "Loading view..."}
+          {connectionState === "connecting"
+            ? "Connecting..."
+            : "Loading view..."}
         </section>
       )}
       <LegalSource />
@@ -169,7 +201,9 @@ export function applyRuntimeTheme(theme: Theme | null) {
     removeRuntimeTheme();
     return;
   }
-  let style = document.getElementById("openwebhmi-project-theme") as HTMLStyleElement | null;
+  let style = document.getElementById(
+    "openwebhmi-project-theme",
+  ) as HTMLStyleElement | null;
   if (!style) {
     style = document.createElement("style");
     style.id = "openwebhmi-project-theme";
@@ -177,7 +211,8 @@ export function applyRuntimeTheme(theme: Theme | null) {
   }
   style.textContent = themeToCss(theme);
   const storedMode = window.localStorage?.getItem("openwebhmi.themeMode");
-  const mode = storedMode === "dark" || storedMode === "light" ? storedMode : theme.mode;
+  const mode =
+    storedMode === "dark" || storedMode === "light" ? storedMode : theme.mode;
   applyTheme({ ...theme, mode });
 }
 

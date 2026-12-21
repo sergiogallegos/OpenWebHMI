@@ -41,6 +41,7 @@ use tracing::{debug, info, warn};
 
 use crate::project::{DriverHandle, DriverHandles, WriteCommand, WriteEnqueueError};
 
+mod commands;
 mod limits;
 
 pub use limits::WebSocketLimits;
@@ -92,6 +93,7 @@ pub struct AuthContext {
     users: UserStore,
     sessions: SessionManager,
     write_project: Option<String>,
+    commands: Option<Arc<commands::Policy>>,
 }
 
 /// Services and resource limits for a WebSocket listener.
@@ -118,6 +120,7 @@ impl AuthContext {
             users,
             sessions,
             write_project: None,
+            commands: None,
         }
     }
 
@@ -547,6 +550,8 @@ where
         },
         _ => None,
     };
+    let mut command_token = token;
+    let mut command_offer = None;
     let mut open_views: Option<OpenProjectViews> = None;
     let mut subscriptions = Subscriptions::default();
     let authentication_deadline = tokio::time::sleep_until(deadline);
@@ -697,6 +702,8 @@ where
                                     .map(ToString::to_string)
                                     .collect::<Vec<_>>();
                                 let user_id = user.id.clone();
+                                command_token = Some(token.clone());
+                                command_offer = None;
                                 open_views = None;
                                 if session.as_ref().is_some_and(|current| {
                                     current.user_id != user_id || current.roles != user.roles
@@ -740,6 +747,8 @@ where
                         .as_mut()
                         .reset(TokioInstant::now() + limits.handshake_timeout());
                 }
+                command_token = None;
+                command_offer = None;
                 open_views = None;
                 if auth.is_some() {
                     subscriptions = Subscriptions::default();
@@ -926,7 +935,36 @@ where
                     subscriptions.tags.remove(&path);
                 }
             }
+            ClientMessage::CommandRequest(request) => {
+                let Some(auth) = auth.as_ref().filter(|auth| auth.commands.is_some()) else {
+                    send_error(
+                        &out_tx,
+                        "command.disabled",
+                        "machine commands are disabled".into(),
+                    );
+                    continue;
+                };
+                commands::Connection {
+                    auth,
+                    session: session.as_ref(),
+                    token: command_token.as_deref(),
+                    peer: peer_addr,
+                    store: project_store.as_ref(),
+                    drivers: &driver_handles,
+                    out: &out_tx,
+                }
+                .handle(&mut command_offer, request)
+                .await;
+            }
             ClientMessage::TagWrite { path, value } => {
+                if auth.as_ref().is_some_and(|auth| auth.commands.is_some()) {
+                    send_error(
+                        &out_tx,
+                        "auth.forbidden",
+                        "raw writes disabled by command policy".into(),
+                    );
+                    continue;
+                }
                 if !authorize_write(
                     &out_tx,
                     auth.as_ref(),
@@ -1314,6 +1352,14 @@ where
                             }
                             opened.views.entry(view_id.clone()).or_default();
                             opened.refresh(&project, revision);
+                            command_offer = commands::Offer::issue(
+                                auth.as_ref(),
+                                session.as_ref(),
+                                &project,
+                                view,
+                                revision,
+                                &out_tx,
+                            );
                             try_send_message(
                                 &out_tx,
                                 ServerMessage::ViewDefinition {
@@ -1339,6 +1385,7 @@ where
                 if let Some(opened) = open_views.as_mut()
                     && opened.project_id == project_id
                 {
+                    command_offer = None;
                     opened.views.remove(&view_id);
                 }
             }
