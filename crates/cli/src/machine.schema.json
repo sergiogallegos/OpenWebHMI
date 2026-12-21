@@ -3,7 +3,10 @@
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "name", "mode", "palette", "stations"],
+  "if": {"required":["faceplates"],"properties":{"faceplates":{"const":true}}},
+  "then": {"required":["operator_pages"],"properties":{"operator_pages":{"const":true}}},
   "properties": {
+    "faceplates": {"type":"boolean","default":false},
     "schema_version": {"const": 1},
     "operator_pages": {"type":"boolean","default":false},
     "logo": {"type":"string","pattern":"^data:image/png;base64,iVBORw0KGgo[A-Za-z0-9+/]+=*$","maxLength":65558},

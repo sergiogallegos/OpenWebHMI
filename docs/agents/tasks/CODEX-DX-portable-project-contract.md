@@ -74,6 +74,10 @@ Added the v1 simulation specification, catalog schema and deterministic assembly
 
 Added opt-in operator pages, valve and sensor feedback and embedded PNG branding. An existing compact project still validates. Proposed tags remain read-only suggestions. No driver, deployment or hardware validation.
 
+### 2026-12-20 20:15  codex [GPT-6]
+
+Added optional simulation faceplates to the machine specification. Verified the earlier seven-page project still validates and new command children leave feedback mapping read-only. Live controller bindings remain out of scope.
+
 ## Claude review
 
 ## Verdict

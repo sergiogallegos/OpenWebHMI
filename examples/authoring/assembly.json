@@ -1,6 +1,7 @@
 {
   "schema_version": 1,
   "operator_pages": true,
+  "faceplates": true,
   "name": "Assembly Cell",
   "palette": "Fern",
   "mode": "light",

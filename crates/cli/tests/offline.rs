@@ -38,6 +38,17 @@ fn portable_assembly() {
             "Maintenance"
         ])
     );
+    let devices = &snapshot["view"]["root"]["children"][2]["children"];
+    assert_eq!(devices[0]["props"]["simulationTag"], "HMI_feed_Running");
+    assert_eq!(
+        devices[0]["children"][0]["props"]["action"],
+        "simulation.device.feed.on"
+    );
+    assert_eq!(devices[2]["children"][1]["props"]["label"], "Retract");
+    assert_eq!(
+        snapshot["view"]["root"]["children"][3]["children"][3]["children"],
+        serde_json::json!([])
+    );
     let fixture: Value = serde_json::from_str(include_str!(
         "../../../examples/authoring/assembly.preview.json"
     ))
@@ -110,6 +121,16 @@ fn optional_operator_pages_and_branding() {
     let root = temp.path();
     let mut source: Value = serde_json::from_str(SPEC).unwrap();
     source.as_object_mut().unwrap().remove("operator_pages");
+    fs::write(root.join("input.json"), source.to_string()).unwrap();
+    assert_eq!(
+        run(
+            root,
+            &["project", "init", "compact", "--spec", "input.json"],
+            2
+        )["code"],
+        "spec"
+    );
+    source.as_object_mut().unwrap().remove("faceplates");
     source["stations"][0]["equipment"][0]["kind"] = serde_json::json!("sensor");
     source["stations"][0]["equipment"][1]["kind"] = serde_json::json!("valve");
     fs::write(root.join("input.json"), source.to_string()).unwrap();

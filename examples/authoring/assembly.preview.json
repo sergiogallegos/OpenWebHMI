@@ -278,14 +278,70 @@
                   "source": { "kind": "tag", "path": "cell/device/feed" }
                 }
               ],
-              "children": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.feed.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.feed.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Run motor"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.feed.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.feed.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Stop motor"
+                  }
+                }
+              ],
               "id": "device-feed",
               "kind": "DeviceCard",
               "props": {
                 "faultText": "Stopped",
                 "healthyText": "Running",
                 "label": "Feed motor",
-                "neutralWhenFalse": true
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_feed_Running"
               }
             },
             {
@@ -295,14 +351,70 @@
                   "source": { "kind": "tag", "path": "cell/device/index" }
                 }
               ],
-              "children": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.index.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.index.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.index.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.index.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Run motor"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.index.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.index.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.index.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.index.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Stop motor"
+                  }
+                }
+              ],
               "id": "device-index",
               "kind": "DeviceCard",
               "props": {
                 "faultText": "Stopped",
                 "healthyText": "Running",
                 "label": "Index motor",
-                "neutralWhenFalse": true
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_index_Running"
               }
             },
             {
@@ -312,14 +424,70 @@
                   "source": { "kind": "tag", "path": "cell/device/clamp" }
                 }
               ],
-              "children": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.clamp.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.clamp.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.clamp.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.clamp.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Extend"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.clamp.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.clamp.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.clamp.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.clamp.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Retract"
+                  }
+                }
+              ],
               "id": "device-clamp",
               "kind": "DeviceCard",
               "props": {
                 "faultText": "Retracted",
                 "healthyText": "Extended",
                 "label": "Clamp cylinder",
-                "neutralWhenFalse": true
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_clamp_Extended"
               }
             },
             {
@@ -329,14 +497,70 @@
                   "source": { "kind": "tag", "path": "cell/device/lift" }
                 }
               ],
-              "children": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.lift.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.lift.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.lift.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.lift.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Extend"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.lift.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.lift.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.lift.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.lift.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Retract"
+                  }
+                }
+              ],
               "id": "device-lift",
               "kind": "DeviceCard",
               "props": {
                 "faultText": "Retracted",
                 "healthyText": "Extended",
                 "label": "Lift cylinder",
-                "neutralWhenFalse": true
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_lift_Extended"
               }
             }
           ],
@@ -354,14 +578,70 @@
                   "source": { "kind": "tag", "path": "cell/device/exit" }
                 }
               ],
-              "children": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.exit.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.exit.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.exit.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.exit.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Run motor"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.exit.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.exit.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.exit.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.exit.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Stop motor"
+                  }
+                }
+              ],
               "id": "device-exit",
               "kind": "DeviceCard",
               "props": {
                 "faultText": "Stopped",
                 "healthyText": "Running",
                 "label": "Discharge motor",
-                "neutralWhenFalse": true
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_exit_Running"
               }
             },
             {
@@ -371,14 +651,70 @@
                   "source": { "kind": "tag", "path": "cell/device/locate" }
                 }
               ],
-              "children": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.locate.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.locate.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.locate.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.locate.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Extend"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.locate.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.locate.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.locate.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.locate.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Retract"
+                  }
+                }
+              ],
               "id": "device-locate",
               "kind": "DeviceCard",
               "props": {
                 "faultText": "Retracted",
                 "healthyText": "Extended",
                 "label": "Locator cylinder",
-                "neutralWhenFalse": true
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_locate_Extended"
               }
             },
             {
@@ -388,14 +724,70 @@
                   "source": { "kind": "tag", "path": "cell/device/reject" }
                 }
               ],
-              "children": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.reject.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.reject.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.reject.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.reject.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Extend"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.reject.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.reject.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.reject.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.reject.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Retract"
+                  }
+                }
+              ],
               "id": "device-reject",
               "kind": "DeviceCard",
               "props": {
                 "faultText": "Retracted",
                 "healthyText": "Extended",
                 "label": "Reject cylinder",
-                "neutralWhenFalse": true
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_reject_Extended"
               }
             },
             {
@@ -412,7 +804,8 @@
                 "faultText": "Offline",
                 "healthyText": "Online",
                 "label": "Inspection camera",
-                "neutralWhenFalse": false
+                "neutralWhenFalse": false,
+                "simulationTag": "HMI_vision_Online"
               }
             }
           ],

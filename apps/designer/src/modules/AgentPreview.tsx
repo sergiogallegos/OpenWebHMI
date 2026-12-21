@@ -3,6 +3,7 @@ import { ViewRenderer, projectPalettes } from "@openwebhmi/component-library";
 import {
   initial,
   transition,
+  simulationActions,
   values,
   parseSnapshot,
   type Snapshot,
@@ -34,15 +35,7 @@ function Simulation({ snapshot }: SimulationProps) {
         connected
         simulation
         boundValues={values(snapshot, state)}
-        machineActions={
-          new Map([
-            ["simulation.auto", { request: () => send("auto") }],
-            ["simulation.manual", { request: () => send("manual") }],
-            ["simulation.single", { request: () => send("single") }],
-            ["simulation.start", { request: () => send("start") }],
-            ["simulation.stop", { request: () => send("stop") }],
-          ])
-        }
+        machineActions={simulationActions(snapshot, state, send)}
         onWriteTag={() => {}}
         onReadHistory={async () => []}
         onSubscribeAlarms={() => () => {}}

@@ -777,6 +777,26 @@ describe("industrial controls", () => {
   const message = (value: string) => bound({ type: "string", value }, "good");
   const off = bound({ type: "bool", value: false }, "good");
 
+  it("shows faceplate controls only in connected simulations with good feedback", () => {
+    const display=(simulation:boolean,connected:boolean,healthy?:BoundValue)=>(
+      <DeviceCard.Render props={{...DeviceCard.defaultProps,simulationTag:"HMI_feed_Running"}}
+        context={{...runtimeContext,simulation,connected}} bindings={{healthy}}>
+        <MachineCommand.Render context={{...runtimeContext,simulation,connected}}
+          props={{...MachineCommand.defaultProps,label:"Run motor"}} bindings={{}}/>
+      </DeviceCard.Render>
+    );
+    const {rerender}=render(display(true,true,off));
+    fireEvent.click(screen.getByText("Device"));
+    expect(screen.getByText("HMI_feed_Running")).toBeTruthy();
+    expect(screen.getByText("Run motor")).toBeTruthy();
+    rerender(display(true,false,off));
+    expect(screen.queryByText("Run motor")).toBeNull();
+    rerender(display(true,true,bound({type:"bool",value:true},"bad")));
+    expect(screen.queryByText("Run motor")).toBeNull();
+    rerender(display(false,true,off));
+    expect(screen.queryByText("Run motor")).toBeNull();
+  });
+
   it("prioritizes an alarm until its source explicitly clears", () => {
     const display = (alarm?: BoundValue) => (
       <OperatorMessage.Render

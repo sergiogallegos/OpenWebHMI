@@ -4,7 +4,7 @@ This experimental workflow creates a simulation for a station-based machine. An 
 
 ## Give your coding agent this prompt
 
-> Read docs/agent-projects.md and use the offline OpenWebHMI project CLI. Create an Assembly Cell HMI in a fresh folder with the Fern light palette. Loading has feed and index motors plus clamp and lift cylinders. Inspection has a discharge motor, locator and reject cylinders and a camera. Set operator_pages to true. Include the overview, station pages, production, alarms, I/O, maintenance and Auto and Manual controls. Preserve stable IDs from examples/authoring/assembly.json. Suggest read-only Rockwell feedback names. Validate the project, generate a preview and test both modes, cycle counts, alarm history, I/O and maintenance in Designer. Give me the project path, preview file, screenshots, observed results and any assumptions or unsupported requests. Do not contact a PLC, run project scripts, publish or deploy.
+> Read docs/agent-projects.md and use the offline OpenWebHMI project CLI. Create an Assembly Cell HMI in a fresh folder with the Fern light palette. Loading has feed and index motors plus clamp and lift cylinders. Inspection has a discharge motor, locator and reject cylinders and a camera. Set operator_pages and faceplates to true. Include the overview, station pages, production, alarms, I/O, maintenance and Auto and Manual controls. Preserve stable IDs from examples/authoring/assembly.json. Suggest read-only Rockwell feedback names. Validate the project, generate a preview and test each manual device, both modes, cycle counts, alarm history, I/O and maintenance in Designer. Give me the project path, preview file, screenshots, observed results and any assumptions or unsupported requests. Do not contact a PLC, run project scripts, publish or deploy.
 
 For another machine, change the station names and equipment in the prompt. Ask for clarification when a signal's meaning is unclear. Report unsupported requirements explicitly. Do not substitute another device type.
 
@@ -45,12 +45,23 @@ Open the printed address and select **Preview project** before login, or append 
 
 Every fifth simulated part is rejected. Manual cycles increment the counts without starting continuous operation. Auto advances only when the operator presses **Advance one cycle**. The last 100 alarm transitions stay in browser memory until the preview is reloaded. No acknowledgment or historian service runs.
 
-This simple fixture toggles all cylinders together and applies a global fault. Camera status is synthetic. The simulation does not model machine sequencing, camera acquisition or PLC interlocks.
+In Auto this fixture toggles all cylinders together and applies a global fault. Camera status is synthetic. The simulation does not model machine sequencing, camera acquisition or PLC interlocks.
+
+## Check a device faceplate
+
+1. Stop the simulation, select **Manual** and open **Loading**. Expand **Feed motor** with a click or the Enter key. Check the proposed feedback name against `mapping.json`.
+2. Press **Run motor**. The motor reports Running and the header identifies the active tag. Verify that the index motor and **Single cycle** are blocked. Only one simulated output can be active.
+3. Collapse the card and open **I/O**. The simulated output stays active across navigation. Press the fixed **Stop** button and check that feedback returns to false.
+4. Return to **Loading** and extend the clamp cylinder. Simulate a fault, clear it and verify that the clamp stays retracted. Repeat with **Auto** instead of a fault. A mode change releases the output.
+5. Verify the inspection camera has feedback only. If the machine includes a valve, test Open valve and Close valve. Sensors also have feedback only.
+
+These actions change local simulation state. No command addresses are generated. Keep `mapping.json` limited to read-only feedback. For offline Logix review compare proposed names, types and scope against an approved inventory, following the [inventory guidance](rockwell-cell.md#existing-controller-project). Do not use the separate 18-tag demo profile as a substitute for a generated machine inventory.
 
 ## Agent contract
 
 - `project catalog` returns the standard graphics metadata, palette names and `machine_schema`. Use [the example](../examples/authoring/assembly.json) for the exact input shape. Generated layouts use a subset of the catalog.
 - Use schema version 1, a named palette such as OpenWebHMI or Fern and light or dark mode. Provide 1–6 stations with 1–12 devices each. Supported kinds are `motor`, `cylinder`, `camera`, `valve` and `sensor`. Keep IDs globally unique and match `[a-z][a-z0-9_]{0,18}`. Use trimmed labels of 1–48 characters without controls. Station labels must be unique ignoring case. Overview is reserved. With `"operator_pages": true`, also reserve Production, Alarms, I/O and Maintenance. Omit the option for the compact overview and stations layout.
+- Set `"faceplates": true` alongside `"operator_pages": true` to generate expandable equipment cards. Omit faceplates to preserve earlier station layouts.
 - For approved local branding, set `logo` to a `data:image/png;base64,` URL containing a PNG up to 48 KiB with dimensions up to 2048 pixels per side. The CLI checks the signature, dimensions and header and end markers. Confirm the image renders in Designer. Leave the field out for the default OpenWebHMI mark. External URLs and file paths are rejected.
 - `init` requires a new destination. On a write failure inspect the partial folder and retry in a fresh directory. The CLI never overwrites an existing project. No scripts, Git hooks or package installations are invoked.
 - Commit the entire generated directory to its own repository if desired. The editable source is `machine.spec.json`. Preserve IDs when changing labels. Regenerate into a new sibling directory, compare the two trees and review the changes before replacing anything. Keep credentials and runtime state elsewhere.
@@ -61,9 +72,9 @@ This simple fixture toggles all cylinders together and applies a global fault. C
 
 The project loader reads `project.toml`, `views/machine.json`, `theme/theme.json` and a disabled Python example under `scripts/`. The offline preview only needs the exported snapshot. It never enables a driver or runs the Python file.
 
-`mapping.json` proposes one BOOL feedback name per device. A motor uses Running, a cylinder uses Extended a camera uses Online, a valve uses Open and a sensor uses Detected. These are suggestions for engineering review. Station readiness, status, cycles, commands, permissives and fault state are local simulation values. `alarm-proposal.json` stays outside the active alarm configuration until a real tag exists. The preview computes its own fault count.
+`mapping.json` proposes one BOOL feedback name per device. A motor uses Running, a cylinder uses Extended, a camera uses Online, a valve uses Open and a sensor uses Detected. These are suggestions for engineering review. Station readiness, status, cycles, commands, permissives and fault state are local simulation values. `alarm-proposal.json` stays outside the active alarm configuration until a real tag exists. The preview computes its own fault count.
 
-Individual device command faceplates, arbitrary screens, round-trip Designer edits, automatic migration, live PLC configuration, deployment packages and authenticated publication remain future work. The [Rockwell demo guide](rockwell-cell.md) describes a separate example with a different tag contract. Do not apply that mapping directly to this project.
+Live device control, arbitrary screens, round-trip Designer edits, automatic migration, live PLC configuration, deployment packages and authenticated publication remain future work. The [Rockwell demo guide](rockwell-cell.md) describes a separate example with a different tag contract. Do not apply that mapping directly to this project.
 
 ## Repeat the checks
 

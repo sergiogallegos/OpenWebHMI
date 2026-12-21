@@ -7,6 +7,7 @@ interface Signal {
   station: string;
   kind: "motor" | "cylinder" | "camera" | "sensor" | "valve";
   path: string;
+  suggested_tag: string;
 }
 export interface Snapshot {
   view: View;
@@ -25,7 +26,14 @@ const propsByKind = new Map([
   ["KpiCard", ["label"]],
   [
     "DeviceCard",
-    ["label", "healthyText", "faultText", "detailPage", "neutralWhenFalse"],
+    [
+      "simulationTag",
+      "label",
+      "healthyText",
+      "faultText",
+      "detailPage",
+      "neutralWhenFalse",
+    ],
   ],
   ["CommandBar", ["label"]],
   ["MachineCommand", ["label", "action", "appearance", "blockedReason"]],
@@ -84,7 +92,9 @@ function validProps(node: ComponentNode) {
     if (key === "action")
       return (
         typeof value === "string" &&
-        /^simulation\.(start|stop|auto|manual|single)$/.test(value)
+        /^simulation\.(start|stop|auto|manual|single|device\.[a-z][a-z0-9_]{0,18}\.(on|off))$/.test(
+          value,
+        )
       );
     return typeof value === "string" && value.length <= 96;
   });
@@ -103,6 +113,8 @@ function record(value: unknown): value is Record<string, unknown> {
 function signal(value: unknown): value is Signal {
   return (
     record(value) &&
+    typeof value.suggested_tag === "string" &&
+    /^[a-zA-Z][a-zA-Z0-9_]{0,31}$/.test(value.suggested_tag) &&
     typeof value.station === "string" &&
     /^[a-z][a-z0-9_]{0,18}$/.test(value.station) &&
     typeof value.path === "string" &&
@@ -114,6 +126,18 @@ function signal(value: unknown): value is Signal {
       value.kind === "valve")
   );
 }
+function actuator(signal: Signal) {
+  return (
+    signal.kind === "motor" ||
+    signal.kind === "valve" ||
+    signal.kind === "cylinder"
+  );
+}
+
+function actionId(signal: Signal, direction: "on" | "off") {
+  return "device." + signal.path.slice("cell/device/".length) + "." + direction;
+}
+
 export function parseSnapshot(text: string): Snapshot {
   const data: unknown = JSON.parse(text);
   if (
@@ -163,9 +187,56 @@ export function parseSnapshot(text: string): Snapshot {
     }
   }
   const feedback = data.signals.map((item) => item.path);
+  const devices = new Map(
+    data.signals.map((item) => [
+      "device-" + item.path.slice("cell/device/".length),
+      item,
+    ]),
+  );
+  const manualCommands = new Set<ComponentNode>();
+  function checkFaceplate(node: ComponentNode) {
+    const device = devices.get(node.id);
+    const feedback = node.bindings[0];
+    if (
+      !expanded ||
+      !device ||
+      !record(node.props) ||
+      node.props.simulationTag !== device.suggested_tag ||
+      feedback?.prop !== "healthy" ||
+      feedback.source.kind !== "tag" ||
+      feedback.source.path !== device.path ||
+      node.children.length !== (actuator(device) ? 2 : 0)
+    )
+      throw Error("Faceplate does not match feedback");
+    node.children.forEach((child, index) => {
+      const id = actionId(device, index === 0 ? "on" : "off");
+      if (
+        child.kind !== "MachineCommand" ||
+        child.id !== id ||
+        child.children.length ||
+        !record(child.props) ||
+        child.props.action !== "simulation." + id ||
+        child.bindings.length !== 2
+      )
+        throw Error("Unexpected faceplate command");
+      for (const [prop, suffix] of [
+        ["actual", "active"],
+        ["permitted", "allowed"],
+      ]) {
+        const source = child.bindings.find(
+          (binding) => binding.prop === prop,
+        )?.source;
+        const path = "cell/" + id + "/" + suffix;
+        if (source?.kind !== "tag" || source.path !== path)
+          throw Error("Unexpected faceplate binding");
+        paths.add(path);
+      }
+      manualCommands.add(child);
+    });
+  }
   const ids = new Set<string>();
   function check(node: ComponentNode, depth: number) {
-    if (depth > 3 || ids.size >= 128 || ids.has(node.id) || !validProps(node))
+    if (depth > 3 || ids.size >= 272 || ids.has(node.id) || !validProps(node))
       throw Error("Unsupported graphic or property");
     if (
       node.kind === "IoMonitor" &&
@@ -175,6 +246,20 @@ export function parseSnapshot(text: string): Snapshot {
         JSON.stringify(node.props.tagPaths) !== JSON.stringify(feedback))
     )
       throw Error("Unexpected monitor paths");
+    if (
+      node.kind === "DeviceCard" &&
+      record(node.props) &&
+      "simulationTag" in node.props
+    )
+      checkFaceplate(node);
+    if (
+      node.kind === "MachineCommand" &&
+      record(node.props) &&
+      typeof node.props.action === "string" &&
+      node.props.action.startsWith("simulation.device.") &&
+      !manualCommands.has(node)
+    )
+      throw Error("Device command outside faceplate");
     ids.add(node.id);
     for (const binding of node.bindings) {
       if (
@@ -213,6 +298,7 @@ export const initial = {
   running: false,
   fault: false,
   manual: false,
+  activeDevice: "",
   cycles: 0,
   manualCycles: 0,
   lastFault: 0,
@@ -220,23 +306,45 @@ export const initial = {
   journal: [] as JournalRow[],
 };
 type Event =
-  "start" | "stop" | "tick" | "fault" | "clear" | "auto" | "manual" | "single";
+  | { device: Signal; enable: boolean }
+  | "start"
+  | "stop"
+  | "tick"
+  | "fault"
+  | "clear"
+  | "auto"
+  | "manual"
+  | "single";
+function deviceBlock(state: typeof initial, device: Signal, enable: boolean) {
+  if (!actuator(device)) return "Feedback only";
+  if (state.fault) return "Clear fault first";
+  if (!state.manual || state.running) return "Select Manual";
+  if (state.activeDevice && state.activeDevice !== device.path)
+    return "Stop other device first";
+  if (Boolean(state.activeDevice) === enable) return "Current state";
+  return undefined;
+}
+
 export function transition(
   state: typeof initial,
   event: Event,
 ): typeof initial {
+  if (typeof event !== "string") {
+    if (deviceBlock(state, event.device, event.enable)) return state;
+    return { ...state, activeDevice: event.enable ? event.device.path : "" };
+  }
   switch (event) {
     case "start":
       return state.fault || state.manual ? state : { ...state, running: true };
     case "stop":
-      return { ...state, running: false };
+      return { ...state, running: false, activeDevice: "" };
     case "manual":
     case "auto":
       return state.running || state.fault
         ? state
-        : { ...state, manual: event === "manual" };
+        : { ...state, manual: event === "manual", activeDevice: "" };
     case "single":
-      return state.manual && !state.fault
+      return state.manual && !state.fault && !state.activeDevice
         ? {
             ...state,
             cycles: state.cycles + 1,
@@ -257,6 +365,7 @@ export function transition(
       return {
         ...state,
         running: false,
+        activeDevice: "",
         fault,
         faults: state.faults + Number(fault),
         lastFault: fault ? state.cycles : state.lastFault,
@@ -272,6 +381,37 @@ function yieldPercent(cycles: number) {
     : 0;
 }
 
+export function simulationActions(
+  snapshot: Snapshot,
+  state: typeof initial,
+  send: (event: Event) => void,
+) {
+  const actions = new Map<
+    string,
+    { request: () => void; unavailable?: string }
+  >();
+  for (const name of ["auto", "manual", "start", "stop", "single"] as const) {
+    actions.set("simulation." + name, {
+      request: () => send(name),
+      unavailable:
+        name === "single" && state.activeDevice
+          ? "Stop manual device first"
+          : undefined,
+    });
+  }
+  for (const device of snapshot.signals.filter(actuator)) {
+    for (const direction of ["on", "off"] as const) {
+      const enable = direction === "on";
+      const unavailable = deviceBlock(state, device, enable);
+      actions.set("simulation." + actionId(device, direction), {
+        request: () => send({ device, enable }),
+        unavailable,
+      });
+    }
+  }
+  return actions;
+}
+
 export function values(snapshot: Snapshot, state: typeof initial) {
   const { running, fault, cycles, manual } = state;
   const rejected = Math.floor(cycles / 5);
@@ -284,7 +424,7 @@ export function values(snapshot: Snapshot, state: typeof initial) {
     "cell/manual/active": manual,
     "cell/auto/allowed": !running && !fault && manual,
     "cell/auto/active": !manual,
-    "cell/single/allowed": manual && !fault,
+    "cell/single/allowed": manual && !fault && !state.activeDevice,
     "cell/single/active": false,
     "cell/rejected": rejected,
     "cell/accepted": cycles - rejected,
@@ -295,13 +435,24 @@ export function values(snapshot: Snapshot, state: typeof initial) {
     "cell/faults": state.faults,
     "cell/since": cycles - state.lastFault,
     "cell/manual-cycles": state.manualCycles,
-    "cell/status": fault ? "Fault" : running ? "Running" : "Stopped",
+    "cell/status": fault
+      ? "Fault"
+      : running
+        ? "Running"
+        : state.activeDevice
+          ? "Manual active"
+          : "Stopped",
     "cell/message": fault
       ? "Simulated station fault"
       : running
         ? "Advance a cycle to update equipment"
         : manual
-          ? "Manual · ready for single cycle"
+          ? state.activeDevice
+            ? "Manual output active · " +
+              snapshot.signals.find((item) => item.path === state.activeDevice)
+                ?.suggested_tag +
+              " · Stop to release"
+            : "Manual · ready for single cycle"
           : "Ready to start",
     "cell/alarms": fault ? "1" : "0",
     "cell/operator": "Demo operator",
@@ -309,15 +460,25 @@ export function values(snapshot: Snapshot, state: typeof initial) {
     "cell/cycles": cycles,
     "cell/start/allowed": !manual && !running && !fault,
     "cell/start/active": running,
-    "cell/stop/allowed": running,
-    "cell/stop/active": !running,
+    "cell/stop/allowed": running || Boolean(state.activeDevice),
+    "cell/stop/active": !running && !state.activeDevice,
   };
   for (const item of snapshot.signals) {
     raw["cell/station/" + item.station] = !fault;
     raw[item.path] =
       item.kind === "camera"
         ? !fault
-        : running && (item.kind === "motor" || cycles % 2 === 1);
+        : manual
+          ? item.path === state.activeDevice
+          : running && (item.kind === "motor" || cycles % 2 === 1);
+    if (actuator(item)) {
+      for (const direction of ["on", "off"] as const) {
+        const base = "cell/" + actionId(item, direction);
+        const enable = direction === "on";
+        raw[base + "/active"] = raw[item.path] === enable;
+        raw[base + "/allowed"] = !deviceBlock(state, item, enable);
+      }
+    }
   }
   return Object.fromEntries(
     Object.entries(raw).map(([path, value]) => [path, previewValue(value)]),

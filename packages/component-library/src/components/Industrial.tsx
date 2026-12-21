@@ -156,6 +156,7 @@ interface DeviceProps {
   healthyText: string;
   faultText: string;
   detailPage: string;
+  simulationTag?: string;
   neutralWhenFalse: boolean;
   healthy?: boolean;
 }
@@ -166,6 +167,7 @@ export const DeviceCard: ComponentDefinition<DeviceProps> = {
     healthyText: "Online",
     faultText: "Fault",
     detailPage: "",
+    simulationTag: "",
     neutralWhenFalse: false,
   },
   propsSchema: {
@@ -173,11 +175,12 @@ export const DeviceCard: ComponentDefinition<DeviceProps> = {
     healthyText: { type: "string", label: "True text" },
     faultText: { type: "string", label: "False text" },
     neutralWhenFalse: { type: "boolean", label: "Neutral when false" },
+    simulationTag: { type: "string", label: "Simulation faceplate tag" },
     detailPage: { type: "string", label: "Detail page name" },
     healthy: { type: "boolean", label: "Healthy (binding required)" },
   },
   bindableProps: ["healthy"],
-  Render({ props, context, bindings }) {
+  Render({ props, context, bindings, children }) {
     const navigate = useContext(MachineNavigation)?.get(props.detailPage);
     const healthy = live(bindings.healthy, context);
     const tone =
@@ -202,6 +205,38 @@ export const DeviceCard: ComponentDefinition<DeviceProps> = {
         </strong>
       </>
     );
+    if (
+      props.simulationTag &&
+      context.mode === "runtime" &&
+      context.simulation === true
+    ) {
+      const commands = Children.toArray(children).filter(
+        (child) =>
+          isValidElement(child) && child.type === MachineCommand.Render,
+      );
+      return (
+        <details className="ow-faceplate">
+          <summary className="ow-device">{content}</summary>
+          <div
+            className="ow-faceplate-body"
+            role="group"
+            aria-label={props.label + " controls"}
+          >
+            <div>
+              <small>Simulated feedback · BOOL</small>
+              <code>{props.simulationTag}</code>
+            </div>
+            {context.connected !== true || typeof healthy !== "boolean" ? (
+              <span>Feedback unavailable</span>
+            ) : commands.length ? (
+              commands
+            ) : (
+              <span>Feedback only</span>
+            )}
+          </div>
+        </details>
+      );
+    }
     return props.detailPage && navigate && context.mode === "runtime" ? (
       <button
         aria-label={props.label + " " + state}

@@ -6,7 +6,7 @@ import {
 } from "../lib/agentPreview";
 import preview from "../../../../examples/authoring/assembly.preview.json";
 import { ConnectGateway } from "../modules/ConnectGateway";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectExplorer } from "../modules/ProjectExplorer";
@@ -241,4 +241,86 @@ it("keeps simulated mode gates, reject counts and alarm history consistent", () 
   expect(state.journal[0].event).toBe(102);
   expect(state.faults).toBe(51);
   expect(state.running).toBe(false);
+});
+
+it("isolates faceplate outputs and releases them on Stop, Auto and fault", async () => {
+  const user = userEvent.setup();
+  const onConnect = vi.fn();
+  render(
+    <ConnectGateway
+      defaultUrl=""
+      error={null}
+      connecting={false}
+      onConnect={onConnect}
+    />,
+  );
+  const button = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLButtonElement;
+  await user.click(button("Preview project"));
+  await user.upload(
+    screen.getByLabelText("Preview JSON"),
+    new File([JSON.stringify(preview)], "preview.json", {
+      type: "application/json",
+    }),
+  );
+  await screen.findByText("Assembly Cell");
+  await user.click(button("Loading"));
+  const control = (device: string, name: string) =>
+    within(screen.getByRole("group", { name: device + " controls" })).getByRole(
+      "button",
+      { name },
+    ) as HTMLButtonElement;
+  await user.click(screen.getByText("Feed motor"));
+  expect(control("Feed motor", "Run motor").disabled).toBe(true);
+  await user.click(button("Manual"));
+  await user.click(control("Feed motor", "Run motor"));
+  expect(screen.getAllByText("Running")).toHaveLength(1);
+  expect(button("Single cycle").disabled).toBe(true);
+  await user.click(screen.getByText("Index motor"));
+  expect(control("Index motor", "Run motor").disabled).toBe(true);
+  await user.click(control("Feed motor", "Stop motor"));
+  expect(screen.queryByText("Running")).toBeNull();
+  await user.click(control("Feed motor", "Run motor"));
+  await user.click(button("Stop"));
+  expect(screen.queryByText("Running")).toBeNull();
+  await user.click(control("Feed motor", "Run motor"));
+  await user.click(button("Auto"));
+  expect(screen.queryByText("Running")).toBeNull();
+  await user.click(button("Manual"));
+  await user.click(screen.getByText("Clamp cylinder"));
+  await user.click(control("Clamp cylinder", "Extend"));
+  expect(screen.getByText("Extended")).toBeTruthy();
+  await user.click(button("Simulate fault"));
+  expect(control("Clamp cylinder", "Extend").disabled).toBe(true);
+  await user.click(button("Clear fault"));
+  expect(screen.queryByText("Extended")).toBeNull();
+  await user.click(button("Inspection"));
+  await user.click(screen.getByText("Inspection camera"));
+  expect(screen.getByText("Feedback only")).toBeTruthy();
+  expect(onConnect).not.toHaveBeenCalled();
+});
+
+it("rejects redirected faceplate actions and forbids sensor or camera output", () => {
+  const tampered = JSON.stringify(preview).replace(
+    "simulation.device.feed.on",
+    "simulation.device.index.on",
+  );
+  expect(() => parseSnapshot(tampered)).toThrow("Unexpected faceplate command");
+  const snapshot = parseSnapshot(JSON.stringify(preview));
+  const manual = transition(initial, "manual");
+  const camera = snapshot.signals.find((item) => item.kind === "camera")!;
+  expect(transition(manual, { device: camera, enable: true })).toBe(manual);
+  expect(
+    transition(manual, { device: { ...camera, kind: "sensor" }, enable: true }),
+  ).toBe(manual);
+  const valve = { ...snapshot.signals[0], kind: "valve" as const };
+  const active = transition(manual, { device: valve, enable: true });
+  expect(active.activeDevice).toBe(valve.path);
+  expect(
+    transition(active, { device: snapshot.signals[1], enable: true }),
+  ).toBe(active);
+  expect(transition(active, "single")).toBe(active);
+  expect(
+    transition(active, { device: valve, enable: false }).activeDevice,
+  ).toBe("");
 });

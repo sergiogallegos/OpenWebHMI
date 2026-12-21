@@ -35,6 +35,12 @@ Example prompt for a coding agent
 
 > Read AGENTS.md, docs/graphics-catalog.md and docs/theme-editor.md. In my application, prepare the Fern palette and my approved logo. Find the appropriate component for displaying the drive permissives. Use the existing tag contract and report unresolved bindings. Preserve command permissions and the widget pack. Preview both modes with normal, missing and faulted values. Show the diff and test evidence. Leave the official examples unchanged. Stay offline and do not deploy.
 
+## Simulation faceplates
+
+A DeviceCard with `simulationTag` displays the proposed feedback name in an expandable panel in simulation. Bind `healthy` to a BOOL. The [assembly example](../examples/authoring/assembly.preview.json) uses `HMI_feed_Running` for the feed motor, with Run motor and Stop motor MachineCommand children. Each action has its own permitted and actual bindings. Only MachineCommand children appear inside the panel. Missing, bad or disconnected feedback hides the commands. A card without commands shows feedback only. Outside simulation the card retains its ordinary status and detail navigation.
+
+Generate the complete structure using the [offline agent guide](agent-projects.md#check-a-device-faceplate). The proposed tag is display metadata. Never use it as a write path.
+
 ## Contributing a graphic
 
 1. Define the operator's question and the expected state, units, input types, action, permissions and failure behavior. Check for an existing kind first. For a reusable arrangement of existing components, export a [widget](widget-export-import.md).

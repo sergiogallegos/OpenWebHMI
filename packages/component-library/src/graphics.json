@@ -141,7 +141,7 @@
   },
   "DeviceCard": {
     "group": "Status",
-    "purpose": "Inspect an equipment state and open its detail page.",
+    "purpose": "Inspect equipment feedback, open a detail page or expand a simulation faceplate with optional MachineCommand children.",
     "access": "display"
   },
   "IoMonitor": {

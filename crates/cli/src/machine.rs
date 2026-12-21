@@ -13,6 +13,8 @@ pub(super) struct Machine {
     mode: String,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     operator_pages: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    faceplates: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     logo: Option<String>,
     stations: Vec<Station>,
@@ -109,6 +111,22 @@ fn command(action: &str, label: &str, appearance: &str, reason: &str) -> Value {
     })
 }
 
+fn faceplate_commands(device: &Device) -> Vec<Value> {
+    let (enable, disable) = match device.kind {
+        Kind::Motor => ("Run motor", "Stop motor"),
+        Kind::Cylinder => ("Extend", "Retract"),
+        Kind::Valve => ("Open valve", "Close valve"),
+        Kind::Sensor | Kind::Camera => return vec![],
+    };
+    [("on", enable), ("off", disable)]
+        .into_iter()
+        .map(|(direction, label)| {
+            let action = format!("device.{}.{direction}", device.id);
+            command(&action, label, "normal", "Check manual state")
+        })
+        .collect()
+}
+
 fn metric(id: &str, label: &str) -> Value {
     json!({
         "id": id, "kind":"KpiCard", "props":{"label":label},
@@ -197,6 +215,11 @@ impl Machine {
             return Err(invalid("Provide a name and 1 to 6 stations"));
         }
         let mut pages = HashSet::from(["overview".to_owned()]);
+        if self.faceplates && !self.operator_pages {
+            return Err(invalid(
+                "Faceplates require operator_pages for Manual and Stop controls",
+            ));
+        }
         if self.operator_pages {
             pages.extend(OPERATOR_PAGES.map(|name| name.to_lowercase()));
         }
@@ -287,7 +310,7 @@ impl Machine {
                     "data_type": "BOOL",
                     "access": "read",
                 }));
-                devices.push(json!({
+                let mut card = json!({
                     "id": format!("device-{}",device.id),
                     "kind": "DeviceCard",
                     "props": {
@@ -298,7 +321,12 @@ impl Machine {
                     },
                     "bindings": [binding("healthy",&path)],
                     "children": [],
-                }));
+                });
+                if self.faceplates {
+                    card["props"]["simulationTag"] = json!(format!("HMI_{}_{suffix}", device.id));
+                    card["children"] = json!(faceplate_commands(device));
+                }
+                devices.push(card);
             }
             details.push(page(&format!("page-{}", station.id), devices));
         }

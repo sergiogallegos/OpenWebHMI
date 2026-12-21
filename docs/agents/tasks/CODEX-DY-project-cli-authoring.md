@@ -89,6 +89,10 @@ Added offline project init, catalog, inspect, validate and preview with versione
 
 Exercised the seven-page assembly snapshot, manual cycles, synthetic rejects, fault history, I/O, maintenance, PNG logo and compact import in Chrome on macOS. Rust workspace passed 194 tests. All 199 frontend tests passed three times. Builds passed with frontend chunk warnings. Individual faceplates, live data and cross-browser validation remain pending.
 
+### 2026-12-20 20:15  codex [GPT-6]
+
+Verified motor, cylinder and valve controls, read-only camera and sensor cards, Stop across pages and fault release in Chrome on macOS. Rust workspace passed 194 tests. All 202 frontend tests and two graphics catalog tests passed three times. Builds passed with frontend chunk warnings. No hardware, other browsers or MCP integration tested.
+
 ## Claude review
 
 ## Verdict
