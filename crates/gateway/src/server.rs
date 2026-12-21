@@ -17,7 +17,7 @@ use openwebhmi_audit_log::{
 use openwebhmi_auth::{Permission, Role, SessionManager, UserPatch, UserStore, VerifiedSession};
 use openwebhmi_backup::{BackupOptions, ImportMode, RestoreOptions};
 use openwebhmi_historian::{Aggregation, HistorianStore};
-use openwebhmi_project_store::{Component, Project, ProjectStore};
+use openwebhmi_project_store::{Component, Project, ProjectStore, RevisionAction};
 use openwebhmi_protocol::{
     AlarmState, ArtifactKind, AuthUser, ClientMessage, ServerMessage, TagPath,
 };
@@ -1038,7 +1038,7 @@ where
                     send_unavailable(&out_tx);
                     continue;
                 };
-                match project_store.load(&project_id) {
+                match load_project_view_source(project_store, &project_id).await {
                     Ok(project) => {
                         let version = project.version;
                         match serde_json::to_value(project) {
@@ -1126,6 +1126,51 @@ where
                     Err(err) => send_error(&out_tx, "history.read", err.to_string()),
                 }
             }
+            ClientMessage::ProjectRevision {
+                request_id,
+                project_id,
+                action,
+                version,
+                generation,
+                views,
+            } => {
+                let activation =
+                    matches!(action, RevisionAction::Publish | RevisionAction::Rollback);
+                let result = match (&session, &project_store) {
+                    (Some(user), Some(store))
+                        if auth.is_some()
+                            && user
+                                .roles
+                                .iter()
+                                .any(|role| role.allows(Permission::AuthorProject))
+                            && (!activation || user.roles.contains(&Role::Administrator)) =>
+                    {
+                        let store = store.clone();
+                        let actor = user.username.clone();
+                        let id = project_id.clone();
+                        tokio::task::spawn_blocking(move || {
+                            store.revise(&id, &actor, action, version, generation, views)
+                        })
+                        .await
+                        .map_err(|_| "Revision task failed. Review before retrying".to_string())
+                        .and_then(|result| result.map_err(|err| err.to_string()))
+                    }
+                    _ => Err("permission denied".to_string()),
+                };
+                let (state, error) = match result {
+                    Ok(state) => (Some(state), None),
+                    Err(message) => (None, Some(message)),
+                };
+                try_send_message(
+                    &out_tx,
+                    ServerMessage::ProjectRevisionResult {
+                        request_id,
+                        project_id,
+                        state,
+                        error,
+                    },
+                );
+            }
             ClientMessage::ProjectSaveArtifact {
                 request_id,
                 project_id,
@@ -1145,25 +1190,39 @@ where
                     continue;
                 };
                 let artifact_kind = format!("{artifact:?}");
-                match project_store.save_artifact(&project_id, artifact, body) {
-                    Ok(version) => {
-                        append_audit(
-                            session.as_ref(),
-                            peer_addr,
-                            AuditEvent::ProjectSave {
-                                project_id: project_id.clone(),
-                                artifact_kind,
-                            },
-                        );
+                let store = project_store.clone();
+                let id = project_id.clone();
+                let sender = out_tx.clone();
+                let result = tokio::task::spawn_blocking(move || {
+                    store.save_with_receipt(&id, artifact, body, |version| {
                         try_send_message(
-                            &out_tx,
+                            &sender,
                             ServerMessage::ProjectSaveResult {
                                 request_id,
-                                project_id,
+                                project_id: id.clone(),
                                 version,
                             },
                         )
-                    }
+                    })
+                })
+                .await;
+                let Ok(result) = result else {
+                    send_error(
+                        &out_tx,
+                        "project.task",
+                        "Project operation interrupted. Reload before retrying".into(),
+                    );
+                    continue;
+                };
+                match result {
+                    Ok(_) => append_audit(
+                        session.as_ref(),
+                        peer_addr,
+                        AuditEvent::ProjectSave {
+                            project_id,
+                            artifact_kind,
+                        },
+                    ),
                     Err(err) => send_error(&out_tx, "project.save_artifact", err.to_string()),
                 }
             }
@@ -1184,7 +1243,20 @@ where
                     send_unavailable(&out_tx);
                     continue;
                 };
-                match project_store.read_artifact(&project_id, artifact.clone()) {
+                let store = project_store.clone();
+                let id = project_id.clone();
+                let kind = artifact.clone();
+                let result =
+                    tokio::task::spawn_blocking(move || store.read_artifact(&id, kind)).await;
+                let Ok(result) = result else {
+                    send_error(
+                        &out_tx,
+                        "project.task",
+                        "Project operation interrupted. Reload before retrying".into(),
+                    );
+                    continue;
+                };
+                match result {
                     Ok(body) => try_send_message(
                         &out_tx,
                         ServerMessage::ProjectArtifact {
@@ -1214,7 +1286,20 @@ where
                     send_unavailable(&out_tx);
                     continue;
                 };
-                match project_store.delete_artifact(&project_id, artifact.clone()) {
+                let store = project_store.clone();
+                let id = project_id.clone();
+                let kind = artifact.clone();
+                let result =
+                    tokio::task::spawn_blocking(move || store.delete_artifact(&id, kind)).await;
+                let Ok(result) = result else {
+                    send_error(
+                        &out_tx,
+                        "project.task",
+                        "Project operation interrupted. Reload before retrying".into(),
+                    );
+                    continue;
+                };
+                match result {
                     Ok(()) => try_send_message(
                         &out_tx,
                         ServerMessage::ProjectDeleteResult {
@@ -2358,8 +2443,8 @@ fn spawn_project_change_forwarder(
     project_store: ProjectStore,
     out_tx: OutboundTx,
 ) -> Forwarder {
+    let mut rx = project_store.subscribe_changes(Some(&project_id));
     Forwarder::new(tokio::spawn(async move {
-        let mut rx = project_store.subscribe_changes(Some(&project_id));
         loop {
             match rx.recv().await {
                 Ok(change) if change.project_id == project_id => {

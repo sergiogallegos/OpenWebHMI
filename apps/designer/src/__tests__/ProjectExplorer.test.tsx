@@ -1,3 +1,4 @@
+import { RevisionPanel } from "../modules/RevisionPanel";
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
@@ -401,4 +402,51 @@ it("opens an offline package and keeps the last valid preview on a damaged file"
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it("stages the complete screen set and requires review before activation", async () => {
+  const user = userEvent.setup();
+  const state = {
+    version: 1,
+    generation: 0,
+    draft: null,
+    previous: null,
+    managed: false,
+  };
+  const revise = vi
+    .fn()
+    .mockResolvedValueOnce(state)
+    .mockResolvedValueOnce({
+      ...state,
+      generation: 1,
+      draft: [{ ...project.views[0], title: "Inspection" }],
+    })
+    .mockRejectedValueOnce(new Error("Revision conflict"));
+  render(
+    <RevisionPanel
+      project={project}
+      revise={revise}
+      close={vi.fn()}
+      activated={vi.fn()}
+    />,
+  );
+  await user.click(screen.getByText("Review latest"));
+  const title = await screen.findByLabelText("Title · home");
+  await user.clear(title);
+  await user.type(title, "Inspection");
+  await user.click(screen.getByText("Stage draft"));
+  expect(revise).toHaveBeenLastCalledWith("stage", state, [
+    { ...project.views[0], title: "Inspection" },
+  ]);
+  expect(revise).toHaveBeenCalledTimes(2);
+  await user.click(screen.getByText("Publish draft"));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Revision conflict",
+  );
+  expect(revise).toHaveBeenLastCalledWith(
+    "publish",
+    expect.objectContaining({ generation: 1 }),
+    null,
+  );
+  expect(project.views[0].title).toBe("Home");
 });

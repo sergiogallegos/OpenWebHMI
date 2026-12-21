@@ -92,6 +92,7 @@ export class GatewayClient {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private manuallyClosed = false;
   private readonly callbacks = new Map<string, Set<TagCallback>>();
+  private readonly viewVersions = new Map<string, number>();
   private readonly viewCallbacks = new Map<string, Set<ViewCallback>>();
   private readonly projectCallbacks = new Map<string, Set<ProjectChangeCallback>>();
   private readonly alarmCallbacks = new Map<string, AlarmSubscription>();
@@ -143,6 +144,7 @@ export class GatewayClient {
       if (this.ws !== ws) return;
       this.reconnectDelayMs = INITIAL_BACKOFF_MS;
       this.setState("connected");
+      this.viewVersions.clear();
       this.resubscribeAll();
     };
     ws.onmessage = (event: MessageEvent<string>) => {
@@ -371,6 +373,7 @@ export class GatewayClient {
     }
 
     if (callbacks.size === 0) {
+      this.viewVersions.delete(key);
       this.viewCallbacks.delete(key);
       this.clearCommands();
       this.send({ kind: "view.close", project_id: projectId, view_id: viewId });
@@ -589,6 +592,9 @@ export class GatewayClient {
       return;
     }
 
+    const key = viewKey(definition.project_id, definition.view_id);
+    if (definition.version < (this.viewVersions.get(key) ?? 0)) return;
+    this.viewVersions.set(key, definition.version);
     for (const callback of callbacks) {
       callback(definition);
     }

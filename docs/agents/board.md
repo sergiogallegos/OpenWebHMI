@@ -14,7 +14,7 @@ Updated 2026-12-20. Task files record review status. A public preview can be ava
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
 | P1 | Agent authoring · DX, DY | [Offline generator](../agent-projects.md) supports a seven-page assembly simulation with manual and automatic modes and [optional simulation faceplates](../agent-projects.md#check-a-device-faceplate). [Offline edits and revision comparison](../agent-edits.md) now support separate reviewed candidates. Designer round trips and live draft conflicts remain open. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
-| P1 | Shared edits and deployment · DZ, DR, ED | Offline package preflight and rollback rehearsals available. Shared draft conflicts and authenticated gateway publication remain open. |
+| P1 | Shared edits and deployment · DZ, DR, ED | Offline package preflight and rollback rehearsals available. [Authenticated screen text revisions](../screen-revisions.md) support conflict checks and rollback. Full project publication remains open. |
 | P1 | Reusable machines · EM–EQ, EF | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | P2 | Production · ER–ET | Preview features are partial. Durable records, physical imaging and maintenance workflows remain open. |
 
@@ -86,7 +86,7 @@ All implementation tasks remain open.
 | CODEX-DO | Implement minimal engine and Edge Standard Medium feature profiles | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-DO-minimal-runtime-profiles.md`](tasks/CODEX-DO-minimal-runtime-profiles.md) |
 | CODEX-DP | Replace custom HTTP transport with Axum Hyper adapters | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DP-axum-transport.md`](tasks/CODEX-DP-axum-transport.md) |
 | CODEX-DQ | Deliver offline browser designer and configured gateway routing | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DQ-browser-designer-delivery.md`](tasks/CODEX-DQ-browser-designer-delivery.md) |
-| CODEX-DR | Add revision-checked drafts and atomic project publishing | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-DR-draft-publish-integrity.md`](tasks/CODEX-DR-draft-publish-integrity.md) |
+| CODEX-DR | Add revision-checked drafts and atomic project publishing | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DR-draft-publish-integrity.md`](tasks/CODEX-DR-draft-publish-integrity.md) |
 | CODEX-DS | Implement bounded durable historian ingestion and thirty-day retention | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DS-historian-ingest-retention.md`](tasks/CODEX-DS-historian-ingest-retention.md) |
 | CODEX-DT | Establish Edge Standard Medium capacity and resource evidence | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DT-capacity-resource-harness.md`](tasks/CODEX-DT-capacity-resource-harness.md) |
 | CODEX-DU | Upgrade frontend tool families with compatibility and footprint checks | codex | submitted | 2026-10-21 codex [GPT-6] | [`CODEX-DU-frontend-toolchain-modernization.md`](tasks/CODEX-DU-frontend-toolchain-modernization.md) |

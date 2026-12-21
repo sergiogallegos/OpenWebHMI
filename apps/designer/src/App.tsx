@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { View } from "@openwebhmi/protocol";
 import { AlarmConfig } from "./modules/AlarmConfig";
 import { ConnectGateway } from "./modules/ConnectGateway";
+import { RevisionPanel } from "./modules/RevisionPanel";
 import { PreviewPane } from "./modules/PreviewPane";
 import { ProjectExplorer } from "./modules/ProjectExplorer";
 import { PropertyPanel } from "./modules/PropertyPanel";
@@ -44,6 +45,7 @@ export function App() {
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [warning, setWarning] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState(false);
   const [previewReload, setPreviewReload] = useState(0);
 
   const selectedView = useMemo(
@@ -92,7 +94,7 @@ export function App() {
     ) {
       setPreviewReload((current) => current + 1);
       setWarning(
-        `Project changed at version ${change.version}. Last write wins until collaboration locking is added.`,
+        `Project changed at version ${change.version}. Reload before editing or reviewing revisions.`,
       );
     }
   }, []);
@@ -226,6 +228,22 @@ export function App() {
     );
   }
 
+  if (reviewing && clientRef.current) {
+    const client = clientRef.current;
+    return (
+      <RevisionPanel
+        project={project}
+        revise={(action, state, views) => client.revise(project.id, action, state, views)}
+        close={() => setReviewing(false)}
+        activated={(views, version) => {
+          setProject({ ...project, views, version });
+          setPreviewReload((value) => value + 1);
+          setWarning(null);
+        }}
+      />
+    );
+  }
+
   return (
     <main style={styles.shell}>
       <ProjectExplorer
@@ -255,6 +273,24 @@ export function App() {
               {gatewayUrl} - {project.id} v{project.version}
             </div>
           </div>
+          <button
+            disabled={saveState === "saving" || saveState === "unsaved"}
+            onClick={async () => {
+              try {
+                const loaded = await clientRef.current?.loadProject(project.id);
+                if (loaded) {
+                  setProject(loaded);
+                  setSaveState("saved");
+                  setWarning(null);
+                  setReviewing(true);
+                }
+              } catch (error) {
+                setWarning(String(error));
+              }
+            }}
+          >
+            Screen revisions
+          </button>
           <div
             role="status"
             style={{

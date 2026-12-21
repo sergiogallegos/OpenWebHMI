@@ -1,5 +1,7 @@
 import {
   isServerMessage,
+  type RevisionAction,
+  type RevisionState,
   type ArtifactRef,
   type ChangeAction,
   type ClientMessage,
@@ -93,6 +95,10 @@ export class DesignerClient {
     resolve: (project: DesignerProject) => void;
     reject: (error: Error) => void;
   }> = [];
+  private readonly revisions = new Map<string, {
+    resolve: (state: RevisionState) => void;
+    reject: (error: Error) => void;
+  }>();
   private readonly pendingSaves = new Map<
     string,
     {
@@ -170,6 +176,18 @@ export class DesignerClient {
   disconnect() {
     this.ws?.close();
     this.ws = null;
+  }
+
+  /** Review or advance a draft using both server-issued counters. */
+  revise(projectId: string, action: RevisionAction, token: RevisionState, views: View[] | null) {
+    const requestId = crypto.randomUUID();
+    return new Promise<RevisionState>((resolve, reject) => {
+      this.send({
+        kind: "project.revision", project_id: projectId, request_id: requestId,
+        action, version: token.version, generation: token.generation, views,
+      });
+      this.revisions.set(requestId, { resolve, reject });
+    });
   }
 
   /** Load a project snapshot. */
@@ -339,6 +357,13 @@ export class DesignerClient {
         pending?.resolve(parsed.project as DesignerProject);
         break;
       }
+      case "project.revision_result": {
+        const pending = this.revisions.get(parsed.request_id);
+        this.revisions.delete(parsed.request_id);
+        if (parsed.state) pending?.resolve(parsed.state);
+        else pending?.reject(new Error(parsed.error ?? "Revision rejected"));
+        break;
+      }
       case "project.save_result": {
         const requestId = parsed.request_id ?? "";
         const pending = this.pendingSaves.get(requestId);
@@ -407,6 +432,8 @@ export class DesignerClient {
   }
 
   private rejectPending(error: Error) {
+    for (const pending of this.revisions.values()) pending.reject(error);
+    this.revisions.clear();
     for (const pending of this.pendingProjectLoads.splice(0)) {
       pending.reject(error);
     }

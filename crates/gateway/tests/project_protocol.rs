@@ -9,7 +9,7 @@ use openwebhmi_protocol::{ClientMessage, ServerMessage, TagValue};
 use openwebhmi_tag_engine::TagStore;
 use tempfile::tempdir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::time::{sleep, timeout};
+use tokio::time::timeout;
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
@@ -33,7 +33,6 @@ async fn project_protocol_saves_broadcasts_and_loads() {
         },
     )
     .await;
-    sleep(Duration::from_millis(25)).await;
     send(
         &mut ws,
         ClientMessage::ProjectSaveArtifact {
@@ -487,4 +486,131 @@ async fn http_round_trip(addr: SocketAddr, request: &[u8], expected_status: &str
         "{status}"
     );
     response[split + 4..].to_vec()
+}
+
+#[tokio::test]
+async fn authenticated_view_revisions_isolate_drafts_and_reject_stale_publish() {
+    let root = tempdir().unwrap();
+    let store = ProjectStore::open(root.path()).unwrap();
+    seed_project(&store);
+    for id in ["home", "line"] {
+        store.save_artifact("demo",ArtifactKind::View{id:id.into()},serde_json::json!({
+          "id":id,"title":"Original","schema_version":1,
+          "root":{"id":"root","kind":"Label","props":{"text":"Before"},"bindings":[],"children":[]}
+        })).unwrap();
+    }
+    let original = store.load("demo").unwrap();
+    let version = original.version;
+    let mut views = original.views.clone();
+    for view in &mut views {
+        view.title = "Updated".into();
+        view.root.props["text"] = serde_json::json!("After");
+    }
+    let sessions = SessionManager::new(b"revision-test".to_vec(), Duration::from_secs(60));
+    let token = |role| sessions.issue("id", "test", &[role]).unwrap();
+    let admin = token(Role::Administrator);
+    let designer = token(Role::Designer);
+    let operator = token(Role::Operator);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(server::serve_with_project_store_driver_handles_and_auth(
+        listener,
+        TagStore::new(),
+        Some(store.clone()),
+        DriverHandles::new(),
+        server::AuthContext::new(UserStore::memory().unwrap(), sessions),
+    ));
+    let connect = |token: String| connect_async(format!("ws://{addr}/?token={token}"));
+    let (mut author, _) = connect(designer).await.unwrap();
+    let (mut publisher, _) = connect(admin).await.unwrap();
+    let (mut runtime, _) = connect(operator).await.unwrap();
+    let request = |action: &str, version: u64, generation: u64, body: serde_json::Value| {
+        serde_json::from_value::<ClientMessage>(serde_json::json!({
+            "kind":"project.revision","request_id":"review","project_id":"demo","action":action,
+            "version":version,"generation":generation,"views":body
+        }))
+        .unwrap()
+    };
+    macro_rules! revision {
+        ($client:expr,$action:expr,$version:expr,$generation:expr,$views:tt) => {{
+            send(
+                &mut $client,
+                request($action, $version, $generation, serde_json::json!($views)),
+            )
+            .await;
+            let result = serde_json::to_value(next(&mut $client).await).unwrap();
+            assert_eq!(result["kind"], "project.revision_result", "{result}");
+            result
+        }};
+    }
+    assert_eq!(
+        revision!(runtime, "review", version, 0, null)["error"],
+        "permission denied"
+    );
+    assert!(revision!(author, "stage", version, 0, [views[0]])["error"].is_string());
+    let staged = revision!(author, "stage", version, 0, views);
+    assert_eq!(staged["state"]["generation"], 1, "{staged}");
+    assert_eq!(store.load("demo").unwrap().views, original.views);
+    assert_eq!(
+        ProjectStore::open(root.path())
+            .unwrap()
+            .load("demo")
+            .unwrap()
+            .views,
+        original.views
+    );
+    assert!(
+        revision!(publisher, "stage", version, 0, views)["error"]
+            .as_str()
+            .unwrap()
+            .contains("conflict")
+    );
+    assert_eq!(
+        revision!(author, "publish", version, 1, null)["error"],
+        "permission denied"
+    );
+    assert_eq!(
+        revision!(publisher, "review", version, 0, null)["state"]["draft"],
+        serde_json::json!(views)
+    );
+    send(
+        &mut runtime,
+        ClientMessage::ProjectSubscribe {
+            project_id: "demo".into(),
+        },
+    )
+    .await;
+    let open = || ClientMessage::ViewOpen {
+        project_id: "demo".into(),
+        view_id: "home".into(),
+    };
+    send(&mut runtime, open()).await;
+    assert!(
+        matches!(next(&mut runtime).await,ServerMessage::ViewDefinition{view,..} if view.title=="Original")
+    );
+    let published = revision!(publisher, "publish", version, 1, null);
+    assert_eq!(published["state"]["version"], version + 1, "{published}");
+    for _ in 0..2 {
+        assert!(
+            matches!(next(&mut runtime).await,ServerMessage::ProjectChanged{version:current,..} if current==version+1)
+        );
+    }
+    send(&mut runtime, open()).await;
+    assert!(
+        matches!(next(&mut runtime).await,ServerMessage::ViewDefinition{view,..} if view.title=="Updated")
+    );
+    let reopened = ProjectStore::open(root.path()).unwrap();
+    assert_eq!(reopened.load("demo").unwrap().views, views);
+    assert!(
+        store
+            .delete_artifact("demo", ArtifactKind::View { id: "home".into() })
+            .is_err()
+    );
+    assert!(revision!(publisher, "rollback", version, 1, null)["error"].is_string());
+    assert_eq!(
+        revision!(publisher, "rollback", version + 1, 2, null)["state"]["version"],
+        version + 2
+    );
+    assert_eq!(reopened.load("demo").unwrap().views, original.views);
+    server.abort();
 }

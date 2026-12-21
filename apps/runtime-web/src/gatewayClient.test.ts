@@ -185,6 +185,13 @@ describe("GatewayClient", () => {
       }),
     } as MessageEvent<string>);
 
+    socket.onmessage?.({
+      data: JSON.stringify({
+        kind: "view.definition",
+        project_id: "phase1-demo",view_id: "home",version:1,
+        view:{id:"home",title:"Stale",schema_version:1,root:{id:"root",kind:"Container",props:{},bindings:[],children:[]}}
+      })
+    } as MessageEvent<string>);
     expect(definitions).toHaveLength(1);
     expect(definitions[0]).toMatchObject({
       project_id: "phase1-demo",

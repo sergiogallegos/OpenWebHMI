@@ -103,7 +103,17 @@ export type AuditEntry = {
 };
 
 /** Messages accepted by the gateway from a runtime or designer client. */
+export type RevisionAction="review"|"stage"|"discard"|"publish"|"rollback";
+export type RevisionState={version:number;generation:number;draft:View[]|null;previous:View[]|null;managed:boolean};
+function revisionToken(value:Record<string,unknown>){
+ return typeof value.version==="number" && Number.isSafeInteger(value.version) && value.version>=0 &&
+ typeof value.generation==="number" && Number.isSafeInteger(value.generation) && value.generation>=0;
+}
+function viewSet(value:unknown){
+ return Array.isArray(value)&&value.length>0&&value.length<=128&&value.every(isView);
+}
 export type ClientMessage =
+ | {kind:"project.revision";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;views:View[]|null}
   | { kind: "command.request"; request_id: string; action: string }
   | { kind: "auth.login"; username: string; password: string }
   | { kind: "auth.logout" }
@@ -187,6 +197,7 @@ export type ClientMessage =
 
 /** Messages emitted by the gateway to runtime or designer clients. */
 export type ServerMessage =
+ | {kind:"project.revision_result";request_id:string;project_id:string;state:RevisionState|null;error:string|null}
   | { kind: "command.ready"; project_id: string; view_id: string; request_id: string; actions: string[] }
   | { kind: "command.result"; request_id: string; outcome: "accepted" | "rejected" | "timeout"; reason: string }
   | {
@@ -393,6 +404,10 @@ export function isClientMessage(value: unknown): value is ClientMessage {
           ? value.request_id === null || typeof value.request_id === "string"
           : true)
       );
+    case "project.revision":
+      return typeof value.request_id==="string" && typeof value.project_id==="string" && revisionToken(value) &&
+        (value.action==="stage"?viewSet(value.views):
+        (value.action==="review"||value.action==="publish"||value.action==="rollback"||value.action==="discard")&&value.views===null);
     case "project.save_artifact":
       return (
         typeof value.project_id === "string" &&
@@ -540,6 +555,12 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         isArtifactRef(value.artifact) &&
         isChangeAction(value.action)
       );
+    case "project.revision_result":{
+      const state=value.state;
+      return typeof value.request_id==="string" && typeof value.project_id==="string" &&
+        (state===null?typeof value.error==="string":value.error===null&&isRecord(state)&&revisionToken(state)&&typeof state.managed==="boolean"&&
+        (state.draft===null||viewSet(state.draft))&&(state.previous===null||viewSet(state.previous)));
+    }
     case "project.save_result":
       return (
         typeof value.project_id === "string" &&

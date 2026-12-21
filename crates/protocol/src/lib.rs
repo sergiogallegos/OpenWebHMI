@@ -13,7 +13,9 @@ use serde::{Deserialize, Serialize};
 
 pub mod widget_io;
 
-pub use openwebhmi_project_store::{ArtifactKind, ChangeAction, View};
+pub use openwebhmi_project_store::{
+    ArtifactKind, ChangeAction, RevisionAction, RevisionState, View,
+};
 pub use widget_io::{ExportedWidget, ExportedWidgetChild};
 
 macro_rules! string_newtype {
@@ -368,6 +370,22 @@ pub enum ClientMessage {
         /// Maximum points to return.
         max_points: u32,
     },
+    /// Review or update the versioned view set.
+    #[serde(rename = "project.revision")]
+    ProjectRevision {
+        /// Client correlation id.
+        request_id: String,
+        /// Project identifier.
+        project_id: String,
+        /// Requested transition.
+        action: RevisionAction,
+        /// Expected active version.
+        version: u64,
+        /// Expected editor generation.
+        generation: u64,
+        /// Complete set for stage only.
+        views: Option<Vec<View>>,
+    },
     /// Save a single project artifact.
     #[serde(rename = "project.save_artifact")]
     ProjectSaveArtifact {
@@ -618,6 +636,18 @@ pub enum ServerMessage {
         artifact: ArtifactKind,
         /// Change action.
         action: ChangeAction,
+    },
+    /// Result of a versioned view operation.
+    #[serde(rename = "project.revision_result")]
+    ProjectRevisionResult {
+        /// Client correlation id.
+        request_id: String,
+        /// Project identifier.
+        project_id: String,
+        /// Current editor state on success.
+        state: Option<RevisionState>,
+        /// Rejection reason on failure.
+        error: Option<String>,
     },
     /// Result of a project artifact save.
     #[serde(rename = "project.save_result")]

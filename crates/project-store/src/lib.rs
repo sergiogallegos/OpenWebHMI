@@ -16,3 +16,5 @@ pub use types::{
     ThemeMode, ThemeVariables, View,
 };
 pub use version::{ChangeAction, ProjectChange};
+
+pub use store::revisions::{RevisionAction, RevisionState};

@@ -103,6 +103,8 @@ the build-script change alone does not prove offline editor operation.
 59. Generate the [final inspection candidate](../../docs/agent-edits.md). Import its preview with a base revision. Expand Review changes and compare the IDs and added devices with the CLI diff. Verify the eight-page simulation, then try a mismatched candidate revision and confirm the previous preview remains open.
 60. Open the [assembly package and target previews](../../docs/offline-packages.md). Confirm the package count, generation 2 with Final inspection and generation 3 without it. Damage a resource and confirm the error leaves the last valid preview usable.
 
+61. Follow the [screen revisions smoke](../../docs/screen-revisions.md) with an isolated gateway. Verify draft isolation, rejection of stale edits, administrator publication and rollback in a second Runtime window.
+
 ## Manual smoke -- Beckhoff TwinCAT 3
 
 Current scope: `backend: "auto"` prefers the Windows TwinCAT-router backend through Beckhoff `TcAdsDll.dll` when TwinCAT is installed, and falls back to the pure Rust `ads = 0.4.4` plain ADS-over-TCP backend otherwise. Direct plain TCP to an XAE-created Secure ADS target is expected to fail; use the router backend for those routes.

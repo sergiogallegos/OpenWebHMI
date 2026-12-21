@@ -4,6 +4,8 @@ An `.owhmi` file carries a generated simulation project. Open the [assembly pack
 
 A target in this workflow is a private local directory. The CLI checks a declared profile and selects a simulation revision there. It does not probe the host, install software, publish to a gateway, change runtime state or contact a PLC. [Gateway installation](deployment/raspberry-pi.md) is separate.
 
+For existing gateway projects, see the separate [screen revision workflow](screen-revisions.md). It accepts presentation edits only.
+
 ## Prompt for an agent
 
 > Follow docs/offline-packages.md in a fresh workspace. Inspect the assembly package, import it, create the final inspection candidate and export it. Show me the target ID, generation, before and after revisions, changed devices, mapping gaps, required space and review ID before each change. Wait for my approval of that specific plan. Verify each selection against the reviewed manifest and capture Designer screenshots before and after rollback. Stop on any discrepancy. Keep the original project untouched. Use simulation only, without executing project scripts or connecting to hardware.

@@ -422,3 +422,13 @@ it("keeps command targets and values off the wire", () => {
   expect(isServerMessage(result)).toBe(true);
   expect(isServerMessage({ ...result, outcome: "running" })).toBe(false);
 });
+
+it("checks revision requests and correlated results",()=>{
+ const request={kind:"project.revision",project_id:"demo",request_id:"review",action:"publish",version:5,generation:1,views:null};
+ expect(isClientMessage(request)).toBe(true);
+ expect(isClientMessage({...request,action:"stage"})).toBe(false);
+ expect(isClientMessage({...request,generation:-1})).toBe(false);
+ const result={kind:"project.revision_result",project_id:"demo",request_id:"review",state:{version:6,generation:2,draft:null,previous:null,managed:true},error:null};
+ expect(isServerMessage(result)).toBe(true);
+ expect(isServerMessage({...result,state:{...result.state,draft:[{}]}})).toBe(false);
+});

@@ -1,7 +1,8 @@
 use std::sync::Arc;
 
 use openwebhmi_project_store::{
-    ArtifactKind, Binding, BindingSource, ChangeAction, Component, ProjectStore, View,
+    ArtifactKind, Binding, BindingSource, ChangeAction, Component, ProjectStore, RevisionAction,
+    View,
 };
 use serde_json::json;
 use tempfile::tempdir;
@@ -331,4 +332,70 @@ fn sample_view() -> View {
             }],
         },
     }
+}
+
+#[test]
+fn unindexed_project_migrates_and_failed_journal_commit_preserves_draft() {
+    let dir = tempdir().unwrap();
+    let root = dir.path().join("legacy");
+    std::fs::create_dir_all(root.join("views")).unwrap();
+    std::fs::write(
+        root.join("project.toml"),
+        "schema_version = 1\nname = 'Bench'\ndrivers = []\n",
+    )
+    .unwrap();
+    let mut original = sample_view();
+    original.root.children.clear();
+    std::fs::write(
+        root.join("views/home.json"),
+        serde_json::to_vec(&original).unwrap(),
+    )
+    .unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    let mut candidate = original.clone();
+    candidate.title = "Candidate".into();
+    let mut redirected = candidate.clone();
+    redirected.root.props = json!({"tagPath":"other"});
+    assert!(
+        store
+            .revise(
+                "legacy",
+                "author",
+                RevisionAction::Stage,
+                0,
+                0,
+                Some(vec![redirected])
+            )
+            .is_err()
+    );
+    store
+        .revise(
+            "legacy",
+            "author",
+            RevisionAction::Stage,
+            0,
+            0,
+            Some(vec![candidate.clone()]),
+        )
+        .unwrap();
+    let index = rusqlite::Connection::open(dir.path().join("_index.sqlite")).unwrap();
+    index.execute_batch("CREATE TRIGGER fail_journal BEFORE INSERT ON view_journal_v1 BEGIN SELECT RAISE(ABORT,'simulated failure'); END;").unwrap();
+    assert!(
+        store
+            .revise("legacy", "admin", RevisionAction::Publish, 0, 1, None)
+            .is_err()
+    );
+    drop(store);
+    let reopened = ProjectStore::open(dir.path()).unwrap();
+    assert_eq!(reopened.load("legacy").unwrap().views, [original]);
+    let recovered = reopened
+        .revise("legacy", "admin", RevisionAction::Review, 0, 0, None)
+        .unwrap();
+    assert_eq!((recovered.version, recovered.generation), (0, 1));
+    assert_eq!(recovered.draft, Some(vec![candidate.clone()]));
+    index.execute_batch("DROP TRIGGER fail_journal").unwrap();
+    reopened
+        .revise("legacy", "admin", RevisionAction::Publish, 0, 1, None)
+        .unwrap();
+    assert_eq!(reopened.load("legacy").unwrap().views, [candidate]);
 }

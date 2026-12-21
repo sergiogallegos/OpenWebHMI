@@ -1,5 +1,7 @@
 //! Project store filesystem and SQLite index implementation.
 
+pub mod revisions;
+
 use std::collections::HashSet;
 use std::fs;
 use std::io::ErrorKind;
@@ -71,6 +73,7 @@ pub struct ProjectStore {
 struct StoreInner {
     root: PathBuf,
     conn: Mutex<Connection>,
+    writer: Mutex<()>,
     changes: broadcast::Sender<ProjectChange>,
     artifact_revision: AtomicU64,
 }
@@ -91,13 +94,16 @@ impl ProjectStore {
                 id TEXT PRIMARY KEY,
                 version INTEGER NOT NULL,
                 last_modified INTEGER NOT NULL
-            );",
+            );
+            CREATE TABLE IF NOT EXISTS view_revisions_v1(project_id TEXT PRIMARY KEY,slots TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS view_journal_v1(project_id TEXT,generation INTEGER,version INTEGER,actor TEXT,action TEXT,created INTEGER,PRIMARY KEY(project_id,generation));",
         )?;
         let (changes, _) = broadcast::channel(CHANGE_CAPACITY);
         Ok(Self {
             inner: Arc::new(StoreInner {
                 root,
                 conn: Mutex::new(conn),
+                writer: Mutex::new(()),
                 changes,
                 artifact_revision: AtomicU64::new(0),
             }),
@@ -132,6 +138,11 @@ impl ProjectStore {
 
     /// Load a full project.
     pub fn load(&self, project_id: &str) -> anyhow::Result<Project> {
+        let _guard = self.writer()?;
+        self.load_unlocked(project_id)
+    }
+
+    fn load_unlocked(&self, project_id: &str) -> anyhow::Result<Project> {
         let project_dir = self.project_dir(project_id)?;
         let meta_path = self.checked_path(project_dir.join("project.toml"))?;
         let meta_text = fs::read_to_string(&meta_path)
@@ -153,7 +164,9 @@ impl ProjectStore {
 
         let mut views = Vec::new();
         let views_dir = self.checked_path(project_dir.join("views"))?;
-        if views_dir.exists() {
+        if let Some(active) = self.active_views(project_id)? {
+            views = active;
+        } else if views_dir.exists() {
             for entry in fs::read_dir(&views_dir)? {
                 let path = entry?.path();
                 if path.extension().and_then(|ext| ext.to_str()) == Some("json") {
@@ -196,6 +209,19 @@ impl ProjectStore {
         kind: ArtifactKind,
         body: serde_json::Value,
     ) -> anyhow::Result<u64> {
+        self.save_with_receipt(project_id, kind, body, |_| {})
+    }
+
+    /// Queue the writer's acknowledgement before notifying subscribers.
+    /// The callback runs under the write lock and must not re-enter the store or block.
+    pub fn save_with_receipt(
+        &self,
+        project_id: &str,
+        kind: ArtifactKind,
+        body: serde_json::Value,
+        receipt: impl FnOnce(u64),
+    ) -> anyhow::Result<u64> {
+        let _guard = self.legacy_writer(project_id)?;
         let path = self.artifact_path(project_id, &kind)?;
         let project_dir = self.project_dir(project_id)?;
         let layout = ["views", "tags", "alarms", "scripts", "assets"]
@@ -224,6 +250,7 @@ impl ProjectStore {
         self.inner.artifact_revision.fetch_add(1, Ordering::Release);
         write?;
         let version = self.bump_version(project_id)?;
+        receipt(version);
         let action = if existed {
             ChangeAction::Updated
         } else {
@@ -244,7 +271,18 @@ impl ProjectStore {
         project_id: &str,
         kind: ArtifactKind,
     ) -> anyhow::Result<Option<serde_json::Value>> {
+        let _guard = self.writer()?;
         let path = self.artifact_path(project_id, &kind)?;
+        if let ArtifactKind::View { id } = &kind
+            && let Some(views) = self.active_views(project_id)?
+        {
+            return views
+                .into_iter()
+                .find(|view| view.id == *id)
+                .map(serde_json::to_value)
+                .transpose()
+                .map_err(Into::into);
+        }
         if !path.exists() {
             return Ok(None);
         }
@@ -261,6 +299,7 @@ impl ProjectStore {
 
     /// Delete a single artifact.
     pub fn delete_artifact(&self, project_id: &str, kind: ArtifactKind) -> anyhow::Result<()> {
+        let _guard = self.legacy_writer(project_id)?;
         let path = self.artifact_path(project_id, &kind)?;
         if path.exists() {
             let removal = fs::remove_file(&path);
@@ -279,6 +318,7 @@ impl ProjectStore {
 
     /// Delete all on-disk artifacts and index metadata for a project.
     pub fn delete_project(&self, project_id: &str) -> anyhow::Result<()> {
+        let _guard = self.legacy_writer(project_id)?;
         let project_dir = self.project_dir(project_id)?;
         if project_dir.exists() {
             let removal = fs::remove_dir_all(project_dir);
@@ -314,7 +354,7 @@ impl ProjectStore {
     }
 
     fn script_source_path(&self, project_id: &str, script_id: &str) -> anyhow::Result<PathBuf> {
-        let project = self.load(project_id)?;
+        let project = self.load_unlocked(project_id)?;
         let script = project
             .scripts
             .iter()

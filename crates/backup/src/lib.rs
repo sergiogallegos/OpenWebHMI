@@ -127,6 +127,9 @@ pub fn export_project(
         files.push((path, serde_json::to_vec_pretty(&body)?));
     }
 
+    if store.load(project_id)?.version != project.version {
+        anyhow::bail!("Project changed during export. Retry with the latest revision");
+    }
     let historian_sqlite = match (options.historian_sqlite, options.historian_store) {
         (Some(bytes), _) => Some(bytes),
         (None, Some(store)) => Some(snapshot_historian(&store)?),

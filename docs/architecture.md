@@ -253,6 +253,8 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 - Target: validated source changes update a draft and Designer preview; runtime changes only on explicit atomic publication. File reconciliation, conflict handling and safe publication remain pending (DX/DY/DZ/DR).
 - Export/import: `.owhmi` archive (zipped project directory) for moving between gateways.
 
+[Screen revisions](screen-revisions.md) describe the opt-in SQLite overlay for published titles and static label text, including its backup and legacy editing limits.
+
 ### 4.9 Auth (`crates/auth`)
 
 - v1: username/password (bcrypt), session tokens (JWT), 4 built-in roles: `Administrator, Designer, Operator, Viewer`.

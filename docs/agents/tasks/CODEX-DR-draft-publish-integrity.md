@@ -3,9 +3,9 @@ id: CODEX-DR
 title: Add revision-checked drafts and atomic project publishing
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-27
-last-update: 2026-09-29 codex [GPT-6]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-DR — Add revision-checked drafts and atomic project publishing
@@ -67,6 +67,10 @@ The [project engineering plan](../../planning/project-engineering.md) records
 maintainer-directed scope clarification. Original brief and status are preserved.
 
 Remain the sole publication authority for ED Designer/CLI workflows. Activation binds project revision to compatible prepared EC environment identity. Preparation failure preserves the prior revision; rollback/drain policy retains required environments and does not claim to reverse external side effects. No parallel publisher in ED.
+
+### 2026-12-20 21:21  codex [GPT-6]
+
+Implemented authenticated revision checks and SQLite publication for existing view titles and static Labels. Verified stale edits, permission denial, draft isolation, rollback, version-zero migration and injected journal failure. Local Chrome Designer and Runtime showed the staged, published and restored label. Three workspace runs passed (203 Rust and 205 frontend tests each). Full resource publication, script environments, rejection journaling, cross-platform, physical hardware and power-loss tests remain open.
 
 ## Claude review
 
