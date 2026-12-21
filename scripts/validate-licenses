@@ -80,6 +80,11 @@ def validate(root: Path) -> list[str]:
         and path.suffix.lower() in ASSET_SUFFIXES
         and not any(part in IGNORED_PARTS for part in path.relative_to(root).parts)
     }
+    # The brochure builder also saves a shareable copy outside the website.
+    brochure = "apps/website/public/OpenWebHMI-brochure.pdf"
+    standalone = "output/pdf/OpenWebHMI-brochure.pdf"
+    if standalone in assets and brochure in assets and digest(root / standalone) == digest(root / brochure):
+        assets.remove(standalone)
     for asset in sorted(assets - inventory):
         errors.append(f"{asset}: bundled asset is not classified in asset-inventory.json")
     for asset in sorted(inventory - assets):
@@ -121,6 +126,15 @@ def self_test(root: Path) -> list[str]:
             if not validate(copy):
                 failures.append(f"self-test did not reject {name}")
             path.write_text(original)
+        brochure = copy / "output/pdf/OpenWebHMI-brochure.pdf"
+        brochure.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(copy / "apps/website/public/OpenWebHMI-brochure.pdf", brochure)
+        if validate(copy):
+            failures.append("self-test rejected an identical brochure copy")
+        brochure.write_bytes(b"different")
+        if not validate(copy):
+            failures.append("self-test did not reject a different brochure copy")
+        brochure.unlink()
         unclassified = copy / "apps/website/public/unclassified.svg"
         unclassified.write_text("<svg xmlns=\"http://www.w3.org/2000/svg\"/>")
         if not validate(copy):
