@@ -30,7 +30,7 @@ pub struct OpcUaAddress {
 }
 
 impl OpcUaAddress {
-    /// Parse `ns=<index>;<form>=<id>`.
+    /// Parse `ns=<index>;<form>=<id>` or omit the prefix for namespace zero.
     pub fn parse(raw: &str) -> Result<Self, OpcUaAddressError> {
         raw.parse()
     }
@@ -64,18 +64,23 @@ impl FromStr for OpcUaAddress {
     type Err = OpcUaAddressError;
 
     fn from_str(raw: &str) -> Result<Self, Self::Err> {
-        let (ns_part, id_part) = raw
-            .split_once(';')
-            .ok_or_else(|| OpcUaAddressError::InvalidShape(raw.to_string()))?;
-        let namespace = ns_part
-            .strip_prefix("ns=")
-            .ok_or_else(|| OpcUaAddressError::InvalidShape(raw.to_string()))?
-            .parse::<u16>()
-            .map_err(|_| OpcUaAddressError::InvalidNamespace(ns_part.to_string()))?;
+        let (namespace, id_part) = if let Some(prefixed) = raw.strip_prefix("ns=") {
+            let (index, identifier) = prefixed
+                .split_once(';')
+                .ok_or_else(|| OpcUaAddressError::InvalidShape(raw.to_string()))?;
+            (
+                index
+                    .parse::<u16>()
+                    .map_err(|_| OpcUaAddressError::InvalidNamespace(index.to_string()))?,
+                identifier,
+            )
+        } else {
+            (0, raw)
+        };
         let (form, id) = id_part
             .split_once('=')
             .ok_or_else(|| OpcUaAddressError::InvalidShape(raw.to_string()))?;
-        if id.contains('=') || id.is_empty() {
+        if id.is_empty() || (form != "b" && id.contains('=')) {
             return Err(OpcUaAddressError::InvalidIdentifier(id.to_string()));
         }
         let form = match form {
@@ -136,6 +141,21 @@ mod tests {
             OpcUaAddress::parse("ns=1;b=AQID").unwrap().form,
             NodeIdForm::Opaque
         );
+    }
+
+    #[test]
+    fn namespace_zero_round_trips() {
+        for address in ["ns=0;i=2258", "i=2258"] {
+            let node = OpcUaAddress::parse(address).unwrap().to_node_id().unwrap();
+            assert_eq!(node.to_string(), "i=2258");
+        }
+    }
+
+    #[test]
+    fn padded_opaque_round_trips() {
+        let address = "ns=2;b=SGVsbG8=";
+        let node = OpcUaAddress::parse(address).unwrap().to_node_id().unwrap();
+        assert_eq!(node.to_string(), address);
     }
 
     #[test]

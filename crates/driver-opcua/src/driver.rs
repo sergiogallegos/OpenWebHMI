@@ -1,6 +1,5 @@
 //! OPC UA driver implementation.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -25,7 +24,7 @@ use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
 use crate::address::OpcUaAddress;
-use crate::connection::{AuthMode, OpcUaConfig};
+use crate::connection::{AuthMode, OpcUaConfig, Policy, SecurityMode};
 
 /// OPC UA client driver.
 #[derive(Default)]
@@ -65,12 +64,16 @@ impl Driver for OpcUaDriver {
     async fn connect(&mut self, config: serde_json::Value) -> DriverResult<()> {
         let config = OpcUaConfig::from_value(config)
             .map_err(|err| DriverError::Other(anyhow::anyhow!("invalid OPC UA config: {err}")))?;
+        let endpoint = configured_endpoint(&config)?;
+        if self.event_loop.is_some() {
+            self.disconnect().await?;
+        }
         let mut client = ClientBuilder::new()
             .application_name("OpenWebHMI OPC UA Client")
             .application_uri("urn:openwebhmi:driver-opcua")
             .create_sample_keypair(true)
-            .trust_server_certs(true)
-            .verify_server_certs(false)
+            .trust_server_certs(config.trust_server_certs)
+            .verify_server_certs(config.verify_server_certs)
             .pki_dir(&config.pki_dir)
             // The gateway owns reconnects. A dead session must end its streams.
             .session_retry_limit(0)
@@ -78,13 +81,6 @@ impl Driver for OpcUaDriver {
             .session_retry_max(Duration::from_secs(8))
             .client()
             .map_err(|errs| DriverError::Other(anyhow::anyhow!(errs.join("; "))))?;
-        let endpoint: EndpointDescription = (
-            config.endpoint.as_str(),
-            SecurityPolicy::None.to_str(),
-            MessageSecurityMode::None,
-            UserTokenPolicy::anonymous(),
-        )
-            .into();
         let identity = match &config.auth {
             AuthMode::Anonymous => IdentityToken::Anonymous,
             AuthMode::Username { username, password } => {
@@ -101,8 +97,8 @@ impl Driver for OpcUaDriver {
             event_loop.run().await
         }));
         let ready = tokio::select! {
-            _=ended.changed()=>false,
-            ready=tokio::time::timeout(Duration::from_secs(5),session.wait_for_connection())=>matches!(ready,Ok(true)),
+            _ = ended.changed() => false,
+            ready = tokio::time::timeout(Duration::from_secs(5), session.wait_for_connection()) => matches!(ready, Ok(true)),
         };
         if !ready {
             self.disconnect().await?;
@@ -115,6 +111,13 @@ impl Driver for OpcUaDriver {
     }
 
     async fn disconnect(&mut self) -> DriverResult<()> {
+        if let Ok(session) = self.session() {
+            // CloseSession deletes remaining subscriptions when streams outlive the driver.
+            match tokio::time::timeout(Duration::from_secs(2), session.disconnect()).await {
+                Ok(Ok(())) => (),
+                result => tracing::debug!(?result, "OPC UA session close did not complete cleanly"),
+            }
+        }
         if let Some(handle) = self.event_loop.take() {
             handle.abort();
         }
@@ -197,7 +200,7 @@ impl Driver for OpcUaDriver {
         let config = self.config.as_ref().ok_or(DriverError::NotConnected)?;
         let mut ended = self.lifetime.clone().ok_or(DriverError::NotConnected)?;
         let mut invalid = Vec::new();
-        let mut names = HashMap::new();
+        let mut guard = None;
         let mut requested = Vec::new();
         let mut items = Vec::new();
         for address in addresses {
@@ -208,12 +211,16 @@ impl Driver for OpcUaDriver {
                     continue;
                 }
             };
-            names.insert(node_id.clone(), address.clone());
+            // Zero asks the library to allocate a handle. Keep one-based indexes
+            // so different configured spellings of one NodeId remain independent.
+            let client_handle = u32::try_from(requested.len() + 1)
+                .map_err(|_| DriverError::Other(anyhow::anyhow!("too many monitored items")))?;
             requested.push(address);
             items.push(MonitoredItemCreateRequest::new(
                 ReadValueId::new_value(node_id),
                 MonitoringMode::Reporting,
                 MonitoringParameters {
+                    client_handle,
                     sampling_interval: config.sampling_interval_ms as f64,
                     queue_size: 10,
                     discard_oldest: true,
@@ -235,11 +242,16 @@ impl Driver for OpcUaDriver {
                     true,
                     SubscriptionForwarder {
                         tx: Some(tx),
-                        names,
+                        names: requested.clone(),
                     },
                 )
                 .await
                 .map_err(map_opcua_error)?;
+            guard = Some(SubscriptionGuard {
+                session: session.clone(),
+                subscription_id: sub_id,
+                runtime: tokio::runtime::Handle::current(),
+            });
             let results = session
                 .create_monitored_items(sub_id, TimestampsToReturn::Both, items)
                 .await
@@ -257,6 +269,7 @@ impl Driver for OpcUaDriver {
         Ok(stream::iter(invalid)
             .chain(updates)
             .take_until(async move {
+                let _guard = guard;
                 let _ = ended.changed().await;
             })
             .boxed())
@@ -272,6 +285,61 @@ impl OpcUaDriver {
     }
 }
 
+fn configured_endpoint(config: &OpcUaConfig) -> DriverResult<EndpointDescription> {
+    let (policy, mode) = match (config.security_policy, config.message_security_mode) {
+        (Policy::Basic256Sha256, SecurityMode::SignAndEncrypt) => (
+            SecurityPolicy::Basic256Sha256,
+            MessageSecurityMode::SignAndEncrypt,
+        ),
+        (Policy::None, SecurityMode::None) => (SecurityPolicy::None, MessageSecurityMode::None),
+        _ => {
+            return Err(DriverError::Other(anyhow::anyhow!(
+                "incompatible OPC UA security policy and mode"
+            )));
+        }
+    };
+    if matches!(config.auth, AuthMode::Username { .. })
+        && (mode == MessageSecurityMode::None
+            || config.trust_server_certs
+            || !config.verify_server_certs)
+    {
+        return Err(DriverError::Other(anyhow::anyhow!(
+            "OPC UA username authentication requires encryption and a verified, pretrusted server"
+        )));
+    }
+    Ok((
+        config.endpoint.as_str(),
+        policy.to_uri(),
+        mode,
+        UserTokenPolicy::anonymous(),
+    )
+        .into())
+}
+
+struct SubscriptionGuard {
+    session: Arc<Session>,
+    subscription_id: u32,
+    runtime: tokio::runtime::Handle,
+}
+
+impl Drop for SubscriptionGuard {
+    fn drop(&mut self) {
+        let session = self.session.clone();
+        let subscription_id = self.subscription_id;
+        self.runtime.spawn(async move {
+            // DeleteSubscriptions cascades to every monitored item on this subscription.
+            match session.delete_subscription(subscription_id).await {
+                Ok(status) if status.is_good() => (),
+                result => tracing::debug!(
+                    subscription_id,
+                    ?result,
+                    "OPC UA subscription cleanup failed"
+                ),
+            }
+        });
+    }
+}
+
 fn bad_node(address: TagAddress, error: DriverError) -> DriverUpdate {
     DriverUpdate {
         address,
@@ -283,14 +351,18 @@ fn bad_node(address: TagAddress, error: DriverError) -> DriverUpdate {
 
 struct SubscriptionForwarder {
     tx: Option<mpsc::Sender<DriverUpdate>>,
-    names: HashMap<NodeId, TagAddress>,
+    names: Vec<TagAddress>,
 }
 
 impl OnSubscriptionNotification for SubscriptionForwarder {
     fn on_data_value(&mut self, notification: DataValue, item: &MonitoredItem) {
         let ts_ms = now_ms();
-        let node_id = &item.item_to_monitor().node_id;
-        let Some(address) = self.names.get(node_id).cloned() else {
+        let Some(address) = item
+            .client_handle()
+            .checked_sub(1)
+            .and_then(|index| self.names.get(index as usize))
+            .cloned()
+        else {
             return;
         };
         let quality = status_to_quality(notification.status());
@@ -305,8 +377,9 @@ impl OnSubscriptionNotification for SubscriptionForwarder {
         };
         // On overload end the stream instead of silently leaving stale good samples.
         if let Some(tx) = &self.tx
-            && tx.try_send(update).is_err()
+            && let Err(error) = tx.try_send(update)
         {
+            tracing::debug!(%error, "ending OPC UA subscription after failed delivery");
             self.tx = None;
         }
     }
@@ -471,5 +544,82 @@ mod tests {
         assert!(metadata.capabilities.browse);
         assert!(metadata.capabilities.batch_read);
         assert!(metadata.capabilities.batch_write);
+    }
+
+    #[test]
+    fn secure_defaults() {
+        let value = serde_json::to_value(OpcUaConfig::default()).unwrap();
+        assert_eq!(value["security_policy"], "Basic256Sha256");
+        assert_eq!(value["message_security_mode"], "SignAndEncrypt");
+        assert_eq!(value["trust_server_certs"], false);
+        assert_eq!(value["verify_server_certs"], true);
+    }
+
+    #[test]
+    fn incompatible_or_unverified_credentials_are_rejected() {
+        let mut config = OpcUaConfig::default();
+        let endpoint = configured_endpoint(&config).unwrap();
+        assert_eq!(endpoint.security_mode, MessageSecurityMode::SignAndEncrypt);
+        assert_eq!(
+            SecurityPolicy::from_uri(endpoint.security_policy_uri.as_ref()),
+            SecurityPolicy::Basic256Sha256
+        );
+        config.auth = AuthMode::Username {
+            username: "user".into(),
+            password: "".into(),
+        };
+        assert!(configured_endpoint(&config).is_ok());
+        config.trust_server_certs = true;
+        assert!(configured_endpoint(&config).is_err());
+        config.trust_server_certs = false;
+        config.verify_server_certs = false;
+        assert!(configured_endpoint(&config).is_err());
+        config.verify_server_certs = true;
+        config.security_policy = Policy::None;
+        assert!(configured_endpoint(&config).is_err());
+        config.message_security_mode = SecurityMode::None;
+        assert!(configured_endpoint(&config).is_err());
+    }
+
+    #[cfg(feature = "sim-tests")]
+    #[tokio::test]
+    async fn dropping_stream_deletes_only_its_subscription() {
+        let sim = sim_opcua::start_ephemeral().await.unwrap();
+        let mut driver = OpcUaDriver::new();
+        let config = serde_json::json!({
+            "endpoint": sim.endpoint(),
+            "security_policy": "None",
+            "message_security_mode": "None",
+            "pki_dir": "./target/opcua-guard-pki"
+        });
+        driver.connect(config).await.unwrap();
+        let session = driver.session().unwrap();
+        let ids = || session.subscription_state().lock().subscription_ids();
+        let addresses = vec![TagAddress::new(format!(
+            "ns={};s=Pressure",
+            sim.namespace_index()
+        ))];
+        let first = driver.subscribe(addresses.clone()).await.unwrap();
+        let first_id = ids().unwrap()[0];
+        let second = driver.subscribe(addresses).await.unwrap();
+        assert_eq!(ids().unwrap().len(), 2);
+        drop(second);
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while ids() != Some(vec![first_id]) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        drop(first);
+        tokio::time::timeout(Duration::from_secs(3), async {
+            while ids().is_some() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .unwrap();
+        driver.disconnect().await.unwrap();
+        sim.stop_and_wait().await.unwrap();
     }
 }

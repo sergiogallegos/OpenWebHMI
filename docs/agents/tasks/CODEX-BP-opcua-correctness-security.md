@@ -3,9 +3,9 @@ id: CODEX-BP
 title: OPC UA driver correctness + security — dead-session detect, subscription cleanup, security config, addressing
 owner: codex
 phase: 4
-status: open
+status: submitted
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-BP — OPC UA correctness + security
@@ -87,6 +87,10 @@ Connect fails cleanly when the session is dead. Subscriptions and monitored item
 - **Honesty:** live secured-server validation (real cert exchange, real `BadTooManySubscriptions` avoidance over 24h) is a maintainer manual-smoke gate — say so by name; unit tests prove the plumbing, not the server behavior.
 
 ## Codex log
+
+### 2026-12-20 22:29  codex [GPT-6]
+
+The pinned async-opcua is 0.19.0. The earlier gateway milestone already checked the bool from wait_for_connection. No separate forced false test. Stream drop schedules delete_subscription(u32), which removes monitored items on the simulator. ClientBuilder trust_server_certs defaults to false here and verify_server_certs to true. Basic256Sha256 and SignAndEncrypt are required by default. None/None is explicit anonymous simulator mode. Client handles preserve ns=0 aliases and padded opaque IDs parse. Verified untrusted rejection then encrypted read, independent subscription cleanup, anonymous restart recovery with Modbus still active, alias fanout, three workspace test passes (216 each), build, fmt, clippy and docs. No external server, username login, 24-hour soak or physical PLC validation.
 
 ## Claude review
 

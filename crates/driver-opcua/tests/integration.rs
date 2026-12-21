@@ -1,6 +1,10 @@
 #![cfg(feature = "sim-tests")]
 
+use opcua::crypto::{CertificateStore, X509};
+use std::fs;
+use std::path::Path;
 use std::time::Duration;
+use tokio::net::TcpListener;
 
 use futures_util::StreamExt;
 use openwebhmi_driver_api::{Driver, TagAddress};
@@ -12,9 +16,21 @@ use tokio::time::timeout;
 async fn sim_reads_browses_writes_and_subscribes() {
     let sim = sim_opcua::start_ephemeral().await.unwrap();
     let mut driver = OpcUaDriver::new();
+    assert!(
+        driver
+            .connect(serde_json::json!({
+                "endpoint": sim.endpoint(),
+                "pki_dir": "./target/opcua-driver-test-pki"
+            }))
+            .await
+            .is_err(),
+        "secure defaults must reject a None-only simulator"
+    );
     driver
         .connect(serde_json::json!({
             "endpoint": sim.endpoint(),
+            "security_policy": "None",
+            "message_security_mode": "None",
             "sampling_interval_ms": 100,
             "pki_dir": "./target/opcua-driver-test-pki"
         }))
@@ -54,5 +70,58 @@ async fn sim_reads_browses_writes_and_subscribes() {
         driver.read(&TagAddress::new(&pressure)).await.unwrap(),
         TagValue::Real(7.5)
     );
+    // The gateway indexes by original spelling, even for equivalent NodeIds.
+    let alias = format!("ns=0{};s=Pressure", sim.namespace_index());
+    let mut aliases = driver
+        .subscribe(vec![TagAddress::new(&pressure), TagAddress::new(&alias)])
+        .await
+        .unwrap();
+    let mut received = vec![];
+    for _ in 0..2 {
+        let sample = timeout(Duration::from_secs(2), aliases.next())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(sample.quality, Quality::Good);
+        received.push(sample.address.raw);
+    }
+    assert!(received.contains(&pressure) && received.contains(&alias));
     sim.stop();
+}
+
+fn trust_fixture(peer: &Path, local: &Path) {
+    let der = fs::read(peer.join("own/cert.der")).unwrap();
+    let name = CertificateStore::cert_file_name(&X509::from_der(&der).unwrap());
+    let rejected = local.join("rejected").join(&name);
+    if rejected.exists() {
+        assert_eq!(fs::read(&rejected).unwrap(), der);
+        fs::rename(rejected, local.join("trusted").join(name)).unwrap();
+    } else {
+        fs::write(local.join("trusted").join(name), der).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn secure_session_requires_explicit_peer_trust() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let root = std::env::temp_dir().join(format!(
+        "openwebhmi-opcua-{}-{}",
+        std::process::id(),
+        listener.local_addr().unwrap().port()
+    ));
+    fs::create_dir(&root).unwrap();
+    let server = root.join("server");
+    let client = root.join("client");
+    let sim = sim_opcua::start_secure(listener, &server).await.unwrap();
+    let config = serde_json::json!({"endpoint":sim.endpoint(),"pki_dir":client});
+    let mut driver = OpcUaDriver::new();
+    assert!(driver.connect(config.clone()).await.is_err());
+    trust_fixture(&server, &client);
+    trust_fixture(&client, &server);
+    driver.connect(config).await.unwrap();
+    let pressure = TagAddress::new(format!("ns={};s=Pressure", sim.namespace_index()));
+    assert_eq!(driver.read(&pressure).await.unwrap(), TagValue::Real(12.5));
+    driver.disconnect().await.unwrap();
+    sim.stop_and_wait().await.unwrap();
+    fs::remove_dir_all(root).unwrap();
 }

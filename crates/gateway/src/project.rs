@@ -773,7 +773,9 @@ mod tests {
     async fn opcua_project_keeps_healthy_node_live_and_marks_loss() {
         let (listener, address) = sim_modbus::bind_ephemeral().await.unwrap();
         let modbus = tokio::spawn(sim_modbus::serve(listener, sim_modbus::default_state()));
-        let sim = sim_opcua::start_ephemeral().await.unwrap();
+        let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = socket.local_addr().unwrap();
+        let sim = sim_opcua::start_with_listener(socket).await.unwrap();
         let directory = tempfile::tempdir().unwrap();
         let source = ProjectStore::open(directory.path()).unwrap();
         let metadata = json!({
@@ -781,6 +783,7 @@ mod tests {
             "name":"Mixed simulator project",
             "drivers":[
                 {"id":"ua","type":"opcua","config":{
+                    "security_policy":"None","message_security_mode":"None",
                     "endpoint":sim.endpoint(),"sampling_interval_ms":50,
                     "pki_dir":directory.path().join("pki")
                 }},
@@ -793,6 +796,8 @@ mod tests {
         let node = format!("ns={};s=Pressure", sim.namespace_index());
         let tags = json!([
             {"path":"ua/pressure","driver":"ua","address":node},
+            {"path":"ua/explicit","driver":"ua","address":"ns=0;i=2259"},
+            {"path":"ua/short","driver":"ua","address":"i=2259"},
             {"path":"ua/alias","driver":"ua","address":node},
             {"path":"ua/missing","driver":"ua","address":"malformed"},
             {"path":"mb/ready","driver":"mb","address":"1/coils/0"}
@@ -807,6 +812,8 @@ mod tests {
         let mut pressure = store.subscribe("ua/pressure");
         let mut alias = store.subscribe("ua/alias");
         let mut missing = store.subscribe("ua/missing");
+        let mut explicit = store.subscribe("ua/explicit");
+        let mut short = store.subscribe("ua/short");
         let handles = spawn_project(source.load("demo").unwrap(), store.clone()).unwrap();
         time::timeout(Duration::from_secs(12), async {
             let first = pressure.recv().await.unwrap();
@@ -814,6 +821,11 @@ mod tests {
             assert_eq!(first.value, TagValue::Real(12.5));
             assert_eq!(missing.recv().await.unwrap().quality, Quality::Bad);
             assert_eq!(alias.recv().await.unwrap().value, first.value);
+            for subscription in [&mut short, &mut explicit] {
+                let sample = subscription.recv().await.unwrap();
+                assert_eq!(sample.quality, Quality::Good, "{sample:?}");
+                assert_eq!(sample.value, TagValue::Int(0));
+            }
             sim.set_pressure(8.25).unwrap();
             loop {
                 let next = pressure.recv().await.unwrap();
@@ -823,7 +835,7 @@ mod tests {
                 }
             }
             let mut status = store.subscribe(status_path("ua"));
-            sim.stop();
+            sim.stop_and_wait().await.unwrap();
             while pressure.recv().await.unwrap().quality != Quality::Bad {}
             assert_eq!(
                 status.recv().await.unwrap().value,
@@ -836,6 +848,19 @@ mod tests {
                 status.recv().await.unwrap().value,
                 TagValue::String("connecting".into())
             );
+            let listener = tokio::net::TcpListener::bind(endpoint).await.unwrap();
+            let restarted = sim_opcua::start_with_listener(listener).await.unwrap();
+            restarted.set_pressure(6.75).unwrap();
+            while status.recv().await.unwrap().value != TagValue::String("connected".into()) {}
+            for subscription in [&mut pressure, &mut alias] {
+                loop {
+                    let sample = subscription.recv().await.unwrap();
+                    if sample.quality == Quality::Good && sample.value == TagValue::Real(6.75) {
+                        break;
+                    }
+                }
+            }
+            restarted.stop_and_wait().await.unwrap();
         })
         .await
         .unwrap();

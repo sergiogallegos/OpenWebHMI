@@ -10,7 +10,7 @@ The [Automated Cell 1 walkthrough](machine-profiles.md) covers the current offli
 
 ## Gateway integration order
 
-[First run and driver delivery](planning/first-run-and-drivers.md) prioritizes Rockwell EtherNet/IP hardware validation, then OPC UA, Modbus TCP/RTU, MQTT and Beckhoff ADS. Native Siemens S7 follows those five as a post-v1 extension. The [gateway routes all five project driver types](gateway-drivers.md). A mixed simulator test covers OPC UA loss while Modbus TCP continues. Hardware commissioning and secure OPC UA validation remain pending.
+[First run and driver delivery](planning/first-run-and-drivers.md) prioritizes Rockwell EtherNet/IP hardware validation, then OPC UA, Modbus TCP/RTU, MQTT and Beckhoff ADS. Native Siemens S7 follows those five as a post-v1 extension. The [gateway routes all five project driver types](gateway-drivers.md). A mixed simulator test covers OPC UA loss while Modbus TCP continues. Local tests cover OPC UA restart recovery and an encrypted client read with mutual certificate trust. External server and hardware commissioning remain pending.
 
 ## Beta planning horizon — updated 2026-10-24
 

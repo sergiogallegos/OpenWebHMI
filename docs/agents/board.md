@@ -12,7 +12,7 @@ Updated 2026-12-20. Task files record review status. A public preview can be ava
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. CD retains accessibility and pack coverage. |
 | P0 | Controller validation · DA, CR | Loopback evidence only. Await authorized hardware access for read-only comparison against the [mapping](../rockwell-cell.md). |
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
-| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Health and dispatch submitted. Next verify secure sessions and recovery. OPC UA follows Rockwell hardware validation, then Modbus, MQTT and ADS. |
+| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Next verify external identities and long-duration recovery. OPC UA follows Rockwell hardware validation, then Modbus, MQTT and ADS. |
 | P1 | Portable setup and read-only preview · EY, EZ | Prove a toolchain-free gateway start and a read-only live binding session. |
 | P1 | Agent authoring · DX, DY | [Offline generator](../agent-projects.md) supports a seven-page assembly simulation with manual and automatic modes and [optional simulation faceplates](../agent-projects.md#check-a-device-faceplate). [Offline edits and revision comparison](../agent-edits.md) now support separate reviewed candidates. Designer round trips and live draft conflicts remain open. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
@@ -108,7 +108,7 @@ All implementation tasks remain open.
 | CODEX-BM | ADS notification fan-out fix — stop MPMC sample theft across subscriptions | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BM-ads-notification-fanout.md`](tasks/CODEX-BM-ads-notification-fanout.md) |
 | CODEX-BN | ADS write range-checking — reject out-of-range integers instead of silent truncation | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BN-ads-write-range-checking.md`](tasks/CODEX-BN-ads-write-range-checking.md) |
 | CODEX-BO | Modbus robustness — hostname/DNS, per-request timeouts, bounds-checked decode | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BO-modbus-hostname-timeout-bounds.md`](tasks/CODEX-BO-modbus-hostname-timeout-bounds.md) |
-| CODEX-BP | OPC UA driver correctness + security — dead-session detect, subscription cleanup, security config, addressing | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BP-opcua-correctness-security.md`](tasks/CODEX-BP-opcua-correctness-security.md) |
+| CODEX-BP | OPC UA driver correctness + security — dead-session detect, subscription cleanup, security config, addressing | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BP-opcua-correctness-security.md`](tasks/CODEX-BP-opcua-correctness-security.md) |
 | CODEX-BQ | Sparkplug B conformance — signed-int datatype decode, DEATH stale-marking, command writes | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BQ-sparkplug-conformance.md`](tasks/CODEX-BQ-sparkplug-conformance.md) |
 | CODEX-BR | Atomic artifact writes — real rename atomicity, fsync, non-colliding temp files | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BR-atomic-artifact-writes.md`](tasks/CODEX-BR-atomic-artifact-writes.md) |
 | CODEX-BS | Explicit memory-tag namespace + honest write results for unknown drivers | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BS-memory-tag-namespace-write-honesty.md`](tasks/CODEX-BS-memory-tag-namespace-write-honesty.md) |
@@ -190,7 +190,7 @@ Tier 2 — Drivers (unblock the Phase-4 driver investment + the pre-1.0 hardware
         ├── CODEX-BM  ADS notification fan-out (MPMC channel steals ~50% of concurrent-sub samples)      ← CRITICAL
         ├── CODEX-BN  ADS write range-checking (silent integer truncation on write)                     ← HIGH
         ├── CODEX-BO  Modbus hostname/DNS + per-request timeout + bounds-checked decode                 ← HIGH
-        ├── CODEX-BP  OPC UA correctness + security (dead-session, subscription leak, security off)     ← HIGH
+        ├── CODEX-BP  OPC UA security, subscription cleanup and addressing — submitted
         └── CODEX-BQ  Sparkplug B conformance (signed-int decode, DEATH stale-marking, command writes)  ← MEDIUM
 
 Tier 3 — Gateway data integrity & robustness

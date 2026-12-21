@@ -18,6 +18,24 @@ pub enum AuthMode {
     },
 }
 
+/// OPC UA security policies supported by this client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Policy {
+    /// Signed and encrypted channel using Basic256Sha256.
+    Basic256Sha256,
+    /// Anonymous laboratory endpoints only.
+    None,
+}
+
+/// Message protection required of the server endpoint.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SecurityMode {
+    /// Require both integrity and confidentiality.
+    SignAndEncrypt,
+    /// Anonymous laboratory endpoints only.
+    None,
+}
+
 /// OPC UA client configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -25,6 +43,14 @@ pub enum AuthMode {
 pub struct OpcUaConfig {
     /// Endpoint URL, for example `opc.tcp://127.0.0.1:4855/`.
     pub endpoint: String,
+    /// Endpoint policy. Set both policy and mode to None for an anonymous simulator.
+    pub security_policy: Policy,
+    /// Endpoint mode. Defaults to SignAndEncrypt.
+    pub message_security_mode: SecurityMode,
+    /// Automatically trust unseen server certificates (off by default).
+    pub trust_server_certs: bool,
+    /// Check hostname, application URI and validity dates (on by default).
+    pub verify_server_certs: bool,
     /// Authentication mode.
     pub auth: AuthMode,
     /// Sampling and publishing interval in milliseconds.
@@ -41,6 +67,10 @@ impl Default for OpcUaConfig {
     fn default() -> Self {
         Self {
             endpoint: "opc.tcp://127.0.0.1:4855/".to_string(),
+            security_policy: Policy::Basic256Sha256,
+            message_security_mode: SecurityMode::SignAndEncrypt,
+            trust_server_certs: false,
+            verify_server_certs: true,
             auth: AuthMode::Anonymous,
             sampling_interval_ms: 250,
             browse_depth: 4,

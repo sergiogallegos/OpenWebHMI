@@ -10,5 +10,5 @@ pub mod connection;
 pub mod driver;
 
 pub use address::{NodeIdForm, OpcUaAddress, OpcUaAddressError};
-pub use connection::{AuthMode, OpcUaConfig};
+pub use connection::{AuthMode, OpcUaConfig, Policy, SecurityMode};
 pub use driver::OpcUaDriver;

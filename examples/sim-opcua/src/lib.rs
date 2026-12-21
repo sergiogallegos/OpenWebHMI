@@ -1,5 +1,6 @@
 //! Minimal OPC UA simulator used by OpenWebHMI driver tests.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context, Result, anyhow};
@@ -25,7 +26,7 @@ pub struct SimHandle {
     endpoint: String,
     namespace_index: u16,
     server: ServerHandle,
-    _task: JoinHandle<()>,
+    task: JoinHandle<()>,
     manager: Arc<SimpleNodeManager>,
 }
 
@@ -52,6 +53,12 @@ impl SimHandle {
             .map_err(|status| anyhow!("set Pressure failed: {status}"))
     }
 
+    /// Wait for the server to release the listener before reusing the endpoint.
+    pub async fn stop_and_wait(self) -> Result<()> {
+        self.stop();
+        self.task.await.context("join OPC UA simulator")
+    }
+
     /// Stop the simulator.
     pub fn stop(&self) {
         self.server.cancel();
@@ -68,6 +75,32 @@ pub async fn start_ephemeral() -> Result<SimHandle> {
 
 /// Start with an already-bound listener.
 pub async fn start_with_listener(listener: TcpListener) -> Result<SimHandle> {
+    start_server(
+        listener,
+        Path::new("./target/sim-opcua-pki"),
+        opcua::crypto::SecurityPolicy::None,
+        MessageSecurityMode::None,
+    )
+    .await
+}
+
+/// Start a signed and encrypted simulator with a caller-owned PKI directory.
+pub async fn start_secure(listener: TcpListener, pki_dir: &Path) -> Result<SimHandle> {
+    start_server(
+        listener,
+        pki_dir,
+        opcua::crypto::SecurityPolicy::Basic256Sha256,
+        MessageSecurityMode::SignAndEncrypt,
+    )
+    .await
+}
+
+async fn start_server(
+    listener: TcpListener,
+    pki_dir: &Path,
+    policy: opcua::crypto::SecurityPolicy,
+    mode: MessageSecurityMode,
+) -> Result<SimHandle> {
     let addr = listener.local_addr()?;
     let endpoint = format!("opc.tcp://127.0.0.1:{}/", addr.port());
     let builder = ServerBuilder::new()
@@ -76,20 +109,15 @@ pub async fn start_with_listener(listener: TcpListener) -> Result<SimHandle> {
         .product_uri("urn:openwebhmi:sim-opcua")
         .create_sample_keypair(true)
         .host("127.0.0.1")
-        .pki_dir("./target/sim-opcua-pki")
+        .pki_dir(pki_dir)
         .discovery_urls(vec![endpoint.clone()])
         .with_node_manager(simple_node_manager_imports(
             vec![Box::new(SimNodeSetImport)],
             "openwebhmi-sim",
         ))
         .add_endpoint(
-            "none",
-            (
-                "/",
-                opcua::crypto::SecurityPolicy::None,
-                MessageSecurityMode::None,
-                &[ANONYMOUS_USER_TOKEN_ID] as &[&str],
-            ),
+            "simulation",
+            ("/", policy, mode, &[ANONYMOUS_USER_TOKEN_ID] as &[&str]),
         );
     let (server, handle) = builder.build().map_err(|err| anyhow!(err))?;
     let manager = handle
@@ -113,7 +141,7 @@ pub async fn start_with_listener(listener: TcpListener) -> Result<SimHandle> {
         endpoint,
         namespace_index,
         server: handle,
-        _task: task,
+        task,
         manager,
     })
 }

@@ -25,8 +25,8 @@ async fn main() -> Result<()> {
         .await
         .context("bind sim-opcua")?;
     let sim = sim_opcua::start_with_listener(listener).await?;
-    tracing::info!(endpoint = %sim.endpoint(), "sim-opcua listening");
+    tracing::info!(endpoint = %sim.endpoint(), namespace_index = sim.namespace_index(), "sim-opcua listening");
     tokio::signal::ctrl_c().await?;
-    sim.stop();
+    sim.stop_and_wait().await?;
     Ok(())
 }

@@ -5,7 +5,7 @@ The gateway reads each project's `[[drivers]]` entry, selects by `type`, and pas
 | Project type | Adapter | Evidence and boundaries |
 |---|---|---|
 | `rockwell` | EtherNet/IP | Loopback simulator and scripted group events. Hardware commissioning pending. |
-| `opcua` | OPC UA client | Local simulator with a malformed address and a valid pressure node. Security hardening pending. |
+| `opcua` | OPC UA client | Local trust rejection and encrypted read, cleanup, namespace aliases and gateway recovery. External server validation pending. |
 | `modbus` | Modbus TCP or RTU | TCP simulator, including operation alongside OPC UA. Serial hardware untested. |
 | `mqtt` | MQTT and Sparkplug B | Local broker adapter tests. Broker loss differs from an invalid payload. |
 | `ads` | TwinCAT ADS | Routing and mock notification tests. Native router behavior and hardware unverified. |
@@ -18,7 +18,7 @@ Run from the repository root with the pinned Rust toolchain. The test starts bot
 cargo test --locked -p openwebhmi-gateway --all-features --lib project::tests::opcua_project_keeps_healthy_node_live_and_marks_loss
 ```
 
-The project maps the pressure node to two paths. A malformed address reports Bad independently. The simulator changes pressure from 12.5 to 8.25. On simulator shutdown the OPC UA paths report Bad, the driver reports disconnected and retries, and Modbus continues delivering its coil value. The test exercises the gateway tag store. It does not test authentication, browser delivery, successful reconnection to a restarted server or physical equipment.
+The project maps the pressure node to two paths. A malformed address reports Bad independently. The simulator changes pressure from 12.5 to 8.25. On simulator shutdown the OPC UA paths report Bad, the driver reports disconnected and retries, and Modbus continues delivering its coil value. After restart on the same endpoint both pressure paths return Good and read 6.75. The gateway also receives both `i=2259` and `ns=0;i=2259` for the same server state. This test covers the gateway tag store. Authentication, browser delivery and physical equipment require separate validation.
 
 For a scratch OPC UA project, use the endpoint printed by `cargo run --locked -p sim-opcua -- --bind 127.0.0.1:0`. Replace placeholders with the simulator's endpoint and namespace index. Use a private local scratch folder for PKI.
 
@@ -28,6 +28,8 @@ id = "ua"
 type = "opcua"
 [drivers.config]
 endpoint = "opc.tcp://127.0.0.1:<port>/"
+security_policy = "None"
+message_security_mode = "None"
 sampling_interval_ms = 250
 pki_dir = "./local-simulator-pki"
 ```
@@ -36,7 +38,17 @@ pki_dir = "./local-simulator-pki"
 [{"path":"ua/pressure","driver":"ua","address":"ns=<index>;s=Pressure"}]
 ```
 
-**OPC UA test boundary.** The current client uses security policy None and skips server certificate verification. Use an isolated anonymous simulator. Keep credentials and production endpoints out of these examples. Certificate trust, secure modes and subscription cleanup require additional work before deployment.
+## OPC UA security and migration
+
+New and existing connections without explicit settings request `Basic256Sha256` with `SignAndEncrypt`, `trust_server_certs = false` and `verify_server_certs = true`. The simulator above is an isolated, anonymous exception. Old projects using an unsecured simulator must explicitly select both None fields. The client rejects mixed modes and requires encryption, certificate verification and preconfigured trust for username authentication.
+
+For a secured endpoint, omit both None fields. Arrange peer trust with the server administrator using the site's approved process and a dedicated PKI directory. Check each peer's identity independently before approving its public certificate. Keep private keys and credentials outside project source control. See [OPC UA Part 4, service behaviours](https://reference.opcfoundation.org/specs/OPC-10000-4/6).
+
+```sh
+cargo test --locked -p openwebhmi-driver-opcua --all-features
+```
+
+The secure loopback test first rejects an untrusted peer, then exchanges fixture certificates and reads pressure over a signed, encrypted channel. The separate mixed project test uses anonymous simulator mode. Dropping a stream requests deletion of its subscription, which removes its monitored items on the test server. If the connection is already gone, server-side expiry can still be necessary. Validate against the intended server, including identity rejection, certificate rotation, long-duration reconnects and subscription counts. No physical PLC or 24-hour soak has been verified.
 
 ## Diagnostic behavior
 
