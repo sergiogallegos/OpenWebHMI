@@ -55,7 +55,7 @@ In Auto this fixture toggles all cylinders together and applies a global fault. 
 4. Return to **Loading** and extend the clamp cylinder. Simulate a fault, clear it and verify that the clamp stays retracted. Repeat with **Auto** instead of a fault. A mode change releases the output.
 5. Verify the inspection camera has feedback only. If the machine includes a valve, test Open valve and Close valve. Sensors also have feedback only.
 
-These actions change local simulation state. No command addresses are generated. Keep `mapping.json` limited to read-only feedback. For offline Logix review compare proposed names, types and scope against an approved inventory, following the [inventory guidance](rockwell-cell.md#existing-controller-project). Do not use the separate 18-tag demo profile as a substitute for a generated machine inventory.
+These actions change local simulation state. No command addresses are generated. Keep `mapping.json` limited to read-only feedback. For offline Logix review compare proposed names, types and scope against an approved inventory, following the [offline Logix comparison guide](logix-inventory.md). Do not use the separate 18-tag demo profile as a substitute for a generated machine inventory.
 
 ## Agent contract
 

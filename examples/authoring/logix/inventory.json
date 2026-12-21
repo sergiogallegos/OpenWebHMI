@@ -1,0 +1,330 @@
+{
+  "file": "OfflineReview.L5X",
+  "format": "l5x",
+  "source_sha256": "5723274d79e2b08a2e36a09f9bef985885af2a029737d7282c7a26ab7eb5fc13",
+  "software_revision": "38.02",
+  "controller": {
+    "name": "OfflineReview",
+    "description": null,
+    "processor_type": null,
+    "major_revision": "38",
+    "minor_revision": "2"
+  },
+  "tasks": [],
+  "programs": [
+    {
+      "name": "Inspection",
+      "description": null,
+      "type": null,
+      "main_routine": null,
+      "fault_routine": null,
+      "disabled": null,
+      "child_programs": [],
+      "tags": [
+        {
+          "name": "LocalReady",
+          "data_type": "BOOL",
+          "description": "Program signal for scope tests",
+          "scope": "program",
+          "qualified_name": "Program:Inspection.LocalReady",
+          "tag_type": "Base",
+          "alias_for": null,
+          "dimensions": null,
+          "external_access": "Read Only"
+        }
+      ],
+      "routines": []
+    }
+  ],
+  "controller_tags": [
+    {
+      "name": "InfeedReady",
+      "data_type": "BOOL",
+      "description": "True when the infeed is ready",
+      "scope": "controller",
+      "qualified_name": "InfeedReady",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "VisionOnline",
+      "data_type": "BOOL",
+      "description": "True when the inspection head is online",
+      "scope": "controller",
+      "qualified_name": "VisionOnline",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "OutfeedClear",
+      "data_type": "BOOL",
+      "description": "True when no part blocks the outfeed",
+      "scope": "controller",
+      "qualified_name": "OutfeedClear",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "Running",
+      "data_type": "BOOL",
+      "description": "Actual drive running feedback",
+      "scope": "controller",
+      "qualified_name": "Running",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "AutoMode",
+      "data_type": "BOOL",
+      "description": "Automatic mode is selected",
+      "scope": "controller",
+      "qualified_name": "AutoMode",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "Fault",
+      "data_type": "BOOL",
+      "description": "Fault latch remains true until cleared and reset",
+      "scope": "controller",
+      "qualified_name": "Fault",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "StartAllowed",
+      "data_type": "BOOL",
+      "description": "Controller permits a new start request",
+      "scope": "controller",
+      "qualified_name": "StartAllowed",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_State",
+      "data_type": "STRING",
+      "description": "Machine state such as Running or Stopped or Faulted",
+      "scope": "controller",
+      "qualified_name": "HMI_State",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_Message",
+      "data_type": "STRING",
+      "description": "Normal instruction for the operator",
+      "scope": "controller",
+      "qualified_name": "HMI_Message",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_FaultMessage",
+      "data_type": "STRING",
+      "description": "Priority instruction while faulted or empty when clear",
+      "scope": "controller",
+      "qualified_name": "HMI_FaultMessage",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_AlarmCount",
+      "data_type": "DINT",
+      "description": "Number of active alarms",
+      "scope": "controller",
+      "qualified_name": "HMI_AlarmCount",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_Clock",
+      "data_type": "STRING",
+      "description": "Display time from the controller in HH:MM:SS",
+      "scope": "controller",
+      "qualified_name": "HMI_Clock",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_Inspected",
+      "data_type": "DINT",
+      "description": "Inspected parts in the current shift",
+      "scope": "controller",
+      "qualified_name": "HMI_Inspected",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_Accepted",
+      "data_type": "DINT",
+      "description": "Accepted parts in the same shift",
+      "scope": "controller",
+      "qualified_name": "HMI_Accepted",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_Rejected",
+      "data_type": "DINT",
+      "description": "Rejected parts in the same shift",
+      "scope": "controller",
+      "qualified_name": "HMI_Rejected",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_YieldPct",
+      "data_type": "REAL",
+      "description": "First-pass yield in percent from 0 to 100",
+      "scope": "controller",
+      "qualified_name": "HMI_YieldPct",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_PartID",
+      "data_type": "STRING",
+      "description": "Last completed inspection identifier",
+      "scope": "controller",
+      "qualified_name": "HMI_PartID",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_Result",
+      "data_type": "STRING",
+      "description": "Pass or Reject or Fail or Pending for the displayed part",
+      "scope": "controller",
+      "qualified_name": "HMI_Result",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_feed_Running",
+      "data_type": "BOOL",
+      "description": "Simulated motor feedback for cell/device/feed",
+      "scope": "controller",
+      "qualified_name": "HMI_feed_Running",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_index_Running",
+      "data_type": "BOOL",
+      "description": "Simulated motor feedback for cell/device/index",
+      "scope": "controller",
+      "qualified_name": "HMI_index_Running",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_clamp_Extended",
+      "data_type": "BOOL",
+      "description": "Simulated cylinder feedback for cell/device/clamp",
+      "scope": "controller",
+      "qualified_name": "HMI_clamp_Extended",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_lift_Extended",
+      "data_type": "BOOL",
+      "description": "Simulated cylinder feedback for cell/device/lift",
+      "scope": "controller",
+      "qualified_name": "HMI_lift_Extended",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_exit_Running",
+      "data_type": "BOOL",
+      "description": "Simulated motor feedback for cell/device/exit",
+      "scope": "controller",
+      "qualified_name": "HMI_exit_Running",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_locate_Extended",
+      "data_type": "BOOL",
+      "description": "Simulated cylinder feedback for cell/device/locate",
+      "scope": "controller",
+      "qualified_name": "HMI_locate_Extended",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_reject_Extended",
+      "data_type": "BOOL",
+      "description": "Simulated cylinder feedback for cell/device/reject",
+      "scope": "controller",
+      "qualified_name": "HMI_reject_Extended",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    },
+    {
+      "name": "HMI_vision_Online",
+      "data_type": "BOOL",
+      "description": "Simulated camera feedback for cell/device/vision",
+      "scope": "controller",
+      "qualified_name": "HMI_vision_Online",
+      "tag_type": "Base",
+      "alias_for": null,
+      "dimensions": null,
+      "external_access": "Read Only"
+    }
+  ],
+  "modules": [],
+  "user_defined_types": [],
+  "add_on_instructions": []
+}

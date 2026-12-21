@@ -1,0 +1,94 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<RSLogix5000Content TargetType="Controller" SoftwareRevision="38.02" TargetName="OfflineReview" ContainsContext="false">
+  <Controller Name="OfflineReview" MajorRev="38" MinorRev="2">
+    <Tags>
+      <Tag Name="InfeedReady" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>True when the infeed is ready</Description>
+      </Tag>
+      <Tag Name="VisionOnline" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>True when the inspection head is online</Description>
+      </Tag>
+      <Tag Name="OutfeedClear" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>True when no part blocks the outfeed</Description>
+      </Tag>
+      <Tag Name="Running" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Actual drive running feedback</Description>
+      </Tag>
+      <Tag Name="AutoMode" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Automatic mode is selected</Description>
+      </Tag>
+      <Tag Name="Fault" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Fault latch remains true until cleared and reset</Description>
+      </Tag>
+      <Tag Name="StartAllowed" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Controller permits a new start request</Description>
+      </Tag>
+      <Tag Name="HMI_State" TagType="Base" DataType="STRING" ExternalAccess="Read Only">
+        <Description>Machine state such as Running or Stopped or Faulted</Description>
+      </Tag>
+      <Tag Name="HMI_Message" TagType="Base" DataType="STRING" ExternalAccess="Read Only">
+        <Description>Normal instruction for the operator</Description>
+      </Tag>
+      <Tag Name="HMI_FaultMessage" TagType="Base" DataType="STRING" ExternalAccess="Read Only">
+        <Description>Priority instruction while faulted or empty when clear</Description>
+      </Tag>
+      <Tag Name="HMI_AlarmCount" TagType="Base" DataType="DINT" ExternalAccess="Read Only">
+        <Description>Number of active alarms</Description>
+      </Tag>
+      <Tag Name="HMI_Clock" TagType="Base" DataType="STRING" ExternalAccess="Read Only">
+        <Description>Display time from the controller in HH:MM:SS</Description>
+      </Tag>
+      <Tag Name="HMI_Inspected" TagType="Base" DataType="DINT" ExternalAccess="Read Only">
+        <Description>Inspected parts in the current shift</Description>
+      </Tag>
+      <Tag Name="HMI_Accepted" TagType="Base" DataType="DINT" ExternalAccess="Read Only">
+        <Description>Accepted parts in the same shift</Description>
+      </Tag>
+      <Tag Name="HMI_Rejected" TagType="Base" DataType="DINT" ExternalAccess="Read Only">
+        <Description>Rejected parts in the same shift</Description>
+      </Tag>
+      <Tag Name="HMI_YieldPct" TagType="Base" DataType="REAL" ExternalAccess="Read Only">
+        <Description>First-pass yield in percent from 0 to 100</Description>
+      </Tag>
+      <Tag Name="HMI_PartID" TagType="Base" DataType="STRING" ExternalAccess="Read Only">
+        <Description>Last completed inspection identifier</Description>
+      </Tag>
+      <Tag Name="HMI_Result" TagType="Base" DataType="STRING" ExternalAccess="Read Only">
+        <Description>Pass or Reject or Fail or Pending for the displayed part</Description>
+      </Tag>
+      <Tag Name="HMI_feed_Running" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Simulated motor feedback for cell/device/feed</Description>
+      </Tag>
+      <Tag Name="HMI_index_Running" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Simulated motor feedback for cell/device/index</Description>
+      </Tag>
+      <Tag Name="HMI_clamp_Extended" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Simulated cylinder feedback for cell/device/clamp</Description>
+      </Tag>
+      <Tag Name="HMI_lift_Extended" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Simulated cylinder feedback for cell/device/lift</Description>
+      </Tag>
+      <Tag Name="HMI_exit_Running" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Simulated motor feedback for cell/device/exit</Description>
+      </Tag>
+      <Tag Name="HMI_locate_Extended" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Simulated cylinder feedback for cell/device/locate</Description>
+      </Tag>
+      <Tag Name="HMI_reject_Extended" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Simulated cylinder feedback for cell/device/reject</Description>
+      </Tag>
+      <Tag Name="HMI_vision_Online" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+        <Description>Simulated camera feedback for cell/device/vision</Description>
+      </Tag>
+    </Tags>
+    <Programs>
+      <Program Name="Inspection">
+        <Tags>
+          <Tag Name="LocalReady" TagType="Base" DataType="BOOL" ExternalAccess="Read Only">
+            <Description>Program signal for scope tests</Description>
+          </Tag>
+        </Tags>
+      </Program>
+    </Programs>
+  </Controller>
+</RSLogix5000Content>

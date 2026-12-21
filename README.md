@@ -70,7 +70,7 @@ workspace dependencies, run `pnpm --dir apps/runtime-web demo:cell`. No PLC is r
 
 [![Automated Cell 1 overview](apps/website/public/screenshots/automated-cell-1-overview.png)](examples/projects/automated-cell-1/README.md)
 
-For agent-driven PLC mapping, start with the [Rockwell agent runbook](docs/rockwell-cell.md) and [18-tag interface contract](examples/projects/automated-cell-1/rockwell-tags.csv).
+For agent-driven PLC mapping, start with the [Rockwell agent runbook](docs/rockwell-cell.md) and [18-tag interface contract](examples/projects/automated-cell-1/rockwell-tags.csv). [Compare saved Logix tags offline](docs/logix-inventory.md) with an optional local MCP server or the synthetic inventory.
 
 ## Why another one
 

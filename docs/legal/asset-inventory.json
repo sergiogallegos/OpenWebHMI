@@ -1,5 +1,6 @@
 {
   "assets": {
+    "examples/authoring/logix/OfflineReview.L5X": "First-party synthetic controller metadata fixture generated from OpenWebHMI demo and assembly feedback definitions. See docs/logix-inventory.md and LICENSE-POLICY.md.",
     "apps/website/public/brands/github-black.svg": "GitHub official Invertocat, black; GitHub brand terms; THIRD_PARTY_NOTICES.md",
     "apps/website/public/brands/github-white.svg": "GitHub official Invertocat, white; GitHub brand terms; THIRD_PARTY_NOTICES.md",
     "apps/website/public/brands/x-white.svg": "X official logo, white; X brand terms; THIRD_PARTY_NOTICES.md",

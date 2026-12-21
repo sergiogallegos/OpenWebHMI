@@ -3,7 +3,7 @@ id: CODEX-EW
 title: Optional Logix project inventory for agent mapping
 owner: codex
 phase: 5
-status: open
+status: in-progress
 created: 2026-12-20
 last-update: 2026-12-20 codex [GPT-6]
 ---
@@ -30,6 +30,10 @@ Help an external agent compare proposed HMI feedback signals with a saved contro
 - [ ] Document the L5X rehearsal and record native ACD verification separately on a qualified Windows host. Identify any unavailable verification explicitly.
 
 ## Codex log
+
+### 2026-12-20 20:22  codex [GPT-6]
+
+Implemented optional get_inventory comparison, snapshot-only review and reviewed CSV export. Rehearsed synthetic L5X with logix-project-mcp 1.0.0 at bf8f19e on macOS. Both contracts matched (18 demo and 8 assembly). The existing checker accepted the demo CSV. Stale review and missing access tests passed. Eleven offline Python tests passed three times with Python 3.12, and four CLI tests passed. Windows ACD and L5K validation, real hardware and hosted CI remain pending.
 
 ## Claude review
 
