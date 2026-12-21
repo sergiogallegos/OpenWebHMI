@@ -3,15 +3,15 @@ import palettes from "../../../../packages/component-library/src/project-palette
 
 const descriptions = {
   Process: "Follow the inspection line, check the rolling yield and locate a blocked outfeed.",
-  Sky: "Compare the camera image with cycle checks and the shift yield dial.",
+  Sky: "Check the rotor profile and compare shift yield with the latest 35 parts.",
   Tide: "Read shift yield at a distance and compare it with the last 35 inspections.",
   Fern: "View part history, equipment feedback and quality together under top navigation.",
-  Cobalt: "Match the last five part IDs to the simulated vision station.",
-  Lime: "Scan station tiles, a rolling yield trend and shift totals.",
-  Steel: "Check the conveyor schematic and drive signals beside the yield dial.",
-  Slate: "Compare production totals, equipment feedback and part results in three columns.",
-  Glacier: "Review cycle checks and reach the controls on the right edge.",
-  Harbor: "Trace parts through the line with page controls beneath the work area.",
+  Cobalt: "Match the latest part ID and inspection result to the simulated camera image.",
+  Lime: "Select a module and compare five groups of seven inspections.",
+  Steel: "Follow the conveyor schematic above the drive, counts and pass rates.",
+  Slate: "Compare shift counts, rolling yield and pass rates across eight sample sizes.",
+  Glacier: "Follow the process chain and compare four yield gauges alongside the cycle checks.",
+  Harbor: "Switch between an isometric inspection cell and its conveyor schematic.",
   Reef: "Review equipment tiles, part records and yield with rounded navigation controls.",
   Sun: "Compare the part log and rolling yield above the equipment row.",
   OpenWebHMI: "Check inspection counts, recent rejects and equipment status in the default layout.",
@@ -49,8 +49,8 @@ const modes = ["Light", "Light fault", "Dark", "Dark fault"];
           <a href={`/play/?theme=${name}&mode=${mode.toLowerCase().split(" ")[0]}`}>Try {name} in the demo →</a>
         </div>
         <a href={source}>
-          <img src={source} width="1440" height="900" loading="lazy" alt={`Automated Cell 1 in ${name}, ${mode.toLowerCase()}. ${mode.includes("fault") ? "Outfeed blocked with one active alarm." : "Simulated inspection running."}`} />
-          <span>{name} · {mode} · Open full size ↗</span>
+          <img src={source} width="1920" height="1080" loading="lazy" alt={`Automated Cell 1 in ${name}, ${mode.toLowerCase()}. ${mode.includes("fault") ? "Outfeed blocked with one active alarm." : "Simulated inspection running."}`} />
+          <span>{name} · {mode} · Open 1920 × 1080 ↗</span>
         </a>
       </div>
     );

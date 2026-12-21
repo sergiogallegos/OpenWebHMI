@@ -255,3 +255,62 @@ it("changes the inspection workspace and keeps live data while switching styles"
   expect(screen.getByLabelText("Inspected").textContent).toBe("1285");
   expect(screen.getByRole("button", { name: "Clear jam" })).toBeTruthy();
 });
+
+it("keeps the simulated state across the catalog workspaces and their shortcuts", () => {
+  vi.useFakeTimers();
+  render(<Cell />);
+  const choose = (value: string) =>
+    fireEvent.change(screen.getByLabelText("Project theme"), {
+      target: { value },
+    });
+  choose("Sky");
+  expect(
+    screen.getByRole("img", { name: "Rotor inspection drawing" }),
+  ).toBeTruthy();
+  act(() => vi.advanceTimersByTime(4000));
+  choose("Harbor");
+  expect(
+    screen.getByRole("img", { name: "Inspection cell equipment model" }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Simulate jam" }));
+  fireEvent.click(screen.getByRole("button", { name: "Schematic" }));
+  expect(screen.getByLabelText("Inspection line schematic")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Perspective" }));
+  expect(screen.getByText(/03 · Blocked/)).toBeTruthy();
+  choose("Lime");
+  fireEvent.click(screen.getByRole("button", { name: /Outfeed Blocked/ }));
+  expect(screen.getByText("Outfeed · Blocked")).toBeTruthy();
+  expect(screen.getByText("Output by group")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "View active alarm" }));
+  expect(screen.getByText("A01 · Outfeed obstruction")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Overview" }));
+  choose("Cobalt");
+  expect(screen.getByText("AC-1285")).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open inspection camera" }),
+  );
+  expect(screen.getByRole("img", { name: /AC-1285/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Clear jam" })).toBeTruthy();
+});
+
+it("requests full screen for the whole demo without restarting the cell", () => {
+  vi.useFakeTimers();
+  Object.defineProperty(document, "fullscreenEnabled", {
+    value: true,
+    configurable: true,
+  });
+  try {
+    render(<Cell />);
+    const main = screen.getByRole("main");
+    const request = vi.fn().mockResolvedValue(undefined);
+    main.requestFullscreen = request;
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Full screen" }));
+    expect(request).toHaveBeenCalledOnce();
+    expect(
+      screen.getByRole("button", { name: "Start" }).hasAttribute("disabled"),
+    ).toBe(false);
+  } finally {
+    Reflect.deleteProperty(document, "fullscreenEnabled");
+  }
+});

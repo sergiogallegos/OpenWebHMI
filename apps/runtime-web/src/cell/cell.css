@@ -477,3 +477,44 @@ summary {
     }
   }
 }
+
+.demo-tools .enter-fullscreen,
+.demo-preview .exit-fullscreen {
+  font: inherit;
+  color: white;
+  background: #223651;
+  border: 1px solid #5e7592;
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  cursor: pointer;
+}
+.demo-preview .exit-fullscreen,
+.demo-preview:fullscreen .demo-tools {
+  display: none;
+}
+.demo-preview:fullscreen .exit-fullscreen {
+  display: block;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-height: 26px;
+  font: 13px system-ui;
+}
+@media (max-width: 680px) {
+  .demo-tools .enter-fullscreen {
+    display: none;
+  }
+}
+
+/* Scale the entire operator frame together, leaving the site toolbar at browser size. */
+@media (min-width: 1600px) and (min-height: 1000px) {
+  .demo-preview .cell-simulation {
+    zoom: 1.05;
+  }
+}
+@media (min-width: 1800px) and (min-height: 1080px) {
+  .demo-preview .cell-simulation {
+    zoom: 1.14;
+  }
+}

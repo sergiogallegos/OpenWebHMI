@@ -2,7 +2,7 @@
 
 **Process** is an optional presentation preset for authoring industrial displays. OpenWebHMI remains the default for examples and new projects. See the [layout comparison](https://openwebhmi.com/#palettes) and [live simulation](https://openwebhmi.com/play/?theme=Process&mode=light) for Automated Cell 1.
 
-The [ISA-101 series](https://www.isa.org/standards/isa-101-series-of-standards) covers HMI philosophy, implementation, operation and maintenance. The [process display design paper, §§8.1 and 9](https://literature.rockwellautomation.com/idc/groups/literature/documents/wp/proces-wp023_-en-p.pdf#page=18) describes practical visual conventions. The hex values below are OpenWebHMI design choices. Selecting Process does not establish compliance, certification or approval for plant operation.
+The [ISA-101 series](https://www.isa.org/standards/isa-101-series-of-standards) covers HMI philosophy, implementation, operation and maintenance. The [process display design paper, §§8.1 and 9](https://literature.rockwellautomation.com/idc/groups/literature/documents/wp/proces-wp023_-en-p.pdf#page=18) describes practical visual conventions. The paper suggests cool hues for live values on page 18 and shows blue data text on page 21. The hex values below are OpenWebHMI design choices. Selecting Process does not establish compliance, certification or approval for plant operation.
 
 ## Apply the preset
 
@@ -21,7 +21,7 @@ python3 scripts/graphics.py export Process ./process-review.json --mode light
 |---|---|---|---|
 | Background and surfaces | #DCDCDC / #EDEDED | #212121 / #303030 | Flat surfaces, quiet navigation and legible boundaries |
 | Static text | #191919 | #F0F0F0 | Labels, units and instructions |
-| Good readings | #164B72 | #90C9EE | KPI values and bound numeric output |
+| Good readings | #164B72 | #90C9EE | KPI values, bound numeric output, shift totals, rolling yield line, recent yield and normal equipment feedback |
 | Fault | #AD1724 | #C51C28 | Explicit fault text and warning symbol, alarm counter |
 | Quality attention | #EEB82C | #FFCA47 | Visible quality word on degraded ValueDisplay readings |
 
@@ -48,20 +48,24 @@ The demo keeps one state machine for all layouts. The selector changes the arran
 |---|---|
 | OpenWebHMI | Shift counts and equipment feedback |
 | Process | Line schematic, rolling yield, explicit blocked outfeed |
-| Sky | Cycle checks and camera with bottom navigation |
-| Lime | Station tiles and yield dial |
-| Steel | Conveyor schematic beside the shift dial |
-| Slate | Three-column overview with part trace |
-| Glacier | Right-side navigation and check sequence |
-| Harbor | Conveyor and part history with bottom navigation |
-| Tide | Large yield dial and rolling trend |
+| Sky | Rotor drawing, cycle checks and two yield dials |
+| Lime | Eight selectable modules, group counts and rolling yield |
+| Steel | Conveyor above four panels of readings and pass rates |
+| Slate | Three columns with counts, rolling yield and pass rates |
+| Glacier | Right-side navigation, station chain, four gauges and sequence |
+| Harbor | Switchable perspective and schematic views with shift totals |
+| Tide | Large shift dial and recent yield comparison |
 | Reef | Modular station tiles with rounded navigation |
-| Cobalt | Camera, trace and cycle checks |
+| Cobalt | Camera, part identification and cycle checks |
 | Fern | Top navigation with equipment and quality history |
 | Sun | Shift totals above part trace and signal tiles |
+
+In the demo, select **Harbor → Schematic** to see the conveyor signals. Use **Simulate jam**, then switch to **Lime** and select **Outfeed**. The module shows **Blocked** and the alarm shortcut opens the active alarm. Use **Clear jam**, **Reset** and **Start** to resume. The header time is the latest inspection time. The rotor and conveyor drawings are illustrative. Yield windows use the latest indicated number of simulated records. The Lime chart starts with the newest group on the left.
 
 The shared machine frame supplies preset navigation and control styling. The inspection schematic, chart, camera and panel arrangement belong to Automated Cell 1. Applying a palette to another machine keeps its authored widgets and bindings. Runtime recognizes unmodified catalog color pairs. Custom colors use the standard frame unless the explicit Process presentation is retained. Review any existing screen at its installed resolution.
 
 ## Reproduce gallery captures
 
-Run `pnpm --dir apps/website build` and serve the generated website locally. Open the demo at 1440 × 948. Capture the 1440 × 900 machine frame below the website controls. Keep the simulation running. Capture each preset in light mode except Tide in dark mode. Capture Process in both modes, each running and with a simulated jam. Check the alarm count, blocked outfeed and recovery. Verify the images in the homepage gallery and use each demo link to check its preset.
+Run `pnpm --dir apps/website build` and serve the generated website locally. The reference monitor for all 13 layouts is 1920 × 1080 at 100% browser zoom. Smaller screens reflow the content and keep the machine controls in place. On desktop, choose a theme and select **Full screen** in a browser that supports it. The theme toolbar disappears. Use **Exit full screen** or Escape to return to the selector without resetting the simulation.
+
+Capture the full 1920 × 1080 viewport directly in full screen. Keep the simulation running. Capture each preset in light mode except Tide in dark mode. Capture Process in both modes, each running and with a simulated jam. Check the alarm count, blocked outfeed and recovery. Verify the images in the homepage gallery and use each demo link to check its preset.

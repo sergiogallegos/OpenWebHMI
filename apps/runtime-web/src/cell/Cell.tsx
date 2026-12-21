@@ -18,7 +18,12 @@ import home from "../../../../examples/projects/automated-cell-1/views/home.json
 import history from "../../../../examples/projects/automated-cell-1/views/history.json";
 import { ViewRenderer } from "../ViewRenderer";
 import { LegalSource } from "../modules/LegalSource";
-import { InspectionOverview, overviewIcons } from "./InspectionOverview";
+import {
+  InspectionOverview,
+  overviewIcons,
+  ProductionHeader,
+  workspaceTitles,
+} from "./InspectionOverview";
 import { InspectionFrame } from "./InspectionFrame";
 import { Configuration, defaultProfile, feedback } from "./Configuration";
 
@@ -152,6 +157,7 @@ function DemoPreview({ children, name, setName }: DemoPreviewProps) {
       ? mode
       : projectPalettes[name].mode;
   });
+  const [fullscreenDenied, setFullscreenDenied] = useState(false);
   const theme = projectPalettes[name];
   const home = location.protocol === "file:" ? "https://openwebhmi.com/" : "/";
   return (
@@ -194,8 +200,29 @@ function DemoPreview({ children, name, setName }: DemoPreviewProps) {
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
+        {document.fullscreenEnabled && (
+          <button
+            className="enter-fullscreen"
+            onClick={(event) => {
+              const preview = event.currentTarget.closest("main");
+              setFullscreenDenied(false);
+              preview
+                ?.requestFullscreen()
+                .catch(() => setFullscreenDenied(true));
+            }}
+          >
+            Full screen
+          </button>
+        )}
+        {fullscreenDenied && <span role="status">Full screen unavailable</span>}
       </div>
       {children}
+      <button
+        className="exit-fullscreen"
+        onClick={() => document.exitFullscreen()}
+      >
+        Exit full screen
+      </button>
     </main>
   );
 }
@@ -301,11 +328,28 @@ export function Cell({ local = false }: CellProps) {
   const scenario = fault === "jam" ? "Clear jam" : "Simulate jam";
   const latest = records[0];
   const pages = Object.keys(icons) as Page[];
+  const styled = palette !== "OpenWebHMI" && palette !== "Process";
   return (
     <DemoPreview name={palette} setName={setPalette}>
       <section className="cell-simulation">
         <MachineFrame
           title="Automated Cell 1"
+          statusBar={
+            styled ? (
+              <ProductionHeader
+                state={state}
+                onAlarms={() => setPage("Alarms")}
+              />
+            ) : undefined
+          }
+          pageTitle={
+            styled ? (
+              <>
+                <small>Automated Cell 1 · Shift A / {page}</small>
+                {page === "Overview" ? workspaceTitles[palette] : page}
+              </>
+            ) : undefined
+          }
           badge="Offline simulation"
           shift="Shift A"
           clock={latest.time}
@@ -316,7 +360,15 @@ export function Cell({ local = false }: CellProps) {
           alarms={fault ? "1" : "0"}
           status={status}
           message={message}
-          indicators={<ViewRenderer {...runtime} view={operator} />}
+          indicators={
+            styled ? (
+              <span role={fault ? "alert" : "status"} className="line-note">
+                {message}
+              </span>
+            ) : (
+              <ViewRenderer {...runtime} view={operator} />
+            )
+          }
           commands={
             <>
               <ViewRenderer {...runtime} view={controls} />
@@ -372,7 +424,11 @@ export function Cell({ local = false }: CellProps) {
           }
         >
           {page === "Overview" && palette !== "OpenWebHMI" && (
-            <InspectionOverview palette={palette} state={state} />
+            <InspectionOverview
+              palette={palette}
+              state={state}
+              navigate={setPage}
+            />
           )}
           {((page === "Overview" && palette === "OpenWebHMI") ||
             page === "History") && (

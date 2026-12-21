@@ -1,9 +1,12 @@
+import { useState } from "react";
+import { RotorDrawing, EquipmentDrawing } from "./CellDrawings";
 import {
   cycleSeconds,
   type initial,
 } from "../../../../examples/projects/automated-cell-1/simulation";
 import { InspectionFrame } from "./InspectionFrame";
 import "./inspection.css";
+import "./production.css";
 
 const stationIcons = {
   Overview: "M2 20V4h20v16z M2 9h20M9 9v11M12 16l3-4 2 3 3-2",
@@ -30,7 +33,233 @@ export function overviewIcons(palette: string) {
 }
 
 type CellState = typeof initial;
+export const workspaceTitles: Record<string, string> = {
+  Sky: "Rotor inspection / production",
+  Lime: "Inspection dashboard",
+  Steel: "Conveyor / process overview",
+  Slate: "Production information",
+  Glacier: "Inspection sequence",
+  Harbor: "Inspection cell / visualization",
+  Tide: "Rotor production / live overview",
+  Reef: "Machine overview",
+  Cobalt: "Station / visual inspection",
+  Fern: "Production dashboard",
+  Sun: "Shift performance",
+};
+
+const artwork = {
+  cycle: "M12 2a10 10 0 1 0 .01 0M10 8l6 4-6 4z",
+  pause: "M12 2a10 10 0 1 0 .01 0M9 9h6v6H9z",
+  user: "M5 22v-3a7 7 0 0 1 14 0v3M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0",
+  cube: "M2 7l10-5 10 5v10l-10 5-10-5zM2 7l10 5 10-5M12 12v10",
+  layers: "M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5",
+  chart: "M3 3v18h19M8 16v-6m5 6V5m5 11v-8",
+  clock: "M12 2a10 10 0 1 0 .01 0M12 6v6l4 2",
+  check: "M4 12l5 5L20 6",
+  view: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  motor: "M4 5h16v14H4zM1 12h3m16 0h3M7 10l3 5 3-6 4 5",
+  station: "M6 9V3h12v6M3 9h18v9H3zM6 18v3m12-3v3M7 13h3",
+  scan: "M3 11a8 8 0 1 0 16 0 8 8 0 1 0-16 0M17 17l5 5",
+  alert: analyticsIcons.Alarms,
+  list: stationIcons.History,
+  camera: stationIcons.Camera,
+};
+function SymbolIcon({ name }: { name: keyof typeof artwork }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.65"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={artwork[name]} />
+    </svg>
+  );
+}
+export function ProductionHeader({
+  state,
+  onAlarms,
+}: {
+  state: CellState;
+  onAlarms: () => void;
+}) {
+  const { running, fault, mode, records } = state;
+  return (
+    <div
+      className="production-band"
+      data-condition={fault ? "alarm" : running ? "run" : "stop"}
+    >
+      <div className="state-flag">
+        <SymbolIcon name={fault ? "alert" : running ? "cycle" : "pause"} />
+        <div>
+          <small>Operating state</small>
+          {fault
+            ? "Production fault"
+            : running
+              ? "Production running"
+              : "Production stopped"}
+        </div>
+      </div>
+      <div className="job-field">
+        <small>Current job</small>
+        {records[0].model}
+      </div>
+      <div className="mode-field">
+        <small>Operating mode</small>
+        {mode === "Auto" ? "Automatic" : "Manual"}
+      </div>
+      <div className="run-field">
+        <small>Line status</small>
+        <i />
+        {fault === "jam"
+          ? "Outfeed blocked"
+          : fault
+            ? "Reset required"
+            : running
+              ? "Cycle active"
+              : "Idle"}
+      </div>
+      <span className="sim-label">Offline simulation</span>
+      <button
+        className="alarm-link"
+        aria-label={fault ? "View active alarm" : "View alarm list"}
+        onClick={onAlarms}
+      >
+        <SymbolIcon name="alert" />
+        {fault ? 1 : 0}
+      </button>
+      <time title="Last inspection">{records[0].time}</time>
+      <SymbolIcon name="user" />
+    </div>
+  );
+}
+
+function Ring({ value, label }: { value: number; label: string }) {
+  return (
+    <svg
+      className="ring"
+      viewBox="0 0 120 120"
+      aria-label={label + " " + value.toFixed(1) + "%"}
+      role="img"
+    >
+      <circle
+        cx="60"
+        cy="60"
+        r="51"
+        fill="none"
+        stroke="var(--track)"
+        strokeWidth="10"
+      />
+      <circle
+        cx="60"
+        cy="60"
+        r="51"
+        fill="none"
+        stroke="var(--instrument)"
+        strokeWidth="10"
+        pathLength="100"
+        strokeDasharray={value + " 100"}
+        transform="rotate(-90 60 60)"
+      />
+      <text
+        x="60"
+        y="62"
+        textAnchor="middle"
+        fill="currentColor"
+        fontWeight="700"
+        fontSize="21"
+      >
+        {value.toFixed(1)}%
+      </text>
+      <text x="60" y="79" textAnchor="middle" fill="currentColor" fontSize="11">
+        {label}
+      </text>
+    </svg>
+  );
+}
+
+function ModuleMap({ state, compact }: { state: CellState; compact: boolean }) {
+  const [selected, setSelected] = useState(0);
+  const checks: [keyof typeof artwork, string, string][] = [
+    ["cube", "Infeed", "Ready"],
+    ["motor", "Drive", state.running ? "Running" : "Stopped"],
+    ["scan", "Vision head", "Online"],
+    ["layers", "Model", state.records[0].model],
+    ["check", "Inspection", state.records[0].result],
+    ["list", "Part trace", state.records[0].part],
+    ["station", "Outfeed", state.fault === "jam" ? "Blocked" : "Clear"],
+    ["alert", "Alarms", state.fault ? "1 active" : "Clear"],
+  ];
+  const modules = compact ? checks.slice(0, 7) : checks;
+  return (
+    <>
+      <div className="module-map">
+        {modules.map(([icon, label, reading], index) => (
+          <button
+            type="button"
+            key={label}
+            aria-label={`ST 0${index + 1} ${label} ${reading}`}
+            aria-pressed={selected === index}
+            onClick={() => setSelected(index)}
+            data-issue={["Blocked", "1 active", "Reject"].includes(reading)}
+          >
+            <small>ST 0{index + 1}</small>
+            <SymbolIcon name={icon} />
+            <b>{label}</b>
+            <span>{reading}</span>
+          </button>
+        ))}
+      </div>
+      <div className="map-summary">
+        <span>Cell signals</span>
+        <b>
+          {modules[selected][1]} · {modules[selected][2]}
+        </b>
+      </div>
+    </>
+  );
+}
+
+function InspectionGroups({ records }: { records: CellState["records"] }) {
+  return (
+    <div className="group-chart">
+      {Array.from({ length: 5 }, (_, i) => {
+        const group = records.slice(i * 7, i * 7 + 7);
+        const count = group.filter((row) => row.result === "Pass").length;
+        return (
+          <div key={i}>
+            <span>{count}/7</span>
+            <div>
+              <i
+                style={{ height: (count * 100) / 7 + "%" }}
+                data-loss={count < 7}
+              />
+            </div>
+            <small>{i === 0 ? "Latest" : "−" + i}</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 type Panel =
+  | "rotor"
+  | "model"
+  | "recent"
+  | "modules"
+  | "distribution"
+  | "performance"
+  | "gauges"
+  | "checks"
+  | "counter"
+  | "speed"
+  | "profile"
+  | "readings"
+  | "rates"
   | "line"
   | "yield"
   | "quality"
@@ -41,15 +270,15 @@ type Panel =
   | "sequence";
 const layouts: Record<string, Panel[]> = {
   Process: ["line", "stations", "shift", "quality"],
-  Sky: ["sequence", "vision", "yield", "shift"],
-  Lime: ["stations", "yield", "quality", "shift"],
-  Steel: ["line", "shift", "yield", "stations"],
-  Slate: ["yield", "shift", "trace", "quality", "stations"],
-  Glacier: ["stations", "sequence", "yield", "shift"],
-  Harbor: ["line", "trace", "shift"],
-  Tide: ["yield", "shift", "quality"],
-  Reef: ["stations", "yield", "shift", "trace"],
-  Cobalt: ["shift", "trace", "vision", "sequence"],
+  Sky: ["checks", "rotor", "yield", "recent"],
+  Lime: ["modules", "performance", "quality", "distribution", "shift"],
+  Steel: ["line", "performance", "counter", "readings", "rates"],
+  Slate: ["counter", "yield", "rates", "readings", "quality"],
+  Glacier: ["modules", "shift", "gauges", "checks"],
+  Harbor: ["model", "shift"],
+  Tide: ["yield", "speed", "counter"],
+  Reef: ["modules", "performance", "counter", "trace"],
+  Cobalt: ["shift", "profile", "vision", "sequence"],
   Fern: ["yield", "stations", "quality", "trace", "shift"],
   Sun: ["trace", "quality", "shift", "stations"],
 };
@@ -102,9 +331,15 @@ function QualityTrend({ records }: { records: CellState["records"] }) {
   );
 }
 
-function YieldDial({ value }: { value: number }) {
+function YieldDial({
+  value,
+  label = "Shift yield",
+}: {
+  value: number;
+  label?: string;
+}) {
   return (
-    <svg viewBox="0 0 240 176" aria-label="Shift yield dial" role="img">
+    <svg viewBox="0 -11 240 190" aria-label={label + " dial"} role="img">
       <path
         d="M53 152A91 91 0 1 1 187 152"
         pathLength="100"
@@ -118,7 +353,7 @@ function YieldDial({ value }: { value: number }) {
         strokeWidth="14"
         fill="none"
         strokeDasharray={value + " 100"}
-        style={{ stroke: "var(--ink)" }}
+        style={{ stroke: "var(--dial-color, var(--ink))" }}
       />
       {Array.from({ length: 41 }, (_, i) => (
         <path
@@ -132,7 +367,7 @@ function YieldDial({ value }: { value: number }) {
       <text
         x="120"
         y="110"
-        fontSize="37"
+        fontSize="34"
         fontWeight="650"
         textAnchor="middle"
         fill="var(--ink)"
@@ -146,7 +381,7 @@ function YieldDial({ value }: { value: number }) {
         textAnchor="middle"
         fill="currentColor"
       >
-        FIRST PASS
+        {label.toUpperCase()}
       </text>
       <text x="26" y="171" fontSize="12" fill="currentColor">
         0
@@ -239,8 +474,13 @@ function Line({ state }: { state: CellState }) {
 interface InspectionProps {
   palette: string;
   state: CellState;
+  navigate: (page: "Camera" | "History" | "Diagnostics") => void;
 }
-export function InspectionOverview({ palette, state }: InspectionProps) {
+export function InspectionOverview({
+  palette,
+  state,
+  navigate,
+}: InspectionProps) {
   const { records, total, failed, fault, running } = state;
   const latest = records[0];
   const yieldValue = ((total - failed) * 100) / total;
@@ -251,7 +491,284 @@ export function InspectionOverview({ palette, state }: InspectionProps) {
     ["Drive", running ? "Running" : "Stopped"],
   ];
   const accepted = records.filter((row) => row.result === "Pass").length;
+  const [schematic, setSchematic] = useState(false);
+  const recentYield = (accepted * 100) / records.length;
+  function windowYield(size: number) {
+    const windowRecords = records.slice(0, size);
+    return (
+      (100 * windowRecords.filter((row) => row.result === "Pass").length) /
+      windowRecords.length
+    );
+  }
   const panels = {
+    rotor: (
+      <>
+        <h3>
+          Current part <SymbolIcon name="cube" />
+        </h3>
+        <div className="plot">
+          <RotorDrawing rejected={latest.result === "Reject"} />
+        </div>
+        <div className="part-details">
+          {[
+            ["Inspected", total],
+            ["Accepted", total - failed],
+            ["Rejected", failed],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <small>{label}</small>
+              <b>{Number(value).toLocaleString("en-US")}</b> pcs
+            </div>
+          ))}
+        </div>
+      </>
+    ),
+    model: (
+      <>
+        <h3>
+          Machine assembly <SymbolIcon name="station" />
+        </h3>
+        <div className="plot">
+          {schematic ? (
+            <Line state={state} />
+          ) : (
+            <EquipmentDrawing blocked={fault === "jam"} />
+          )}
+        </div>
+        <div className="drawing-tools">
+          <button aria-pressed={!schematic} onClick={() => setSchematic(false)}>
+            <SymbolIcon name="cube" />
+            Perspective
+          </button>
+          <button aria-pressed={schematic} onClick={() => setSchematic(true)}>
+            <SymbolIcon name="layers" />
+            Schematic
+          </button>
+          <button onClick={() => navigate("Diagnostics")}>
+            <SymbolIcon name="motor" />
+            Diagnostics
+          </button>
+        </div>
+      </>
+    ),
+    recent: (
+      <>
+        <h3>
+          Last 35 parts <SymbolIcon name="chart" />
+        </h3>
+        <div className="plot">
+          <YieldDial label="Recent yield" value={recentYield} />
+        </div>
+      </>
+    ),
+    modules: (
+      <>
+        <h3>
+          {palette === "Glacier" ? "Machine process chain" : "Cell modules"}
+          <SymbolIcon name="view" />
+        </h3>
+        <ModuleMap
+          key={palette}
+          state={state}
+          compact={palette === "Glacier"}
+        />
+      </>
+    ),
+    distribution: (
+      <>
+        <h3>
+          Output by group <SymbolIcon name="chart" />
+        </h3>
+        <InspectionGroups records={records} />
+        <p>Accepted parts per seven inspections</p>
+      </>
+    ),
+    performance: (
+      <>
+        <h3>
+          Shift performance <SymbolIcon name="chart" />
+        </h3>
+        <div className="performance-pair">
+          <Ring value={yieldValue} label="Yield" />
+          <div>
+            <small>Cycle interval</small>
+            <b>
+              {cycleSeconds.toFixed(1)} <small>s</small>
+            </b>
+            <span>
+              Accepted <strong>{total - failed}</strong>
+            </span>
+            <span>
+              Rejected <strong>{failed}</strong>
+            </span>
+          </div>
+        </div>
+      </>
+    ),
+    gauges: (
+      <>
+        <h3>
+          Quality monitoring <SymbolIcon name="chart" />
+        </h3>
+        <div className="gauge-grid">
+          {[5, 10, 20, 35].map((size) => (
+            <div key={size}>
+              <YieldDial
+                value={windowYield(size)}
+                label={"Last " + size + " parts"}
+              />
+            </div>
+          ))}
+        </div>
+      </>
+    ),
+    checks: (
+      <>
+        <h3>
+          Inspection sequence <SymbolIcon name="list" />
+        </h3>
+        <ol className="checks">
+          {[
+            "Infeed ready",
+            "Vision head online",
+            "Part recorded",
+            latest.result === "Pass" ? "Profile accepted" : "Profile rejected",
+            fault === "jam" ? "Outfeed blocked" : "Outfeed clear",
+            fault
+              ? "Reset required"
+              : running
+                ? "Drive running"
+                : "Drive stopped",
+          ].map((step, index) => {
+            const issue =
+              (index === 3 && latest.result === "Reject") ||
+              (index === 4 && fault === "jam") ||
+              (index === 5 && !!fault);
+            return (
+              <li key={step} data-issue={issue} data-current={index === 5}>
+                <span>{issue ? "!" : index === 5 ? "06" : "✓"}</span>
+                {step}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="map-summary">
+          Latest part <b>{latest.part}</b>
+        </div>
+      </>
+    ),
+    counter: (
+      <>
+        <h3>
+          Production counter <SymbolIcon name="cube" />
+        </h3>
+        <div className="counter-value">
+          <small>Parts inspected</small>
+          <b>
+            {total.toLocaleString("en-US")} <small>pcs</small>
+          </b>
+          <progress
+            aria-label="Accepted share"
+            value={total - failed}
+            max={total}
+          />
+          <span>
+            Accepted <strong>{total - failed}</strong>
+          </span>
+          <span>
+            Rejected <strong>{failed}</strong>
+          </span>
+        </div>
+      </>
+    ),
+    speed: (
+      <>
+        <h3>
+          Recent quality <SymbolIcon name="chart" />
+        </h3>
+        <div className="performance-pair">
+          <div className="plot">
+            <YieldDial label="Last 35 parts" value={recentYield} />
+          </div>
+          <div>
+            <small>Cycle interval</small>
+            <b>
+              {cycleSeconds.toFixed(1)} <small>s</small>
+            </b>
+            <span>
+              Pass <strong>{accepted}</strong>
+            </span>
+            <span>
+              Reject <strong>{records.length - accepted}</strong>
+            </span>
+          </div>
+        </div>
+      </>
+    ),
+    profile: (
+      <>
+        <h3>
+          Part identification <SymbolIcon name="scan" />
+        </h3>
+        <div className="part-readout">
+          <small>Latest part ID</small>
+          <b>{latest.part}</b>
+          <small>Vision result</small>
+          <b data-result={latest.result}>
+            {latest.result.toUpperCase()} · {latest.model}
+          </b>
+          <span>
+            Captured {latest.time} · {latest.mode}
+          </span>
+          <button onClick={() => navigate("History")}>
+            Inspection history →
+          </button>
+        </div>
+      </>
+    ),
+    readings: (
+      <>
+        <h3>
+          Process values <SymbolIcon name="motor" />
+        </h3>
+        <div className="counter-value">
+          <small>Cycle interval</small>
+          <b>
+            {cycleSeconds} <small>s</small>
+          </b>
+          <span>
+            Drive <strong>{running ? "Running" : "Stopped"}</strong>
+          </span>
+          <span>
+            Outfeed <strong>{fault === "jam" ? "Blocked" : "Clear"}</strong>
+          </span>
+        </div>
+      </>
+    ),
+    rates: (
+      <>
+        <h3>
+          Pass rate by window <SymbolIcon name="chart" />
+        </h3>
+        <div className="rate-list">
+          {[1, 5, 10, 15, 20, 25, 30, 35].map((size) => {
+            const value = windowYield(size);
+            return (
+              <div key={size}>
+                <small>Last {size}</small>
+                <progress
+                  aria-label={"Last " + size + " pass rate"}
+                  value={value}
+                  max={100}
+                />
+                <b>{value.toFixed(1)}%</b>
+              </div>
+            );
+          })}
+        </div>
+      </>
+    ),
+
     line: (
       <>
         <h3>
@@ -264,7 +781,9 @@ export function InspectionOverview({ palette, state }: InspectionProps) {
     ),
     yield: (
       <>
-        <h3>Shift performance</h3>
+        <h3>
+          Shift yield <SymbolIcon name="chart" />
+        </h3>
         <div className="plot">
           <YieldDial value={yieldValue} />
         </div>
@@ -299,7 +818,10 @@ export function InspectionOverview({ palette, state }: InspectionProps) {
           <InspectionFrame rejected={latest.result === "Reject"} />
         </div>
         <p>
-          Last inspection <strong>{latest.part}</strong> · {latest.result}
+          <button onClick={() => navigate("Camera")}>
+            Open inspection camera
+          </button>{" "}
+          <strong>{latest.time}</strong>
         </p>
       </>
     ),
@@ -334,6 +856,12 @@ export function InspectionOverview({ palette, state }: InspectionProps) {
           Rolling yield <small>10-part window</small>
         </h3>
         <QualityTrend records={records} />
+        {palette !== "Process" && (
+          <div className="time-axis">
+            <span>{records[records.length - 10].time}</span>
+            <span>{latest.time}</span>
+          </div>
+        )}
         <div className="inspection-bars">
           {records
             .slice()

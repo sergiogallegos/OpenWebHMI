@@ -18,6 +18,8 @@ interface FrameProps {
   message: string;
   status: string;
   indicators?: ReactNode;
+  statusBar?: ReactNode;
+  pageTitle?: ReactNode;
   commands: ReactNode;
   footer: ReactNode;
   children: ReactNode;
@@ -37,6 +39,8 @@ export function MachineFrame({
   message,
   status,
   indicators,
+  statusBar,
+  pageTitle,
   commands,
   footer,
   children,
@@ -56,38 +60,42 @@ export function MachineFrame({
     >
       <div className="machine-frame">
         <header>
-          <strong>
-            {logo ? (
-              <img
-                src={logo}
-                alt="Company logo"
-                style={{ maxHeight: 40, maxWidth: 150 }}
-              />
-            ) : (
-              <>
-                <svg
-                  width="36"
-                  height="36"
-                  viewBox="0 0 64 64"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M22 14H12V50H22 M42 14H52V50H42"
-                    stroke="currentColor"
-                    strokeWidth="4"
-                    strokeLinecap="square"
+          {statusBar ?? (
+            <>
+              <strong>
+                {logo ? (
+                  <img
+                    src={logo}
+                    alt="Company logo"
+                    style={{ maxHeight: 40, maxWidth: 150 }}
                   />
-                  <circle cx="32" cy="32" r="5" fill="currentColor" />
-                </svg>
-                OpenWebHMI
-              </>
-            )}
-          </strong>
-          <h1>{title}</h1>
-          <b>{badge}</b>
-          {shift && <span>{shift}</span>}
-          {clock && <time>{clock}</time>}
+                ) : (
+                  <>
+                    <svg
+                      width="36"
+                      height="36"
+                      viewBox="0 0 64 64"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M22 14H12V50H22 M42 14H52V50H42"
+                        stroke="currentColor"
+                        strokeWidth="4"
+                        strokeLinecap="square"
+                      />
+                      <circle cx="32" cy="32" r="5" fill="currentColor" />
+                    </svg>
+                    OpenWebHMI
+                  </>
+                )}
+              </strong>
+              <h1>{title}</h1>
+              <b>{badge}</b>
+              {shift && <span>{shift}</span>}
+              {clock && <time>{clock}</time>}
+            </>
+          )}
         </header>
         <nav aria-label="Machine screens">
           {pages.map((name, index) => (
@@ -123,7 +131,7 @@ export function MachineFrame({
           tabIndex={0}
         >
           <div className="heading">
-            <h2>{pages[active]}</h2>
+            <h2>{pageTitle ?? pages[active]}</h2>
             {indicators ?? (
               <>
                 {" "}

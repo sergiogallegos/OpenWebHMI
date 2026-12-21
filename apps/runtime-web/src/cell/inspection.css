@@ -11,6 +11,18 @@
 [data-theme="dark"] .inspection-workspace {
   --ink: color-mix(in srgb, var(--accent) 74%, white);
 }
+[data-project-theme="Process"] .inspection-workspace {
+  --ink: var(--accent);
+  .stations li[data-blocked="false"] strong {
+    color: var(--ink);
+  }
+  .stations li[data-blocked="false"] svg {
+    color: var(--text-secondary);
+  }
+  .inspection-bars span[data-reject="false"] {
+    background: var(--text-secondary);
+  }
+}
 .inspection-workspace .instrument {
   display: flex;
   flex-direction: column;
@@ -205,14 +217,9 @@
   }
   :is(
       [data-project-theme="Process"],
-      [data-project-theme="Steel"],
-      [data-project-theme="Reef"],
       [data-project-theme="Cobalt"],
       [data-project-theme="Lime"],
-      [data-project-theme="Glacier"],
-      [data-project-theme="Sun"],
-      [data-project-theme="Sky"],
-      [data-project-theme="Harbor"]
+      [data-project-theme="Sun"]
     )
     .shift
     dl {
@@ -268,9 +275,6 @@
       background: var(--secondary-color);
       padding: 9px 16px;
     }
-    .inspection-bars span[data-reject="false"] {
-      background: var(--text-secondary);
-    }
     .shift h3 {
       display: none;
     }
@@ -287,86 +291,47 @@
   }
   [data-project-theme="Sky"] .inspection-workspace {
     grid-template-columns: 1fr 2fr 1fr;
-    --areas: "sequence vision yield" "shift shift shift";
-    grid-template-rows: 1fr auto;
-  }
-  [data-project-theme="Sky"] .instrument h3 {
-    border-top: 3px solid var(--primary-color);
+    --areas: "checks rotor yield" "checks rotor recent";
+    grid-template-rows: 1fr 1fr;
   }
   [data-project-theme="Lime"] .inspection-workspace {
-    --areas: "stations yield" "quality yield" "shift shift";
-    grid-template-rows: 1.25fr 1fr auto;
-  }
-  [data-project-theme="Lime"] .instrument h3 {
-    text-transform: uppercase;
-    letter-spacing: 0.075em;
-    font-size: 13px;
-    border-bottom: 3px solid var(--accent);
-  }
-  [data-project-theme="Steel"] .inspection-workspace {
-    --areas: "line line yield" "shift shift shift" "stations stations stations";
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: 1fr auto auto;
-  }
-  [data-project-theme="Steel"] .stations ul {
-    grid-template-columns: repeat(4, 1fr);
-  }
-  [data-project-theme="Steel"] .instrument h3 {
-    background: var(--secondary-color);
-    color: var(--on-secondary);
-  }
-  [data-project-theme="Slate"] .inspection-workspace {
-    --areas: "shift yield stations" "trace quality stations";
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  [data-project-theme="Slate"] .instrument h3 {
-    background: var(--tint);
-    text-transform: uppercase;
-    font-size: 13px;
-    letter-spacing: 0.04em;
-  }
-  [data-project-theme="Glacier"] .inspection-workspace {
-    --areas: "stations stations stations" "sequence yield yield"
-      "shift shift shift";
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: 1.65fr 1fr;
+    --areas: "modules performance" "quality distribution" "shift shift";
     grid-template-rows: auto 1fr auto;
   }
-  [data-project-theme="Glacier"] .instrument h3 {
-    color: var(--ink);
-    background: var(--tint);
+  [data-project-theme="Steel"] .inspection-workspace {
+    --areas: "line line line line" "performance counter readings rates";
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: 1.25fr 1fr;
+  }
+  [data-project-theme="Slate"] .inspection-workspace {
+    --areas: "counter yield rates" "readings quality rates";
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  [data-project-theme="Glacier"] .inspection-workspace {
+    --areas: "modules modules modules" "shift gauges checks";
+    grid-template-columns: 1fr 1.55fr 1fr;
+    grid-template-rows: auto 1fr;
   }
   [data-project-theme="Harbor"] .inspection-workspace {
-    --areas: "line trace" "shift shift";
-    grid-template-rows: 1fr auto;
-    grid-template-columns: 1.6fr 1fr;
-  }
-  [data-project-theme="Harbor"] .instrument h3 {
-    background: linear-gradient(var(--primary-color), var(--secondary-color));
-    color: white;
+    --areas: "model shift";
+    grid-template-columns: 2.6fr 1fr;
   }
   [data-project-theme="Tide"] .inspection-workspace {
-    --areas: "yield shift" "yield quality";
+    --areas: "yield speed" "yield counter";
     grid-template-columns: 1.1fr 1fr;
-    grid-template-rows: 1.6fr 1fr;
+    grid-template-rows: 1fr 1fr;
   }
-
   [data-project-theme="Tide"][data-theme="dark"] .yield {
     --ink: #83c8aa;
   }
-  [data-project-theme="Tide"] .instrument dd {
-    font-size: clamp(26px, 2.8vw, 46px);
-  }
   [data-project-theme="Reef"] .inspection-workspace {
-    --areas: "stations stations" "yield trace" "shift shift";
-    grid-template-columns: 1fr 1fr;
-    grid-template-rows: auto 1fr auto;
-  }
-  [data-project-theme="Reef"] .instrument h3 {
-    border: 0;
-    padding-bottom: 4px;
+    --areas: "modules modules modules" "performance counter trace";
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 1fr 1fr;
   }
   [data-project-theme="Cobalt"] .inspection-workspace {
-    --areas: "shift shift" "trace vision" "sequence sequence";
+    --areas: "shift shift" "profile vision" "sequence sequence";
     grid-template-columns: 1fr 1.35fr;
     grid-template-rows: auto 1fr auto;
     .sequence ol {
@@ -406,9 +371,7 @@
   [data-project-theme="Lime"] .instrument h3 {
     padding-block: 9px;
   }
-  [data-project-theme="Lime"] .stations ul {
-    padding: 6px;
-  }
+
   .inspection-workspace .lens {
     position: relative;
     min-height: 180px;
@@ -491,4 +454,12 @@
   .commands
   .command-start::before {
   clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* Keep the trend's intrinsic SVG width from forcing the lower panels off screen. */
+@media (min-width: 1600px) {
+  .quality-plot {
+    contain: size;
+    min-height: 72px;
+  }
 }
