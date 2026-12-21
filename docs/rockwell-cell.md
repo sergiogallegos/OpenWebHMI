@@ -52,6 +52,8 @@ Use [rockwell-tags.csv](../examples/projects/automated-cell-1/rockwell-tags.csv)
 
 ### Existing controller project
 
+**Optional inventory tool.** An external agent can use [logix-project-mcp](https://github.com/sergiogallegos/logix-project-mcp) locally to inspect an approved saved project with `get_inventory` and `list_tags`. A full L5X export works without Studio. Native ACD and L5K access requires the separate licensed Windows SDK setup documented upstream. Keep project data private. Verify External Access against the approved export whenever the inventory lacks that field. Saved tags cannot confirm live controller state. [Automated comparison is planned](agents/tasks/CODEX-EW-logix-inventory.md).
+
 Match by meaning, type, units and polarity. A site tag named `ConveyorRunFeedback` can replace `Running` if it is the approved BOOL actual. Set `addresses.running` to `ConveyorRunFeedback`. Do not map a request coil, invert a jam bit implicitly, interpret 0–1 as percent or assign a DINT result code to a STRING field.
 
 An agent should normalize the approved Studio 5000 export into a private CSV with the following exact header and one row per controller-scoped tag. This excerpt shows two rows. The full inventory must cover all 18. Extra unrelated rows are allowed if each name is unique. Reject ambiguous scopes and preserve the actual External Access setting.

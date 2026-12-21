@@ -13,6 +13,7 @@ Updated 2026-12-20. Task files record review status. A public preview can be ava
 | P0 | Controller validation · DA, CR | Loopback evidence only. Await authorized hardware access for read-only comparison against the [mapping](../rockwell-cell.md). |
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
 | P1 | Agent authoring · DX, DY | [Local prototype](../agent-projects.md) generates and validates a simulation project with Designer snapshot preview. Next work covers editable source round trips and change review. |
+| P1 | Logix inventory · EW | [Optional saved-project comparison](tasks/CODEX-EW-logix-inventory.md) for proposed feedback tags. Start with synthetic L5X and verify native ACD separately. |
 | P1 | Shared edits and deployment · DZ, DR, ED | Draft conflict detection, revision checks, target preflight and rollback follow the offline workflow. |
 | P1 | Reusable machines · EM–EQ, EF | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | P2 | Production · ER–ET | Preview features are partial. Durable records, physical imaging and maintenance workflows remain open. |
@@ -288,6 +289,7 @@ Use the [graphics catalog](../graphics-catalog.md) and [palette guide](../theme-
 |---|---|---|---|---|---|
 | CODEX-EU | Graphics catalog and component contribution guide | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-EU-graphics-catalog.md`](tasks/CODEX-EU-graphics-catalog.md) |
 | CODEX-EV | Project palettes and machine branding | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-EV-project-palettes.md`](tasks/CODEX-EV-project-palettes.md) |
+| CODEX-EW | Optional Logix project inventory for agent mapping | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-EW-logix-inventory.md`](tasks/CODEX-EW-logix-inventory.md) |
 
 ### Phase 5 dependency graph
 
