@@ -9,10 +9,10 @@ Updated 2026-12-20. Task files record review status. A public preview can be ava
 | Priority | Work | Evidence and next action |
 |---|---|---|
 | P0 | Operator demo · EL | [Browser simulation](https://openwebhmi.com/play/) and [guide](https://openwebhmi.com/demo/) shipped in 3136cbc and eb7e86a. Review the standalone scope separately from CY. |
-| P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 12 palettes and logo export submitted. CD retains accessibility and pack coverage. |
+| P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. CD retains accessibility and pack coverage. |
 | P0 | Controller validation · DA, CR | Loopback evidence only. Await authorized hardware access for read-only comparison against the [mapping](../rockwell-cell.md). |
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
-| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Resolve connection health and dispatch. OPC UA follows Rockwell hardware validation, then Modbus, MQTT and ADS. |
+| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Health and dispatch submitted. Next verify secure sessions and recovery. OPC UA follows Rockwell hardware validation, then Modbus, MQTT and ADS. |
 | P1 | Portable setup and read-only preview · EY, EZ | Prove a toolchain-free gateway start and a read-only live binding session. |
 | P1 | Agent authoring · DX, DY | [Offline generator](../agent-projects.md) supports a seven-page assembly simulation with manual and automatic modes and [optional simulation faceplates](../agent-projects.md#check-a-device-faceplate). [Offline edits and revision comparison](../agent-edits.md) now support separate reviewed candidates. Designer round trips and live draft conflicts remain open. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
@@ -101,8 +101,8 @@ All implementation tasks remain open.
 | CODEX-BF | Server-authoritative tag-write authorization — replace client-steerable view ACL | codex | in-progress | 2026-11-24 codex [GPT-6] | [`CODEX-BF-server-authoritative-write-acl.md`](tasks/CODEX-BF-server-authoritative-write-acl.md) |
 | CODEX-BG | Auth + connection hardening — login rate-limit/lockout, connection caps, message/subscription limits | codex | in-progress | 2026-11-24 codex [GPT-6] | [`CODEX-BG-auth-rate-limit-conn-caps.md`](tasks/CODEX-BG-auth-rate-limit-conn-caps.md) |
 | CODEX-BH | Audit hash-chain tamper-evidence — HMAC keyed digest + external anchor option | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BH-audit-hmac-hash-chain.md`](tasks/CODEX-BH-audit-hmac-hash-chain.md) |
-| CODEX-BI | Gateway driver dispatch — route driver_type to the correct driver and adopt DriverSupervisor | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BI-gateway-driver-dispatch.md`](tasks/CODEX-BI-gateway-driver-dispatch.md) |
-| CODEX-BJ | DriverUpdate connection-state signal — distinguish one bad tag from a lost connection | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BJ-driverupdate-connection-state.md`](tasks/CODEX-BJ-driverupdate-connection-state.md) |
+| CODEX-BI | Gateway driver dispatch — route driver_type to the correct driver and adopt DriverSupervisor | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BI-gateway-driver-dispatch.md`](tasks/CODEX-BI-gateway-driver-dispatch.md) |
+| CODEX-BJ | DriverUpdate connection-state signal — distinguish one bad tag from a lost connection | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BJ-driverupdate-connection-state.md`](tasks/CODEX-BJ-driverupdate-connection-state.md) |
 | CODEX-BK | Rockwell rust-ethernet-ip 0.7 → 1.2 upgrade + target-type-aware writes | codex | submitted | 2026-08-25 codex [gpt-5] | [`CODEX-BK-rockwell-ethernet-ip-1.2-typed-writes.md`](tasks/CODEX-BK-rockwell-ethernet-ip-1.2-typed-writes.md) |
 | CODEX-BL | MQTT driver event-loop resilience — survive broker hiccups, propagate Bad on loss | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BL-mqtt-eventloop-resilience.md`](tasks/CODEX-BL-mqtt-eventloop-resilience.md) |
 | CODEX-BM | ADS notification fan-out fix — stop MPMC sample theft across subscriptions | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BM-ads-notification-fanout.md`](tasks/CODEX-BM-ads-notification-fanout.md) |
@@ -183,9 +183,8 @@ Tier 1 — Security (v1.0 blockers; small contained fixes; ship first)
         └── CODEX-BH  audit hash-chain HMAC keyed digest (tamper-evidence vs DB-write attacker)       ← HIGH (CFR21)
 
 Tier 2 — Drivers (unblock the Phase-4 driver investment + the pre-1.0 hardware-soak gate)
-        ├── CODEX-BI  gateway driver dispatch — the gateway currently only speaks Rockwell; the merged
-        │             Modbus/OPC UA/MQTT/ADS drivers are UNREACHABLE and DriverSupervisor is dead code  ← HIGH (headline)
-        ├── CODEX-BJ  DriverUpdate connection-state signal (one bad tag ≠ disconnect) — contract; land before BI wires more drivers
+        ├── CODEX-BJ  Subscription health and individual tag quality — submitted
+        ├── CODEX-BI  Five-driver project routing and shared backoff — submitted
         ├── CODEX-BK  Rockwell rust-ethernet-ip 0.7 → 1.2 upgrade + typed writes (DINT/INT/SINT/LINT/REAL/LREAL)  ← HIGH (hardware-gate)
         ├── CODEX-BL  MQTT event-loop resilience (one poll error permanently freezes tags as healthy)   ← CRITICAL
         ├── CODEX-BM  ADS notification fan-out (MPMC channel steals ~50% of concurrent-sub samples)      ← CRITICAL

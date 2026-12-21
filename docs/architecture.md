@@ -171,6 +171,8 @@ Single duplex WebSocket per client. Messages are JSON envelopes: `{ id?, kind, p
 
 ### 4.4 Driver model (`crates/driver-api` + `crates/driver-*`)
 
+See [gateway driver selection and subscription health](gateway-drivers.md) for routing, retry behavior and simulator coverage.
+
 Drivers are **in-process Rust crates** implementing a stable trait:
 
 ```rust

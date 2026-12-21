@@ -1,5 +1,6 @@
 //! OPC UA driver implementation.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -20,7 +21,7 @@ use openwebhmi_driver_api::{
     TagNode, make_metadata,
 };
 use openwebhmi_protocol::{Quality, TagValue};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, watch};
 use tokio::task::JoinHandle;
 
 use crate::address::OpcUaAddress;
@@ -31,7 +32,16 @@ use crate::connection::{AuthMode, OpcUaConfig};
 pub struct OpcUaDriver {
     session: Option<Arc<Session>>,
     event_loop: Option<JoinHandle<StatusCode>>,
+    lifetime: Option<watch::Receiver<()>>,
     config: Option<OpcUaConfig>,
+}
+
+impl Drop for OpcUaDriver {
+    fn drop(&mut self) {
+        if let Some(handle) = self.event_loop.take() {
+            handle.abort();
+        }
+    }
 }
 
 impl OpcUaDriver {
@@ -62,6 +72,8 @@ impl Driver for OpcUaDriver {
             .trust_server_certs(true)
             .verify_server_certs(false)
             .pki_dir(&config.pki_dir)
+            // The gateway owns reconnects. A dead session must end its streams.
+            .session_retry_limit(0)
             .session_retry_initial(Duration::from_millis(250))
             .session_retry_max(Duration::from_secs(8))
             .client()
@@ -83,13 +95,21 @@ impl Driver for OpcUaDriver {
             .connect_to_matching_endpoint(endpoint, identity)
             .await
             .map_err(map_opcua_error)?;
-        let handle = event_loop.spawn();
-        tokio::time::timeout(Duration::from_secs(5), session.wait_for_connection())
-            .await
-            .map_err(|_| DriverError::NotConnected)?;
-
+        let (lifetime, mut ended) = watch::channel(());
+        self.event_loop = Some(tokio::spawn(async move {
+            let _lifetime = lifetime;
+            event_loop.run().await
+        }));
+        let ready = tokio::select! {
+            _=ended.changed()=>false,
+            ready=tokio::time::timeout(Duration::from_secs(5),session.wait_for_connection())=>matches!(ready,Ok(true)),
+        };
+        if !ready {
+            self.disconnect().await?;
+            return Err(DriverError::NotConnected);
+        }
+        self.lifetime = Some(ended);
         self.session = Some(session);
-        self.event_loop = Some(handle);
         self.config = Some(config);
         Ok(())
     }
@@ -98,6 +118,7 @@ impl Driver for OpcUaDriver {
         if let Some(handle) = self.event_loop.take() {
             handle.abort();
         }
+        self.lifetime = None;
         self.session = None;
         self.config = None;
         Ok(())
@@ -174,76 +195,120 @@ impl Driver for OpcUaDriver {
 
         let session = self.session()?;
         let config = self.config.as_ref().ok_or(DriverError::NotConnected)?;
-        let (tx, rx) = mpsc::unbounded_channel();
-        let sub_id = session
-            .create_subscription(
-                Duration::from_millis(config.sampling_interval_ms),
-                100,
-                20,
-                addresses.len() as u32,
-                0,
-                true,
-                SubscriptionForwarder { tx: tx.clone() },
-            )
-            .await
-            .map_err(map_opcua_error)?;
-        let items = addresses
-            .into_iter()
-            .map(|address| {
-                let node_id = parse_address(&address.raw)?;
-                Ok(MonitoredItemCreateRequest::new(
-                    ReadValueId::new_value(node_id),
-                    MonitoringMode::Reporting,
-                    MonitoringParameters {
-                        sampling_interval: config.sampling_interval_ms as f64,
-                        queue_size: 10,
-                        discard_oldest: true,
-                        ..Default::default()
-                    },
-                ))
-            })
-            .collect::<DriverResult<Vec<_>>>()?;
-        let results = session
-            .create_monitored_items(sub_id, TimestampsToReturn::Both, items)
-            .await
-            .map_err(map_opcua_error)?;
-        for result in results {
-            if !result.result.status_code.is_good() {
-                return Err(map_status(result.result.status_code));
-            }
+        let mut ended = self.lifetime.clone().ok_or(DriverError::NotConnected)?;
+        let mut invalid = Vec::new();
+        let mut names = HashMap::new();
+        let mut requested = Vec::new();
+        let mut items = Vec::new();
+        for address in addresses {
+            let node_id = match parse_address(&address.raw) {
+                Ok(node_id) => node_id,
+                Err(error) => {
+                    invalid.push(bad_node(address, error));
+                    continue;
+                }
+            };
+            names.insert(node_id.clone(), address.clone());
+            requested.push(address);
+            items.push(MonitoredItemCreateRequest::new(
+                ReadValueId::new_value(node_id),
+                MonitoringMode::Reporting,
+                MonitoringParameters {
+                    sampling_interval: config.sampling_interval_ms as f64,
+                    queue_size: 10,
+                    discard_oldest: true,
+                    ..Default::default()
+                },
+            ));
         }
-
-        Ok(Box::pin(
-            tokio_stream::wrappers::UnboundedReceiverStream::new(rx).boxed(),
-        ))
+        let (tx, rx) = mpsc::channel(1024);
+        let updates: BoxStream<'static, DriverUpdate> = if items.is_empty() {
+            stream::pending().boxed()
+        } else {
+            let sub_id = session
+                .create_subscription(
+                    Duration::from_millis(config.sampling_interval_ms),
+                    100,
+                    20,
+                    items.len() as u32,
+                    0,
+                    true,
+                    SubscriptionForwarder {
+                        tx: Some(tx),
+                        names,
+                    },
+                )
+                .await
+                .map_err(map_opcua_error)?;
+            let results = session
+                .create_monitored_items(sub_id, TimestampsToReturn::Both, items)
+                .await
+                .map_err(map_opcua_error)?;
+            if results.len() != requested.len() {
+                return Err(DriverError::NotConnected);
+            }
+            for (address, result) in requested.into_iter().zip(results) {
+                if !result.result.status_code.is_good() {
+                    invalid.push(bad_node(address, map_status(result.result.status_code)));
+                }
+            }
+            tokio_stream::wrappers::ReceiverStream::new(rx).boxed()
+        };
+        Ok(stream::iter(invalid)
+            .chain(updates)
+            .take_until(async move {
+                let _ = ended.changed().await;
+            })
+            .boxed())
     }
 }
 
 impl OpcUaDriver {
     fn session(&self) -> DriverResult<Arc<Session>> {
+        if self.event_loop.as_ref().is_none_or(JoinHandle::is_finished) {
+            return Err(DriverError::NotConnected);
+        }
         self.session.clone().ok_or(DriverError::NotConnected)
     }
 }
 
-#[derive(Clone)]
+fn bad_node(address: TagAddress, error: DriverError) -> DriverUpdate {
+    DriverUpdate {
+        address,
+        value: TagValue::String(error.to_string()),
+        quality: Quality::Bad,
+        ts_ms: now_ms(),
+    }
+}
+
 struct SubscriptionForwarder {
-    tx: mpsc::UnboundedSender<DriverUpdate>,
+    tx: Option<mpsc::Sender<DriverUpdate>>,
+    names: HashMap<NodeId, TagAddress>,
 }
 
 impl OnSubscriptionNotification for SubscriptionForwarder {
     fn on_data_value(&mut self, notification: DataValue, item: &MonitoredItem) {
         let ts_ms = now_ms();
         let node_id = &item.item_to_monitor().node_id;
-        let address = TagAddress::new(format!("{node_id}"));
+        let Some(address) = self.names.get(node_id).cloned() else {
+            return;
+        };
         let quality = status_to_quality(notification.status());
-        let value = data_value_to_tag_value(notification)
-            .unwrap_or_else(|err| TagValue::String(err.to_string()));
-        let _ = self.tx.send(DriverUpdate {
-            address,
-            value,
-            quality,
-            ts_ms,
-        });
+        let update = match data_value_to_tag_value(notification) {
+            Ok(value) => DriverUpdate {
+                address,
+                value,
+                quality,
+                ts_ms,
+            },
+            Err(error) => bad_node(address, error),
+        };
+        // On overload end the stream instead of silently leaving stale good samples.
+        if let Some(tx) = &self.tx
+            && tx.try_send(update).is_err()
+        {
+            self.tx = None;
+        }
     }
 }
 

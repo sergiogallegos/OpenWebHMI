@@ -135,6 +135,7 @@ impl Driver for RockwellDriver {
         let state = SubscriptionState {
             subscription,
             requested: addresses,
+            failed: false,
             pending: Vec::new(),
         };
 
@@ -144,7 +145,11 @@ impl Driver for RockwellDriver {
                     return Some((update, state));
                 }
 
+                if state.failed {
+                    return None;
+                }
                 let event = state.subscription.wait_for_update().await?;
+                state.failed = matches!(event.kind, TagGroupEventKind::ReadFailure);
                 state.pending = event_to_updates(event, &state.requested);
                 state.pending.reverse();
             }
@@ -156,6 +161,7 @@ struct SubscriptionState {
     subscription: Box<dyn TagGroupSubscriptionLike>,
     requested: Vec<TagAddress>,
     pending: Vec<DriverUpdate>,
+    failed: bool,
 }
 
 impl Drop for SubscriptionState {

@@ -89,6 +89,10 @@ story using reproducible media and instructions generated from shipped behavior.
 
 Added an original homepage device illustration with Automated Cell 1 simulation captures. Verified the built website in Chrome at widths 390, 768 and 1440. Device frames are illustrative. Physical panel and phone testing, bundled gateway delivery and real PLC proof remain open.
 
+### 2026-12-20 21:48  codex [GPT-6]
+
+Homepage palette comparison shows five styles and four Process views. Checked selector behavior and image loading in Chrome at 1440, 768 and 390 pixels. Local build only.
+
 ## Claude review
 
 ## Verdict

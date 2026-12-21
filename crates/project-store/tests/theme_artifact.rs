@@ -14,7 +14,8 @@ fn theme_artifact_round_trips_as_project_singleton() {
         .unwrap();
 
     let first = theme("#ff0000");
-    let second = theme("#00ff00");
+    let mut second = theme("#00ff00");
+    second["presentation"] = json!("process");
     store
         .save_artifact("demo", ArtifactKind::Theme, first)
         .unwrap();
@@ -22,6 +23,10 @@ fn theme_artifact_round_trips_as_project_singleton() {
         .save_artifact("demo", ArtifactKind::Theme, second.clone())
         .unwrap();
 
+    assert_eq!(
+        serde_json::to_value(store.load("demo").unwrap().theme).unwrap()["presentation"],
+        "process"
+    );
     assert_eq!(
         store.read_artifact("demo", ArtifactKind::Theme).unwrap(),
         Some(second)

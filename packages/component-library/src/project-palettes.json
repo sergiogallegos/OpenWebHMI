@@ -406,5 +406,40 @@
       "border_radius": 6
     },
     "pack": null
+  },
+  "Process": {
+    "mode": "light",
+    "light": {
+      "primary_color": "#454545",
+      "secondary_color": "#d4d4d4",
+      "background": "#dcdcdc",
+      "surface": "#ededed",
+      "text_primary": "#191919",
+      "text_secondary": "#484848",
+      "accent": "#164b72",
+      "error": "#ad1724",
+      "warning": "#eeb82c",
+      "font_family": "system-ui, sans-serif",
+      "font_size_base": 16,
+      "spacing_unit": 8,
+      "border_radius": 2
+    },
+    "dark": {
+      "primary_color": "#cccccc",
+      "secondary_color": "#292929",
+      "background": "#212121",
+      "surface": "#303030",
+      "text_primary": "#f0f0f0",
+      "text_secondary": "#c0c0c0",
+      "accent": "#90c9ee",
+      "error": "#c51c28",
+      "warning": "#ffca47",
+      "font_family": "system-ui, sans-serif",
+      "font_size_base": 16,
+      "spacing_unit": 8,
+      "border_radius": 2
+    },
+    "pack": null,
+    "presentation": "process"
   }
 }

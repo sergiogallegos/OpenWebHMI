@@ -14,6 +14,10 @@ export const projectPalettes: Readonly<Record<string, Theme>> =
       name,
       {
         ...theme,
+        presentation:
+          "presentation" in theme && theme.presentation === "process"
+            ? "process"
+            : undefined,
         mode: theme.mode === "dark" ? "dark" : "light",
       },
     ]),

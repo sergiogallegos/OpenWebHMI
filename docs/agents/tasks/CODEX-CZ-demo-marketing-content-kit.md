@@ -77,6 +77,10 @@ social posts, and presentation material.
 
 Captured the mobile overview in Chrome at 390 × 844 with scale 2. Documented the three-device website composition and capture steps. Deterministic release capture automation remains pending.
 
+### 2026-12-20 21:48  codex [GPT-6]
+
+Captured eight original 1440 × 738 machine frames using the assembly simulation. Added inventory and reproduction steps to docs/process-display.md. No physical equipment or external publication.
+
 ## Claude review
 
 ## Verdict

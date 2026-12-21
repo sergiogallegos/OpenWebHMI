@@ -39,3 +39,11 @@ it("scopes a project palette to the loaded theme and clears it on exit", () => {
     DEFAULT_THEME.light.background,
   );
 });
+
+it("activates process rules from a saved theme and clears them on switch", () => {
+  applyRuntimeTheme({ ...projectPalettes.OpenWebHMI, presentation: "process" });
+  expect(document.documentElement.dataset.projectTheme).toBe("Process");
+  applyRuntimeTheme(projectPalettes.Fern);
+  expect(document.documentElement.dataset.projectTheme).toBe("active");
+  removeRuntimeTheme();
+});

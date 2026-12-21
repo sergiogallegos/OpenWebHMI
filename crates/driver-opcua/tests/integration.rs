@@ -33,9 +33,12 @@ async fn sim_reads_browses_writes_and_subscribes() {
     );
 
     let mut stream = driver
-        .subscribe(vec![TagAddress::new(&pressure)])
+        .subscribe(vec![TagAddress::new("invalid"), TagAddress::new(&pressure)])
         .await
         .unwrap();
+    let invalid = stream.next().await.unwrap();
+    assert_eq!(invalid.address.raw, "invalid");
+    assert_eq!(invalid.quality, Quality::Bad);
     sim.set_pressure(42.25).unwrap();
     let update = timeout(Duration::from_secs(2), stream.next())
         .await

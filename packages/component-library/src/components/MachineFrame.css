@@ -478,7 +478,7 @@ body:has(#root > main > section > .machine-frame) {
 }
 [data-project-theme][data-theme="dark"] .machine-frame {
   > header strong svg {
-    color: var(--accent);
+    color: var(--logo-ink, var(--accent));
   }
   .ow-monitor td[data-quality] {
     color: #ffb5ae;

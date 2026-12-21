@@ -1,0 +1,78 @@
+---
+import palettes from "../../../../packages/component-library/src/project-palettes.json";
+
+const styles = ["Process", "OpenWebHMI", "Fern", "Sun", "Tide"] as const;
+const modes = ["Light", "Light fault", "Dark", "Dark fault"];
+---
+<div class="gallery">
+  <div class="choices" role="group" aria-label="Project palette">
+    {styles.map((name) => {
+      const ink = name === "Tide" ? palettes[name].dark : palettes[name].light;
+      return (
+        <label>
+          <input type="radio" name="project-palette" value={name} checked={name === "Process"} />
+          <span style={`--chip:${ink.primary_color};--stripe:${ink.accent}`}></span>
+          {name}
+        </label>
+      );
+    })}
+  </div>
+  <div class="process">
+    <p><strong>Process · ISA-101-informed design</strong> uses a neutral background, blue readings and labeled alarms. Project requirements and operator testing determine conformance.</p>
+    <div class="choices" role="group" aria-label="Process appearance">
+      {modes.map((mode, index) => (
+        <label><input type="radio" name="process-mode" value={mode} checked={index === 0} />{mode}</label>
+      ))}
+    </div>
+  </div>
+  {styles.map((name) => (name === "Process" ? modes : [name === "Tide" ? "Dark" : "Light"]).map((mode) => {
+    const source = "/screenshots/palette-" + name.toLowerCase() + "-" + mode.toLowerCase().replace(" ", "-") + ".png";
+    return (
+      <a href={source} class="screen" data-name={name} data-mode={mode}>
+        <img src={source} width="1440" height="738" loading="lazy" alt={`Assembly Cell in ${name}, ${mode.toLowerCase()} mode. Seven accepted parts, one rejected, 88 percent first-pass yield. ${mode.includes("fault") ? "Fault indicator and one alarm." : "Running."}`} />
+        <span>{name} · {mode} · Open full size ↗</span>
+      </a>
+    );
+  }))}
+</div>
+<style>
+  .gallery { margin: 22px 0; }
+  .choices { display: flex; gap: 8px; flex-wrap: wrap; }
+  label {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 10px 14px;
+    position: relative;
+    font-weight: 600;
+  }
+  label span {
+    width: 24px;
+    height: 18px;
+    border-radius: 4px;
+    background: var(--chip);
+    border-right: 9px solid var(--stripe);
+    box-sizing: border-box;
+  }
+  input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  label:has(:checked) { box-shadow: inset 0 0 0 1px var(--brand); border-color: var(--brand); background: var(--brand-soft); }
+  label:hover { border-color: var(--brand); }
+  label:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+  .process p { max-width: 80ch; margin: 18px 0; }
+  .process label { font-size: .9rem; }
+  .screen, .process { display: none; }
+  .screen { margin-top: 20px; }
+  .screen img { display: block; width: 100%; height: auto; border: 1px solid var(--border-strong); border-radius: 8px; margin-bottom: 10px; }
+  .gallery:has([value="Process"]:checked) .process,
+  .gallery:has([value="Process"]:checked):has([value="Light"]:checked) [data-name="Process"][data-mode="Light"],
+  .gallery:has([value="Process"]:checked):has([value="Dark"]:checked) [data-name="Process"][data-mode="Dark"],
+  .gallery:has([value="Process"]:checked):has([value="Light fault"]:checked) [data-mode="Light fault"],
+  .gallery:has([value="Process"]:checked):has([value="Dark fault"]:checked) [data-mode="Dark fault"],
+  .gallery:has([value="OpenWebHMI"]:checked) [data-name="OpenWebHMI"],
+  .gallery:has([value="Fern"]:checked) [data-name="Fern"],
+  .gallery:has([value="Sun"]:checked) [data-name="Sun"],
+  .gallery:has([value="Tide"]:checked) [data-name="Tide"] { display: block; }
+</style>

@@ -3,9 +3,9 @@ id: CODEX-BJ
 title: DriverUpdate connection-state signal — distinguish one bad tag from a lost connection
 owner: codex
 phase: 4
-status: open
+status: submitted
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-BJ — DriverUpdate connection-state signal (one bad tag ≠ lost connection)
@@ -93,6 +93,10 @@ Recommendation: **(A)** — a `Bad` *tag* and a *transport* event are genuinely 
 - **Honesty.** If the fix is validated only against in-memory sim streams (not a live CompactLogix emitting a real `PartialError`), say so — the sim proves the classification logic, not the on-wire event mapping. That's the maintainer's manual-smoke gate.
 
 ## Codex log
+
+### 2026-12-20 21:48  codex [GPT-6]
+
+Shape A via additive DriverEvent and subscribe_events preserves sample callers. Rockwell group failure ends the stream, partial errors stay local. Polling separates I/O failures from bad addresses. OPC UA session end, MQTT broker worker end and ADS stream closure signal loss. Sparkplug node death is not broker loss. Simulator and scripted coverage only. Hardware and native router loss pending.
 
 ## Claude review
 

@@ -17,6 +17,7 @@ export type ThemeVariables = {
 };
 
 export type Theme = {
+  presentation?: "process";
   light: ThemeVariables;
   dark: ThemeVariables;
   mode: ThemeMode;

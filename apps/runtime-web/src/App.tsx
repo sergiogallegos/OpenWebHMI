@@ -209,7 +209,7 @@ export function applyRuntimeTheme(theme: Theme | null) {
     style.id = "openwebhmi-project-theme";
     document.head.prepend(style);
   }
-  document.documentElement.dataset.projectTheme = "active";
+  document.documentElement.dataset.projectTheme = theme.presentation === "process" ? "Process" : "active";
   style.textContent = themeToCss(theme);
   const storedMode = window.localStorage?.getItem("openwebhmi.themeMode");
   const mode =

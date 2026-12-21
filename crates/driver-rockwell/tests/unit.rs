@@ -153,6 +153,11 @@ async fn subscribe_maps_data_partial_error_and_read_failure_quality() {
             error: Some("connection lost".to_string()),
             failure: None,
         },
+        data_event(vec![TagGroupValueResult {
+            tag_name: "Pressure".into(),
+            value: Some(PlcValue::Real(9.0)),
+            error: None,
+        }]),
     ]);
     let mut config = RockwellConfig::default();
     config.poll_rate_ms = 25;
@@ -177,6 +182,7 @@ async fn subscribe_maps_data_partial_error_and_read_failure_quality() {
     let fourth = next_update(&mut stream).await;
     assert_eq!(third.quality, Quality::Bad);
     assert_eq!(fourth.quality, Quality::Bad);
+    assert!(stream.next().await.is_none());
 }
 
 async fn next_update(

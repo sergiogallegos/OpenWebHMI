@@ -79,7 +79,27 @@ it("keeps the demo palette and checks both modes of every project preset", () =>
     surface: "#ffffff",
     text_primary: "#0a0e1a",
   });
-  expect(Object.keys(projectPalettes)).toHaveLength(12);
+  expect(Object.keys(projectPalettes)).toHaveLength(13);
+  expect(projectPalettes.Process.presentation).toBe("process");
+  for (const mode of ["light", "dark"] as const) {
+    const colors = projectPalettes.Process[mode];
+    for (const neutral of [
+      colors.background,
+      colors.surface,
+      colors.primary_color,
+      colors.secondary_color,
+    ]) {
+      expect(new Set(neutral.slice(1).match(/../g)).size).toBe(1);
+    }
+    expect(
+      new Set([
+        colors.warning,
+        colors.error,
+        colors.accent,
+        colors.primary_color,
+      ]).size,
+    ).toBe(4);
+  }
   const luminance = (hex: string) => {
     const [r, g, b] = [1, 3, 5]
       .map((index) => parseInt(hex.slice(index, index + 2), 16) / 255)

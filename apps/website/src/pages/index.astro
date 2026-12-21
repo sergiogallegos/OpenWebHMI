@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import PaletteGallery from "../components/PaletteGallery.astro";
 import DeviceStage from "../components/DeviceStage.astro";
 import FeedbackLinks from "../components/FeedbackLinks.astro";
 import Icon from "../components/Icon.astro";
@@ -63,6 +64,14 @@ const BLOB = `${REPO}/blob/main`;
       </a>
     </div>
     <p><a href="/demo">Walkthrough and local setup →</a> · <a href="/OpenWebHMI-brochure.pdf" download>Download the product brochure (PDF)</a></p>
+  </section>
+
+  <section class="container section" id="palettes">
+    <span class="badge">Project catalog</span>
+    <h2>One production screen, five styles</h2>
+    <p class="muted">Compare the same eight simulated cycles in Assembly Cell. Switch palettes or explore how Process draws attention to a fault.</p>
+    <PaletteGallery />
+    <p>Choose from 13 presets in Designer under <strong>New machine → Identity</strong>. OpenWebHMI remains the default. <a href={`${BLOB}/docs/graphics-catalog.md`}>Graphics catalog ↗</a> · <a href={`${BLOB}/docs/theme-editor.md`}>Theme guide ↗</a></p>
   </section>
 
   <section class="container section">
@@ -403,6 +412,7 @@ const BLOB = `${REPO}/blob/main`;
 </BaseLayout>
 
 <style>
+  #palettes { scroll-margin-top: 76px; }
   .cell-gallery {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
@@ -489,7 +499,7 @@ const BLOB = `${REPO}/blob/main`;
   }
 
   .section {
-    padding: 56px 0;
+    padding-block: 56px;
   }
 
   .scope-list,
@@ -569,7 +579,7 @@ const BLOB = `${REPO}/blob/main`;
     }
 
     .section {
-      padding: 38px 0;
+      padding-block: 38px;
     }
 
     .phase-list li {

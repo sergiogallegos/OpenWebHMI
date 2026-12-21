@@ -3,9 +3,9 @@ id: CODEX-BI
 title: Gateway driver dispatch — route driver_type to the correct driver and adopt DriverSupervisor
 owner: codex
 phase: 4
-status: open
+status: submitted
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-20 codex [GPT-6]
 ---
 
 # CODEX-BI — Gateway driver dispatch (route `driver_type`; adopt `DriverSupervisor`)
@@ -95,6 +95,10 @@ The gateway binary can drive **all five** merged drivers. A project whose `drive
 - **Honesty.** If the manual smoke (a real multi-driver project booting against live devices) isn't run in this environment, say so by name — the routing test proves construction, not end-to-end device I/O.
 
 ## Codex log
+
+### 2026-12-20 21:48  codex [GPT-6]
+
+Path a reuses supervisor jitter and backoff in the panic-guarded streaming loop because the request supervisor does not handle subscriptions. Five types routed. Unknown types with tags stop immediately. Known driver config and connection failures retry. Mixed OPC UA and Modbus TCP simulation verified alias updates, malformed address isolation, loss and retry. Restart recovery, PLC and secure OPC UA pending. Workspace build, fmt, clippy, docs and three Rust test runs passed (210 each).
 
 ## Claude review
 

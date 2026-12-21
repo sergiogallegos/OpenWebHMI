@@ -1,26 +1,32 @@
-//! Minimal Phase 1 project loader and driver publisher.
+//! Project loading, driver selection and supervised tag publishing.
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 
-use anyhow::Context;
-use futures_util::StreamExt;
+use futures_util::{FutureExt, StreamExt};
 use openwebhmi_alarm_engine::{AlarmCondition, AlarmDefinition};
-use openwebhmi_driver_api::{Driver, TagAddress};
-use openwebhmi_driver_rockwell::{RockwellConfig, RockwellDriver};
+use openwebhmi_driver_ads::AdsDriver;
+use openwebhmi_driver_api::{
+    Driver, DriverEvent, TagAddress,
+    supervisor::{INITIAL_BACKOFF, sleep_backoff},
+};
+use openwebhmi_driver_modbus::ModbusDriver;
+use openwebhmi_driver_mqtt::MqttDriver;
+use openwebhmi_driver_opcua::OpcUaDriver;
+use openwebhmi_driver_rockwell::RockwellDriver;
 use openwebhmi_historian::HistoryTagConfig;
 use openwebhmi_project_store::{
     AlarmConditionConfig, DriverConfig, Project, ProjectStore, TagConfig,
 };
 use openwebhmi_protocol::{DriverId, Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::TagStore;
+use std::panic::AssertUnwindSafe;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time;
 use tracing::{info, warn};
 
 const STATUS_PREFIX: &str = "system/drivers";
-const RECONNECT_BACKOFF: Duration = Duration::from_millis(250);
 const WRITE_QUEUE_CAPACITY: usize = 64;
 
 /// Handles for project drivers keyed by project-local driver id.
@@ -48,7 +54,7 @@ struct Dispatch {
 }
 
 impl MachineWrite {
-    async fn execute(&self, driver: &impl Driver, deadline: time::Instant) -> &'static str {
+    async fn execute(&self, driver: &dyn Driver, deadline: time::Instant) -> &'static str {
         match driver.read(&self.request).await {
             Ok(TagValue::Bool(false)) => {}
             Ok(TagValue::Bool(true)) => return "already_asserted",
@@ -74,7 +80,7 @@ impl MachineWrite {
 }
 
 impl Dispatch {
-    async fn run(self, driver: &impl Driver) {
+    async fn run(self, driver: &dyn Driver) {
         if self.reply.is_closed() || time::Instant::now() >= self.deadline {
             return;
         }
@@ -264,43 +270,63 @@ async fn run_driver(
     connection: watch::Sender<Option<mpsc::Sender<Dispatch>>>,
 ) {
     let status_path = status_path(&driver.id);
-    publish_status(&store, &status_path, "connecting");
-
+    let mut backoff = INITIAL_BACKOFF;
     loop {
-        match connect_rockwell(&driver).await {
-            Ok(rockwell) => {
-                info!(driver_id = %driver.id, "driver connected");
-                publish_status(&store, &status_path, "connected");
-                run_subscription_until_disconnect(
-                    &driver.id,
-                    &tags,
-                    &store,
-                    rockwell,
-                    &mut write_rx,
-                    &connection,
-                )
-                .await;
-                connection.send_replace(None);
-                publish_status(&store, &status_path, "disconnected");
-            }
-            Err(err) => {
-                warn!(driver_id = %driver.id, error = %err, "driver connect failed");
-                publish_status(&store, &status_path, "disconnected");
-            }
-        }
-
+        let Ok(mut device) = build_driver(&driver.driver_type) else {
+            let message = format!("error: unknown driver type '{}'", driver.driver_type);
+            publish_status(&store, &status_path, &message);
+            publish_bad_for_tags(&tags, &store, message);
+            return;
+        };
         publish_status(&store, &status_path, "connecting");
-        time::sleep(RECONNECT_BACKOFF).await;
+        let attempt = async {
+            device.connect(driver.config.clone()).await?;
+            run_subscription_until_disconnect(
+                &driver.id,
+                &tags,
+                &store,
+                device.as_ref(),
+                &mut write_rx,
+                &connection,
+                &mut backoff,
+            )
+            .await
+        };
+        let outcome = tokio::select! {
+            _ = connection.closed() => return,
+            result = AssertUnwindSafe(attempt).catch_unwind() => result,
+        };
+        connection.send_replace(None);
+        match outcome {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                warn!(driver_id=%driver.id,%error,"driver connection or subscription failed")
+            }
+            Err(_) => warn!(driver_id=%driver.id,"driver panicked during streaming"),
+        }
+        publish_status(&store, &status_path, "disconnected");
+        publish_bad_for_tags(&tags, &store, "disconnected".to_string());
+        let _ = AssertUnwindSafe(device.disconnect()).catch_unwind().await;
+        drop(device);
+        if write_rx.is_closed() {
+            return;
+        }
+        tokio::select! {
+            _ = connection.closed() => return,
+            _ = sleep_backoff(&mut backoff) => {}
+        }
     }
 }
 
-async fn connect_rockwell(driver: &DriverConfig) -> anyhow::Result<RockwellDriver> {
-    let config: RockwellConfig =
-        serde_json::from_value(driver.config.clone()).context("invalid Rockwell driver config")?;
-    let config = serde_json::to_value(config).context("failed to encode Rockwell config")?;
-    let mut rockwell = RockwellDriver::new();
-    rockwell.connect(config).await?;
-    Ok(rockwell)
+fn build_driver(kind: &str) -> anyhow::Result<Box<dyn Driver>> {
+    Ok(match kind {
+        "rockwell" => Box::new(RockwellDriver::new()),
+        "modbus" => Box::new(ModbusDriver::new()),
+        "mqtt" => Box::new(MqttDriver::new()),
+        "ads" => Box::new(AdsDriver::new()),
+        "opcua" => Box::new(OpcUaDriver::new()),
+        _ => anyhow::bail!("unknown driver type '{kind}'"),
+    })
 }
 
 /// Cancel-safe: the subscription stream and write queue receive arms can be
@@ -310,53 +336,44 @@ async fn run_subscription_until_disconnect(
     driver_id: &str,
     tags: &[TagConfig],
     store: &TagStore,
-    driver: RockwellDriver,
+    driver: &dyn Driver,
     write_rx: &mut mpsc::Receiver<WriteCommand>,
     connection: &watch::Sender<Option<mpsc::Sender<Dispatch>>>,
-) {
-    let addresses = tags
-        .iter()
-        .map(|tag| TagAddress::new(tag.address.clone()))
-        .collect::<Vec<_>>();
-    let path_by_address = tags
-        .iter()
-        .map(|tag| (tag.address.clone(), tag.path.clone()))
-        .collect::<HashMap<_, _>>();
-
-    let mut stream = match driver.subscribe(addresses).await {
-        Ok(stream) => stream,
-        Err(err) => {
-            warn!(%driver_id, error = %err, "driver subscribe failed");
-            publish_bad_for_tags(tags, store, err.to_string());
-            return;
+    backoff: &mut Duration,
+) -> openwebhmi_driver_api::DriverResult<()> {
+    let mut paths = HashMap::<&str, Vec<&str>>::new();
+    let mut addresses = Vec::new();
+    for tag in tags {
+        let destinations = paths.entry(&tag.address).or_default();
+        if destinations.is_empty() {
+            addresses.push(TagAddress::new(tag.address.clone()));
         }
-    };
+        destinations.push(&tag.path);
+    }
+    let mut stream = driver.subscribe_events(addresses).await?;
+    info!(%driver_id,"driver subscribed");
+    publish_status(store, &status_path(driver_id), "connected");
 
     // A new receiver per subscription prevents queued actions crossing a reconnect.
     let (sender, mut commands) = mpsc::channel(1);
     connection.send_replace(Some(sender));
     loop {
         tokio::select! {
-            Some(command) = commands.recv() => command.run(&driver).await,
+            Some(command) = commands.recv() => command.run(driver).await,
             update = stream.next() => {
-                let Some(update) = update else {
-                    publish_bad_for_tags(tags, store, "disconnected".to_string());
-                    return;
-                };
-                let Some(path) = path_by_address.get(&update.address.raw) else {
-                    continue;
-                };
-
-                store.publish(path, update.value, update.quality);
-                if update.quality == Quality::Bad {
-                    publish_bad_for_tags(tags, store, "disconnected".to_string());
-                    return;
+                let Some(DriverEvent::Tag(update)) = update else { return Ok(()); };
+                if let Some(destinations) = paths.get(update.address.raw.as_str()) {
+                    if update.quality == Quality::Good { *backoff = INITIAL_BACKOFF; }
+                    if let Some((first, aliases)) = destinations.split_first() {
+                        for path in aliases {
+                            store.publish(*path, update.value.clone(), update.quality);
+                        }
+                        store.publish(*first, update.value, update.quality);
+                    }
                 }
             }
             command = write_rx.recv() => {
-                let Some(command) = command else {
-                    return;
-                };
+                let Some(command) = command else { return Ok(()); };
                 if let Err(err) = driver.write(&command.address, command.value).await {
                     warn!(
                         %driver_id,
@@ -714,5 +731,115 @@ mod tests {
         }
         gateway.abort();
         consumer.abort();
+    }
+
+    #[test]
+    fn routes_each_project_driver_by_type() {
+        for (kind, family) in [
+            ("modbus", "Modbus TCP/RTU"),
+            ("opcua", "OPC UA"),
+            ("mqtt", "MQTT + Sparkplug B"),
+            ("ads", "TwinCAT ADS"),
+            ("rockwell", "EtherNet/IP-CIP"),
+        ] {
+            assert_eq!(build_driver(kind).unwrap().metadata().family, family);
+        }
+        assert!(build_driver("nonexistent").is_err());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn unsupported_driver_exits_without_retry() {
+        let store = TagStore::new();
+        let (_tx, rx) = mpsc::channel(1);
+        let (connection, _online) = watch::channel(None);
+        let config = DriverConfig {
+            id: "unknown".into(),
+            driver_type: "nonexistent".into(),
+            config: json!({"host":false}),
+        };
+        time::timeout(
+            Duration::from_secs(1),
+            run_driver(config, vec![], store.clone(), rx, connection),
+        )
+        .await
+        .unwrap();
+        assert!(
+            matches!(store.get(status_path("unknown")).unwrap().value,TagValue::String(message) if message.contains("unknown driver type"))
+        );
+    }
+
+    #[cfg(feature = "sim-tests")]
+    #[tokio::test]
+    async fn opcua_project_keeps_healthy_node_live_and_marks_loss() {
+        let (listener, address) = sim_modbus::bind_ephemeral().await.unwrap();
+        let modbus = tokio::spawn(sim_modbus::serve(listener, sim_modbus::default_state()));
+        let sim = sim_opcua::start_ephemeral().await.unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let source = ProjectStore::open(directory.path()).unwrap();
+        let metadata = json!({
+            "schema_version":1,
+            "name":"Mixed simulator project",
+            "drivers":[
+                {"id":"ua","type":"opcua","config":{
+                    "endpoint":sim.endpoint(),"sampling_interval_ms":50,
+                    "pki_dir":directory.path().join("pki")
+                }},
+                {"id":"mb","type":"modbus","config":{
+                    "transport":"tcp","host":address.ip().to_string(),"port":address.port(),
+                    "poll_rate_ms":50
+                }}
+            ]
+        });
+        let node = format!("ns={};s=Pressure", sim.namespace_index());
+        let tags = json!([
+            {"path":"ua/pressure","driver":"ua","address":node},
+            {"path":"ua/alias","driver":"ua","address":node},
+            {"path":"ua/missing","driver":"ua","address":"malformed"},
+            {"path":"mb/ready","driver":"mb","address":"1/coils/0"}
+        ]);
+        source
+            .save_artifact("demo", ArtifactKind::ProjectMeta, metadata)
+            .unwrap();
+        source
+            .save_artifact("demo", ArtifactKind::Tags, tags)
+            .unwrap();
+        let store = TagStore::new();
+        let mut pressure = store.subscribe("ua/pressure");
+        let mut alias = store.subscribe("ua/alias");
+        let mut missing = store.subscribe("ua/missing");
+        let handles = spawn_project(source.load("demo").unwrap(), store.clone()).unwrap();
+        time::timeout(Duration::from_secs(12), async {
+            let first = pressure.recv().await.unwrap();
+            assert_eq!(first.quality, Quality::Good, "{first:?}");
+            assert_eq!(first.value, TagValue::Real(12.5));
+            assert_eq!(missing.recv().await.unwrap().quality, Quality::Bad);
+            assert_eq!(alias.recv().await.unwrap().value, first.value);
+            sim.set_pressure(8.25).unwrap();
+            loop {
+                let next = pressure.recv().await.unwrap();
+                assert_eq!(next.quality, Quality::Good);
+                if next.value == TagValue::Real(8.25) {
+                    break;
+                }
+            }
+            let mut status = store.subscribe(status_path("ua"));
+            sim.stop();
+            while pressure.recv().await.unwrap().quality != Quality::Bad {}
+            assert_eq!(
+                status.recv().await.unwrap().value,
+                TagValue::String("disconnected".into())
+            );
+            let ready = store.subscribe("mb/ready").recv().await.unwrap();
+            assert_eq!(ready.quality, Quality::Good);
+            assert_eq!(ready.value, TagValue::Bool(true));
+            assert_eq!(
+                status.recv().await.unwrap().value,
+                TagValue::String("connecting".into())
+            );
+        })
+        .await
+        .unwrap();
+        drop(handles);
+        modbus.abort();
     }
 }

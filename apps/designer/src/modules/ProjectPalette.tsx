@@ -33,10 +33,19 @@ export function ProjectPalette({ name, mode, onChoose }: PaletteProps) {
             </option>
           )}
           {Object.keys(projectPalettes).map((key) => (
-            <option key={key}>{key}</option>
+            <option key={key} value={key}>
+              {key === "Process" ? "Process · ISA-101 guidance" : key}
+            </option>
           ))}
         </select>
       </label>
+      {name === "Process" && (
+        <small>
+          Neutral equipment, blue readings and labeled alarms. Check every state
+          against the site style guide. Selecting this palette does not certify
+          an HMI.
+        </small>
+      )}
       {colors && (
         <div
           style={{

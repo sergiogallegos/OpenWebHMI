@@ -39,6 +39,8 @@ is planned, not available yet.
 - **30 days of selected process history**, with separate low-resource Edge and Medium workload targets; see the [engine and capacity plan](docs/planning/engine-and-capacity.md).
 - **Reusable Rust engine:** planned public library consumed by the gateway and independent applications; extraction remains in development.
 - **Five drivers shipped**: Rockwell EtherNet/IP, OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), Beckhoff TwinCAT (ADS).
+  See [gateway routing and simulator coverage](docs/gateway-drivers.md). Hardware commissioning starts with Rockwell, followed by OPC UA.
+- **13 project palettes** include [Process](docs/process-display.md) for neutral displays with labeled alarms.
 - **Web-only runtime** (browser); Tauri desktop runtime is post-1.0.
 - **Linux + macOS + Windows** for the gateway and browser Designer; Raspberry Pi 4 / 5 edge deployment is documented in [`docs/deployment/raspberry-pi.md`](docs/deployment/raspberry-pi.md).
 

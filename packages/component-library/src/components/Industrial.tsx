@@ -68,7 +68,8 @@ export const KpiCard: ComponentDefinition<KpiProps> = {
     return (
       <div
         className="ow-kpi"
-        style={{ borderTopColor: number ? props.accent : "#8997a6" }}
+        data-quality={bindings.value?.quality}
+        style={{ borderTopColor: number ? "var(--kpi-line, " + props.accent + ")" : "#8997a6" }}
       >
         <span>{props.label}</span>
         <output aria-label={props.label}>

@@ -37,6 +37,7 @@ export const ValueDisplay: ComponentDefinition<ValueDisplayProps> = {
     return (
       <output
         aria-label="Value display"
+        data-quality={bound?.quality}
         title={bound ? `${bound.quality} @ ${new Date(bound.ts).toISOString()}` : "No binding"}
         style={{
           display: "inline-flex",
@@ -55,6 +56,9 @@ export const ValueDisplay: ComponentDefinition<ValueDisplayProps> = {
         }}
       >
         <span>{rendered}</span>
+        {bound && bound.quality !== "good" && (
+          <strong className="ow-quality-text">{bound.quality.toUpperCase()}</strong>
+        )}
         {props.unit ? <span style={{ color: "var(--text-secondary, #52606d)", fontSize: 12 }}>{props.unit}</span> : null}
       </output>
     );

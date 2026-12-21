@@ -128,6 +128,7 @@ export function MachineFrame({
               <>
                 {" "}
                 <span
+                  data-state={status}
                   className={
                     "pill " +
                     (["Faulted", "Running"].includes(status) ? status : "")

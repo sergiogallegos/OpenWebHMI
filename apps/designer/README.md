@@ -104,6 +104,8 @@ the build-script change alone does not prove offline editor operation.
 60. Open the [assembly package and target previews](../../docs/offline-packages.md). Confirm the package count, generation 2 with Final inspection and generation 3 without it. Damage a resource and confirm the error leaves the last valid preview usable.
 
 61. Follow the [screen revisions smoke](../../docs/screen-revisions.md) with an isolated gateway. Verify draft isolation, rejection of stale edits, administrator publication and rollback in a second Runtime window.
+62. Select [Process](../../docs/process-display.md) in a scratch machine. Compare normal production and a simulated fault in light and dark modes. Check the alarm label and count, then restore OpenWebHMI and verify that Process styling clears.
+63. Run the [mixed gateway simulator check](../../docs/gateway-drivers.md). Confirm a bad OPC UA node leaves healthy readings live and Modbus continues after the OPC UA server stops.
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

@@ -20,6 +20,10 @@ name = "openwebhmi-gateway"
 path = "src/main.rs"
 
 [dependencies]
+openwebhmi-driver-opcua = { path = "../driver-opcua" }
+openwebhmi-driver-mqtt = { path = "../driver-mqtt" }
+openwebhmi-driver-modbus = { path = "../driver-modbus" }
+openwebhmi-driver-ads = { path = "../driver-ads" }
 anyhow = { workspace = true }
 clap = { workspace = true }
 futures-util = { workspace = true }
@@ -48,6 +52,8 @@ rustls-pemfile = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
+sim-modbus = { path = "../../examples/sim-modbus" }
+sim-opcua = { path = "../../examples/sim-opcua" }
 openwebhmi-driver-api = { path = "../driver-api", features = ["mock"] }
 futures-util = { workspace = true }
 tempfile = { workspace = true }

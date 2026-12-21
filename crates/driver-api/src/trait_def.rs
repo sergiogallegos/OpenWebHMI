@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use futures_util::stream::{self, BoxStream};
+use futures_util::stream::{self, BoxStream, StreamExt};
 use openwebhmi_protocol::{Quality, TagValue};
 use tokio::time;
 
@@ -23,6 +23,15 @@ pub struct DriverUpdate {
     pub quality: Quality,
     /// Unix epoch milliseconds from the driver or gateway.
     pub ts_ms: u64,
+}
+
+/// Supervisors must distinguish a bad sample from losing a subscription.
+#[derive(Debug, Clone, PartialEq)]
+pub enum DriverEvent {
+    /// A single address, independent of connection health.
+    Tag(DriverUpdate),
+    /// The subscription cannot deliver further samples. Reconnect with backoff.
+    Disconnected,
 }
 
 /// Stable contract implemented by every OpenWebHMI device driver.
@@ -55,6 +64,19 @@ pub trait Driver: Send + Sync + 'static {
     /// override [`Driver::subscribe`] instead.
     fn clone_for_polling(&self) -> Option<Box<dyn Driver>> {
         None
+    }
+
+    /// Supervisor-facing subscription. Native drivers signal a lost session by
+    /// ending the update stream. Existing sample-only consumers keep their API.
+    async fn subscribe_events(
+        &self,
+        addresses: Vec<TagAddress>,
+    ) -> DriverResult<BoxStream<'static, DriverEvent>> {
+        let samples = self.subscribe(addresses).await?;
+        Ok(samples
+            .map(DriverEvent::Tag)
+            .chain(stream::iter([DriverEvent::Disconnected]))
+            .boxed())
     }
 
     /// Subscribe to updates for the supplied addresses.
@@ -99,13 +121,17 @@ pub trait Driver: Send + Sync + 'static {
                             quality: Quality::Good,
                             ts_ms,
                         }),
-                        Err(error) => {
-                            tracing::debug!(
-                                address = %address.raw,
-                                %error,
-                                "polling subscription read failed"
-                            );
-                        }
+                        Err(
+                            DriverError::NotConnected
+                            | DriverError::Io(_)
+                            | DriverError::Connecting,
+                        ) => return None,
+                        Err(error) => state.pending.push_back(DriverUpdate {
+                            address: address.clone(),
+                            value: TagValue::String(error.to_string()),
+                            quality: error.into_quality(),
+                            ts_ms,
+                        }),
                     }
                 }
             }

@@ -15,7 +15,8 @@ use tracing::{debug, warn};
 
 use crate::{Driver, DriverError, DriverResult, TagAddress, TagNode};
 
-const INITIAL_BACKOFF: Duration = Duration::from_millis(250);
+/// Initial reconnect delay for both streaming and command drivers.
+pub const INITIAL_BACKOFF: Duration = Duration::from_millis(250);
 const MAX_BACKOFF: Duration = Duration::from_secs(8);
 
 /// Driver lifecycle state visible to the gateway.
@@ -266,7 +267,8 @@ async fn run_driver_future<T>(
     }
 }
 
-async fn sleep_backoff(backoff: &mut Duration) {
+/// Wait with jitter and advance the retry delay up to the supervisor cap.
+pub async fn sleep_backoff(backoff: &mut Duration) {
     let delay = jittered(*backoff);
     *backoff = (*backoff * 2).min(MAX_BACKOFF);
     debug!(?delay, "driver reconnect backoff");

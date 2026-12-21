@@ -30,6 +30,10 @@ Added the OpenWebHMI default and 11 optional palettes, machine branding and stan
 
 Submitted with the palette and branding diff. All 12 presets have light and dark values. Fixed a reproduced canceled-preview preference leak. Checked logo and theme exports, palette contrast and the local gateway monitor. Full Designer manual checklist and alternate pack coverage remain open.
 
+### 2026-12-20 21:48  codex [GPT-6]
+
+Added optional Process as palette 13 in both modes, shared display rules, export, persistence and Runtime coverage. See docs/process-display.md for ISA-101 scope and site review. No conformance claim. Typecheck, builds and three frontend test runs passed (207 each).
+
 ## Claude review
 
 ## Verdict

@@ -160,3 +160,87 @@
 .ow-faceplate-body button[aria-pressed="true"] {
   box-shadow: inset 0 0 0 2px var(--primary-color, #0066ff);
 }
+
+.ow-quality-text {
+  display: none;
+}
+[data-project-theme="Process"] {
+  --kpi-line: var(--text-secondary);
+  --logo-ink: var(--text-primary);
+  .ow-badge,
+  .ow-badge[data-tone="good"] {
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid currentColor;
+    border-radius: var(--border-radius);
+  }
+  .ow-badge[data-tone="good"]::before {
+    border-radius: 0;
+  }
+  .ow-badge[data-tone="fault"],
+  .ow-message[role="alert"] {
+    background: var(--error);
+    color: var(--on-error);
+    font-weight: 700;
+  }
+  .ow-badge[data-tone="fault"]::before {
+    content: "!";
+    background: transparent;
+    width: auto;
+    height: auto;
+  }
+  .ow-kpi[data-quality="good"] output,
+  output[aria-label="Value display"][data-quality="good"] > span:first-child {
+    color: var(--accent);
+  }
+  .ow-quality-text {
+    display: inline-block;
+    background: var(--warning);
+    color: #171717;
+    font-size: 0.85em;
+    padding: 2px 5px;
+  }
+  .machine-frame {
+    .pill,
+    button.ow-device {
+      background: var(--surface);
+      color: var(--text-primary);
+      border-radius: var(--border-radius);
+    }
+    .pill {
+      border: 1px solid currentColor;
+    }
+    .pill:is([data-state="Fault"], [data-state="Faulted"]),
+    sup {
+      background: var(--error);
+      color: var(--on-error);
+    }
+    .pill:is([data-state="Fault"], [data-state="Faulted"])::before {
+      content: "⚠ ";
+    }
+    .strip .healthy::before {
+      background: currentColor;
+    }
+    > nav [aria-current] {
+      box-shadow: inset 4px 0 var(--on-primary);
+      font-weight: 700;
+    }
+    .command-start:enabled,
+    .command-stop:enabled {
+      background: var(--primary-color);
+      color: var(--on-primary);
+      border: 2px solid var(--primary-color);
+    }
+    .command-stop:enabled {
+      background: var(--surface);
+      color: var(--text-primary);
+    }
+    .ow-monitor td[data-quality="good"] {
+      color: var(--accent);
+    }
+    .ow-monitor td[data-quality]:not([data-quality="good"]) {
+      color: var(--text-primary);
+      text-decoration: underline double;
+    }
+  }
+}

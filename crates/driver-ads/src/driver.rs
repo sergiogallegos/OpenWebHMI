@@ -285,9 +285,19 @@ impl Driver for AdsDriver {
             return Ok(Box::pin(stream::empty()));
         }
 
+        let (tx, rx) = mpsc::unbounded_channel();
         let mut entries = Vec::with_capacity(addresses.len());
         for address in addresses {
-            let resolved = self.resolve(&address).await?;
+            let resolved = match self.resolve(&address).await {
+                Ok(resolved) => resolved,
+                Err(
+                    error @ (DriverError::InvalidAddress(_) | DriverError::UnsupportedType { .. }),
+                ) => {
+                    let _ = tx.send(update_from_result(address, Err(error), now_ms()));
+                    continue;
+                }
+                Err(error) => return Err(error),
+            };
             entries.push(SubscriptionEntry {
                 raw: address,
                 port: resolved.port,
@@ -298,7 +308,12 @@ impl Driver for AdsDriver {
             });
         }
 
-        let (tx, rx) = mpsc::unbounded_channel();
+        if entries.is_empty() {
+            return Ok(Box::pin(stream::unfold(
+                (rx, tx),
+                |(mut rx, tx)| async move { rx.recv().await.map(|update| (update, (rx, tx))) },
+            )));
+        }
         let poll_rate_ms = self
             .config
             .as_ref()
@@ -592,10 +607,16 @@ mod tests {
         let client = Arc::new(MockAdsClient::default());
         let driver = AdsDriver::with_client(client, AdsConfig::default(), test_table());
         let mut stream = driver
-            .subscribe(vec![TagAddress::new("851:MAIN.Speed")])
+            .subscribe(vec![
+                TagAddress::new("851:MAIN.Missing"),
+                TagAddress::new("851:MAIN.Speed"),
+            ])
             .await
             .unwrap();
 
+        let bad = futures_util::StreamExt::next(&mut stream).await.unwrap();
+        assert_eq!(bad.quality, Quality::Bad);
+        assert_eq!(bad.address.raw, "851:MAIN.Missing");
         let update = futures_util::StreamExt::next(&mut stream).await.unwrap();
         assert_eq!(update.address.raw, "851:MAIN.Speed");
         assert_eq!(update.quality, Quality::Good);

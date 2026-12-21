@@ -139,4 +139,24 @@ mod tests {
         assert_eq!(update.quality, Quality::Good);
         assert!(update.ts_ms > 0);
     }
+
+    #[tokio::test]
+    async fn polling_reports_missing_address_and_continues_until_transport_loss() {
+        let good = TagAddress::new("Counter");
+        let missing = TagAddress::new("Missing");
+        let driver = MockDriver::new(HashMap::from([(good.clone(), TagValue::Int(7))]));
+        let mut stream = driver
+            .subscribe(vec![missing.clone(), good.clone()])
+            .await
+            .unwrap();
+        let bad = stream.next().await.unwrap();
+        assert_eq!(bad.address, missing);
+        assert_eq!(bad.quality, Quality::Bad);
+        assert_eq!(stream.next().await.unwrap().address, good);
+        driver
+            .set_failure_mode(Some(MockFailureMode::NotConnectedReads(1)))
+            .unwrap();
+        let mut broken = driver.subscribe(vec![good]).await.unwrap();
+        assert!(broken.next().await.is_none());
+    }
 }

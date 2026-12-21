@@ -48,6 +48,9 @@ Custom variables are a code-level extension for now: add the variable to `packag
 | Cobalt | Blue with neutral surfaces and graphite dark mode |
 | Fern | Green controls on white and mint surfaces |
 | Sun | Amber accents and warm brown navigation |
+| [Process](process-display.md) | Neutral surfaces, blue readings and labeled abnormal states |
+
+Keep `"presentation": "process"` in exported Process themes to retain the shared display rules. Review custom graphics separately.
 
 Every preset includes light and dark values. In **New machine → Identity**, select a project palette and mode. Preview it under Simulate and Disconnected. **Export → Download theme.json** produces a project artifact for `<project>/theme/theme.json`. Save it alongside the project and view files. The widget export carries view properties only. In an existing project, use **Theme** to select both palettes, adjust individual fields and save. Choosing a palette keeps the selected widget pack. A browser mode override may take precedence over the saved mode. Explicit widget colors, chart series, equipment feedback and alternate widget packs may differ from the palette.
 

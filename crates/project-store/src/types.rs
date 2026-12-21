@@ -41,9 +41,20 @@ pub struct ProjectSummary {
     pub last_modified: i64,
 }
 
+/// Optional visual conventions for a project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ThemePresentation {
+    /// Neutral process displays with distinct live values and alarm states.
+    Process,
+}
+
 /// Project-level CSS variable theme.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Theme {
+    /// Optional rendering profile for both modes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presentation: Option<ThemePresentation>,
     /// Light mode variables.
     pub light: ThemeVariables,
     /// Dark mode variables.

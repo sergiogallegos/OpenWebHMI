@@ -27,9 +27,17 @@ type Cache = Arc<RwLock<HashMap<String, DriverUpdate>>>;
 pub struct MqttDriver {
     client: Option<AsyncClient>,
     cache: Cache,
-    tx: Option<broadcast::Sender<DriverUpdate>>,
+    tx: Option<broadcast::WeakSender<DriverUpdate>>,
     worker: Option<JoinHandle<()>>,
     config: Option<MqttConfig>,
+}
+
+impl Drop for MqttDriver {
+    fn drop(&mut self) {
+        if let Some(worker) = self.worker.take() {
+            worker.abort();
+        }
+    }
 }
 
 impl MqttDriver {
@@ -59,14 +67,22 @@ impl Driver for MqttDriver {
             options.set_credentials(username, password);
         }
 
-        let (client, mut event_loop) = AsyncClient::new(options, 32);
-        for topic in subscription_filters(&config) {
+        let filters = subscription_filters(&config);
+        // Requests are queued before the worker starts consuming them.
+        let (client, mut event_loop) = AsyncClient::new(options, filters.len().max(32));
+        for topic in filters {
             client
                 .subscribe(topic, QoS::AtLeastOnce)
                 .await
                 .map_err(map_client_error)?;
         }
 
+        // Constructing AsyncClient only builds queues. Wait for the broker handshake.
+        match event_loop.poll().await {
+            Ok(Event::Incoming(Packet::ConnAck(_))) => {}
+            Ok(_) => return Err(DriverError::NotConnected),
+            Err(error) => return Err(DriverError::Other(error.into())),
+        }
         let (tx, _) = broadcast::channel(256);
         let worker_tx = tx.clone();
         let cache = Arc::clone(&self.cache);
@@ -91,7 +107,7 @@ impl Driver for MqttDriver {
         });
 
         self.client = Some(client);
-        self.tx = Some(tx);
+        self.tx = Some(tx.downgrade());
         self.worker = Some(worker);
         self.config = Some(config);
         Ok(())
@@ -148,7 +164,7 @@ impl Driver for MqttDriver {
         &self,
         addresses: Vec<TagAddress>,
     ) -> DriverResult<BoxStream<'static, DriverUpdate>> {
-        let Some(tx) = &self.tx else {
+        let Some(tx) = self.tx.as_ref().and_then(broadcast::WeakSender::upgrade) else {
             return Err(DriverError::NotConnected);
         };
         let wanted = addresses
@@ -279,7 +295,11 @@ fn decode_mapping(
         Ok(value) => vec![(mapping.address.clone(), value, Quality::Good)],
         Err(err) => {
             tracing::warn!(%err, address = %mapping.address, "failed to decode MQTT payload");
-            Vec::new()
+            vec![(
+                mapping.address.clone(),
+                TagValue::String(err.to_string()),
+                Quality::Bad,
+            )]
         }
     }
 }
@@ -308,7 +328,11 @@ fn decode_sparkplug(
             .collect(),
         Err(err) => {
             tracing::warn!(%err, topic, "failed to decode Sparkplug DATA");
-            Vec::new()
+            vec![(
+                mapping.address.clone(),
+                TagValue::String(err.to_string()),
+                Quality::Bad,
+            )]
         }
     }
 }
@@ -587,5 +611,31 @@ mod tests {
             .unwrap(),
             TagValue::Int(77)
         );
+    }
+
+    #[test]
+    fn invalid_payload_marks_only_its_mapping_bad() {
+        let mapping = TopicMapping {
+            address: "temperature".into(),
+            payload_type: PayloadType::RawIntBe,
+        };
+        let updates = decode_mapping(&mapping, "temperature", &[], &mut SparkplugState::default());
+        assert!(matches!(updates.as_slice(),[(address,_,Quality::Bad)] if address=="temperature"));
+    }
+
+    #[tokio::test]
+    async fn refused_broker_never_reports_a_connected_session() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let mut driver = MqttDriver::new();
+        let peer = async {
+            let (socket, _) = listener.accept().await.unwrap();
+            drop(socket);
+        };
+        let (result, ()) = tokio::join!(
+            driver.connect(serde_json::json!({"host":"127.0.0.1","port":port})),
+            peer
+        );
+        assert!(result.is_err());
     }
 }

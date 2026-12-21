@@ -252,16 +252,17 @@ impl Driver for ModbusDriver {
         if addresses.is_empty() {
             return Ok(Box::pin(stream::empty()));
         }
-        let requests = addresses
-            .into_iter()
-            .map(|address| {
-                let parsed = parse_address(&address)?;
-                Ok(SubscriptionAddress {
+        let mut pending = VecDeque::new();
+        let mut requests = Vec::new();
+        for address in addresses {
+            match parse_address(&address) {
+                Ok(parsed) => requests.push(SubscriptionAddress {
                     raw: address,
                     parsed,
-                })
-            })
-            .collect::<DriverResult<Vec<_>>>()?;
+                }),
+                Err(error) => pending.push_back(update_from_result(address, Err(error), now_ms())),
+            }
+        }
 
         let client = self.client()?;
         let poll_rate_ms = self
@@ -275,7 +276,7 @@ impl Driver for ModbusDriver {
             client,
             groups: build_read_groups(requests),
             interval: time::interval(Duration::from_millis(poll_rate_ms)),
-            pending: VecDeque::new(),
+            pending,
         };
 
         Ok(Box::pin(stream::unfold(state, |mut state| async move {
@@ -284,11 +285,14 @@ impl Driver for ModbusDriver {
                     return Some((update, state));
                 }
 
+                if state.groups.is_empty() {
+                    return std::future::pending().await;
+                }
                 state.interval.tick().await;
                 let ts_ms = now_ms();
                 state
                     .pending
-                    .extend(poll_groups(&state.client, &state.groups, ts_ms).await);
+                    .extend(poll_groups(&state.client, &state.groups, ts_ms).await?);
             }
         })))
     }
@@ -316,7 +320,11 @@ struct ReadGroup {
     items: Vec<SubscriptionAddress>,
 }
 
-async fn poll_groups(client: &SharedClient, groups: &[ReadGroup], ts_ms: u64) -> Vec<DriverUpdate> {
+async fn poll_groups(
+    client: &SharedClient,
+    groups: &[ReadGroup],
+    ts_ms: u64,
+) -> Option<Vec<DriverUpdate>> {
     let mut updates = Vec::new();
     for group in groups {
         match read_group(client, group).await {
@@ -338,6 +346,9 @@ async fn poll_groups(client: &SharedClient, groups: &[ReadGroup], ts_ms: u64) ->
                     update_from_result(item.raw.clone(), result, ts_ms)
                 }));
             }
+            Err(DriverError::Io(_) | DriverError::NotConnected | DriverError::Connecting) => {
+                return None;
+            }
             Err(error) => {
                 updates.extend(group.items.iter().map(|item| DriverUpdate {
                     address: item.raw.clone(),
@@ -348,7 +359,7 @@ async fn poll_groups(client: &SharedClient, groups: &[ReadGroup], ts_ms: u64) ->
             }
         }
     }
-    updates
+    Some(updates)
 }
 
 async fn read_group(client: &SharedClient, group: &ReadGroup) -> DriverResult<GroupPayload> {
@@ -686,5 +697,42 @@ mod tests {
             raw: TagAddress::new(raw),
             parsed: ModbusAddress::parse(raw).unwrap(),
         }
+    }
+
+    #[tokio::test]
+    async fn invalid_register_is_local_but_socket_error_ends_stream() {
+        let mut mock = MockClient::default();
+        mock.reads_bool
+            .push_back(Ok(Err(ExceptionCode::IllegalDataAddress)));
+        mock.reads_bool.push_back(Ok(Ok(vec![true])));
+        let driver = ModbusDriver::with_client(Box::new(mock), ModbusConfig::default());
+        let mut stream = driver
+            .subscribe(vec![
+                TagAddress::new("bad"),
+                TagAddress::new("1/coils/2"),
+                TagAddress::new("1/coils/10"),
+            ])
+            .await
+            .unwrap();
+        for quality in [Quality::Bad, Quality::Bad, Quality::Good] {
+            assert_eq!(
+                futures_util::StreamExt::next(&mut stream)
+                    .await
+                    .unwrap()
+                    .quality,
+                quality
+            );
+        }
+        let mut mock = MockClient::default();
+        mock.reads_bool
+            .push_back(Err(tokio_modbus::Error::Transport(
+                std::io::ErrorKind::BrokenPipe.into(),
+            )));
+        let driver = ModbusDriver::with_client(Box::new(mock), ModbusConfig::default());
+        let mut stream = driver
+            .subscribe(vec![TagAddress::new("1/coils/2")])
+            .await
+            .unwrap();
+        assert!(futures_util::StreamExt::next(&mut stream).await.is_none());
     }
 }
