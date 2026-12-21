@@ -13,6 +13,37 @@ use tokio::process::{Child, Command};
 use tokio::time::{sleep, timeout};
 
 #[tokio::test]
+#[ignore = "requires an isolated Automated Cell 1 bench with the 18 read-only tags"]
+async fn automated_cell_mixed_reads_have_good_quality() {
+    let host = std::env::var("OPENWEBHMI_CELL_BENCH_HOST").unwrap();
+    let mut driver = RockwellDriver::new();
+    driver
+        .connect(
+            serde_json::json!({"host": host, "poll_rate_ms": 500, "max_operations_per_packet": 4}),
+        )
+        .await
+        .unwrap();
+    let mut expected: std::collections::BTreeSet<_> =
+        include_str!("../../../examples/projects/automated-cell-1/rockwell-tags.csv")
+            .lines()
+            .skip(1)
+            .map(|line| line.split(',').nth(1).unwrap())
+            .collect();
+    assert_eq!(expected.len(), 18);
+    let addresses = expected.iter().map(|name| TagAddress::new(*name)).collect();
+    let mut updates = driver.subscribe(addresses).await.unwrap();
+    timeout(Duration::from_secs(15), async {
+        while !expected.is_empty() {
+            let update = updates.next().await.unwrap();
+            assert_eq!(update.quality, Quality::Good, "{update:?}");
+            expected.remove(update.address.raw.as_str());
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
 async fn sim_reads_writes_and_subscribes() {
     if std::env::var("OPENWEBHMI_SIM_RUNNING").ok().as_deref() != Some("1") {
         eprintln!("skipping sim test; set OPENWEBHMI_SIM_RUNNING=1");

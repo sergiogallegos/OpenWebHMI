@@ -1,5 +1,7 @@
 //! Rockwell driver configuration.
 
+use std::num::NonZeroUsize;
+
 use serde::{Deserialize, Serialize};
 
 /// Configuration for a Rockwell EtherNet/IP connection.
@@ -15,6 +17,9 @@ pub struct RockwellConfig {
     pub route: Option<String>,
     /// Subscription poll rate in milliseconds.
     pub poll_rate_ms: u32,
+    /// Limit grouped reads when the reply can exceed the controller's packet budget.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_operations_per_packet: Option<NonZeroUsize>,
     /// Connection timeout in milliseconds.
     pub connection_timeout_ms: u32,
 }
@@ -26,6 +31,7 @@ impl Default for RockwellConfig {
             slot: 0,
             route: None,
             poll_rate_ms: 250,
+            max_operations_per_packet: None,
             connection_timeout_ms: 5_000,
         }
     }

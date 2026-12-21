@@ -95,8 +95,7 @@ const BLOB = `${REPO}/blob/main`;
         <span class="badge">Available in source</span>
         <h3>Machine profiles</h3>
         <p>Try the offline inspection line or create a project in Designer.
-          A separate monitoring profile exercises the Rockwell driver with a
-          local EtherNet/IP simulator. Physical verification is still open.</p>
+          Choose <a href="/demo/#assembly">EtherNet/IP</a> for six Operator commands or <a href="/demo/#opcua">OPC UA</a> for 53 read-only signals and automatic cycles. Both ran on a physical CompactLogix with simulated equipment.</p>
       </article>
       <article>
         <span class="badge">Direction</span>
@@ -183,7 +182,7 @@ const BLOB = `${REPO}/blob/main`;
       <li><strong>Target: 30 days</strong> of selected process history; recording-rate and storage limits apply</li>
       <li><strong>Separate Edge profile</strong> for low-resource headless deployments; validation pending</li>
       <li><strong>Target: ≤ 50</strong> concurrent runtime clients with bounded subscriptions</li>
-      <li>Rockwell hardware validation comes first, followed by OPC UA. Native Siemens S7 is planned after the five v1 targets.</li>
+      <li>EtherNet/IP and OPC UA passed the Cell 1 bench demo. Modbus TCP is next. Native Siemens S7 is planned after the five v1 targets.</li>
       <li><strong>Five v1 driver targets</strong> include Rockwell EtherNet/IP, OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), Beckhoff ADS</li>
       <li><strong>Web-only runtime</strong>; Tauri desktop runtime is post-1.0</li>
       <li><strong>Linux, macOS, Windows</strong> for gateway and designer</li>

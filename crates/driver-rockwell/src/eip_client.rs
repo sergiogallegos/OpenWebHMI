@@ -73,7 +73,7 @@ impl RealEipClient {
             }
         };
 
-        let inner = timeout(
+        let mut inner = timeout(
             Duration::from_millis(config.connection_timeout_ms.into()),
             connect,
         )
@@ -82,6 +82,11 @@ impl RealEipClient {
             EtherNetIpError::Timeout(Duration::from_millis(config.connection_timeout_ms.into()))
         })??;
 
+        if let Some(limit) = config.max_operations_per_packet {
+            let mut batch = inner.get_batch_config().clone();
+            batch.max_operations_per_packet = batch.max_operations_per_packet.min(limit.get());
+            inner.configure_batch_operations(batch);
+        }
         Ok(Self { inner })
     }
 }

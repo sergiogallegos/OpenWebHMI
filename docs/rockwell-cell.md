@@ -1,5 +1,7 @@
 # Connect Automated Cell 1 to Rockwell Logix
 
+For a complete assembly station with a Studio 5000 project, use [Cell 1 Assembly](../examples/projects/cell1/README.md). Its [physical bench results](../examples/projects/cell1/README.md#physical-bench-results) cover 59 tags, six named commands and three Ethernet pulls. This guide covers the original 18-tag read-only monitor.
+
 **Start here for agent-driven work.** Give an agent the task below, an approved folder and a controller tag inventory if available. The agent handles generation, comparison, testing and release preparation. A controls engineer owns signal meanings, PLC project changes and commissioning approval.
 
 > Prepare Automated Cell 1 for Rockwell monitoring using docs/rockwell-cell.md. Work in a private directory. Read the 18-signal contract, inventory the existing controller tags, propose exact mappings and identify missing or incompatible signals. Generate the profile, run offline validation and the loopback test, then stage a new release. Return a mapping diff, test evidence, launch command and rollback target. Leave disputed signals unresolved. Do not write to a PLC, modify controller logic, use production credentials, start a site gateway or deploy externally without explicit site authorization.
@@ -122,6 +124,20 @@ openwebhmi-gateway --bind 127.0.0.1:8080 --project projects/line1/project.toml
 ```
 
 The installed binary must be on PATH. Use the approved runtime origin with `/?project=line1&view=machine`. Stop the simulator first. Compare all 18 readings and quality with an independent engineering display. Record the release, endpoint, unit, signal source, observed value and timestamp. If any check fails, stop the new gateway, restore the previous approved release and service settings, and recheck. Never substitute simulated values. Report staged, deployed and verified states separately.
+
+## Bench evidence
+
+On 2026-12-21 a physical 5069-L330ERM/A running 37.11 executed simulated cell logic without field I/O. The authenticated gateway monitor received all 18 signals with good quality through Running → Faulted → Stopped → Running, including Pass and Reject. The demo clock measured elapsed time. Values arrive separately, so counts may briefly disagree during a refresh.
+
+The original mixed read returned CIP status `0x1E` for the group. The generated profile now sets `max_operations_per_packet = 4` under `[drivers.config]` to limit response size with six standard STRING tags. Regenerate older profiles or add that setting and restart the gateway. Other projects retain the upstream default. The library also logged a routed-send retry using direct CIP on this bench.
+
+For an authorized isolated bench with the exact contract, set `OPENWEBHMI_CELL_BENCH_HOST` to the controller address and run the read-only regression separately.
+
+```sh
+cargo test --locked -p openwebhmi-driver-rockwell --all-features --test integration automated_cell_mixed_reads -- --ignored
+```
+
+This check covers initial subscription quality. The separate assembly bench exercised commands and cable removal. Controller restart and endurance remain unverified.
 
 ## Boundaries
 

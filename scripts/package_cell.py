@@ -11,6 +11,40 @@ BUILD = ROOT / "apps/runtime-web/build/automated-cell-1"
 PUBLIC = ROOT / "apps/website/public"
 PLAY = PUBLIC / "play"
 ENTRY = ROOT / "apps/website/.demo/index.html"
+STATION = ROOT / "examples/projects/cell1"
+BENCH_SHA256 = "86e54a935813c673e7a9fb8f8317198774c5dcc85b19384c48064bb89f20f2a5"
+
+
+def station_files():
+    # Studio adds backups and workstation metadata beside the project while editing.
+    names = ("Cell1.ACD", "Cell1.L5X", "project.toml", "commands.json", "Sim.toml",
+             "views/machine.json", "README.md", "AGENTS.md", "start.ts", "assembly-preview.png")
+    files = {name: (STATION / name).read_bytes() for name in names}
+    source = "https://github.com/sergiogallegos/OpenWebHMI/blob/main/"
+    guide = files["README.md"].decode().replace("](../../../docs/", f"]({source}docs/")
+    guide = guide.replace("](bench-", f"]({source}examples/projects/cell1/bench-")
+    files["README.md"] = guide.encode()
+    if hashlib.sha256(files["Cell1.ACD"]).hexdigest() != BENCH_SHA256:
+        raise ValueError("Cell1.ACD differs from the bench-tested file. Review before packaging.")
+    return with_checksums(files)
+
+
+def opcua_files():
+    station = STATION.parent / "cell1-opcua"
+    names = ("Cell1_OPCUA.ACD", "Cell1_OPCUA.L5X", "project.toml",
+             "views/machine.json", "README.md", "AGENTS.md", "prepare.py")
+    files = {name: (station / name).read_bytes() for name in names}
+    digest = "1719f51c233ea8b6b5a6ed6c5d0e4155aa72e7b661884adabc82e76322ae30f5"
+    if hashlib.sha256(files["Cell1_OPCUA.ACD"]).hexdigest() != digest:
+        raise ValueError("Review the changed OPC UA controller file before packaging.")
+    return with_checksums(files)
+
+
+def with_checksums(files):
+    files["SHA256SUMS"] = "".join(
+        f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in files.items()
+    ).encode()
+    return files
 
 
 def asset(extension):
@@ -40,16 +74,47 @@ def package():
     files = {"index.html": page.encode()}
     for name in ("LICENSE", "LICENSE-POLICY.md", "MPL-2.0.txt", "THIRD_PARTY_NOTICES.md"):
         files[f"legal/{name}"] = (BUILD / "legal" / name).read_bytes()
+    station = station_files()
+    opcua = opcua_files()
     with ZipFile(PUBLIC / "OpenWebHMI-demo.zip", "w", compression=ZIP_DEFLATED) as archive:
         for name, data in files.items():
             target = ENTRY if name == "index.html" else PLAY / name
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
             archive.writestr(name, data)
-        archive.writestr("README.txt", "Extract the folder and open index.html in a modern browser.\n"
-                         "Simulation only. No PLC, login or installation required.\n"
-                         "Keep the legal folder beside index.html. See License and source in the demo.\n"
-                         "Guide and limitations: https://openwebhmi.com/demo/\n")
+        for name, data in station.items():
+            archive.writestr(f"rockwell/{name}", data)
+        for name, data in opcua.items():
+            archive.writestr(f"opcua/{name}", data)
+        archive.writestr("README.txt", """OpenWebHMI | Start here
+
+1. Offline inspection simulation. Extract everything and open index.html in a modern browser.
+Keep legal/ beside it. Try Stop > Manual > Single cycle. Then Auto > Start > Simulate jam >
+Clear jam > Reset. Start separately. This page never connects to equipment.
+
+2. Cell 1 Assembly | EtherNet/IP | Hardware tested on 5069-L330ERM/A 37.11.
+Read rockwell/README.md. The included start.ts launcher
+needs a source checkout and local build. It defaults to a static loopback simulator.
+Studio 5000 v37 and an authorized, isolated 5069-L330ERM bench are required for Cell1.ACD.
+Never download to production. A download replaces the controller program.
+
+One prompt for an agent working in this extracted folder:
+Read rockwell/AGENTS.md. Prepare and verify the Cell 1 demo on loopback, start Viewer,
+and give me the URL and local sign-in instructions. Do not connect to hardware, write tags
+or download logic. Explain the separate bench handoff.
+
+3. Cell 1 Assembly | OPC UA | Hardware tested on 5069-L330ERM/A 37.11.
+Read opcua/README.md. Cell1_OPCUA.ACD replaces the program on an isolated bench.
+The controller cycles automatically. The gateway monitors 53 signals read-only.
+Server setup and certificate verification are separate. A local source build is required.
+
+One prompt for OPC UA:
+Read opcua/AGENTS.md. Stage the OPC UA demo offline in a fresh folder, verify the
+53 mappings and give me the bench handoff. Do not connect, trust certificates,
+change controller settings, download logic or write tags.
+
+Guide and source: https://openwebhmi.com/demo/ | https://github.com/sergiogallegos/OpenWebHMI
+""")
 
 
 if __name__ == "__main__":

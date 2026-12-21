@@ -87,12 +87,13 @@ export function Configuration({ local, profile, update }: ConfigurationProps) {
     setCopied(false);
     update({ ...profile, ...change });
   }
-  const prompt =
-    "Read examples/projects/automated-cell-1/AGENTS.md and docs/rockwell-cell.md. " +
-    (local
-      ? "Use my downloaded " + profile.id + ".json in a private folder. "
-      : "Start the local simulator with pnpm --dir apps/runtime-web demo:cell. Create a private mapping profile. ") +
-    "Validate all 18 signals, run the loopback verifier and stage a new revision. Report missing mappings and the rollback plan. Do not contact a physical PLC or deploy without my explicit authorization.";
+  const prompt = !local
+    ? "Read rockwell/AGENTS.md in the extracted demo ZIP or examples/projects/cell1/AGENTS.md in the checkout. Verify the 59-signal Cell 1 loopback demo, start Viewer and give me the URL and sign-in file location. Explain the optional Studio 5000 bench handoff. Do not connect to hardware, write tags or download logic."
+    : "Read examples/projects/automated-cell-1/AGENTS.md and docs/rockwell-cell.md. " +
+      "Use my downloaded " +
+      profile.id +
+      ".json in a private folder. " +
+      "Validate all 18 signals, run the loopback verifier and stage a new revision. Report missing mappings and the rollback plan. Do not contact a physical PLC or deploy without my explicit authorization.";
   return (
     <div className="cell-setup">
       <article>
@@ -190,8 +191,10 @@ export function Configuration({ local, profile, update }: ConfigurationProps) {
         <h3>{local ? "Gateway monitoring" : "Try it with an AI agent"}</h3>
         <div className="setup-fields">
           <span>
-            Give this instruction to Codex, Claude Code or another coding agent
-            in your OpenWebHMI checkout.
+            Give this instruction to Codex, Claude Code or another coding agent{" "}
+            {local
+              ? "in your OpenWebHMI checkout."
+              : "in the extracted demo ZIP or source checkout."}
           </span>
           <textarea
             readOnly
@@ -246,9 +249,8 @@ export function Configuration({ local, profile, update }: ConfigurationProps) {
             </>
           ) : (
             <span>
-              Pre-alpha · No physical PLC validation. Local monitoring requires
-              the Rust gateway. Commands, images and history in this demo are
-              simulated.
+              This page stays offline. The ZIP includes a separate 59-signal
+              assembly project, Cell1.ACD and a local gateway setup guide.
             </span>
           )}
           <a

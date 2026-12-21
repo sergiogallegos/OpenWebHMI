@@ -5,6 +5,8 @@ Use the example as an offline design reference. Keep the shared sample fictional
 
 ## Rockwell agent entry point
 
+For the ZIP's optional **59-signal assembly station**, read [the Cell 1 setup guide](../cell1/AGENTS.md). Its launcher and Cell1.ACD belong to a different project from the 18-signal inspection monitor below. Keep the offline browser page independent of both gateways.
+
 For a real-data version of the inspection line, follow [the agent runbook](../../../docs/rockwell-cell.md) and [18-tag contract](rockwell-tags.csv). Use `scripts/rockwell_cell.py` to init, check and stage a private revision. If a user supplies Configuration JSON, skip init for that profile. Check it against the approved inventory. Rehearse separately with loopback defaults. Verify the deployed project independently before opening the monitor. Return to simulation and report what was verified. Run `node scripts/verify_rockwell_cell.ts` after building both binaries. Require an approved inventory for non-loopback staging. Report unresolved tags, deployment authority and rollback target explicitly. Never connect the browser-only page directly to a PLC.
 
 ## Reproduce and adapt

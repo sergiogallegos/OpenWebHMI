@@ -14,6 +14,20 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+it("uses the OpenWebHMI station header and icon controls by default", () => {
+  render(<Cell />);
+  expect(screen.getByText("Operating state")).toBeTruthy();
+  expect(screen.getByText("Current job")).toBeTruthy();
+  expect(screen.getByTitle("Local date and time")).toBeTruthy();
+  for (const name of ["Manual", "Auto", "Start", "Stop", "Single cycle", "Reset"]) {
+    const button = screen.getByRole("button", { name });
+    expect(button.querySelector("svg")).toBeTruthy();
+    expect(button.textContent).toBe(name);
+  }
+  fireEvent.click(screen.getByRole("button", { name: "View alarms · 0" }));
+  expect(screen.getByRole("region", { name: "Alarms" })).toBeTruthy();
+});
+
 it("runs isolated cycles, blocks starts on a fault and requires explicit restart", () => {
   vi.useFakeTimers();
   const socket = vi.fn();

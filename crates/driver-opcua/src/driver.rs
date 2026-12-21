@@ -75,7 +75,6 @@ impl Driver for OpcUaDriver {
             .trust_server_certs(config.trust_server_certs)
             .verify_server_certs(config.verify_server_certs)
             .pki_dir(&config.pki_dir)
-            // The gateway owns reconnects. A dead session must end its streams.
             .session_retry_limit(0)
             .session_retry_initial(Duration::from_millis(250))
             .session_retry_max(Duration::from_secs(8))
@@ -91,6 +90,9 @@ impl Driver for OpcUaDriver {
             .connect_to_matching_endpoint(endpoint, identity)
             .await
             .map_err(map_opcua_error)?;
+        // A zero retry limit still permits a first reconnect. The gateway must
+        // recreate monitored items when a PLC cannot transfer subscriptions.
+        session.disable_reconnects();
         let (lifetime, mut ended) = watch::channel(());
         self.event_loop = Some(tokio::spawn(async move {
             let _lifetime = lifetime;
@@ -579,6 +581,38 @@ mod tests {
         assert!(configured_endpoint(&config).is_err());
         config.message_security_mode = SecurityMode::None;
         assert!(configured_endpoint(&config).is_err());
+    }
+
+    #[cfg(feature = "sim-tests")]
+    #[tokio::test]
+    async fn transport_loss_ends_stream_before_any_internal_reconnect() {
+        let socket = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let endpoint = socket.local_addr().unwrap();
+        let sim = sim_opcua::start_with_listener(socket).await.unwrap();
+        let mut driver = OpcUaDriver::new();
+        driver
+            .connect(serde_json::json!({
+                "endpoint": sim.endpoint(),
+                "security_policy": "None",
+                "message_security_mode": "None",
+                "pki_dir": "./target/opcua-loss-pki"
+            }))
+            .await
+            .unwrap();
+        let address = TagAddress::new(format!("ns={};s=Pressure", sim.namespace_index()));
+        let mut updates = driver.subscribe(vec![address]).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            assert!(updates.next().await.is_some());
+            sim.stop_and_wait().await.unwrap();
+            let socket = tokio::net::TcpListener::bind(endpoint).await.unwrap();
+            tokio::select! {
+                result = socket.accept() => panic!("unexpected internal reconnect: {result:?}"),
+                () = async { while updates.next().await.is_some() {} } => {}
+            }
+            assert!(driver.session().is_err());
+        })
+        .await
+        .unwrap();
     }
 
     #[cfg(feature = "sim-tests")]

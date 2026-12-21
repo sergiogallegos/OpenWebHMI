@@ -650,6 +650,18 @@ function expectBadQuality(element: HTMLElement) {
 }
 
 describe("Machine controls", () => {
+  it.each(["start", "stop"] as const)("keeps the %s icon decorative", (appearance) => {
+    const command = componentRegistry.MachineCommand;
+    render(<command.Render
+      props={{ ...command.defaultProps, appearance, label: appearance }}
+      context={{ mode: "runtime", onWriteTag: vi.fn() }}
+      bindings={{}}
+    />);
+    const button = screen.getByRole("button", { name: appearance });
+    expect(button.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+    expect(button.textContent).toContain(appearance);
+  });
+
   it("keeps action results independent from feedback and refuses unsafe requests", () => {
     const command = componentRegistry.MachineCommand;
     const request = vi.fn();
@@ -678,6 +690,8 @@ describe("Machine controls", () => {
     const button = screen.getByRole("button", {
       name: "Start",
     }) as HTMLButtonElement;
+    const status = button.querySelector(".ow-command-status");
+    expect(status?.textContent).toBe("Connection unavailable");
     for (const blocked of [
       display(goodBool, goodBool, false),
       display(goodBool, undefined, true),
@@ -689,13 +703,21 @@ describe("Machine controls", () => {
       display(goodBool, goodBool, true, undefined, "Operator role required"),
     ]) {
       rerender(blocked);
+      expect(button.querySelector(".ow-command-status")).toBe(status);
       expect(button.disabled).toBe(true);
       button.click();
     }
     expect(request).not.toHaveBeenCalled();
     const stopped = bound({ type: "bool", value: false }, "good");
+    rerender(display(stopped, goodBool, true));
+    expect(status?.textContent).toBe("");
+    rerender(display(stopped, stopped, true, "timeout"));
+    expect(status?.textContent).toContain("Check actual state");
+    expect(button.getAttribute("aria-description")).toContain("Check actual state");
+    expect(button.title).toContain("Start conditions unmet");
     for (const result of ["accepted", "rejected", "timeout"] as const) {
       rerender(display(stopped, goodBool, true, result));
+      expect(button.querySelector(".ow-command-status")).toBe(status);
       expect(button.textContent).toContain(result);
       expect(button.getAttribute("aria-pressed")).toBe("false");
     }
@@ -722,6 +744,8 @@ describe("Machine controls", () => {
       display(bound({ type: "string", value: "Faulted" }, "good")),
     );
     const reset = screen.getByRole("button", { name: "Reset" });
+    expect(screen.getByText("Operating state")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Diagnostics" }).querySelector("svg")).toBeTruthy();
     screen.getByRole("button", { name: "Diagnostics" }).focus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Drive detail")).toBeTruthy();

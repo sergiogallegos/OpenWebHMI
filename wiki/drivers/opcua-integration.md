@@ -1,6 +1,6 @@
 ---
 status: active
-last-validated: 2026-05-01
+last-validated: 2026-12-21
 ---
 
 # OPC UA integration
@@ -9,12 +9,12 @@ last-validated: 2026-05-01
 
 `driver-opcua` wraps `async-opcua` as OpenWebHMI's OPC UA client driver. v1 is client-only: the gateway connects to an OPC UA endpoint, reads/writes configured NodeIds, browses bounded address-space slices, and subscribes with OPC UA monitored items. `examples/sim-opcua` provides the deterministic simulator used by CI and manual smoke.
 
-The original task brief named the older `opcua = "0.13"` package. At implementation time, the maintained crate on crates.io is `async-opcua` `0.18.0`, which re-exports the crate name `opcua` and provides async client and server APIs. OpenWebHMI pins that package exactly in the workspace.
+The original task brief named the older `opcua = "0.13"` package. The workspace now uses `async-opcua` `0.19.0`, which re-exports the crate name `opcua` and provides async client and server APIs. OpenWebHMI pins that package exactly in the workspace.
 
 ## Current understanding
 
-- Dependency: `async-opcua` is pinned at `0.18.0` in the workspace and resolved in `Cargo.lock` under package name `async-opcua`.
-- Source identifier: the crate archive contains `.cargo_vcs_info.json` with upstream commit `5b854e3e2ff225038367d57807de3b36b5dd7c6c`.
+- Dependency: `async-opcua` is pinned at `0.19.0` in the workspace and resolved in `Cargo.lock` under package name `async-opcua`.
+- Source identifier: the crate archive contains `.cargo_vcs_info.json` with upstream commit `9ad28fc011002398f2e8a95696a50408a14531d9`.
 - OpenWebHMI address shape is `ns=<namespace-index>;<id-form>=<id>`, for example `ns=2;s=Pressure` or `ns=4;i=1234`.
 - Supported NodeId forms are string (`s`), numeric (`i`), GUID (`g`), and opaque base64 (`b`).
 - Supported scalar value types are bool, signed integer, real/double, and string. Other OPC UA variants currently return an unsupported-type error.
@@ -34,14 +34,22 @@ The original task brief named the older `opcua = "0.13"` package. At implementat
 
 Namespace indexes are server-specific. The same node may be `ns=2;s=Pressure` on one server and `ns=4;s=Pressure` on another, depending on that server's namespace array.
 
+### Transport and time on CompactLogix
+
+During the [Cell 1 hardware trial](../../examples/projects/cell1-opcua/README.md), a transport interruption was followed by a failed session activation and an unsupported subscription transfer. The old heartbeat remained frozen with good quality for over three minutes. With async-opcua 0.19.0, setting the retry limit to zero still permits the first reconnection attempt. Calling `session.disable_reconnects()` lets the gateway replace the session and rebuild monitored items. All 53 values recovered after three A1 pulls. Transport loss detection took 24–30 seconds, so a good quality bit alone cannot establish freshness.
+
+Controller SourceTimestamp and gateway update time are separate. After the engineer set the controller clock, three encrypted reads returned source times about 1.15 seconds behind laptop UTC across 53 values. ServerTimestamp was absent. The driver uses its local receipt time for live updates.
+
 ## Evidence
 
 | Claim | Source | URL / path |
 |---|---|---|
 | `async-opcua` selected under the brief's allowed escape hatch | CODEX-W task brief and implementation | `docs/agents/tasks/CODEX-W-driver-opcua.md`, `Cargo.toml` |
-| Resolved version is `0.18.0` | Cargo lockfile | `Cargo.lock` |
-| Upstream commit for the crate archive is `5b854e3e2ff225038367d57807de3b36b5dd7c6c` | Cargo VCS metadata | `~/.cargo/registry/src/.../async-opcua-0.18.0/.cargo_vcs_info.json` |
-| `async-opcua` provides async client and server APIs through the re-exported `opcua` crate name | Upstream crate manifest/source | `~/.cargo/registry/src/.../async-opcua-0.18.0/Cargo.toml.orig`, `src/lib.rs` |
+| Resolved version is `0.19.0` | Cargo lockfile | `Cargo.lock` |
+| Upstream commit for the crate archive is `9ad28fc011002398f2e8a95696a50408a14531d9` | Cargo VCS metadata | `~/.cargo/registry/src/.../async-opcua-0.19.0/.cargo_vcs_info.json` |
+| `async-opcua` provides async client and server APIs through the re-exported `opcua` crate name | Upstream crate manifest/source | `~/.cargo/registry/src/.../async-opcua-0.19.0/Cargo.toml.orig`, `src/lib.rs` |
+| Transport disconnect and retry behavior | async-opcua-client 0.19.0 | `src/session/event_loop.rs`, `src/session/mod.rs` |
+| Hardware result and timestamp origin | Cell 1 and subscription callback | `examples/projects/cell1-opcua/README.md`, `crates/driver-opcua/src/driver.rs` |
 | Address parser supports all four OPC UA NodeId forms | OpenWebHMI code | `crates/driver-opcua/src/address.rs` |
 | Driver maps OPC UA reads/writes/subscriptions into the `Driver` trait | OpenWebHMI code | `crates/driver-opcua/src/driver.rs` |
 | Simulator-backed integration validates read/write/browse/subscribe | OpenWebHMI test | `crates/driver-opcua/tests/integration.rs` |
@@ -60,7 +68,7 @@ Namespace indexes are server-specific. The same node may be `ns=2;s=Pressure` on
 ## Limitations
 
 - OpenWebHMI does not ship OPC UA server mode in v1.
-- Certificate-based authentication and strict production certificate validation are not exposed through project config yet.
+- Server certificate verification defaults to enabled and automatic trust defaults to disabled. Certificate-based user identity remains deferred.
 - Historical Access, method calls, events, and Alarms & Conditions are out of scope for v1.
 - Structured values, arrays, extension objects, and vendor-specific complex types are not decoded yet.
 - Large namespace browsing is intentionally capped by `browse_depth` and `browse_breadth`.

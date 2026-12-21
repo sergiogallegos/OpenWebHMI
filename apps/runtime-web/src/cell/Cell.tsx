@@ -12,6 +12,9 @@ import {
 } from "@openwebhmi/protocol";
 import {
   MachineFrame,
+  StationControls,
+  StationHeader,
+  ControlStatus,
   projectPalettes,
   MachineCommand,
   type BoundValue,
@@ -314,6 +317,7 @@ export function Cell({ local = false }: CellProps) {
     ),
   );
   const runtime = {
+    projectTheme: palette,
     projectId: "automated-cell-1",
     simulation: true,
     operatorSession: { name: "Demo operator", roles: ["Operator"] },
@@ -358,13 +362,33 @@ export function Cell({ local = false }: CellProps) {
   const latest = records[0];
   const pages = Object.keys(icons) as Page[];
   const styled = palette !== "OpenWebHMI" && palette !== "Process";
+  const station = palette === "OpenWebHMI";
   return (
     <DemoPreview name={palette} setName={setPalette}>
       <section className="cell-simulation">
         <MachineFrame
           title="Automated Cell 1"
           statusBar={
-            styled ? (
+            station ? (
+              <StationHeader
+                state={status}
+                title="Offline simulation"
+                job={latest.model}
+                mode={mode}
+                line={
+                  fault === "jam"
+                    ? "Outfeed blocked"
+                    : fault
+                      ? "Reset required"
+                      : running
+                        ? "Cycle active"
+                        : "Idle"
+                }
+                alarms={fault ? "1" : "0"}
+                onAlarms={() => setPage("Alarms")}
+                session={runtime.operatorSession}
+              />
+            ) : styled ? (
               <ProductionHeader
                 state={state}
                 onAlarms={() => setPage("Alarms")}
@@ -399,7 +423,8 @@ export function Cell({ local = false }: CellProps) {
             )
           }
           commands={
-            <>
+            <StationControls.Provider value={station}>
+              {station && <ControlStatus connected actions={actions} />}
               <ViewRenderer {...runtime} view={controls} />
               <MachineCommand.Render
                 props={{
@@ -427,7 +452,7 @@ export function Cell({ local = false }: CellProps) {
               >
                 {scenario}
               </button>
-            </>
+            </StationControls.Provider>
           }
           footer={
             <>

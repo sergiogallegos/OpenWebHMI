@@ -4,15 +4,17 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-20. Task files record review status. A public preview can be available while broader acceptance tests remain open.
+Updated 2026-12-21. Task files record review status. A public preview can be available while broader acceptance tests remain open.
 
 | Priority | Work | Evidence and next action |
 |---|---|---|
-| P0 | Operator demo · EL | [Browser simulation](https://openwebhmi.com/play/) and [guide](https://openwebhmi.com/demo/) shipped in 3136cbc and eb7e86a. Review the standalone scope separately from CY. |
+| P0 | Operator demo · EL | [Browser simulation](https://openwebhmi.com/play/) and [guide](https://openwebhmi.com/demo/) shipped in 3136cbc and eb7e86a. The updated default station layout, gallery, PDFs and ZIP with [EtherNet/IP](../../examples/projects/cell1/AGENTS.md) and [OPC UA](../../examples/projects/cell1-opcua/AGENTS.md) kits were built locally. Distribution review and publication remain pending. |
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. The interactive demo has 13 operator layouts. CD retains accessibility and pack coverage. |
-| P0 | Controller validation · DA, CR | Loopback evidence only. Await authorized hardware access for read-only comparison against the [mapping](../rockwell-cell.md). |
+| P0 | Rockwell demo · DA, CR | **Demo acceptance complete** on [5069-L330ERM/A 37.11](../../examples/projects/cell1/README.md#physical-bench-results) with rust-ethernet-ip 1.2.1. Passed 59 tags, six commands, two fault scenarios and three Ethernet pulls. Allow about 10.5 s for loss detection in this setup. |
+| P0 | OPC UA bench · BP | **Read-only demo passed** on the [same physical controller](../../examples/projects/cell1-opcua/README.md). All 53 signals were good over SignAndEncrypt. Both faults recovered automatically. Clock corrected and verified against laptop UTC. All 53 recovered automatically on three cable pulls. Loss detection took 24–30 s. Certificate replacement tested on simulator only. |
+| Deferred | EtherNet/IP qualification · DA, CR | Controller power cycle, interrupted request recovery and the [24-hour continuous hardware run](../../VISION.md#v10-commitments--implementation-and-validation-required) remain pending by maintainer choice. Keep the release gate and distribution review open. |
 | P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
-| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Next verify external identities and long-duration recovery. OPC UA follows Rockwell hardware validation, then Modbus, MQTT and ADS. |
+| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities and long-duration recovery. Next driver demo is Modbus TCP, followed by MQTT and ADS. OPC UA physical certificate renewal and endurance remain open. |
 | P1 | Portable setup and read-only preview · EY, EZ | Prove a toolchain-free gateway start and a read-only live binding session. |
 | P1 | Agent authoring · DX, DY | [Offline generator](../agent-projects.md) supports a seven-page assembly simulation with manual and automatic modes and [optional simulation faceplates](../agent-projects.md#check-a-device-faceplate). [Offline edits and revision comparison](../agent-edits.md) now support separate reviewed candidates. Designer round trips and live draft conflicts remain open. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
@@ -108,7 +110,7 @@ All implementation tasks remain open.
 | CODEX-BM | ADS notification fan-out fix — stop MPMC sample theft across subscriptions | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BM-ads-notification-fanout.md`](tasks/CODEX-BM-ads-notification-fanout.md) |
 | CODEX-BN | ADS write range-checking — reject out-of-range integers instead of silent truncation | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BN-ads-write-range-checking.md`](tasks/CODEX-BN-ads-write-range-checking.md) |
 | CODEX-BO | Modbus robustness — hostname/DNS, per-request timeouts, bounds-checked decode | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BO-modbus-hostname-timeout-bounds.md`](tasks/CODEX-BO-modbus-hostname-timeout-bounds.md) |
-| CODEX-BP | OPC UA driver correctness + security — dead-session detect, subscription cleanup, security config, addressing | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BP-opcua-correctness-security.md`](tasks/CODEX-BP-opcua-correctness-security.md) |
+| CODEX-BP | OPC UA driver correctness + security — dead-session detect, subscription cleanup, security config, addressing | codex | submitted | 2026-12-21 codex [GPT-6] | [`CODEX-BP-opcua-correctness-security.md`](tasks/CODEX-BP-opcua-correctness-security.md) |
 | CODEX-BQ | Sparkplug B conformance — signed-int datatype decode, DEATH stale-marking, command writes | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BQ-sparkplug-conformance.md`](tasks/CODEX-BQ-sparkplug-conformance.md) |
 | CODEX-BR | Atomic artifact writes — real rename atomicity, fsync, non-colliding temp files | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BR-atomic-artifact-writes.md`](tasks/CODEX-BR-atomic-artifact-writes.md) |
 | CODEX-BS | Explicit memory-tag namespace + honest write results for unknown drivers | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BS-memory-tag-namespace-write-honesty.md`](tasks/CODEX-BS-memory-tag-namespace-write-honesty.md) |
@@ -260,7 +262,7 @@ does not pull post-1.0 implementation into the current release.
 | CODEX-CX | Quality-aware hierarchical OEE module | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CX-oee-module.md`](tasks/CODEX-CX-oee-module.md) |
 | CODEX-CY | Default-bundled fictional manufacturing demo and product-ready release gate | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CY-manufacturing-demo-integration.md`](tasks/CODEX-CY-manufacturing-demo-integration.md) |
 | CODEX-CZ | Demo marketing capture pipeline and public content kit | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-CZ-demo-marketing-content-kit.md`](tasks/CODEX-CZ-demo-marketing-content-kit.md) |
-| CODEX-DA | Generic Rockwell demo PLC profile, controller package, and hardware proof | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DA-rockwell-demo-plc-profile.md`](tasks/CODEX-DA-rockwell-demo-plc-profile.md) |
+| CODEX-DA | Generic Rockwell demo PLC profile, controller package, and hardware proof | codex | in-progress | 2026-12-21 codex [GPT-6] | [`CODEX-DA-rockwell-demo-plc-profile.md`](tasks/CODEX-DA-rockwell-demo-plc-profile.md) |
 | CODEX-DB | Omarchy Linux first public demo deployment and video proof | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DB-omarchy-first-demo-video.md`](tasks/CODEX-DB-omarchy-first-demo-video.md) |
 | CODEX-DE | Website demo hub and shipped-product visual story | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DE-website-demo-hub-visual-story.md`](tasks/CODEX-DE-website-demo-hub-visual-story.md) |
 | CODEX-DF | Website discoverability, social previews, and launch metadata | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-DF-website-discovery-social-metadata.md`](tasks/CODEX-DF-website-discovery-social-metadata.md) |

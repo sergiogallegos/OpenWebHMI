@@ -8,14 +8,14 @@ Treat the order below as the order for demonstrating working gateway connections
 
 | Order | Connection | Next evidence |
 |---|---|---|
-| 1 | Rockwell EtherNet/IP | Complete the [read-only hardware comparison](../rockwell-cell.md) with an authorized test controller. Keep simulated and physical results separate. |
-| 2 | OPC UA | Local simulator routing, restart recovery and signed, encrypted reads tested. Verify browser quality, timestamps, authentication and certificate renewal against an external server. |
+| 1 | Rockwell EtherNet/IP | [Functional bench demo passed](../../examples/projects/cell1/README.md#physical-bench-results) on a 5069-L330ERM/A, firmware 37.11. Power cycle, interruption during a command and 24-hour endurance are deferred. |
+| 2 | OPC UA | Local simulator routing, restart recovery and signed, encrypted reads tested. Physical [Cell 1](../../examples/projects/cell1-opcua/README.md) passed 53 read-only signals, six Viewer pages and two simulated fault recoveries. Physical cable recovery passed. Verify authenticated identities, certificate renewal on hardware and endurance. |
 | 3 | Modbus TCP and RTU | Exercise address bases, byte order and timeouts through gateway projects. Record serial and TCP results separately. |
 | 4 | MQTT and Sparkplug B | Validate reconnect, session state, retained values and stale data handling with a broker. |
 | 5 | Beckhoff ADS | Verify route setup, symbolic mapping and subscription recovery. |
 | 6 | Siemens S7 | Separate post-v1 native driver. Establish the tested CPU, firmware and access-mode matrix before listing support. |
 
-**Work that can start without a PLC.** [Driver health and routing](../gateway-drivers.md) are submitted for review (BJ, BI). OPC UA trust and subscription tests now cover a local server (BP). Next measure long-duration recovery. Keep Rockwell hardware validation first in the commissioning queue. Native S7 and a controller exposing OPC UA are distinct integrations.
+**Work that can start without a PLC.** [Driver health and routing](../gateway-drivers.md) are submitted for review (BJ, BI). OPC UA trust and subscription tests cover a local server (BP). The hardware demo used the controller's native server with anonymous PLC identity and an encrypted channel. Gateway timestamps use local time. After clock correction, PLC source times were about 1.15 seconds behind laptop UTC. Keep the EtherNet/IP release gates open. Native S7 and a controller exposing OPC UA are distinct integrations.
 
 ## Product decisions
 

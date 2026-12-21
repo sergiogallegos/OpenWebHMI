@@ -815,8 +815,13 @@ mod tests {
         let mut explicit = store.subscribe("ua/explicit");
         let mut short = store.subscribe("ua/short");
         let handles = spawn_project(source.load("demo").unwrap(), store.clone()).unwrap();
+        // First use creates a client keypair in the fresh PKI directory. Keep
+        // that variable setup cost outside the subscription recovery deadline.
+        let first = time::timeout(Duration::from_secs(60), pressure.recv())
+            .await
+            .expect("initial OPC UA fixture connection timed out")
+            .unwrap();
         time::timeout(Duration::from_secs(12), async {
-            let first = pressure.recv().await.unwrap();
             assert_eq!(first.quality, Quality::Good, "{first:?}");
             assert_eq!(first.value, TagValue::Real(12.5));
             assert_eq!(missing.recv().await.unwrap().quality, Quality::Bad);

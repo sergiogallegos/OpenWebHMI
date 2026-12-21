@@ -1,0 +1,294 @@
+[[tag]]
+name = "InfeedReady"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "VisionOnline"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "OutfeedClear"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "Running"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "AutoMode"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "Fault"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "StartAllowed"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "HMI_State"
+type = "STRING"
+behavior = { kind = "static", value = "Running" }
+
+[[tag]]
+name = "HMI_Message"
+type = "STRING"
+behavior = { kind = "static", value = "04  Tighten fastener" }
+
+[[tag]]
+name = "HMI_FaultMessage"
+type = "STRING"
+behavior = { kind = "static", value = "" }
+
+[[tag]]
+name = "HMI_AlarmCount"
+type = "DINT"
+behavior = { kind = "static", value = 0 }
+
+[[tag]]
+name = "HMI_Clock"
+type = "STRING"
+behavior = { kind = "static", value = "00:01:04" }
+
+[[tag]]
+name = "HMI_Inspected"
+type = "DINT"
+behavior = { kind = "static", value = 10 }
+
+[[tag]]
+name = "HMI_Accepted"
+type = "DINT"
+behavior = { kind = "static", value = 9 }
+
+[[tag]]
+name = "HMI_Rejected"
+type = "DINT"
+behavior = { kind = "static", value = 1 }
+
+[[tag]]
+name = "HMI_YieldPct"
+type = "REAL"
+behavior = { kind = "static", value = 90.0 }
+
+[[tag]]
+name = "HMI_PartID"
+type = "STRING"
+behavior = { kind = "static", value = "AC-000010" }
+
+[[tag]]
+name = "HMI_Result"
+type = "STRING"
+behavior = { kind = "static", value = "Reject" }
+
+[[tag]]
+name = "Cell_manual"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_stopped"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_singleActive"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_clear"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "Cell_autoAllowed"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_manualAllowed"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_singleAllowed"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_stopAllowed"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "Cell_resetAllowed"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_partPresent"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "Cell_clamped"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "Cell_pressExtended"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_torqueOK"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "Cell_inspectionOK"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_rejectGate"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_jam"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_lowAir"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cell_airOK"
+type = "BOOL"
+behavior = { kind = "static", value = true }
+
+[[tag]]
+name = "Cell_availability"
+type = "REAL"
+behavior = { kind = "static", value = 99.0726429675425 }
+
+[[tag]]
+name = "Cell_performance"
+type = "REAL"
+behavior = { kind = "static", value = 78.003120124805 }
+
+[[tag]]
+name = "Cell_oee"
+type = "REAL"
+behavior = { kind = "static", value = 69.55177743431221 }
+
+[[tag]]
+name = "Cell_torque"
+type = "REAL"
+behavior = { kind = "static", value = 12.4 }
+
+[[tag]]
+name = "Cell_pressure"
+type = "REAL"
+behavior = { kind = "static", value = 6.2 }
+
+[[tag]]
+name = "Cell_cycleSeconds"
+type = "REAL"
+behavior = { kind = "static", value = 3.9 }
+
+[[tag]]
+name = "Cell_idealSeconds"
+type = "REAL"
+behavior = { kind = "static", value = 5.0 }
+
+[[tag]]
+name = "Cell_step"
+type = "DINT"
+behavior = { kind = "static", value = 4 }
+
+[[tag]]
+name = "Cell_heartbeat"
+type = "DINT"
+behavior = { kind = "static", value = 647 }
+
+[[tag]]
+name = "Cell_plannedSeconds"
+type = "DINT"
+behavior = { kind = "static", value = 64 }
+
+[[tag]]
+name = "Cell_runSeconds"
+type = "DINT"
+behavior = { kind = "static", value = 64 }
+
+[[tag]]
+name = "Cell_downSeconds"
+type = "DINT"
+behavior = { kind = "static", value = 0 }
+
+[[tag]]
+name = "Cell_faultCode"
+type = "DINT"
+behavior = { kind = "static", value = 0 }
+
+[[tag]]
+name = "Cell_faultEvents"
+type = "DINT"
+behavior = { kind = "static", value = 0 }
+
+[[tag]]
+name = "Cell_cyclesToService"
+type = "DINT"
+behavior = { kind = "static", value = 2 }
+
+[[tag]]
+name = "Cell_operation"
+type = "STRING"
+behavior = { kind = "static", value = "04  Tighten fastener" }
+
+[[tag]]
+name = "Cell_mode"
+type = "STRING"
+behavior = { kind = "static", value = "Auto" }
+
+[[tag]]
+name = "Cmd_autoRequest"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cmd_manualRequest"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cmd_startRequest"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cmd_stopRequest"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cmd_singleRequest"
+type = "BOOL"
+behavior = { kind = "static", value = false }
+
+[[tag]]
+name = "Cmd_resetRequest"
+type = "BOOL"
+behavior = { kind = "static", value = false }

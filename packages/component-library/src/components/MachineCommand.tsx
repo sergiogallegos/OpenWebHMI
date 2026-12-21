@@ -1,4 +1,6 @@
 import type { ComponentDefinition } from "../types";
+import { useContext } from "react";
+import { stationCommandIcons, StationControls } from "./Station";
 
 export interface MachineCommandProps {
   label: string;
@@ -34,6 +36,7 @@ export const MachineCommand: ComponentDefinition<MachineCommandProps> = {
   },
   bindableProps: ["permitted", "actual"],
   Render({ props, context, bindings }) {
+    const station = useContext(StationControls);
     const action =
       context.mode === "runtime"
         ? context.machineActions?.get(props.action)
@@ -57,6 +60,18 @@ export const MachineCommand: ComponentDefinition<MachineCommandProps> = {
       return "";
     }
     const reason = disabledReason();
+    const result = action?.result;
+    const detail =
+      result === "timeout"
+        ? "Check actual state"
+        : result === "rejected"
+          ? action?.detail?.replace(/_/g, " ")
+          : undefined;
+    const outcome = result
+      ? [`Request ${result}`, detail].filter(Boolean).join(" · ")
+      : "";
+    const blocked = result === "pending" ? "" : reason;
+    const description = [outcome, blocked].filter(Boolean).join(" · ");
     return (
       <button
         type="button"
@@ -67,8 +82,8 @@ export const MachineCommand: ComponentDefinition<MachineCommandProps> = {
         }
         aria-label={props.label}
         aria-pressed={feedback}
-        title={reason || undefined}
-        aria-description={reason || undefined}
+        title={description || undefined}
+        aria-description={description || undefined}
         disabled={Boolean(reason)}
         style={{ minHeight: 48 }}
         onClick={() => {
@@ -77,21 +92,43 @@ export const MachineCommand: ComponentDefinition<MachineCommandProps> = {
             action.request();
         }}
       >
-        {props.label}
-        {action?.result && (
-          <small style={{ display: "block" }}>
-            Request {action.result}
-            {action.result === "rejected" &&
-              action.detail &&
-              " · " + action.detail.replace(/_/g, " ")}
-            {action.result === "timeout" && " · Check actual state"}
-          </small>
-        )}
-        {reason && action?.result !== "pending" && (
-          <small className="command-reason" style={{ display: "block" }}>
-            {reason}
-          </small>
-        )}
+        <span className="ow-command-label">
+          {props.appearance === "start" || props.appearance === "stop" ? (
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
+              {props.appearance === "start" ? (
+                <path d="M4 2 18 10 4 18Z" />
+              ) : (
+                <rect x="3" y="3" width="14" height="14" rx="2" />
+              )}
+            </svg>
+          ) : context.mode === "runtime" ? (
+            (
+              context.machineFrame?.commandIcons ??
+              (station ? stationCommandIcons : undefined)
+            )?.get(props.action)
+          ) : null}
+          {props.label}
+        </span>
+        {!station &&
+          !(
+            context.mode === "runtime" && context.machineFrame?.commandStatus
+          ) && (
+            <small className="ow-command-status" style={{ display: "block" }}>
+              {outcome}
+              {blocked && (
+                <span className="command-reason">
+                  {outcome && " · "}
+                  {blocked}
+                </span>
+              )}
+            </small>
+          )}
       </button>
     );
   },

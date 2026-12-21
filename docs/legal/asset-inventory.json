@@ -1,5 +1,11 @@
 {
   "assets": {
+    "examples/projects/cell1-opcua/Cell1_OPCUA.L5X": "First-party simulated assembly station for read-only OPC UA monitoring.",
+    "apps/website/public/screenshots/cell1-opcua.png": "First-party OpenWebHMI capture of simulated parts on an isolated PLC.",
+    "examples/projects/cell1/Cell1.L5X": "First-party fictional assembly simulation for an isolated controller. See examples/projects/cell1/README.md.",
+    "examples/projects/cell1/assembly-preview.png": "First-party screenshot of the assembly station with simulated signals.",
+    "examples/projects/cell1/bench-18.png": "First-party screenshot of isolated controller simulation during the 18-tag monitor trial.",
+    "examples/projects/cell1/bench-59.png": "First-party screenshot of isolated controller simulation during the 59-tag assembly trial.",
     "examples/authoring/logix/OfflineReview.L5X": "First-party synthetic controller metadata fixture generated from OpenWebHMI demo and assembly feedback definitions. See docs/logix-inventory.md and LICENSE-POLICY.md.",
     "apps/website/public/brands/github-black.svg": "GitHub official Invertocat, black; GitHub brand terms; THIRD_PARTY_NOTICES.md",
     "apps/website/public/brands/github-white.svg": "GitHub official Invertocat, white; GitHub brand terms; THIRD_PARTY_NOTICES.md",

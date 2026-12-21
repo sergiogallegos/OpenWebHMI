@@ -18,7 +18,8 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
   <h1>Automated Cell 1</h1>
   <p class="lede">Follow a rotor from infeed through inspection. Run a part by hand, investigate a jam and check the results. The sample runs on your computer without a PLC or account.</p>
   <div class="actions"><a href="/play/" class="button primary">Launch interactive demo →</a><a href="/OpenWebHMI-demo.zip" download class="button secondary">Offline demo · ZIP</a><a href="/OpenWebHMI-brochure.pdf" download class="button secondary">Download brochure · PDF</a></div>
-  <p>Use the theme menu to compare all 13 palettes in light or dark mode. Changing colors keeps the current screen, counts and alarms. Choose the back arrow to return to the website.</p>
+  <p>The default OpenWebHMI header shows operating state, job, mode, line status and local time. The icon sidebar and controls stay in place as you navigate. Try all 13 palettes in light or dark mode without losing counts or alarms.</p>
+  <p>The ZIP also includes a <a href="#assembly">Cell 1 Assembly kit for EtherNet/IP</a> and a <a href="#opcua">read-only OPC UA kit</a>.</p>
   <p><strong>No installation needed.</strong> Try Stop → Manual → Single cycle. Then switch to Auto, start and simulate a jam. For the ZIP, extract everything and open <code>index.html</code>. Keep the legal folder with it.</p>
   <p><a href={repo+"/issues/new?template=cell-feedback.yml"}>Share demo feedback ↗</a> · <a href="#limitations">Read the limitations ↓</a> · <a href="#run">Set up from source ↓</a></p>
   <a href={shot("overview")}><img src={shot("overview")} width="1440" height="900" alt="OpenWebHMI running Automated Cell 1 with recent inspection results and four shift metrics"/></a>
@@ -55,7 +56,7 @@ pnpm --dir apps/runtime-web demo:cell</code></pre>
       <article><a href={shot("setup")}><img src={shot("setup")} width="1440" height="900" loading="lazy" alt="Browser simulation showing the agent prompt in Configuration"/></a><h3>Website and offline ZIP</h3><p>Copy the setup prompt and run a local simulation with your coding agent.</p></article>
       <article><a href={shot("configuration")}><img src={shot("configuration")} width="1440" height="900" loading="lazy" alt="Local Configuration tab with IP address, slot, tag mapping and profile download"/></a><h3>Local source demo</h3><p>Prepare a profile and open a separately deployed, authenticated gateway monitor.</p></article>
     </div>
-    <p>The online and ZIP demos simulate local data. Reload resets the shift, history retains 35 records and camera images are illustrations. Neither demo connects to a PLC. The project is pre-alpha, with no physical controller qualification or safety certification.</p>
+    <p>The browser simulation stays offline. Reload resets the shift, history retains 35 records and camera images are illustrations. The separate assembly kit uses a local gateway. The project is pre-alpha and has no safety certification.</p>
     <p>In a local source checkout, select <strong>Configuration</strong> to enter the controller IP, slot and tag names. Download the profile and have your agent validate and stage it. Only after starting the reviewed gateway, confirm the deployed target and choose <strong>Open gateway monitor</strong>. Return to simulation explicitly. The deployed gateway controls the actual endpoint.</p>
     <p>Rockwell monitoring uses <a href="https://github.com/sergiogallegos/rust-ethernet-ip">rust-ethernet-ip 1.2.1</a>, an open-source MIT-licensed library. The generated monitoring view has no machine commands, camera transport or production historian.</p>
     <p><a href={repo+"/issues/new?template=cell-feedback.yml"}>Tell us what worked and what was confusing ↗</a>. Keep private plant details out of public reports.</p>
@@ -85,10 +86,25 @@ node scripts/verify_rockwell_cell.ts ac1.json</code></pre>
     <p>Hardware commissioning remains unverified. Work with the responsible controls engineer on an authorized test system. Use a separate project and approved read-only BOOL tags, verify the route and slot, configure authentication and restrict network access. Use a Viewer account. Compare the values with the engineering workstation and stop on any mismatch. Keep the simulation and live configurations separate.</p>
     <p><a href={source+"/docs/machine-profiles.md#physical-logix-monitoring"}>Review the physical connection checklist ↗</a> · <a href="https://www.rockwellautomation.com/en-us/docs/studio-5000-logix-designer/37-01/contents-ditamap/about_external_access.html">Rockwell External Access reference ↗</a></p>
   </section>
+  <section id="assembly">
+    <h2>Cell 1 Assembly · EtherNet/IP</h2>
+    <p><strong>Hardware tested</strong> on a CompactLogix 5069-L330ERM/A with firmware 37.11. This kit uses the native EtherNet/IP driver and six Operator requests.</p>
+    <p><a href="/OpenWebHMI-demo.zip" download>Download the ZIP</a> and extract it. Open <code>index.html</code> for the offline inspection demo. For the separate assembly station, give an agent this prompt in the extracted folder.</p>
+    <pre><code>Read rockwell/AGENTS.md. Verify the 59-signal assembly demo on loopback, start Viewer and give me the URL and private sign-in file location. Explain the optional Studio 5000 bench handoff. Do not connect to hardware, write tags or download logic.</code></pre>
+    <p>The local kit requires the OpenWebHMI source checkout, Rust, Node, pnpm and Python. It starts with a static simulator. See <a href={source+"/examples/projects/cell1/README.md"}>setup and bench results</a> for the exact build steps.</p>
+    <p>For hardware, have a controls engineer verify an isolated 5069-L330ERM with no field equipment, firmware 37.11 and a recoverable backup. A Studio 5000 v37 download of <code>rockwell/Cell1.ACD</code> replaces the program. Never download it to production. Verify Viewer feedback before authorizing Operator commands.</p>
+  </section>
+  <section id="opcua">
+    <h2>Cell 1 Assembly · OPC UA</h2>
+    <p><strong>Hardware tested</strong> on the same 5069-L330ERM/A 37.11. Watch six steps, OEE, good parts, rejects and automatic recovery from two simulated faults. All 53 read-only signals recovered over a signed, encrypted connection after three Ethernet disconnects. The bench took 24–30 seconds to mark frozen data unavailable.</p>
+    <a href="/screenshots/cell1-opcua.png"><img width="1600" height="950" loading="lazy" src="/screenshots/cell1-opcua.png" alt="Read-only Viewer monitoring simulated parts on a physical CompactLogix controller over OPC UA"/></a>
+    <p><a href="/OpenWebHMI-demo.zip" download>Download both kits</a>. Use <code>opcua/Cell1_OPCUA.ACD</code> only on an approved isolated bench after backup. It replaces the running program and cycles automatically. The <a href={source+"/examples/projects/cell1-opcua/README.md"}>bench guide</a> covers the local build, server configuration, certificate checks and controller time verification. The gateway uses local timestamps.</p>
+    <pre><code>Read opcua/AGENTS.md. Stage the OPC UA demo offline in a fresh private folder, verify the 53 mappings and explain the bench handoff. Do not contact equipment, trust certificates, download logic, change settings or write tags.</code></pre>
+  </section>
   <section id="tests">
     <h2>How it works and what was tested</h2>
     <p>The <a href={source+"/examples/projects/automated-cell-1"}>sample project</a> pairs editable JSON views with a TypeScript state machine. The browser and Designer share a renderer. The standalone demo supplies synthetic observations and local images. Neither the browser example nor the wizard initiates PLC traffic.</p>
-    <p>Automated checks cover manual cycles, fault reset, signal quality, camera expiry, inspection filters, profile validation and widget import. Authenticated loopback checks read the seven BOOL signals and the expanded 18-signal set through the Rockwell driver. No physical PLC or camera was used.</p>
+    <p>Automated checks cover manual cycles, fault reset, signal quality, camera expiry, inspection filters, profile validation and widget import. The separate physical assembly demo passed 59 signals, six commands and three Ethernet recoveries with rust-ethernet-ip 1.2.1. Equipment was simulated. Loss detection took about 10.5 seconds. Controller restart, interrupted commands and a 24-hour run remain open.</p>
     <pre><code>pnpm -r typecheck
 pnpm -r test
 pnpm --dir apps/runtime-web build:cell</code></pre>

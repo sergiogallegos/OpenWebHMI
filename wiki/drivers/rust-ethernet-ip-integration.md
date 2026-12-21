@@ -1,6 +1,6 @@
 ---
 status: active
-last-validated: 2026-08-25
+last-validated: 2026-12-21
 ---
 
 # `rust-ethernet-ip` integration
@@ -86,9 +86,9 @@ Each upstream claim above will be **independently verified** by OpenWebHMI maint
 | Claim | OpenWebHMI verification | When |
 |---|---|---|
 | API surface compiles against our `Driver` trait wrapper | ✅ 0.7 verified by CODEX-F at `bc2d568`; 1.2.1 verified by the CODEX-BK driver unit and simulator suites, submission ref pending | Phase 1, 2026-04-26; CODEX-BK, 2026-08-25 |
-| Validated PLC targets reproduce against our wrapper | ⏳ pending — no hardware yet | Pre-1.0 hardware gate |
+| Validated PLC targets reproduce against our wrapper | 5069-L330ERM/A 37.11, 18 read-only signals followed by 59 station tags, six Boolean requests with feedback and three physical Ethernet recoveries. Controller restart and endurance remain open. | [Bench evidence](../../examples/projects/cell1/README.md#physical-bench-results), 2026-12-21 |
 | Subscription event semantics (`PartialError`, `ReadFailure`) match our quality mapping in §"Quality mapping" | ✅ verified by mocked `EipClientLike` unit tests and simulator shutdown/restart integration in CODEX-F, merged at `bc2d568`; gateway resubscribe/recovery path verified by CODEX-H e2e, pending merge commit ref | Phase 1, 2026-04-26 |
-| Typed scalar write encoding | ✅ wrapper unit tests verify target-aware signed/unsigned integer variants, range rejection, and REAL/LREAL precision; real-PLC wrapper validation remains hardware-gated | CODEX-BK, 2026-08-25; full validation pre-1.0 |
+| Typed scalar write encoding | Six BOOL request bits exercised on physical hardware. Wrapper unit tests cover signed/unsigned integer variants, range rejection and REAL/LREAL precision. Physical numeric writes remain open. | CODEX-BK and CODEX-DA |
 | Direct STRING and UDT-member writes | ◐ upstream 1.2.1 carries real-hardware evidence; OpenWebHMI's wrapper STRING path is simulator-tested, while UDT writes remain out of scope | Upstream 1.2.1; OpenWebHMI full validation pre-1.0 |
 
 Until each row flips from ⏳ to a dated commit/PR reference, downstream pages and `docs/architecture.md` should treat the corresponding behavior as *upstream-claimed, not yet verified by us*.
@@ -140,7 +140,7 @@ A new upstream major version (e.g. `0.x → 1.0`) gets its own PR with a checkli
 
 - `rust-ethernet-ip` 1.2.1 exposes `TagManager` discovery, but `Driver::browse` still returns the external tag-list import error. Decide whether to wire `TagManager` into the v1 browser or keep browse deferred.
 - How does the crate behave under sustained subscription load (e.g. 5,000 tags at 250ms)? Need a Phase 1 perf experiment.
-- Reconnect coordination: CODEX-F validates explicit driver reconnect and re-subscribe after simulator restart. OpenWebHMI still treats subscriptions as driver-instance scoped; the supervisor/gateway recreates them after reconnect rather than relying on transparent recovery inside the upstream object.
+- In 1.2.1 a lost batch connection can arrive as a `PartialError` containing per-tag `Network error: Connection lost:` strings. The [driver](../../crates/driver-rockwell/src/driver.rs) invalidates the group and ends the stream so the supervisor replaces the poisoned connection. Ordinary per-tag errors stay local. Recheck the text mapping on library upgrades with the [unit regression](../../crates/driver-rockwell/tests/unit.rs) and `node scripts/verify_rockwell_cell.ts --assembly`. All 59 tags recovered on three loopback restarts. Physical cable removal can have different detection latency.
 
 ## Related pages
 

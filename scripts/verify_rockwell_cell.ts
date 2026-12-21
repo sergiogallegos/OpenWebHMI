@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -79,27 +79,80 @@ async function connect(url: string) {
   return socket;
 }
 
+function startSimulator(port: string) {
+  return start(
+    "sim-rockwell",
+    ["--bind", "127.0.0.1", "--port", port, "--config", "release/Sim.toml"],
+    "sim-rockwell listening",
+  );
+}
+
+async function verifyAssembly(socket: WebSocket, project: string, simulatorPort: string) {
+  const paths = Array.from(project.matchAll(/^path = "(cell\/\w+)"$/gm), (match) => match[1]);
+  assert.equal(new Set(paths).size, 59);
+  const pending = new Set(paths);
+  const simulator = children[0];
+  let phase: "initial" | "lost" | "restored" = "initial";
+  await new Promise<void>((resolve, reject) => {
+    socket.onclose = () => reject(Error("Gateway connection lost"));
+    socket.onmessage = ({ data }) => {
+      try {
+        const message = JSON.parse(data);
+        if (message.kind === "error") throw Error(message.code);
+        if (message.kind === "view.definition") {
+          socket.send(JSON.stringify({ kind: "tag.subscribe", paths }));
+        }
+        if (message.kind !== "tag.update" || !pending.has(message.path)) return;
+        if (message.quality !== (phase === "lost" ? "bad" : "good")) return;
+        if (phase !== "lost" && message.path === "cell/part")
+          assert.equal(message.value.value, "AC-000010");
+        pending.delete(message.path);
+        if (pending.size) return;
+        if (phase === "restored") return resolve();
+        for (const path of paths) pending.add(path);
+        if (phase === "initial") {
+          phase = "lost";
+          assert.ok(simulator.kill());
+        } else {
+          phase = "restored";
+          const stopped = simulator.exitCode === null && simulator.signalCode === null
+            ? once(simulator, "exit") : Promise.resolve();
+          stopped.then(() => startSimulator(simulatorPort)).catch(reject);
+        }
+      } catch (error) {
+        reject(error);
+      }
+    };
+    socket.send(JSON.stringify({ kind: "view.open", project_id: "cell1", view_id: "machine" }));
+  });
+  console.log("PASS · Cell 1 · 59 good → bad → good · loopback restart · no writes");
+}
+
 async function verify() {
   const profile = "profile.json";
   if (process.argv.length > 3)
     throw Error("Expected at most one private mapping profile");
-  if (process.argv[2]) {
+  const assembly = process.argv[2] === "--assembly";
+  if (assembly) {
+    const folder = join(work, "release", "projects", "cell1");
+    mkdirSync(join(folder, "views"), { recursive: true });
+    const sample = resolve("examples/projects/cell1");
+    for (const file of ["project.toml", "commands.json", "views/machine.json"])
+      copyFileSync(join(sample, file), join(folder, file));
+    copyFileSync(join(sample, "Sim.toml"), join(work, "release", "Sim.toml"));
+  } else if (process.argv[2]) {
     const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
     // Exercise private tag names against the loopback simulator without contacting that controller.
     config.host = "127.0.0.1";
     config.slot = 0;
     writeFileSync(join(work, profile), JSON.stringify(config));
   } else generate("init", profile);
-  generate("stage", profile, "--out", "release");
-  const id = JSON.parse(readFileSync(join(work, profile), "utf8")).id;
+  if (!assembly) generate("stage", profile, "--out", "release");
+  const id = assembly ? "cell1" : JSON.parse(readFileSync(join(work, profile), "utf8")).id;
   const project = join(work, "release", "projects", id, "project.toml");
   const source = readFileSync(project, "utf8");
   assert.deepEqual(source.match(/^host = .*$/gm), ['host = "127.0.0.1"']);
-  const simulator = await start(
-    "sim-rockwell",
-    ["--bind", "127.0.0.1", "--port", "0", "--config", "release/Sim.toml"],
-    "sim-rockwell listening",
-  );
+  const simulator = await startSimulator("0");
   writeFileSync(
     project,
     source.replace(
@@ -117,6 +170,7 @@ async function verify() {
       password,
       "--project",
       project,
+      ...(assembly ? ["--machine-commands", "release/projects/cell1/commands.json"] : []),
     ],
     "gateway listening",
   );
@@ -132,6 +186,7 @@ async function verify() {
   const socket = await connect(
     url + "/?token=" + encodeURIComponent(result.session_token),
   );
+  if (assembly) return verifyAssembly(socket, source, simulator);
   const paths = Array.from(expected.keys(), (key) => id + "/" + key);
   await new Promise<void>((resolve, reject) => {
     socket.onclose = () =>
@@ -185,6 +240,8 @@ try {
   await Promise.race([
     verify(),
     once(timeout, "abort").then(() => {
+      if (process.argv[2] === "--assembly")
+        throw Error("Timed out waiting for all 59 station tags to recover after simulator restart");
       throw Error("Timed out waiting for " + [...expected.keys()].join(", "));
     }),
   ]);

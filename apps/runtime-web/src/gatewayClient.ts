@@ -460,6 +460,14 @@ export class GatewayClient {
     return request.then((body) => (body && typeof body === "object" ? (body as Theme) : null));
   }
 
+  logout() {
+    try {
+      this.send({ kind: "auth.logout" });
+    } finally {
+      this.disconnect();
+    }
+  }
+
   disconnect() {
     this.manuallyClosed = true;
     this.clearReconnectTimer();

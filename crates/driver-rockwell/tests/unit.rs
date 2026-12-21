@@ -128,6 +128,38 @@ async fn no_such_tag_maps_to_invalid_address() {
 }
 
 #[tokio::test]
+async fn poisoned_batch_invalidates_the_whole_subscription_before_reconnect() {
+    let mock = MockEipClient::default();
+    mock.push_subscription_events(vec![data_event(vec![
+        TagGroupValueResult {
+            tag_name: "Pressure".into(),
+            value: Some(PlcValue::Real(2.5)),
+            error: None,
+        },
+        TagGroupValueResult {
+            tag_name: "Ready".into(),
+            value: None,
+            error: Some("Network error: Connection lost: connection stream is poisoned after an incomplete transaction; reconnect required".into()),
+        },
+    ]), data_event(vec![TagGroupValueResult {
+        tag_name: "Pressure".into(),
+        value: Some(PlcValue::Real(9.0)),
+        error: None,
+    }])]);
+    let driver = RockwellDriver::with_client(Box::new(mock), RockwellConfig::default());
+    let mut stream = driver
+        .subscribe(vec![TagAddress::new("Pressure"), TagAddress::new("Ready")])
+        .await
+        .unwrap();
+    for name in ["Pressure", "Ready"] {
+        let update = next_update(&mut stream).await;
+        assert_eq!(update.address, TagAddress::new(name));
+        assert_eq!(update.quality, Quality::Bad);
+    }
+    assert!(stream.next().await.is_none());
+}
+
+#[tokio::test]
 async fn subscribe_maps_data_partial_error_and_read_failure_quality() {
     let mock = MockEipClient::default();
     mock.push_subscription_events(vec![

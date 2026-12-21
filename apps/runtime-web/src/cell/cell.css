@@ -461,6 +461,12 @@ summary {
       grid-column: span 2;
       min-width: 0;
     }
+    &:has(.station-band) .commands {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      .scenario { grid-column: 1 / -1; }
+      .ow-command-label { gap: 4px; }
+      .ow-command-label svg { width: 17px; flex-shrink: 0; }
+    }
     .strip {
       gap: 4px 10px;
     }

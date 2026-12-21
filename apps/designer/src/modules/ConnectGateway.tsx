@@ -10,10 +10,10 @@ export type ConnectGatewayProps = {
   defaultUrl: string;
   connecting: boolean;
   error: string | null;
-  onConnect: (url: string, username: string, password: string) => void;
+  onConnect: (url: string, username: string, password: string, projectId: string) => void;
 };
 
-/** Gateway URL picker for the anonymous Phase 2 designer connection. */
+/** Choose the gateway and project before loading the editor. */
 export function ConnectGateway({
   defaultUrl,
   connecting,
@@ -30,6 +30,7 @@ export function ConnectGateway({
     new URLSearchParams(window.location.search).has("machine") ? starter : null,
   );
   const [url, setUrl] = useState(defaultUrl);
+  const [projectId, setProjectId] = useState("phase1-demo");
   const [username, setUsername] = useState("admin");
   const [password, setPassword] = useState("");
 
@@ -54,7 +55,7 @@ export function ConnectGateway({
         style={styles.form}
         onSubmit={(event) => {
           event.preventDefault();
-          onConnect(url, username, password);
+          if (projectId.trim()) onConnect(url, username, password, projectId.trim());
         }}
       >
         <h1 style={styles.title}>OpenWebHMI Designer</h1>
@@ -65,6 +66,16 @@ export function ConnectGateway({
             value={url}
             onChange={(event) => setUrl(event.currentTarget.value)}
             style={styles.input}
+          />
+        </label>
+        <label style={styles.label}>
+          Project ID
+          <input
+            aria-label="Project ID"
+            value={projectId}
+            onChange={(event) => setProjectId(event.currentTarget.value)}
+            style={styles.input}
+            required
           />
         </label>
         <label style={styles.label}>
@@ -88,7 +99,7 @@ export function ConnectGateway({
             style={styles.input}
           />
         </label>
-        <button type="submit" disabled={connecting} style={styles.button}>
+        <button type="submit" disabled={connecting || !projectId.trim()} style={styles.button}>
           {connecting ? "Connecting" : "Connect"}
         </button>
         <button

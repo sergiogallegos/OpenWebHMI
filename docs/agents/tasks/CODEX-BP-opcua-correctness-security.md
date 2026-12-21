@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: submitted
 created: 2026-07-12
-last-update: 2026-12-20 codex [GPT-6]
+last-update: 2026-12-21 codex [GPT-6]
 ---
 
 # CODEX-BP — OPC UA correctness + security
@@ -91,6 +91,18 @@ Connect fails cleanly when the session is dead. Subscriptions and monitored item
 ### 2026-12-20 22:29  codex [GPT-6]
 
 The pinned async-opcua is 0.19.0. The earlier gateway milestone already checked the bool from wait_for_connection. No separate forced false test. Stream drop schedules delete_subscription(u32), which removes monitored items on the simulator. ClientBuilder trust_server_certs defaults to false here and verify_server_certs to true. Basic256Sha256 and SignAndEncrypt are required by default. None/None is explicit anonymous simulator mode. Client handles preserve ns=0 aliases and padded opaque IDs parse. Verified untrusted rejection then encrypted read, independent subscription cleanup, anonymous restart recovery with Modbus still active, alias fanout, three workspace test passes (216 each), build, fmt, clippy and docs. No external server, username login, 24-hour soak or physical PLC validation.
+
+### 2026-12-21 14:41  codex [GPT-6]
+
+[Physical bench evidence and reproduction](../../../examples/projects/cell1-opcua/README.md). After backup, the isolated 5069-L330ERM/A 37.11 ran Cell1_Assembly_UA on A1. The gateway rejected the unknown certificate before explicit local trust. Anonymous Basic256Sha256 SignAndEncrypt delivered 53 good values. AccessLevel and UserAccessLevel were 1 for all 53. Three minutes captured 266 distinct ticks, six steps, rejects, faults 101 and 202 and recovery. Chrome passed all six pages and logout. No OPC UA writes. A sampled PLC source time was in 1998. The gateway uses local timestamps. Clock investigation, independent fingerprint confirmation, physical reconnection, authenticated PLC identities, renewal and the 24-hour subscription gate remain open.
+
+Typecheck, 221 frontend tests, 15 station tests, license validation and local builds passed. Both packaged ACD hashes matched. Three extracted OPC UA staging checks passed. No public deployment.
+
+### 2026-12-21 15:08  codex [GPT-6]
+
+The corrected controller returned all 53 source timestamps about 1.15 s behind laptop UTC. The gateway uses receipt time. A lost transport exposed a failed subscription transfer with stale good values for over three minutes. The regression caught an unsolicited internal reconnect before the fix. Explicitly disabling session reconnects now lets the gateway recreate monitored items. The [same Viewer subscription](../../../examples/projects/cell1-opcua/README.md#ethernet-recovery) recovered all 53 values and an advancing heartbeat on three powered A1 cable pulls. Detection took 24.50–29.55 s. No writes or PLC restarts.
+
+Three driver suite passes included rejection and explicit trust of a replacement simulator certificate. The gateway recovery test hit its timeout twice before isolating initial PKI setup from the 12 s recovery deadline, then passed three consecutive runs. The bench demo is complete. Authenticated PLC users, independent identity confirmation, physical certificate renewal, controller restart and the 24-hour run remain open.
 
 ## Claude review
 

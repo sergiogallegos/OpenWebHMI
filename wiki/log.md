@@ -49,3 +49,6 @@ Use `-` for "no specific page" entries (e.g. project-wide events, repo bootstrap
 2026-09-27 codex architecture/agent-authoring.md — Recorded portable authoring decision, current filesystem/save-event gap, local browser bridge and publication boundary; implementation pending.
 2026-10-18 codex architecture/agent-authoring.md — Clarified v1 agent-assisted authoring versus deferred optional MCP; recorded adapter boundaries and a proposed concrete workflow evaluation without changing implementation scope.
 2026-10-18 codex architecture/agent-authoring.md — Linked accepted workflow clarification and pump-screen release criteria, including revision-specific visual feedback; optional MCP implementation remains deferred.
+2026-12-21 codex drivers/rust-ethernet-ip-integration.md — Recorded 18-tag physical read evidence and the 1.2.1 partial batch error that prevented supervisor recovery in loopback.
+2026-12-21 codex drivers/rust-ethernet-ip-integration.md — Added 59-tag physical reads, six Boolean commands and three Ethernet cable recoveries on a 5069-L330ERM/A 37.11.
+2026-12-21 codex drivers/opcua-integration.md — Recorded the CompactLogix subscription transfer failure, clock comparison and pinned 0.19.0 behavior.

@@ -1,3 +1,9 @@
+.ow-command-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
 .ow-bar,
 .ow-filters,
 .ow-camera figcaption,
@@ -9,6 +15,42 @@
 }
 .ow-bar {
   flex: 1;
+}
+.ow-bar.ow-command-grid {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 42%), 1fr));
+}
+.ow-command-grid > .ow-modes {
+  display: grid;
+  grid-column: span 2;
+  grid-template-columns: subgrid;
+  gap: inherit;
+}
+.ow-command-grid > .ow-modes > [role="status"] {
+  grid-column: 1 / -1;
+}
+.ow-bar.ow-command-grid button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1.5rem 2rem;
+  align-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 4.25rem;
+  min-width: 0;
+  padding: 0 8px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+/* Keep touch targets stationary while feedback and permissives change. */
+.ow-command-grid .ow-command-status {
+  align-self: start;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  block-size: 2.4em;
+  overflow: hidden;
+  font-weight: 500;
 }
 .ow-monitor,
 .ow-inspections,

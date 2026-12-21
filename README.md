@@ -60,7 +60,7 @@ Open **Graphics catalog** in Designer to search components by operator goal. Use
 
 [Launch the simulation](https://openwebhmi.com/play/) · [Offline ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) · [Give feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml)
 
-The website and ZIP use simulation only. The local source demo adds a Configuration tab for [Rockwell profile setup and monitoring](docs/rockwell-cell.md). Physical PLC testing is pending.
+The website and ZIP entry page run the offline simulation. The local source demo adds a Configuration tab for [Rockwell profile setup and monitoring](docs/rockwell-cell.md). The ZIP also includes a separate assembly station for an isolated bench.
 
 [Run the offline machine HMI](examples/projects/automated-cell-1/README.md) to inspect
 fictional parts, switch modes and recover from a simulated jam. After installing
@@ -71,6 +71,16 @@ workspace dependencies, run `pnpm --dir apps/runtime-web demo:cell`. No PLC is r
 [Agent adaptation guide](examples/projects/automated-cell-1/AGENTS.md)
 
 [![Automated Cell 1 overview](apps/website/public/screenshots/automated-cell-1-overview.png)](examples/projects/automated-cell-1/README.md)
+
+| To try | Start here | What to expect |
+| --- | --- | --- |
+| Browser simulation | [Launch online](https://openwebhmi.com/play/) or extract the ZIP and open `index.html` | No account or PLC. Stop → Manual → Single cycle advances one part. |
+| [EtherNet/IP assembly](examples/projects/cell1/README.md) | `rockwell/README.md` in the ZIP | The local Viewer fixture is static. On hardware, use Operator for Start, Stop and mode changes. |
+| [OPC UA assembly](examples/projects/cell1-opcua/README.md) | `opcua/README.md` in the ZIP | Offline staging checks the mapping. The physical PLC cycles automatically and Viewer monitors it. |
+
+Each assembly folder includes a one-prompt setup in `AGENTS.md`. Use a private copy of the matching ACD on an approved isolated bench only. A download replaces the running controller project.
+
+The [demo ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) pairs the offline inspection example with a separate [Cell 1 assembly bench kit](examples/projects/cell1/README.md). Use the [one-prompt setup](examples/projects/cell1/AGENTS.md) to start on loopback. The isolated 5069-L330ERM/A demo passed 59 signals, six commands and three cable recoveries using rust-ethernet-ip 1.2.1. The separate [OPC UA kit](examples/projects/cell1-opcua/README.md) passed 53 read-only signals and automatic recovery from two simulated faults on the same PLC over a signed, encrypted connection. All 53 signals recovered after three cable pulls. Loss detection took 24–30 seconds. The PLC clock was corrected and checked against laptop UTC. The 24-hour hardware gate remains open.
 
 For agent-driven PLC mapping, start with the [Rockwell agent runbook](docs/rockwell-cell.md) and [18-tag interface contract](examples/projects/automated-cell-1/rockwell-tags.csv). [Compare saved Logix tags offline](docs/logix-inventory.md) with an optional local MCP server or the synthetic inventory.
 
@@ -129,7 +139,7 @@ OpenWebHMI assigns one clear responsibility to each language: Rust owns the alwa
 ## Roadmap headline
 
 - **Phase 0** — Foundations: gateway boots, simulated tags flow to a browser. *(~1 month)*
-- **Phase 1** — Vertical slice: Rockwell driver wired end-to-end, validated against an EtherNet/IP simulator (no physical PLC available yet). *(~2 months)*
+- **Phase 1** — Vertical slice: Rockwell driver wired end-to-end and validated against an EtherNet/IP simulator. See the [subsequent hardware demo results](examples/projects/cell1/README.md#physical-bench-results). *(~2 months)*
 - **Phase 2** — Designer MVP: visual drag/drop authoring, 10 standard components, hot reload. *(~3 months)*
 - **Phase 3** — Core SCADA: alarms, historian + trends, auth + roles, Python scripting. *(~3 months)*
 - **Phase 4** — 1.0: four new drivers (OPC UA, Modbus TCP/RTU, MQTT/Sparkplug B, Beckhoff ADS) alongside Rockwell, plugin SDK, 25 components, real-hardware validation gate, public release. *(~3 months)*

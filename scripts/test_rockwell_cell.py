@@ -8,11 +8,151 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from zipfile import ZipFile
+from unittest.mock import patch
+import xml.etree.ElementTree as ET
 from copy import deepcopy
 from pathlib import Path
 
 import logix_inventory as logix
 import rockwell_cell as cell
+import package_cell
+
+
+class AssemblyStationTests(unittest.TestCase):
+    def test_opcua_station_is_separate_and_read_only(self):
+        station = cell.SOURCE.parent / "cell1-opcua"
+        controller = ET.parse(station / "Cell1_OPCUA.L5X").find("Controller")
+        self.assertEqual(controller.get("Name"), "Cell1_Assembly_UA")
+        self.assertEqual(len(controller.findall("Modules/Module")), 1)
+        self.assertEqual(controller.find("Tasks/Task").get("DisableUpdateOutputs"), "true")
+        tags = controller.findall("Tags/Tag")
+        self.assertTrue(all(t.get("OpcUaAccess", "None") in ("None", "Read Only")
+                            and t.get("ExternalAccess") in ("None", "Read Only") for t in tags))
+        exposed = {t.get("Name") for t in tags if t.get("OpcUaAccess") == "Read Only"}
+        ethernet = tomllib.loads((cell.SOURCE.parent / "cell1/project.toml").read_text())
+        expected = {t["path"]: t["address"] for t in ethernet["tags"] if not t["address"].startswith("Cmd_")}
+        project = tomllib.loads((station / "project.toml").read_text())
+        self.assertEqual(len(project["tags"]), 53)
+        self.assertEqual({t["path"]: t["address"] for t in project["tags"]},
+                         {path: "ns=6;s=" + name for path, name in expected.items()})
+        config = project["drivers"][0]["config"]
+        self.assertEqual(config["message_security_mode"], "SignAndEncrypt")
+        self.assertFalse(config["trust_server_certs"])
+        self.assertTrue(config["verify_server_certs"])
+        self.assertEqual(len(exposed), 53)
+        self.assertEqual(exposed, set(expected.values()))
+        self.assertFalse(any(t.get("Name").startswith("Cmd_") for t in tags))
+        self.assertFalse((station / "commands.json").exists())
+        view = (station / "views/machine.json").read_text(encoding="utf-8")
+        self.assertNotIn("MachineCommand", view)
+        self.assertNotIn("ModeSelector", view)
+        self.assertEqual(len(json.loads(view)["root"]["props"]["pages"]), 6)
+
+    def test_opcua_preparation_is_offline_and_never_overwrites(self):
+        script = cell.SOURCE.parent / "cell1-opcua/prepare.py"
+        with tempfile.TemporaryDirectory() as temporary:
+            work = Path(temporary) / "private"
+            command = [sys.executable, str(script), str(work)]
+            for option in (["--controller", "invalid"], ["--namespace", "65536"]):
+                self.assertNotEqual(subprocess.run(command + option, capture_output=True).returncode, 0)
+                self.assertFalse(work.exists())
+            subprocess.run(command + ["--namespace", "7", "--controller", "192.0.2.1"], check=True)
+            project = work / "projects/cell1-opcua"
+            data = tomllib.loads((project / "project.toml").read_text())
+            self.assertEqual(data["drivers"][0]["config"]["endpoint"], "opc.tcp://192.0.2.1:4840")
+            self.assertEqual(len(data["tags"]), 53)
+            self.assertTrue(all(t["address"].startswith("ns=7;s=") for t in data["tags"]))
+            self.assertTrue((project / "views/machine.json").is_file())
+            self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
+
+    def test_offline_zip_includes_only_reviewed_station_files(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            build = root / "build"
+            (build / "assets").mkdir(parents=True)
+            (build / "assets/demo.js").write_text("void 0")
+            (build / "assets/demo.css").write_text("body{}")
+            (build / "automated-cell-1.html").write_text(
+                '<head><link href="demo.css"></head><body><script src="demo.js"></script></body>')
+            (build / "legal").mkdir()
+            for name in ("LICENSE", "LICENSE-POLICY.md", "MPL-2.0.txt", "THIRD_PARTY_NOTICES.md"):
+                (build / "legal" / name).write_text(name)
+            with patch.multiple(package_cell, BUILD=build, PUBLIC=root, PLAY=root / "play", ENTRY=root / "index.html"):
+                package_cell.package()
+            with ZipFile(root / "OpenWebHMI-demo.zip") as archive:
+                self.assertIn(b"connect-src 'none'", archive.read("index.html"))
+                self.assertEqual({n for n in archive.namelist() if n.startswith("rockwell/")}, {
+                    "rockwell/" + name for name in ("Cell1.ACD", "Cell1.L5X",
+                    "project.toml", "commands.json", "Sim.toml", "views/machine.json",
+                    "README.md", "AGENTS.md", "start.ts", "assembly-preview.png", "SHA256SUMS")})
+                self.assertEqual({n for n in archive.namelist() if n.startswith("opcua/")}, {
+                    "opcua/" + name for name in ("Cell1_OPCUA.ACD", "Cell1_OPCUA.L5X", "project.toml",
+                    "views/machine.json", "README.md", "AGENTS.md", "prepare.py", "SHA256SUMS")})
+                for line in archive.read("opcua/SHA256SUMS").decode().splitlines():
+                    digest, name = line.split("  ")
+                    self.assertEqual(hashlib.sha256(archive.read("opcua/" + name)).hexdigest(), digest)
+                self.assertIn(b"127.0.0.1", archive.read("opcua/project.toml"))
+                self.assertIn(b"127.0.0.1", archive.read("rockwell/project.toml"))
+                self.assertIn(b"start.ts", archive.read("README.txt"))
+                self.assertFalse((root / "play/rockwell").exists())
+                for line in archive.read("rockwell/SHA256SUMS").decode().splitlines():
+                    digest, name = line.split("  ")
+                    self.assertEqual(hashlib.sha256(archive.read("rockwell/" + name)).hexdigest(), digest)
+
+    def test_controller_and_command_contract(self):
+        folder = cell.SOURCE.parent / "cell1"
+        controller = ET.parse(folder / "Cell1.L5X").find("Controller")
+        self.assertEqual(controller.get("ProcessorType"), "5069-L330ERM")
+        self.assertEqual(controller.get("MajorRev"), "37")
+        self.assertEqual(len(controller.findall("Modules/Module")), 1)
+        self.assertEqual(controller.find("Tasks/Task").get("DisableUpdateOutputs"), "true")
+        self.assertEqual(hashlib.sha256((folder / "Cell1.ACD").read_bytes()).hexdigest(),
+                         "86e54a935813c673e7a9fb8f8317198774c5dcc85b19384c48064bb89f20f2a5")
+        tags = {tag.get("Name"): tag for tag in controller.findall("Tags/Tag")
+                if tag.get("ExternalAccess") != "None"}
+        project = tomllib.loads((folder / "project.toml").read_text())
+        self.assertEqual(project["drivers"][0]["config"]["host"], "127.0.0.1")
+        addresses = {row["path"]: row["address"] for row in project["tags"]}
+        self.assertEqual(set(tags), set(addresses.values()))
+        self.assertEqual(len(tags), len(addresses))
+        self.assertEqual(len(tags), 59)
+        fixture = tomllib.loads((folder / "Sim.toml").read_text())
+        self.assertEqual({row["name"]: row["type"] for row in fixture["tag"]},
+                         {name: tag.get("DataType") for name, tag in tags.items()})
+        self.assertEqual(project["drivers"][0]["config"]["max_operations_per_packet"], 4)
+        policy = json.loads((folder / "commands.json").read_text())
+        self.assertEqual(policy["project"], project["name"])
+        view = json.loads((folder / "views/machine.json").read_text())
+        controls = {}
+        paths = set()
+
+        def visit(node):
+            bindings = {b["prop"]: b["source"]["path"] for b in node["bindings"]}
+            paths.update(bindings.values())
+            paths.update(node["props"].get("tagPaths", []))
+            if node["kind"] == "MachineCommand":
+                controls[node["props"]["action"]] = bindings
+            for child in node["children"]:
+                visit(child)
+
+        visit(view["root"])
+        self.assertEqual(set(controls), {"machine." + key for key in
+                         ("start", "stop", "auto", "manual", "single-cycle", "reset")})
+        requests = set()
+        for action in policy["commands"]:
+            self.assertEqual(action["roles"], ["Operator"])
+            self.assertEqual(controls[action["action"]], {
+                "permitted": action["permissive"], "actual": action["feedback"]})
+            for field in ("permissive", "feedback", "request"):
+                self.assertEqual(tags[addresses[action[field]]].get("DataType"), "BOOL")
+            requests.add(action["request"])
+        self.assertEqual(len(requests), 6)
+        self.assertEqual(len(policy["commands"]), len(controls))
+        self.assertEqual(paths, set(addresses) - requests)
+        for path, name in addresses.items():
+            self.assertEqual(tags[name].get("ExternalAccess"),
+                             "Read/Write" if path in requests else "Read Only")
 
 
 class MappingTests(unittest.TestCase):
@@ -27,6 +167,7 @@ class MappingTests(unittest.TestCase):
         cell.stage(self.profile, self.release, None)
         folder = self.release / "projects/ac1"
         project = tomllib.loads((folder / "project.toml").read_text())
+        self.assertEqual(project["drivers"][0]["config"]["max_operations_per_packet"], 4)
         simulated = tomllib.loads((self.release / "Sim.toml").read_text())
         self.assertEqual(len(project["tags"]), 18)
         self.assertEqual(len(simulated["tag"]), 18)

@@ -66,6 +66,15 @@ export interface SessionIdentity {
 }
 
 export type RuntimeContext = {
+  projectTheme?: string;
+  onLogout?: () => void;
+  machineFrame?: {
+    icons: Record<string, string>;
+    renderHeader: (navigate: (page: string) => void) => React.ReactNode;
+    commandStatus?: React.ReactNode;
+    footerDetail?: React.ReactNode;
+    commandIcons?: ReadonlyMap<string, React.ReactNode>;
+  };
   operatorSession?: SessionIdentity;
   cameras?: ReadonlyMap<string, CameraSource>;
   connected?: boolean;

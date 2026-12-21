@@ -22,7 +22,7 @@ const BLOB = `${REPO}/blob/main`;
 
     <section class="download-section">
       <h2>Automated Cell 1</h2>
-      <p>Launch the simulation online or extract the ZIP and open index.html. Neither needs a PLC, Node or Rust. Use a source checkout for the gateway configuration workflow.</p>
+      <p>Extract the ZIP and open index.html for the offline simulation. Choose <a href="/demo/#assembly">EtherNet/IP with Cell1.ACD</a> for 59 signals including six Operator requests or <a href="/demo/#opcua">OPC UA with Cell1_OPCUA.ACD</a> for 53 read-only signals and automatic cycles. Both hardware-tested kits include one-prompt instructions and require a local source build. Hardware use requires an authorized isolated bench and Studio 5000 v37.</p>
       <p><a class="button primary" href="/play/">Launch simulation →</a> <a class="button secondary" href="/OpenWebHMI-demo.zip" download>Download demo · ZIP</a></p>
       <p><a class="button primary" href="/OpenWebHMI-brochure.pdf" download>Download brochure · PDF</a> <a class="button secondary" href="/demo">Run the demo →</a></p>
     </section>
@@ -121,9 +121,9 @@ cargo build --workspace</code></pre>
     <section class="download-section">
       <span class="badge">In development</span>
       <h2>Physical controller validation</h2>
-      <p>The <a href="/demo#rockwell">Rockwell monitoring walkthrough</a>
-      covers local simulator verification and planning for authorized read-only
-      checks. Physical PLC validation remains open.</p>
+      <p>The <a href="/demo/#assembly">assembly demo</a> passed on a physical
+      5069-L330ERM/A with firmware 37.11. Controller restart, link loss during
+      a command and the continuous 24-hour hardware run remain open.</p>
     </section>
 
     <section class="download-section">
@@ -164,8 +164,7 @@ cargo build --workspace</code></pre>
       <p>
         OpenWebHMI is <strong>pre-alpha</strong>. It is not safety-rated, not
         a hard-real-time control platform, and not intended for production
-        deployment in its current state. Real-hardware validation against a
-        physical Rockwell PLC is a hard gate before tagging 1.0.
+        deployment in its current state. Both CompactLogix demos passed functional checks. Controller restart and endurance testing remain open before 1.0.
       </p>
     </section>
   </div>

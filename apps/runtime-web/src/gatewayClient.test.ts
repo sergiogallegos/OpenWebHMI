@@ -34,6 +34,15 @@ class MockWebSocket {
 }
 
 describe("GatewayClient", () => {
+  it("sends logout before closing the authenticated connection", () => {
+    const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
+    client.connect();
+    const socket = MockWebSocket.instances.at(-1)!;
+    socket.open();
+    client.logout();
+    expect(socket.sent).toEqual(['{"kind":"auth.logout"}']);
+    expect(socket.readyState).toBe(3);
+  });
   it("connects, multiplexes subscriptions, dispatches updates, and unsubscribes", () => {
     MockWebSocket.instances = [];
 

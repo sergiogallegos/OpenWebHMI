@@ -104,6 +104,7 @@ fn trust_fixture(peer: &Path, local: &Path) {
 #[tokio::test]
 async fn secure_session_requires_explicit_peer_trust() {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = listener.local_addr().unwrap();
     let root = std::env::temp_dir().join(format!(
         "openwebhmi-opcua-{}-{}",
         std::process::id(),
@@ -118,10 +119,43 @@ async fn secure_session_requires_explicit_peer_trust() {
     assert!(driver.connect(config.clone()).await.is_err());
     trust_fixture(&server, &client);
     trust_fixture(&client, &server);
-    driver.connect(config).await.unwrap();
+    driver.connect(config.clone()).await.unwrap();
     let pressure = TagAddress::new(format!("ns={};s=Pressure", sim.namespace_index()));
     assert_eq!(driver.read(&pressure).await.unwrap(), TagValue::Real(12.5));
-    driver.disconnect().await.unwrap();
+    let mut updates = driver.subscribe(vec![pressure.clone()]).await.unwrap();
+    assert_eq!(
+        timeout(Duration::from_secs(5), updates.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .quality,
+        Quality::Good
+    );
     sim.stop_and_wait().await.unwrap();
+    timeout(Duration::from_secs(5), async {
+        while updates.next().await.is_some() {}
+    })
+    .await
+    .unwrap();
+    driver.disconnect().await.unwrap();
+
+    // A replacement certificate on the same endpoint needs its own trust decision.
+    let replacement = root.join("replacement");
+    let listener = TcpListener::bind(endpoint).await.unwrap();
+    let renewed = sim_opcua::start_secure(listener, &replacement)
+        .await
+        .unwrap();
+    assert_ne!(
+        fs::read(server.join("own/cert.der")).unwrap(),
+        fs::read(replacement.join("own/cert.der")).unwrap()
+    );
+    trust_fixture(&client, &replacement);
+    assert!(driver.connect(config.clone()).await.is_err());
+    trust_fixture(&replacement, &client);
+    driver.connect(config).await.unwrap();
+    renewed.set_pressure(8.25).unwrap();
+    assert_eq!(driver.read(&pressure).await.unwrap(), TagValue::Real(8.25));
+    driver.disconnect().await.unwrap();
+    renewed.stop_and_wait().await.unwrap();
     fs::remove_dir_all(root).unwrap();
 }

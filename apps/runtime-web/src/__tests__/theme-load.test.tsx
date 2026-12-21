@@ -1,8 +1,42 @@
 import { projectPalettes } from "@openwebhmi/component-library";
 /* @vitest-environment jsdom */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { GatewayClient } from "../gatewayClient";
 import { DEFAULT_THEME } from "@openwebhmi/protocol";
-import { applyRuntimeTheme, removeRuntimeTheme } from "../App";
+import { App, applyRuntimeTheme, removeRuntimeTheme } from "../App";
+
+it("signs in, clears the local session and returns to login on logout", async () => {
+  const login = vi.spyOn(GatewayClient.prototype, "login").mockResolvedValue({
+    kind: "auth.result", session_token: "test-session", user_id: "alex", roles: ["Operator"], error: null,
+  });
+  vi.spyOn(GatewayClient.prototype, "connect").mockImplementation(() => {});
+  const disconnect = vi.spyOn(GatewayClient.prototype, "disconnect");
+  try {
+    render(<App />);
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "alex" } });
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "test" } });
+    fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
+    await screen.findByRole("button", { name: "Log out" });
+    expect(login).toHaveBeenCalledWith("alex", "test");
+    expect(screen.getByText(/alex/)).toBeTruthy();
+    expect(localStorage.getItem("openwebhmi.sessionToken")).toBe("test-session");
+    cleanup();
+    render(<App />);
+    expect(screen.getByText(/alex/)).toBeTruthy();
+    disconnect.mockClear();
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+    expect(disconnect).toHaveBeenCalled();
+    expect(localStorage.getItem("openwebhmi.sessionToken")).toBeNull();
+    expect(localStorage.getItem("openwebhmi.identity")).toBeNull();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(screen.queryByText(/alex/)).toBeNull();
+  } finally {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  }
+});
 
 describe("runtime theme loading", () => {
   it("injects a style block for a project theme", () => {

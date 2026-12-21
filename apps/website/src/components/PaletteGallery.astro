@@ -3,6 +3,7 @@ import {starterFilename} from "../../../../examples/machine-profiles/catalog";
 import palettes from "../../../../packages/component-library/src/project-palettes.json";
 
 const descriptions = {
+  OpenWebHMI: "See the operating state, job, mode and line status above the inspection results. The controls share one feedback line.",
   Process: "Follow the inspection line, check the rolling yield and locate a blocked outfeed.",
   Sky: "Check the rotor profile and compare shift yield with the latest 35 parts.",
   Tide: "Read shift yield at a distance and compare it with the last 35 inspections.",
@@ -15,7 +16,6 @@ const descriptions = {
   Harbor: "Switch between an isometric inspection cell and its conveyor schematic.",
   Reef: "Review equipment tiles, part records and yield with rounded navigation controls.",
   Sun: "Compare the part log and rolling yield above the equipment row.",
-  OpenWebHMI: "Check inspection counts, recent rejects and equipment status in the default layout.",
 } satisfies Record<keyof typeof palettes, string>;
 const styles = Object.keys(descriptions) as (keyof typeof palettes)[];
 const modes = ["Light", "Light fault", "Dark", "Dark fault"];
@@ -26,7 +26,7 @@ const modes = ["Light", "Light fault", "Dark", "Dark fault"];
       const ink = name === "Tide" ? palettes[name].dark : palettes[name].light;
       return (
         <label>
-          <input type="radio" name="project-palette" value={name} checked={name === "Process"} />
+          <input type="radio" name="project-palette" value={name} checked={name === "OpenWebHMI"} />
           <span style={`--chip:${ink.primary_color};--stripe:${ink.accent}`}></span>
           {name}
         </label>

@@ -11,6 +11,7 @@ import {
   type Theme,
 } from "@openwebhmi/protocol";
 import { collectTagPaths, ViewRenderer } from "./ViewRenderer";
+import { assemblyFrame } from "./cell/assemblyFrame";
 import { GatewayClient, type ConnectionState } from "./gatewayClient";
 import { Login } from "./modules/Login";
 import { LegalSource } from "./modules/LegalSource";
@@ -28,7 +29,40 @@ const INITIAL_VIEW =
   params.get("view") ?? import.meta.env.VITE_INITIAL_VIEW ?? "home";
 
 export function App() {
-  const [operatorSession, setOperatorSession] = useState<SessionIdentity>();
+  // Remount the subscriptions and cached tag values when the operator changes.
+  const [generation, setGeneration] = useState(0);
+  const reset = useCallback(() => {
+    removeRuntimeTheme();
+    setGeneration((current) => current + 1);
+  }, []);
+  useEffect(() => {
+    const sync = (event: StorageEvent) => {
+      if (event.key === "openwebhmi.sessionToken" || event.key === null) reset();
+    };
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, [reset]);
+  return <RuntimeSession key={generation} reset={reset} />;
+}
+
+// Display only. Command grants come from the current gateway connection.
+function restoredIdentity(): SessionIdentity | undefined {
+  try {
+    const identity = JSON.parse(localStorage.getItem("openwebhmi.identity") ?? "null");
+    if (
+      typeof identity?.name === "string" &&
+      Array.isArray(identity.roles) &&
+      identity.roles.every((role: unknown) => typeof role === "string")
+    ) {
+      return { name: identity.name, roles: identity.roles };
+    }
+  } catch {
+    return undefined;
+  }
+}
+
+function RuntimeSession({ reset }: { reset: () => void }) {
+  const [operatorSession, setOperatorSession] = useState(restoredIdentity);
   const [sessionToken, setSessionToken] = useState(() =>
     window.localStorage.getItem("openwebhmi.sessionToken"),
   );
@@ -44,6 +78,16 @@ export function App() {
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("connecting");
   const [packId, setPackId] = useState<string | null>(null);
+  const [projectTheme, setProjectTheme] = useState<string>();
+  const logout = useCallback(() => {
+    try {
+      client.logout();
+    } finally {
+      window.localStorage.removeItem("openwebhmi.identity");
+      window.localStorage.removeItem("openwebhmi.sessionToken");
+      reset();
+    }
+  }, [client, reset]);
 
   useEffect(() => {
     if (!sessionToken) {
@@ -52,10 +96,7 @@ export function App() {
     const offState = client.onStateChange(setConnectionState);
     const offError = client.onError((error) => {
       if (error.code === "auth.required") {
-        window.localStorage.removeItem("openwebhmi.sessionToken");
-        setOperatorSession(undefined);
-        setSessionToken(null);
-        client.disconnect();
+        logout();
       }
     });
     client.connect();
@@ -64,7 +105,7 @@ export function App() {
       offError();
       client.disconnect();
     };
-  }, [client, sessionToken]);
+  }, [client, logout, sessionToken]);
 
   useEffect(() => {
     if (!sessionToken || connectionState !== "connected") {
@@ -76,12 +117,14 @@ export function App() {
       .then((theme) => {
         if (!cancelled) {
           applyRuntimeTheme(theme);
+          setProjectTheme(document.documentElement.dataset.projectTheme);
           setPackId(theme?.pack ?? null);
         }
       })
       .catch(() => {
         if (!cancelled) {
           removeRuntimeTheme();
+          setProjectTheme(undefined);
           setPackId(null);
         }
       });
@@ -134,6 +177,7 @@ export function App() {
           client={client}
           onAuthenticated={(token, identity) => {
             setOperatorSession(identity);
+            window.localStorage.setItem("openwebhmi.identity", JSON.stringify(identity));
             window.localStorage.setItem("openwebhmi.sessionToken", token);
             setSessionToken(token);
           }}
@@ -143,9 +187,17 @@ export function App() {
     );
   }
 
+  const station = !error && !cellMonitor && view?.root.kind === "MachineLayout" &&
+    (!projectTheme || projectTheme === "OpenWebHMI");
+  const uaStation = PROJECT_ID === "cell1-opcua" && INITIAL_VIEW === "machine";
+  const monitorOnly = cellMonitor || uaStation;
+  const machineFrame = station && (PROJECT_ID === "cell1" || uaStation) && INITIAL_VIEW === "machine"
+    && tagPaths.includes("cell/operation") && tagPaths.includes("cell/heartbeat")
+    ? assemblyFrame(boundValues, connectionState === "connected", operatorSession, logout, machineActions, uaStation ? "OPC UA" : "EtherNet/IP")
+    : undefined;
   return (
     <main style={styles.page}>
-      <header style={styles.header}>
+      {!station && <header style={styles.header}>
         <div>
           <h1 style={styles.title}>{view?.title ?? INITIAL_VIEW}</h1>
           <div style={styles.meta}>
@@ -158,8 +210,16 @@ export function App() {
             Return to simulation
           </a>
         )}
-        <ConnectionBadge state={connectionState} />
-      </header>
+        <div style={styles.account}>
+          <ConnectionBadge state={connectionState} />
+          {operatorSession && (
+            <span>{operatorSession.name} · {operatorSession.roles.join(", ")}</span>
+          )}
+          <button type="button" style={styles.logout} onClick={logout}>
+            Log out
+          </button>
+        </div>
+      </header>}
 
       {connectionState === "reconnecting" || connectionState === "closed" ? (
         <div role="status" style={styles.banner}>
@@ -173,15 +233,18 @@ export function App() {
         </section>
       ) : view ? (
         <ViewRenderer
+          projectTheme={projectTheme}
+          onLogout={station ? logout : undefined}
+          machineFrame={machineFrame}
           view={view}
           connected={connectionState === "connected"}
           operatorSession={operatorSession}
-          machineActions={cellMonitor ? undefined : machineActions}
+          machineActions={monitorOnly ? undefined : machineActions}
           projectId={PROJECT_ID}
           boundValues={boundValues}
-          onWriteTag={cellMonitor ? () => {} : writeTag}
+          onWriteTag={monitorOnly ? () => {} : writeTag}
           onSubscribeAlarms={subscribeAlarms}
-          onAckAlarm={cellMonitor ? () => {} : ackAlarm}
+          onAckAlarm={monitorOnly ? () => {} : ackAlarm}
           onReadHistory={readHistory}
           packId={packId}
         />
@@ -274,10 +337,26 @@ const styles = {
   },
   header: {
     display: "flex",
+    flexWrap: "wrap" as const,
     alignItems: "center",
     justifyContent: "space-between",
     gap: 16,
     marginBottom: 16,
+  },
+  account: {
+    display: "flex",
+    alignItems: "center",
+    flexWrap: "wrap" as const,
+    gap: 12,
+    fontSize: 14,
+  },
+  logout: {
+    background: "transparent",
+    color: "inherit",
+    border: "1px solid currentColor",
+    borderRadius: 6,
+    padding: "9px 16px",
+    cursor: "pointer",
   },
   title: {
     margin: 0,

@@ -94,6 +94,7 @@ function Preview({
           style={{ width: profile.width, zoom: scale, ...paletteStyle(theme) }}
         >
           <ViewRenderer
+            projectTheme={profile.palette}
             view={view}
             projectId={profile.id}
             connected={simulate}

@@ -18,7 +18,7 @@ export const CommandBar: ComponentDefinition<BarProps> = {
     gap: { type: "number", label: "Button spacing" },
   },
   bindableProps: [],
-  Render({ props, children }) {
+  Render({ props, children, context }) {
     const items = Children.toArray(children);
     if (
       !items.length ||
@@ -32,7 +32,11 @@ export const CommandBar: ComponentDefinition<BarProps> = {
       return <span>Add MachineCommand or ModeSelector controls.</span>;
     return (
       <div
-        className="ow-bar"
+        className={
+          context.mode === "runtime" && context.simulation
+            ? "ow-bar"
+            : "ow-bar ow-command-grid"
+        }
         role="group"
         aria-label={props.label}
         style={{ gap: Math.max(0, props.gap) }}

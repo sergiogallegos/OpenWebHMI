@@ -7,7 +7,7 @@ The public-facing OpenWebHMI website. Built with [Astro 7](https://astro.build/)
 | Path | Purpose |
 |---|---|
 | `/` | Landing — hero, why, scope envelope, stack comparison, phase status. |
-| `/play/` | Interactive simulation. The offline ZIP contains the same page and legal files. |
+| `/play/` | Interactive simulation. The ZIP also contains the same offline page, legal files and separate EtherNet/IP and OPC UA assembly kits. |
 | `/demo` | Illustrated machine demo, Designer wizard, local driver walkthrough and downloadable PDF. |
 | `/docs` | Documentation index. Links to canonical markdown in the repo. A first-class docs site (search, versioned reference) ships in Phase 4. |
 | `/download` | "How to build from source" today. Pre-built installers ship in Phase 4. |
@@ -89,5 +89,9 @@ cp brand/openwebhmi-mark-blue.svg    apps/website/public/og-image.svg
 - Backend services for the website itself — keep it static.
 
 ## Machine demo and brochure
+
+The OpenWebHMI palette is the default in the gallery, browser simulation, runtime and Designer machine preview. Refresh the desktop and phone screenshots together with `palette-openwebhmi-light.png` (1920 × 1080), the social banners and both PDFs. Keep historical hardware evidence separate.
+
+The website build generates `public/OpenWebHMI-demo.zip`. Its `rockwell/` folder includes the [Cell 1 kit](../../examples/projects/cell1/README.md) and [one-prompt setup](../../examples/projects/cell1/AGENTS.md). The `opcua/` folder includes the [read-only kit](../../examples/projects/cell1-opcua/README.md) and [agent setup](../../examples/projects/cell1-opcua/AGENTS.md). Packaging checks both tested ACD digests and uses an explicit file list. Never open the repository ACD in place for editing. Work on a private copy. After building, extract the ZIP and run `node "<extracted folder>/rockwell/start.ts" --check` from a built checkout. Verify the matching gateway and simulator binaries are current. Run `python "<extracted folder>/opcua/prepare.py" <new-private-folder>` and verify 53 loopback mappings. Confirm the ZIP's index.html matches the built play/index.html and has no network access. Distribution review of the controller package remains a separate release step.
 
 The [demo page](src/pages/demo.astro) links fifteen 1440 × 900 captures in `public/screenshots`. Use the [capture guide](../../examples/projects/automated-cell-1/AGENTS.md) after visual changes. With Python and ReportLab installed, run `python3 scripts/build_machine_brochure.py` at the repository root. Review the eight pages and links, then rebuild the site with `pnpm --dir apps/website build`. The downloadable artifact is `public/OpenWebHMI-brochure.pdf`. The matching standalone copy in `output/pdf` can be uploaded as a document after publication. The guide link targets the public /demo/ route.

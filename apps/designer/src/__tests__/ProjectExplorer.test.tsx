@@ -88,6 +88,23 @@ const project: DesignerProject = {
   ],
 };
 
+it("selects an assembly project for gateway login", async () => {
+  const connect = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <ConnectGateway defaultUrl="ws://localhost" error={null} connecting={false} onConnect={connect} />,
+  );
+  const project = screen.getByLabelText("Project ID");
+  expect((project as HTMLInputElement).value).toBe("phase1-demo");
+  await user.clear(project);
+  const submit = screen.getByRole("button", { name: "Connect" });
+  await user.click(submit);
+  expect(connect).not.toHaveBeenCalled();
+  await user.type(project, " cell1-opcua ");
+  await user.click(submit);
+  expect(connect).toHaveBeenCalledWith("ws://localhost", "admin", "", "cell1-opcua");
+});
+
 it("creates a machine before gateway login without contacting a server", async () => {
   const connect = vi.fn();
   const user = userEvent.setup();

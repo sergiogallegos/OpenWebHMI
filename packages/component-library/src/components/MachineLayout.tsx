@@ -3,6 +3,12 @@ import { Children, useState, type ReactNode } from "react";
 import type { ComponentDefinition } from "../types";
 import { tagValueToText } from "./shared";
 import "./MachineFrame.css";
+import {
+  ControlStatus,
+  StationControls,
+  StationHeader,
+  stationIcons,
+} from "./Station";
 
 interface FrameProps {
   title: string;
@@ -113,13 +119,15 @@ export function MachineFrame({
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.8"
+                  aria-hidden="true"
+                  strokeLinecap="round"
                   strokeLinejoin="round"
                 >
                   <path d={icons[name]} />
                 </svg>
               )}
               {name}
-              {name === "Alarms" && alarms !== "0" && <sup>{alarms}</sup>}
+              {name === "Alarms" && Number(alarms) > 0 && <sup>{alarms}</sup>}
             </button>
           ))}
         </nav>
@@ -233,25 +241,79 @@ export const MachineLayout: ComponentDefinition<LayoutProps> = {
       return context.connected ? "Gateway connected" : "Connection unknown";
     }
     const badge = connectionLabel();
+    const frame = context.mode === "runtime" ? context.machineFrame : undefined;
+    const runtime = context.mode === "runtime" ? context : undefined;
+    const station =
+      !frame &&
+      (!runtime?.projectTheme || runtime.projectTheme === "OpenWebHMI");
+    const status = disconnected ? "Unavailable" : read("status");
+    const compact = station && !!runtime?.machineActions;
+    const alarmsIndex = pages.indexOf("Alarms");
     return (
       <MachineFrame
+        icons={
+          frame?.icons ??
+          (station
+            ? Object.fromEntries(
+                pages.map((name) => [
+                  name,
+                  typeof stationIcons[name] === "string"
+                    ? stationIcons[name]
+                    : "M4 3h16v18H4zM8 8h8M8 12h8M8 16h4",
+                ]),
+              )
+            : undefined)
+        }
+        statusBar={
+          frame?.renderHeader((page) => {
+            const index = pages.indexOf(page);
+            if (index >= 0 && index === pages.lastIndexOf(page)) select(index);
+          }) ??
+          (station ? (
+            <StationHeader
+              state={status}
+              badge={badge}
+              title={props.title}
+              logo={props.logo}
+              alarms={read("alarms")}
+              onAlarms={
+                alarmsIndex >= 0 && alarmsIndex === pages.lastIndexOf("Alarms")
+                  ? () => select(alarmsIndex)
+                  : undefined
+              }
+              session={runtime?.operatorSession}
+              logout={runtime?.onLogout}
+            />
+          ) : undefined)
+        }
         title={props.title}
         logo={props.logo}
         pages={pages}
         active={active}
         onSelect={select}
         badge={badge}
-        status={disconnected ? "Unavailable" : read("status")}
+        status={status}
         message={disconnected ? "Gateway disconnected" : read("message")}
         clock={read("clock")}
         alarms={read("alarms")}
         indicators={props.customHeader ? slots[0] : undefined}
-        commands={commands}
+        commands={
+          <StationControls.Provider value={compact}>
+            {frame?.commandStatus}
+            {compact && runtime?.machineActions && (
+              <ControlStatus
+                connected={!!runtime.connected}
+                actions={runtime.machineActions}
+              />
+            )}
+            {commands}
+          </StationControls.Provider>
+        }
         footer={
           <>
             <span>{badge}</span>
             <span>Alarms · {read("alarms")}</span>
-            <span>{read("operator")}</span>
+            <span>{frame?.footerDetail ?? read("operator")}</span>
           </>
         }
       >

@@ -114,7 +114,7 @@ feature(6, "Rockwell EtherNet/IP", "Map the controller tags.",
         "Give your coding agent the 18-tag contract and a controller inventory.",
         "gateway", [
             ("Generate and check the mapping", "The agent stages a project and verifies 18 signals on a local simulator."),
-            ("Physical PLC testing remains open", "Use approved read-only tags and review the mapping with site staff."),
+            ("Try the separate Cell1.ACD kit", "The 5069-L330ERM bench passed 59 signals and six commands."),
         ])
 feature(7, "Local configuration", "Switch to monitoring.",
         "Use rust-ethernet-ip 1.2.1, the open-source Rust driver library (MIT).",
@@ -133,14 +133,14 @@ text(38, 361, "Prefer to build locally?", 24, INK, "Helvetica-Bold")
 text(38, 393, "Give Codex, Claude Code or your preferred coding agent this prompt.", 16, GRAY)
 box(38, 415, 564, 152, INK, 13)
 for index, command in enumerate([
-    "Clone https://github.com/sergiogallegos/OpenWebHMI into a new",
-    "folder. Read AGENTS.md and the Automated Cell 1 agent guide.",
-    "Install the pinned dependencies. Run the demo locally and verify",
-    "one manual cycle and jam recovery. Stay in simulation.",
+    "In the extracted demo ZIP, read rockwell/AGENTS.md. Verify",
+    "all 59 signals on loopback. Start Viewer and tell me the URL",
+    "and private sign-in file location. Explain the bench handoff.",
+    "Do not contact hardware, write tags or download logic.",
 ]):
     text(55, 450 + 29 * index, command, 16, WHITE)
-text(38, 609, "The website and offline ZIP simulate the entire cell. The local gateway", 16, GRAY)
-text(38, 633, "example is read-only. Physical PLC testing is still pending.", 16, GRAY)
+text(38, 609, "Offline simulation plus two kits for an isolated 5069-L330ERM bench.", 16, GRAY)
+text(38, 633, "Build locally for EtherNet/IP controls or 53 read-only OPC UA signals.", 16, GRAY)
 link(38, 681, "Download the ZIP, read the setup guide and give feedback  +", URL + "/demo/")
 text(38, 722, "AGPL-3.0-only core   /   MPL-2.0 protocol packages", 14, GRAY)
 pdf.showPage()

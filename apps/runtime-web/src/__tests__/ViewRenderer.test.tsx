@@ -1,13 +1,189 @@
 import diagnostics from "../../../../examples/projects/automated-cell-1/views/diagnostics.json";
-import { cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import uaAssembly from "../../../../examples/projects/cell1-opcua/views/machine.json";
+import assembly from "../../../../examples/projects/cell1/views/machine.json";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BoundValue } from "@openwebhmi/component-library";
 import type { View } from "@openwebhmi/protocol";
 import { collectTagPaths, ViewRenderer } from "../ViewRenderer";
+import { assemblyFrame } from "../cell/assemblyFrame";
 
 afterEach(cleanup);
 
 describe("ViewRenderer", () => {
+  it("shows OPC UA automatic recovery with no station commands", () => {
+    const write = vi.fn();
+    const values: Record<string, BoundValue> = {
+      "cell/state": {
+        value: { type: "string", value: "Faulted" },
+        quality: "good",
+        ts: 0,
+      },
+    };
+    render(
+      <ViewRenderer
+        view={uaAssembly as unknown as View}
+        projectId="cell1-opcua"
+        connected
+        machineFrame={assemblyFrame(values, true, undefined, vi.fn(), new Map(), "OPC UA")}
+        boundValues={values}
+        onWriteTag={write}
+        onSubscribeAlarms={vi.fn()}
+        onAckAlarm={vi.fn()}
+        onReadHistory={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("OPC UA · Read only")).toBeTruthy();
+    expect(screen.getByText("Auto recovery")).toBeTruthy();
+    expect(screen.getByTitle("Local date and time")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^(Start|Stop|Auto|Manual|Single cycle|Reset alarm)$/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Alarms" }));
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("rolls the local date over at midnight independently of station elapsed time", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date(2026, 11, 31, 23, 59, 59));
+      const values: Record<string, BoundValue> = {
+        "cell/clock": {
+          value: { type: "string", value: "00:01:04" },
+          quality: "good",
+          ts: 0,
+        },
+      };
+      const { unmount } = render(
+        <ViewRenderer
+          view={assembly as unknown as View}
+          projectId="cell1"
+          connected
+          machineFrame={assemblyFrame(
+            values,
+            true,
+            undefined,
+            vi.fn(),
+            new Map(),
+          )}
+          boundValues={values}
+          onWriteTag={vi.fn()}
+          onSubscribeAlarms={vi.fn()}
+          onAckAlarm={vi.fn()}
+          onReadHistory={vi.fn()}
+        />,
+      );
+      const clock = screen.getByTitle("Local date and time");
+      expect(clock.textContent).toContain("Dec 31, 2026");
+      expect(clock.textContent).toContain("23:59:59");
+      act(() => vi.advanceTimersByTime(1000));
+      expect(clock.textContent).toContain("Jan 1, 2027");
+      expect(clock.textContent).toContain("00:00:00");
+      expect(screen.getByText("Elapsed · 00:01:04")).toBeTruthy();
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps Cell 1 feedback outside the buttons and opens alarms without a command", () => {
+    const write = vi.fn();
+    const request = vi.fn();
+    const logout = vi.fn();
+    const values: Record<string, BoundValue> = {
+      "cell/state": {
+        value: { type: "string", value: "Running" },
+        quality: "good",
+        ts: 0,
+      },
+      "cell/alarms": {
+        value: { type: "int", value: 1 },
+        quality: "good",
+        ts: 0,
+      },
+      "cell/stopAllowed": {
+        value: { type: "bool", value: true },
+        quality: "good",
+        ts: 0,
+      },
+      "cell/stopped": {
+        value: { type: "bool", value: false },
+        quality: "good",
+        ts: 0,
+      },
+    };
+    const display = (connected: boolean, result?: "pending" | "timeout") => {
+      const actions = new Map([["machine.stop", { request, result }]]);
+      return (
+        <ViewRenderer
+          view={assembly as unknown as View}
+          projectId="cell1"
+          connected={connected}
+          machineActions={actions}
+          machineFrame={assemblyFrame(
+            values,
+            connected,
+            undefined,
+            logout,
+            actions,
+          )}
+          boundValues={values}
+          onWriteTag={write}
+          onSubscribeAlarms={vi.fn()}
+          onAckAlarm={vi.fn()}
+          onReadHistory={vi.fn()}
+        />
+      );
+    };
+    const { rerender } = render(display(true));
+    expect(
+      screen
+        .getByRole("button", { name: "Overview" })
+        .querySelector('svg[aria-hidden="true"]'),
+    ).toBeTruthy();
+    expect(screen.getByText("Production running")).toBeTruthy();
+    expect(screen.getByText(/Available · Stop/)).toBeTruthy();
+    for (const name of [
+      "Auto",
+      "Manual",
+      "Start",
+      "Stop",
+      "Single cycle",
+      "Reset alarm",
+    ]) {
+      const button = screen.getByRole("button", { name });
+      expect(button.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(
+        1,
+      );
+      expect(button.textContent).toBe(name);
+    }
+    const stop = screen.getByRole("button", { name: "Stop" });
+    rerender(display(true, "pending"));
+    expect(stop.textContent).toBe("Stop");
+    expect(stop.getAttribute("aria-description")).toContain("Request pending");
+    expect(screen.getByText(/Stop · Request pending/)).toBeTruthy();
+    rerender(display(true, "timeout"));
+    expect(
+      screen.getByText(/Stop · Request timeout · Check actual state/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View alarms · 1" }));
+    expect(screen.getByRole("region", { name: "Alarms" })).toBeTruthy();
+    rerender(display(false));
+    expect(screen.queryByText("Production running")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "View alarms · —" }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+    expect(logout).toHaveBeenCalledOnce();
+    expect(write).not.toHaveBeenCalled();
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("renders a nested tree and passes tag bindings to components", () => {
     render(
       <ViewRenderer
@@ -96,15 +272,18 @@ describe("ViewRenderer", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Value display").getAttribute("title")).toContain(
-      "bad",
-    );
+    expect(
+      screen.getByLabelText("Value display").getAttribute("title"),
+    ).toContain("bad");
   });
 
   it("subscribes to all IoMonitor channels", () => {
     const view = viewWithTrend();
     view.root.children[0].kind = "IoMonitor";
-    expect(collectTagPaths(view)).toEqual(["rockwell-1/Counter", "rockwell-1/Pressure"]);
+    expect(collectTagPaths(view)).toEqual([
+      "rockwell-1/Counter",
+      "rockwell-1/Pressure",
+    ]);
   });
 
   it("collects Trend tag paths from props", () => {
@@ -123,7 +302,12 @@ function viewWithDisplay(label: string): View {
     root: {
       id: "root",
       kind: "Container",
-      props: { direction: "column", gap: 8, padding: 12, background: "#ffffff" },
+      props: {
+        direction: "column",
+        gap: 8,
+        padding: 12,
+        background: "#ffffff",
+      },
       bindings: [],
       children: [
         {
@@ -225,5 +409,9 @@ it.each([null, "material"])(
 );
 
 it("subscribes to every permissive used by the diagnostic list", () => {
-  expect(collectTagPaths(diagnostics as View)).toEqual(["cell/auto", "cell/clear", "cell/stopped"]);
+  expect(collectTagPaths(diagnostics as View)).toEqual([
+    "cell/auto",
+    "cell/clear",
+    "cell/stopped",
+  ]);
 });

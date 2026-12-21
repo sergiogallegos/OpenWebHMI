@@ -148,7 +148,25 @@ impl Driver for RockwellDriver {
                 if state.failed {
                     return None;
                 }
-                let event = state.subscription.wait_for_update().await?;
+                let mut event = state.subscription.wait_for_update().await?;
+                // rust-ethernet-ip 1.2.1 flattens a lost batch transport into
+                // per-tag strings. The supervisor reconnects only on stream end.
+                if matches!(event.kind, TagGroupEventKind::PartialError)
+                    && let Some(error) = event
+                        .snapshot
+                        .values
+                        .iter()
+                        .filter_map(|value| value.error.as_deref())
+                        .find(|error| {
+                            error
+                                .strip_prefix("Network error: ")
+                                .unwrap_or(error)
+                                .starts_with("Connection lost:")
+                        })
+                {
+                    event.kind = TagGroupEventKind::ReadFailure;
+                    event.error = Some(error.to_owned());
+                }
                 state.failed = matches!(event.kind, TagGroupEventKind::ReadFailure);
                 state.pending = event_to_updates(event, &state.requested);
                 state.pending.reverse();

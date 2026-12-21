@@ -1,0 +1,247 @@
+/** Run from the matching OpenWebHMI checkout with Node 24. No automatic PLC downloads or writes. */
+import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
+import { isIPv4 } from "node:net";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { parseArgs, stripVTControlCharacters } from "node:util";
+
+const { values } = parseArgs({
+  options: {
+    controller: { type: "string" },
+    isolated: { type: "boolean" },
+    operator: { type: "boolean" },
+    check: { type: "boolean" },
+  },
+});
+const target = values.controller;
+if (target !== undefined) {
+  if (
+    !values.isolated ||
+    !isIPv4(target) ||
+    !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(target) ||
+    values.check
+  )
+    throw Error(
+      "Use --controller with a private IPv4 address and --isolated only for an approved bench. --check is loopback only.",
+    );
+} else if (values.isolated || values.operator) {
+  throw Error("Bench options require an explicit --controller address");
+}
+
+const binaries = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
+const runtime = resolve("apps/runtime-web");
+const work = mkdtempSync(join(tmpdir(), "openwebhmi-bench-"));
+const children: ChildProcess[] = [];
+const sockets = new Set<WebSocket>();
+const users: Record<string, string> = { viewer: randomUUID() };
+if (values.operator) users.operator = randomUUID();
+const project = join(work, "projects/cell1");
+const executable = (name: string) =>
+  join(binaries, name + (process.platform === "win32" ? ".exe" : ""));
+const input = (name: string) =>
+  readFileSync(join(import.meta.dirname, name), "utf8");
+
+const stop = new AbortController();
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, () => stop.abort());
+
+function start(
+  file: string,
+  args: string[],
+  marker: string,
+  cwd = work,
+  env = {},
+) {
+  const child = spawn(file, args, {
+    cwd,
+    env: { ...process.env, RUST_LOG: "info", NO_COLOR: "1", ...env },
+    stdio: ["ignore", "pipe", "inherit"],
+    windowsHide: true,
+  });
+  children.push(child);
+  return new Promise<string>((ready, reject) => {
+    child.once("error", reject);
+    child.once("exit", () => {
+      reject(Error(file + " exited before readiness"));
+      if (!stop.signal.aborted)
+        stop.abort(Error(file + " exited unexpectedly"));
+    });
+    createInterface({ input: child.stdout }).on("line", (raw) => {
+      const line = stripVTControlCharacters(raw);
+      const address = line.match(/127\.0\.0\.1:\d+/);
+      if (line.includes(marker) && address) ready(address[0]);
+    });
+  });
+}
+
+async function request(url: string, message: object) {
+  const socket = new WebSocket(url);
+  sockets.add(socket);
+  await once(socket, "open");
+  const reply = once(socket, "message");
+  socket.send(JSON.stringify(message));
+  const result = JSON.parse((await reply)[0].data);
+  socket.close();
+  if (result.kind === "error")
+    throw Error("Gateway rejected request " + result.code);
+  return result;
+}
+
+async function launch() {
+  mkdirSync(join(project, "views"), { recursive: true });
+  const template = input("project.toml");
+  if (template.match(/^host\s*=.*$/gm)?.join() !== 'host = "127.0.0.1"')
+    throw Error("Expected the unmodified loopback project");
+  const host =
+    target ??
+    (await start(
+      executable("sim-rockwell"),
+      [
+        "--bind",
+        "127.0.0.1",
+        "--port",
+        "0",
+        "--config",
+        join(import.meta.dirname, "Sim.toml"),
+      ],
+      "sim-rockwell listening",
+    ));
+  writeFileSync(
+    join(project, "project.toml"),
+    template.replace('host = "127.0.0.1"', 'host = "' + host + '"'),
+  );
+  writeFileSync(
+    join(project, "views/machine.json"),
+    input("views/machine.json"),
+  );
+  writeFileSync(join(work, "commands.json"), input("commands.json"));
+  const password = randomUUID();
+  const url =
+    "ws://" +
+    (await start(
+      executable("openwebhmi-gateway"),
+      [
+        "--bind",
+        "127.0.0.1:0",
+        "--project",
+        join(project, "project.toml"),
+        "--machine-commands",
+        "commands.json",
+        "--admin-password",
+        password,
+      ],
+      "gateway listening",
+      work,
+      { OPENWEBHMI_JWT_SECRET: randomUUID() },
+    ));
+  async function login(username: string, password: string) {
+    const auth = await request(url, { kind: "auth.login", username, password });
+    if (!auth.session_token) throw Error("Login failed");
+    return url + "/?token=" + encodeURIComponent(auth.session_token);
+  }
+  const admin = await login("admin", password);
+  for (const [username, secret] of Object.entries(users)) {
+    const reply = await request(admin, {
+      kind: "user.upsert",
+      username,
+      password: secret,
+      roles: [username === "viewer" ? "Viewer" : "Operator"],
+    });
+    if (reply.kind !== "user.list")
+      throw Error("Could not create demo account");
+  }
+  const socket = new WebSocket(await login("viewer", users.viewer));
+  sockets.add(socket);
+  await once(socket, "open");
+  const paths = Array.from(
+    template.matchAll(/^path = "(cell\/\w+)"$/gm),
+    (match) => match[1],
+  );
+  const pending = new Set(paths);
+  if (pending.size !== 59) throw Error("Expected 59 station tags");
+  await new Promise<void>((ready, reject) => {
+    socket.onmessage = ({ data }) => {
+      const message = JSON.parse(data);
+      if (message.kind === "error") reject(Error(message.code));
+      if (message.kind === "view.definition")
+        socket.send(JSON.stringify({ kind: "tag.subscribe", paths }));
+      if (message.kind === "tag.update") {
+        if (message.quality === "good") pending.delete(message.path);
+        else if (paths.includes(message.path)) pending.add(message.path);
+        if (!pending.size) ready();
+      }
+    };
+    socket.send(
+      JSON.stringify({
+        kind: "view.open",
+        project_id: "cell1",
+        view_id: "machine",
+      }),
+    );
+  });
+  socket.close();
+  console.log(
+    "Viewer verified 59 good signals from " +
+      (target ?? "static loopback") +
+      ". No commands sent.",
+  );
+  const address = await start(
+    process.execPath,
+    ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "0"],
+    "Local:",
+    runtime,
+    { VITE_GATEWAY_URL: url },
+  );
+  const page = "http://" + address + "/?project=cell1&view=machine";
+  if (!(await fetch(page)).ok) throw Error("Runtime failed to load");
+  if (values.check) return;
+  const loginFile = join(work, "sign-in.txt");
+  writeFileSync(
+    loginFile,
+    Object.entries(users)
+      .map(([name, key]) => name + " " + key)
+      .join("\n"),
+    { mode: 0o600 },
+  );
+  console.log(
+    page +
+      "\nOpen this private file locally for sign-in: " +
+      loginFile +
+      "\nCtrl+C ends this temporary session.",
+  );
+}
+
+try {
+  const stopped = once(stop.signal, "abort");
+  const deadline = once(AbortSignal.timeout(60000), "abort").then(() => {
+    throw Error("Startup timed out. Check the build, target and tag quality.");
+  });
+  await Promise.race([launch(), deadline, stopped]);
+  if (!values.check && !stop.signal.aborted) await stopped;
+  if (
+    stop.signal.reason instanceof Error &&
+    stop.signal.reason.name !== "AbortError"
+  )
+    throw stop.signal.reason;
+} finally {
+  stop.abort();
+  for (const socket of sockets) socket.close();
+  for (const child of children.reverse()) {
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null)
+      continue;
+    const exited = once(child, "exit");
+    child.kill();
+    await exited;
+  }
+  rmSync(work, { recursive: true, force: true });
+}

@@ -132,7 +132,9 @@ def stage(profile, output, inventory):
     project_id = profile["id"]
     project = ['schema_version = 1', f'name = "{project_id}"', '', '[[drivers]]',
                f'id = "{project_id}"', 'type = "rockwell"', '', '[drivers.config]',
-               f'host = "{profile["host"]}"', f'slot = {profile["slot"]}', 'poll_rate_ms = 500']
+               f'host = "{profile["host"]}"', f'slot = {profile["slot"]}', 'poll_rate_ms = 500',
+               # The six Logix STRING replies can overflow one mixed read on a 5069-L330ERM.
+               'max_operations_per_packet = 4']
     simulator = []
     for key, row in SIGNALS.items():
         name = profile["addresses"][key]

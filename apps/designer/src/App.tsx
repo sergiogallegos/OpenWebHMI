@@ -24,7 +24,6 @@ import { createComponent, findNode } from "./lib/viewMutations";
 
 const DEFAULT_GATEWAY_URL = "ws://localhost:8080";
 const DEFAULT_RUNTIME_URL = "http://localhost:5173/";
-const DEFAULT_PROJECT_ID = "phase1-demo";
 
 type SaveState = "saved" | "saving" | "unsaved" | "error";
 
@@ -61,7 +60,7 @@ export function App() {
     [project, selectedScriptId],
   );
 
-  const connect = async (url: string, username: string, password: string) => {
+  const connect = async (url: string, username: string, password: string, projectId: string) => {
     setConnection("connecting");
     setConnectionError(null);
     setGatewayUrl(url);
@@ -69,10 +68,10 @@ export function App() {
     try {
       await client.login(username, password);
       await client.connect();
-      client.subscribeProject(DEFAULT_PROJECT_ID, (change) =>
-        handleProjectChange(change),
+      client.subscribeProject(projectId, (change) =>
+        handleProjectChange(change, projectId),
       );
-      const loaded = await client.loadProject(DEFAULT_PROJECT_ID);
+      const loaded = await client.loadProject(projectId);
       clientRef.current = client;
       setProject(loaded);
       setSelectedViewId(loaded.views[0]?.id ?? null);
@@ -87,9 +86,9 @@ export function App() {
     }
   };
 
-  const handleProjectChange = useCallback((change: DesignerProjectChange) => {
+  const handleProjectChange = useCallback((change: DesignerProjectChange, projectId: string) => {
     if (
-      change.project_id === DEFAULT_PROJECT_ID &&
+      change.project_id === projectId &&
       (change.artifact.kind === "view" || change.artifact.kind === "alarms" || change.artifact.kind === "theme")
     ) {
       setPreviewReload((current) => current + 1);

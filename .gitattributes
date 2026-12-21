@@ -1,4 +1,15 @@
 *.pdf binary
+# The license validator compares canonical byte hashes, including in Windows checkouts.
+LICENSE text eol=lf
+LICENSES/AGPL-3.0-only.txt text eol=lf
+LICENSES/MPL-2.0.txt text eol=lf
+apps/runtime-web/public/legal/MPL-2.0.txt text eol=lf
+examples/projects/automated-cell-1/machine.owhmi-widget text eol=lf
+examples/machine-profiles/cell-01/project.toml text eol=lf
 
 examples/authoring/logix/*.L5X text eol=lf
 examples/authoring/*.owhmi binary
+examples/projects/cell1/*.ACD binary
+examples/projects/cell1/*.L5X text eol=lf
+examples/projects/cell1-opcua/*.ACD binary
+examples/projects/cell1-opcua/*.L5X text eol=lf
