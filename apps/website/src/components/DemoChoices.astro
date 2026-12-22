@@ -1,0 +1,169 @@
+---
+interface Props {
+  downloads?: boolean;
+}
+
+const { downloads = false } = Astro.props;
+const projects = [
+  {
+    type: "Machine HMI",
+    name: "Automated Cell 1",
+    task: "Run an inspection cell offline or set up a local CompactLogix assembly project.",
+    screen: "/screenshots/automated-cell-1-overview.png",
+    run: "/play/",
+    zip: "/OpenWebHMI-demo.zip",
+    guide: "/demo/#cell",
+    guideLabel: "Cell 1 deployment",
+  },
+  {
+    type: "Process SCADA",
+    name: "North Loop cooling plant",
+    task: "Monitor water temperature and flow offline or connect 13 signals over OPC UA.",
+    screen: "/screenshots/cooling-plant-overview.png",
+    run: "/cooling/",
+    zip: "/downloads/cooling-plant.zip",
+    guide: "/demo/#cooling",
+    guideLabel: "North Loop deployment",
+  },
+];
+---
+
+<div class="demo-choices">
+  {projects.map(project => (
+    <article class="demo-choice">
+      <span class="category">{project.type}</span>
+      <h2>{project.name}</h2>
+      <p>{project.task}</p>
+      <div class="options">
+        <a class="launch" href={project.zip} download aria-label={`Download ZIP for ${project.name}`}>Download ZIP <span aria-hidden="true">↓</span></a>
+        <a href={project.run} aria-label={`Preview ${project.name} in browser`}>Preview <span aria-hidden="true">→</span></a>
+      </div>
+      <a class="guide" href={project.guide}>{project.guideLabel} <span aria-hidden="true">→</span></a>
+      {!downloads && (
+        <a class="preview" href={project.screen} aria-label={`View full-size ${project.name} screenshot`}>
+          <img src={project.screen} alt="" />
+        </a>
+      )}
+    </article>
+  ))}
+</div>
+
+<style>
+  .demo-choices {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(16px, 2vw, 24px);
+    text-align: left;
+  }
+
+  .demo-choice {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    padding: clamp(16px, 2.1vw, 24px);
+    padding-bottom: 16px;
+    background: var(--bg);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+  }
+
+  .category {
+    font-size: .79rem;
+    color: var(--brand-link);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .075em;
+  }
+
+  h2 {
+    font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+    letter-spacing: -.025em;
+    margin: 4px 0 8px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  .preview {
+    display: block;
+    aspect-ratio: 16 / 10;
+    background: var(--surface);
+    margin-top: 6px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 16px;
+  }
+
+  .options a, .guide {
+    min-height: 48px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    justify-content: center;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .options a {
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    padding: 6px;
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  .options .launch {
+    background: var(--brand-link);
+    border-color: var(--brand-link);
+    color: var(--bg);
+  }
+
+  .guide { align-self: center; font-size: .92rem; margin-top: 4px; }
+  .options span { font-size: 1.2em; }
+
+  @media (hover: hover) {
+    .preview:hover { border-color: var(--brand-link); }
+    .options a:hover { background: var(--surface-alt); text-decoration: none; }
+    .options .launch:hover { background: var(--brand-hover); }
+  }
+
+  @media (max-width: 730px) {
+    .demo-choices { grid-template-columns: minmax(0, 1fr); }
+    .demo-choice:has(.preview) {
+      display: grid;
+      grid-template-columns: 1fr 34%;
+      column-gap: 12px;
+      align-items: center;
+    }
+    .demo-choice > :is(.category, h2, .options, .guide) { grid-column: 1 / -1; }
+    .preview { grid-column: 2; grid-row: 3; margin: 0; }
+    .options { grid-template-columns: 1.2fr 1fr; padding-top: 12px; }
+    .demo-choice { padding-bottom: 4px; }
+  }
+
+  @media (max-width: 375px) {
+    .demo-choice:has(.preview) { display: flex; }
+    .preview { display: none; }
+    .options { font-size: .9rem; }
+  }
+</style>

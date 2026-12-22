@@ -17,3 +17,5 @@ examples/projects/cell1-modbus/*.ACD binary
 examples/projects/cell1-modbus/*.L5X text eol=lf
 examples/projects/cell1/controller/*.ACD binary
 examples/projects/cell1/controller/*.L5X text eol=lf
+examples/projects/cooling-plant/*.ACD binary
+examples/projects/cooling-plant/*.L5X text eol=lf

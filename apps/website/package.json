@@ -6,7 +6,7 @@
   "description": "Marketing + documentation website for OpenWebHMI.",
   "type": "module",
   "scripts": {
-    "demo": "pnpm --dir ../runtime-web build:cell && python3 ../../scripts/package_cell.py",
+    "demo": "pnpm --dir ../runtime-web build:cell && pnpm --dir ../runtime-web build:cooling && pnpm --dir ../runtime-web build && python3 ../../scripts/package_cell.py",
     "dev": "pnpm run demo && astro dev",
     "start": "pnpm run dev",
     "build": "pnpm run demo && astro check && astro build",

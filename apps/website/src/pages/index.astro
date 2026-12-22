@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import DemoChoices from "../components/DemoChoices.astro";
 import PaletteGallery from "../components/PaletteGallery.astro";
 import DeviceStage from "../components/DeviceStage.astro";
 import FeedbackLinks from "../components/FeedbackLinks.astro";
@@ -13,15 +14,15 @@ const BLOB = `${REPO}/blob/main`;
 <BaseLayout title="OpenWebHMI">
   <section class="hero">
     <div class="container hero-inner">
-      <span class="badge warn">Pre-alpha · Offline demo available</span>
-      <h1>Open-source SCADA/HMI for real machines.</h1>
+      <span class="badge">Pre-alpha · Two deployment kits</span>
+      <h1>Open-source SCADA and HMI</h1>
       <p class="lede">
-        Build operator screens with your coding agent and run them in a browser.
-        Try an inspection cell with simulated data, no PLC or account required.
+        Each kit includes a web runtime and a local setup guide.
+        Preview either project without a PLC or build the gateway from source.
       </p>
+      <DemoChoices />
       <div class="hero-actions">
-        <a class="button primary" href="/play/">Launch HMI demo →</a>
-        <a class="button secondary" href="/download">Build from source</a>
+        <a class="button secondary" href="/download#build">Build from source</a>
         <a
           class="button secondary"
           href="https://github.com/sergiogallegos/OpenWebHMI"
@@ -29,7 +30,6 @@ const BLOB = `${REPO}/blob/main`;
           rel="noopener noreferrer"
         ><Icon name="github" /> Explore on GitHub <span aria-hidden="true">↗</span></a>
       </div>
-      <DeviceStage />
       <p class="hero-meta subtle">
         AGPL core · MPL protocol packages · no JVM · no per-server fees
       </p>
@@ -44,26 +44,14 @@ const BLOB = `${REPO}/blob/main`;
       single cycle in Manual, or simulate a jam and walk through recovery.
       The sample runs in your browser with fictional data and no PLC connection.
     </p>
-    <p><a class="button primary" href="/play/">Launch live simulation →</a> <a class="button secondary" href="/demo/">Setup and limitations</a></p>
+    <DeviceStage />
     <div class="cell-gallery">
-      <a href="/screenshots/automated-cell-1-overview.png">
-        <img src="/screenshots/automated-cell-1-overview.png" width="1440" height="900" loading="lazy" alt="Running cell with recent inspection results, inspection totals, equipment status and mode controls" />
-        Operator overview ↗
-      </a>
-      <a href="/screenshots/automated-cell-1-history.png">
-        <img src="/screenshots/automated-cell-1-history.png" width="1440" height="900" loading="lazy" alt="Inspection records by time, part ID, product, operating mode and result" />
-        Inspection history ↗
-      </a>
-      <a href="/screenshots/automated-cell-1-camera.png">
-        <img src="/screenshots/automated-cell-1-camera.png" width="1440" height="900" loading="lazy" alt="Simulated optical inspection showing the rotor, part ID, frame age and device result" />
-        Simulated camera ↗
-      </a>
-      <a href="/screenshots/automated-cell-1-diagnostics.png">
-        <img src="/screenshots/automated-cell-1-diagnostics.png" width="1440" height="900" loading="lazy" alt="Start conditions and read-only input and output monitor with signal quality and age" />
-        Diagnostics ↗
-      </a>
+      <a href="/screenshots/automated-cell-1-overview.png">Operator overview ↗</a>
+      <a href="/screenshots/automated-cell-1-history.png">Inspection history ↗</a>
+      <a href="/screenshots/automated-cell-1-camera.png">Simulated camera ↗</a>
+      <a href="/screenshots/automated-cell-1-diagnostics.png">Diagnostics ↗</a>
     </div>
-    <p><a href="/demo">Walkthrough and local setup →</a> · <a href="/OpenWebHMI-brochure.pdf" download>Download the product brochure (PDF)</a></p>
+    <p><a href="/demo/#tour">Cell 1 walkthrough →</a> · <a href="/OpenWebHMI-brochure.pdf" download>Download the product brochure (PDF)</a></p>
   </section>
 
   <section class="container section" id="palettes">
@@ -413,18 +401,16 @@ const BLOB = `${REPO}/blob/main`;
 <style>
   #palettes { scroll-margin-top: 76px; }
   .cell-gallery {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-    gap: 24px;
-    margin-block: 24px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    margin-block: 16px;
   }
-  .cell-gallery img {
-    display: block;
-    width: 100%;
-    height: auto;
-    border-radius: 10px;
-    margin-bottom: 10px;
+
+  .cell-gallery a {
+    padding-block: 12px;
   }
+
   .hero {
     padding: 40px 0 30px;
     border-bottom: 1px solid var(--border);
@@ -446,13 +432,14 @@ const BLOB = `${REPO}/blob/main`;
 
   .hero h1 {
     margin: 0;
-    max-width: 18ch;
+    letter-spacing: -.03em;
   }
 
   .lede {
     font-size: 1.2rem;
     line-height: 1.55;
-    max-width: 64ch;
+    max-width: 67ch;
+    margin: 0;
     color: var(--text-muted);
   }
 
@@ -561,11 +548,11 @@ const BLOB = `${REPO}/blob/main`;
 
   @media (max-width: 640px) {
     .hero {
-      padding: 48px 0 40px;
+      padding: 20px 0 30px;
     }
 
     .hero-inner {
-      gap: 16px;
+      gap: 12px;
     }
 
     .lede {

@@ -1,4 +1,4 @@
-/** Run from the matching OpenWebHMI checkout with Node 24. No automatic PLC downloads or writes. */
+/** Run from the matching checkout or extracted kit root with Node 24. */
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -18,6 +18,8 @@ import { parseArgs, stripVTControlCharacters } from "node:util";
 const { values } = parseArgs({
   options: {
     station: { type: "boolean" },
+    standalone: { type: "boolean" },
+    "bin-dir": { type: "string" },
     controller: { type: "string" },
     isolated: { type: "boolean" },
     operator: { type: "boolean" },
@@ -25,6 +27,8 @@ const { values } = parseArgs({
   },
 });
 const target = values.controller;
+if (values.standalone && (!values.station || !values["bin-dir"]?.trim()))
+  throw Error("Standalone mode requires --station --standalone --bin-dir <folder>");
 const projectId = values.station ? "cell1-station" : "cell1";
 const signalCount = values.station ? 67 : 59;
 const source = values.station
@@ -44,7 +48,9 @@ if (target !== undefined) {
   throw Error("Bench options require an explicit --controller address");
 }
 
-const binaries = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
+const binaries = values["bin-dir"]
+  ? resolve(values["bin-dir"])
+  : resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
 const runtime = resolve("apps/runtime-web");
 const work = mkdtempSync(join(tmpdir(), "openwebhmi-bench-"));
 const children: ChildProcess[] = [];
@@ -205,22 +211,26 @@ async function launch() {
       (target ?? "static loopback") +
       ". No commands sent.",
   );
+  const port = new URL(url).port;
+  const directory = values.check ? work : join(homedir(), ".openwebhmi", "production");
+  const journal = join(work, "openwebhmi-alarms.sqlite");
+  const database = (pid: number) => join(directory, pid + "-" + port + ".sqlite");
   const address = await start(
     process.execPath,
-    ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "0"],
-    "Local:",
+    values.standalone
+      ? ["serveStation.ts", "--gateway", url, "--db", database(process.pid), "--journal", journal]
+      : ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "0"],
+    values.standalone ? "Station listening" : "Local:",
     runtime,
     { VITE_GATEWAY_URL: url,
-      ...(values.station ? { OPENWEBHMI_STATION_JOURNAL: join(work, "openwebhmi-alarms.sqlite") } : {}),
+      ...(values.station ? { OPENWEBHMI_STATION_JOURNAL: journal } : {}),
       ...(values.station && values.check ? { OPENWEBHMI_STATION_TEST_DIR: work } : {}) },
   );
   if (values.station) {
-    const runtimePid = children.at(-1)?.pid;
+    const runtimePid = values.standalone ? process.pid : children.at(-1)?.pid;
     if (!runtimePid) throw Error("Runtime process unavailable");
-    const port = new URL(url).port;
-    const directory = values.check ? work : join(homedir(), ".openwebhmi", "production");
     mkdirSync(directory, { recursive: true, mode: 0o700 });
-    const db = join(directory, runtimePid + "-" + port + ".sqlite");
+    const db = database(runtimePid);
     writeFileSync(db, "", { flag: "wx", mode: 0o600 });
     const recorder = spawn(process.platform === "win32" ? "python" : "python3",
       ["-u", resolve("scripts/station_production.py"), "collect", "--port", port,
@@ -257,7 +267,22 @@ async function launch() {
     }
   }
   const page = "http://" + address + `/?project=${projectId}&view=machine`;
-  if (!(await fetch(page)).ok) throw Error("Runtime failed to load");
+  const response = await fetch(page);
+  if (!response.ok) throw Error("Runtime failed to load");
+  if (values.standalone && values.check) {
+    const html = await response.text();
+    if (!html.includes('<meta name="gateway" content="' + url + '">'))
+      throw Error("Runtime missing the session gateway");
+    const assets = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[\w.-]+\.(?:js|css))"/g), match => match[1]);
+    if (!assets.some(path => path.endsWith(".js")) || !assets.some(path => path.endsWith(".css")))
+      throw Error("Expected built runtime scripts and styles");
+    for (const asset of assets) {
+      const result = await fetch(new URL(asset, page));
+      if (!result.ok) throw Error("Missing runtime asset " + asset);
+      await result.body?.cancel();
+    }
+    console.log("Verified standalone runtime, session gateway and assets");
+  }
   if (values.check) return;
   const loginFile = join(work, "sign-in.txt");
   writeFileSync(

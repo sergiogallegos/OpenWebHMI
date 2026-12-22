@@ -1,5 +1,7 @@
 {
   "assets": {
+    "examples/projects/cooling-plant/NorthLoop.L5X": "First-party North Loop simulated thermal plant. No field modules or actuator commands.",
+    "apps/website/public/screenshots/cooling-plant-overview.png": "First-party North Loop SCADA browser simulation with synthetic plant data.",
     "apps/runtime-web/tests/station/dark-1920-running.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
     "apps/runtime-web/tests/station/dark-390-alarm.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
     "apps/runtime-web/tests/station/dark-768-stopped.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",

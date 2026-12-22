@@ -1,0 +1,15 @@
+[
+  {
+    "id": "plant-supply-high",
+    "label": "High supply temperature",
+    "priority": 2,
+    "tag_path": "plant/supply",
+    "condition": {
+      "kind": "high_limit",
+      "threshold": 22.0
+    },
+    "message": "North Loop supply above 22 °C",
+    "enabled": true,
+    "require_ack": false
+  }
+]

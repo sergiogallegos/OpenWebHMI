@@ -62,22 +62,22 @@ def with_checksums(files):
     return files
 
 
-def asset(extension):
-    files = list((BUILD / "assets").glob(f"*.{extension}"))
+def asset(build, extension):
+    files = list((build / "assets").glob(f"*.{extension}"))
     if len(files) != 1:
         raise ValueError(f"Expected one self-contained {extension} asset, got {files}")
     return files[0].read_text(encoding="utf-8")
 
 
-def package():
-    script = asset("js")
-    style = asset("css")
+def offline_files(build, entry):
+    script = asset(build, "js")
+    style = asset(build, "css")
     if re.search(r"</script|\bimport\s*\(|new WebSocket\(", script, re.I) or "</style" in style.lower():
         raise ValueError("Review embedded assets before distributing the offline demo")
     digest = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
     policy = (f"default-src 'none'; script-src 'sha256-{digest}'; style-src 'unsafe-inline'; "
               "img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'")
-    page = (BUILD / "automated-cell-1.html").read_text(encoding="utf-8")
+    page = (build / entry).read_text(encoding="utf-8")
     page, scripts = re.subn(r'<script [^>]*src="[^"]+\.js"[^>]*></script>', "",
                             page)
     page, styles = re.subn(r'<link [^>]*href="[^"]+\.css"[^>]*>', "", page)
@@ -88,7 +88,20 @@ def package():
     page = page.replace("</body>", f'<script type="module">{script}</script></body>')
     files = {"index.html": page.encode()}
     for name in ("LICENSE", "LICENSE-POLICY.md", "MPL-2.0.txt", "THIRD_PARTY_NOTICES.md"):
-        files[f"legal/{name}"] = (BUILD / "legal" / name).read_bytes()
+        files[f"legal/{name}"] = (build / "legal" / name).read_bytes()
+    return files
+
+
+def connected_files(build, entry):
+    files = {"index.html": (build / entry).read_bytes()}
+    for extension in ("js", "css"):
+        for path in (build / "assets").glob("*." + extension):
+            files["assets/" + path.name] = path.read_bytes()
+    return files
+
+
+def package():
+    files = offline_files(BUILD, "automated-cell-1.html")
     station = station_files()
     tools = station_tools_files()
     opcua = opcua_files()
@@ -144,5 +157,52 @@ Guide and source: https://openwebhmi.com/demo/ | https://github.com/sergiogalleg
 """)
 
 
+def deployments():
+    runtime = ROOT / "apps/runtime-web"
+    project = ROOT / "examples/projects/cooling-plant"
+    files = offline_files(runtime / "build/cooling", "cooling.html")
+    for name, data in files.items():
+        target = ENTRY.parent / "cooling.html" if name == "index.html" else PUBLIC / "cooling" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+        if name.startswith("legal/"):
+            files_to_copy = runtime / "build/cooling-connected" / name
+            if files_to_copy.read_bytes() != data:
+                raise ValueError("Inconsistent runtime notices")
+    connected = connected_files(runtime / "build/cooling-connected", "cooling.html")
+    files.update({"runtime/" + key: data for key, data in connected.items()})
+    files.update({"runtime/" + key: data for key, data in files.items() if key.startswith("legal/")})
+    for name in ("project.toml", "views/overview.json", "alarms/alarms.json", "prepare.py", "serve.ts"):
+        files[name] = (project / name).read_bytes()
+    files["NorthLoop.ACD"] = (project / "NorthLoop.ACD").read_bytes()
+    if hashlib.sha256(files["NorthLoop.ACD"]).hexdigest() != "68c78e53ef952ac39fc37e821fb0bbf01346c618ce208370997613ff2bc86802":
+        raise ValueError("Review the North Loop controller build before packaging.")
+    files["NorthLoop.L5X"] = (project / "NorthLoop.L5X").read_bytes()
+    files["DEPLOY.md"] = (project / "README.md").read_bytes()
+    files["package.json"] = b'{"private":true,"type":"module"}\n'
+    files["cooling_plant.ts"] = (ROOT / "scripts/cooling_plant.ts").read_bytes()
+    downloads = PUBLIC / "downloads"
+    downloads.mkdir(exist_ok=True)
+    with ZipFile(downloads / "cooling-plant.zip", "w", compression=ZIP_DEFLATED) as archive:
+        for name, data in with_checksums(files).items():
+            archive.writestr(name, data)
+
+    station = connected_files(runtime / "dist", "index.html")
+    additions = {"apps/runtime-web/dist/" + name: data for name, data in station.items()}
+    for name in ("LICENSE", "LICENSE-POLICY.md", "MPL-2.0.txt", "THIRD_PARTY_NOTICES.md"):
+        additions["apps/runtime-web/dist/legal/" + name] = (runtime / "dist/legal" / name).read_bytes()
+    for name in ("apps/runtime-web/serveStation.ts", "apps/runtime-web/stationReports.ts",
+                 "scripts/station_production.py"):
+        additions[name] = (ROOT / name).read_bytes()
+    additions["package.json"] = files["package.json"]
+    additions["DEPLOY.md"] = (STATION.parent / "cell1-station/DEPLOY.md").read_bytes()
+    with ZipFile(PUBLIC / "OpenWebHMI-demo.zip", "a", compression=ZIP_DEFLATED) as archive:
+        for name, data in additions.items():
+            archive.writestr(name, data)
+        manifest = with_checksums({name: archive.read(name) for name in archive.namelist()})
+        archive.writestr("SHA256SUMS", manifest["SHA256SUMS"])
+
+
 if __name__ == "__main__":
     package()
+    deployments()

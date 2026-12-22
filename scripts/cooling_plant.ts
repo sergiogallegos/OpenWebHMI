@@ -1,0 +1,346 @@
+/** Temporary North Loop OPC UA simulation and Viewer session. Run from the checkout root. */
+import assert from "node:assert/strict";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  writeFileSync,
+  rmSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { parseArgs, stripVTControlCharacters } from "node:util";
+
+const { values } = parseArgs({
+  options: {
+    check: { type: "boolean" },
+    hardware: { type: "string" },
+    isolated: { type: "boolean" },
+    standalone: { type: "boolean" },
+    "bin-dir": { type: "string" },
+  },
+});
+if (
+  (values.hardware !== undefined || values.isolated) &&
+  (!values.hardware || !values.isolated || values.check)
+)
+  throw Error(
+    "Monitoring requires --hardware WORKSPACE and --isolated. --check is simulation only.",
+  );
+const projectId = "cooling-plant";
+const binaries = values["bin-dir"]
+  ? resolve(values["bin-dir"])
+  : resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
+const runtime = resolve("apps/runtime-web");
+const packaged = existsSync(join(import.meta.dirname, "project.toml"));
+const source = packaged
+  ? import.meta.dirname
+  : resolve("examples/projects", projectId);
+const work = mkdtempSync(join(tmpdir(), "openwebhmi-cooling-"));
+const children: ChildProcess[] = [];
+const sockets = new Set<WebSocket>();
+const project = join(work, "projects", projectId);
+const executable = (name: string) =>
+  join(binaries, name + (process.platform === "win32" ? ".exe" : ""));
+const input = (name: string) => readFileSync(join(source, name), "utf8");
+const paths = [
+  "supply",
+  "returnTemp",
+  "primaryIn",
+  "primaryOut",
+  "flow",
+  "pressure",
+  "level",
+  "valve",
+  "pumpA",
+  "pumpB",
+  "load",
+  "power",
+  "ambient",
+].map((key) => "plant/" + key);
+
+const stop = new AbortController();
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, () => stop.abort());
+
+function start(
+  file: string,
+  args: string[],
+  marker: string,
+  cwd = work,
+  env = {},
+) {
+  const child = spawn(file, args, {
+    cwd,
+    env: { ...process.env, RUST_LOG: "info", NO_COLOR: "1", ...env },
+    stdio: ["ignore", "pipe", "inherit"],
+    windowsHide: true,
+  });
+  children.push(child);
+  return new Promise<{ address: string; line: string }>((ready, reject) => {
+    child.once("error", reject);
+    child.once("exit", () => {
+      reject(Error(file + " exited before readiness"));
+      if (!stop.signal.aborted)
+        stop.abort(Error(file + " exited unexpectedly"));
+    });
+    createInterface({ input: child.stdout }).on("line", (raw) => {
+      const line = stripVTControlCharacters(raw);
+      const address = line.match(/127\.0\.0\.1:\d+/);
+      if (line.includes(marker) && address)
+        ready({ address: address[0], line });
+    });
+  });
+}
+
+async function request(url: string, message: object) {
+  const socket = new WebSocket(url);
+  sockets.add(socket);
+  await once(socket, "open");
+  const reply = once(socket, "message");
+  socket.send(JSON.stringify(message));
+  const result = JSON.parse((await reply)[0].data);
+  socket.close();
+  if (result.kind === "error")
+    throw Error("Gateway rejected request " + result.code);
+  return result;
+}
+
+async function verifyStream(url: string) {
+  const socket = new WebSocket(url);
+  sockets.add(socket);
+  await once(socket, "open");
+  const latest = new Map<string, number>();
+  let normal = false;
+  let high = false;
+  let activated = false;
+  let cleared = false;
+  await new Promise<void>((ready, reject) => {
+    socket.onclose = () =>
+      reject(Error("Gateway disconnected during verification"));
+    socket.onmessage = ({ data }) => {
+      try {
+        const message = JSON.parse(data);
+        if (message.kind === "error") throw Error(message.code);
+        if (message.kind === "view.definition") {
+          socket.send(
+            JSON.stringify({ kind: "alarm.subscribe", project_id: projectId }),
+          );
+          socket.send(JSON.stringify({ kind: "tag.subscribe", paths }));
+        }
+        if (message.kind === "alarm.event") {
+          assert.equal(message.alarm_id, "plant-supply-high");
+          assert.equal(message.quality, "good");
+          if (message.state === "active" && message.value.value > 22)
+            activated = true;
+          if (
+            activated &&
+            message.state === "cleared" &&
+            message.value.value <= 22
+          )
+            cleared = true;
+        }
+        if (message.kind === "tag.update" && paths.includes(message.path)) {
+          if (message.quality !== "good") latest.delete(message.path);
+          else {
+            assert.equal(message.value.type, "real");
+            assert.ok(Number.isFinite(message.value.value));
+            latest.set(message.path, message.value.value);
+          }
+        }
+        if (latest.size !== paths.length) return;
+        const supply = latest.get("plant/supply");
+        if (values.check && !normal && supply === 18) {
+          assert.ok((latest.get("plant/flow") ?? 0) > 0);
+          assert.equal(latest.get("plant/pumpB"), 0);
+          normal = true;
+        }
+        if (normal && supply === 24) high = true;
+        if (
+          !values.check ||
+          (normal && high && activated && cleared && supply === 18)
+        )
+          ready();
+      } catch (error) {
+        reject(error);
+      }
+    };
+    socket.send(
+      JSON.stringify({
+        kind: "view.open",
+        project_id: projectId,
+        view_id: "overview",
+      }),
+    );
+  });
+  socket.close();
+  console.log("Viewer received 13 good OPC UA signals via the gateway.");
+}
+
+async function configuration() {
+  if (values.hardware) {
+    const text = execFileSync(
+      process.platform === "win32" ? "python" : "python3",
+      [
+        "-X",
+        "utf8",
+        join(source, "prepare.py"),
+        resolve(values.hardware),
+        "--verify",
+      ],
+      { encoding: "utf8", windowsHide: true },
+    );
+    console.log(
+      "Monitoring approved OPC UA endpoint from",
+      resolve(values.hardware),
+    );
+    return text;
+  }
+  const template = input("project.toml");
+  assert.deepEqual(template.match(/^endpoint = .*$/gm), [
+    'endpoint = "opc.tcp://127.0.0.1:0/"',
+  ]);
+  assert.equal(template.match(/^\[\[drivers\]\]$/gm)?.length, 1);
+  assert.deepEqual(
+    Array.from(template.matchAll(/^path = "([^"]+)"$/gm), (match) => match[1]),
+    paths,
+  );
+  const sim = await start(
+    executable("sim-opcua"),
+    ["--bind", "127.0.0.1:0", "--cooling"],
+    "sim-opcua listening",
+  );
+  const namespace = sim.line.match(/namespace_index=(\d+)/)?.[1];
+  if (!namespace) throw Error("Missing OPC UA namespace");
+  return template
+    .replace("127.0.0.1:0", sim.address)
+    .replaceAll("ns=2;", "ns=" + namespace + ";");
+}
+
+async function launch() {
+  const overview = input("views/overview.json");
+  assert.deepEqual(
+    JSON.parse(overview).root.children.map(
+      (child: { bindings: { source: { path: string } }[] }) =>
+        child.bindings[0].source.path,
+    ),
+    paths,
+  );
+  mkdirSync(join(project, "views"), { recursive: true });
+  mkdirSync(join(project, "alarms"));
+  writeFileSync(join(project, "project.toml"), await configuration());
+  writeFileSync(join(project, "views/overview.json"), overview);
+  writeFileSync(
+    join(project, "alarms/alarms.json"),
+    input("alarms/alarms.json"),
+  );
+  const admin = randomUUID();
+  const password = randomUUID();
+  const gateway = await start(
+    executable("openwebhmi-gateway"),
+    [
+      "--bind",
+      "127.0.0.1:0",
+      "--project",
+      join(project, "project.toml"),
+      "--admin-password",
+      admin,
+    ],
+    "gateway listening",
+    work,
+    { OPENWEBHMI_JWT_SECRET: randomUUID() },
+  );
+  const url = "ws://" + gateway.address;
+  async function login(username: string, password: string) {
+    const reply = await request(url, {
+      kind: "auth.login",
+      username,
+      password,
+    });
+    if (!reply.session_token) throw Error("Login failed");
+    return url + "/?token=" + encodeURIComponent(reply.session_token);
+  }
+  const created = await request(await login("admin", admin), {
+    kind: "user.upsert",
+    username: "viewer",
+    password,
+    roles: ["Viewer"],
+  });
+  assert.equal(created.kind, "user.list");
+  await verifyStream(await login("viewer", password));
+  if (values.check) {
+    console.log(
+      "PASS · North Loop supply 18 → 24 → 18 °C · gateway alarm activated and cleared",
+    );
+    return;
+  }
+  let page: string;
+  if (values.standalone || packaged) {
+    const web = await start(
+      process.execPath,
+      [
+        join(source, "serve.ts"),
+        "--port",
+        new URL(url).port,
+        ...(values.hardware ? [] : ["--simulation"]),
+      ],
+      "Cooling listening",
+      source,
+    );
+    page = "http://" + web.address + "/";
+  } else {
+    const vite = await start(
+      process.execPath,
+      ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "0"],
+      "Local:",
+      runtime,
+      { VITE_GATEWAY_URL: url },
+    );
+    page =
+      "http://" +
+      vite.address +
+      "/cooling.html?source=gateway" +
+      (values.hardware ? "" : "&simulation=true");
+  }
+  if (!(await fetch(page)).ok) throw Error("Cooling dashboard unavailable");
+  const loginFile = join(work, "sign-in.txt");
+  writeFileSync(loginFile, "viewer " + password, { mode: 0o600 });
+  console.log(
+    page +
+      "\nOpen the private Viewer sign-in file: " +
+      loginFile +
+      "\nCtrl+C ends this session.",
+  );
+}
+
+try {
+  const stopped = once(stop.signal, "abort");
+  const deadline = once(AbortSignal.timeout(120000), "abort").then(() => {
+    throw Error(
+      "Startup timed out. Check the local build, tag quality and alarm transitions.",
+    );
+  });
+  await Promise.race([launch(), deadline, stopped]);
+  if (!values.check && !stop.signal.aborted) await stopped;
+  if (
+    stop.signal.reason instanceof Error &&
+    stop.signal.reason.name !== "AbortError"
+  )
+    throw stop.signal.reason;
+} finally {
+  stop.abort();
+  for (const socket of sockets) socket.close();
+  for (const child of children.reverse()) {
+    if (!child.pid || child.exitCode !== null || child.signalCode !== null)
+      continue;
+    const exited = once(child, "exit");
+    child.kill();
+    await exited;
+  }
+  rmSync(work, { recursive: true, force: true });
+}

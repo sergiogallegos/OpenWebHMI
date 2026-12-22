@@ -1,0 +1,264 @@
+{
+  "id": "overview",
+  "title": "North Loop cooling plant",
+  "schema_version": 1,
+  "root": {
+    "id": "plant",
+    "kind": "Container",
+    "props": {
+      "direction": "column",
+      "gap": 12,
+      "padding": 12
+    },
+    "bindings": [],
+    "children": [
+      {
+        "id": "supply",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Supply",
+          "unit": "°C",
+          "decimals": 1
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/supply"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "returnTemp",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Return",
+          "unit": "°C",
+          "decimals": 1
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/returnTemp"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "primaryIn",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Primary inlet",
+          "unit": "°C",
+          "decimals": 1
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/primaryIn"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "primaryOut",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Primary outlet",
+          "unit": "°C",
+          "decimals": 1
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/primaryOut"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "flow",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Flow",
+          "unit": "m³/h",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/flow"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "pressure",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Differential pressure",
+          "unit": "kPa",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/pressure"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "level",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Tank level",
+          "unit": "%",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/level"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "valve",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Valve opening",
+          "unit": "%",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/valve"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "pumpA",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Pump A",
+          "unit": "RPM",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/pumpA"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "pumpB",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Pump B",
+          "unit": "RPM",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/pumpB"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "load",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Cooling load",
+          "unit": "kW",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/load"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "power",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Electrical power",
+          "unit": "kW",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/power"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "ambient",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Ambient",
+          "unit": "°C",
+          "decimals": 1
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "plant/ambient"
+            }
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

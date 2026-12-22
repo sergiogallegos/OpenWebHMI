@@ -1,0 +1,102 @@
+.cooling-diagram {
+  --schematic-line: #303c46;
+  --schematic-blue: #124d8a;
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  color: #202c35;
+  font:
+    16px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-anchor: middle;
+  fill: currentColor;
+
+  .cooling-loop-title {
+    text-anchor: start;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.1px;
+    fill: #485764;
+  }
+  .cooling-rule {
+    stroke: #a6b2bc;
+  }
+  .cooling-pipe,
+  .cooling-detail,
+  .cooling-housing {
+    fill: none;
+    stroke: var(--schematic-line);
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+  }
+  .cooling-pipe {
+    stroke-width: 3.5;
+  }
+  .cooling-housing {
+    stroke-width: 2;
+    fill: white;
+  }
+  .cooling-ink {
+    fill: var(--schematic-line);
+  }
+  .cooling-liquid {
+    fill: #b8dcf4;
+  }
+  .cooling-machine-name {
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .cooling-instrument {
+    cursor: pointer;
+    outline: none;
+    touch-action: manipulation;
+
+    rect {
+      fill: transparent;
+      stroke-width: 2;
+    }
+    text {
+      pointer-events: none;
+    }
+    .cooling-reading-label {
+      font-size: 16px;
+      font-weight: 500;
+    }
+    .cooling-reading {
+      fill: var(--schematic-blue);
+      font-size: 22px;
+      font-weight: 700;
+    }
+    tspan {
+      font-size: 16px;
+      font-weight: 600;
+    }
+    &[data-status="unknown"] .cooling-reading {
+      fill: #525e68;
+    }
+    &[data-status="high"] {
+      rect {
+        fill: #ffdf93;
+        stroke: #935100;
+      }
+      text {
+        fill: #572f00;
+        font-weight: 700;
+      }
+    }
+    @media (hover: hover) {
+      &:hover rect {
+        stroke: var(--schematic-blue);
+      }
+    }
+    &:focus-visible rect {
+      stroke: var(--schematic-blue);
+      stroke-width: 4;
+    }
+    &:active rect {
+      fill: #d1e3f5;
+    }
+  }
+}

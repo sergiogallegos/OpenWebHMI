@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "build:cooling": "vite build --config vite.cooling.config.ts --mode offline && vite build --config vite.cooling.config.ts",
     "build:cell": "vite build --config vite.cell.config.ts",
     "demo:cell": "vite --host 127.0.0.1 --open /automated-cell-1.html",
     "dev": "vite --host 0.0.0.0",

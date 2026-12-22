@@ -5,11 +5,12 @@ import type { GatewayClient } from "../gatewayClient";
 
 type LoginProps = {
   client: GatewayClient;
+  initialUser?: string;
   onAuthenticated(token: string, identity: SessionIdentity): void;
 };
 
-export function Login({ client, onAuthenticated }: LoginProps) {
-  const [username, setUsername] = useState("admin");
+export function Login({ client, onAuthenticated, initialUser = "admin" }: LoginProps) {
+  const [username, setUsername] = useState(initialUser);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);

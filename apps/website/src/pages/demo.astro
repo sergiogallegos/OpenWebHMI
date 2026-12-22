@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import DemoChoices from "../components/DemoChoices.astro";
 const repo = "https://github.com/sergiogallegos/OpenWebHMI";
 const source = repo + "/tree/main";
 const photos = [
@@ -16,20 +17,48 @@ const photos = [
 ];
 const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
 ---
-<BaseLayout title="Automated Cell 1 · Machine HMI demo" description="Run the first OpenWebHMI machine example locally, generate an editable project and try the Rockwell driver with a loopback simulator.">
+<BaseLayout title="Machine HMI and process SCADA deployment kits" description="Run the Automated Cell 1 inspection line and North Loop cooling plant in your browser. Download either simulation for offline use or explore the gateway projects.">
 <div class="container tour">
-  <span class="badge">Machine HMI · Pre-alpha</span>
-  <h1>Automated Cell 1</h1>
-  <p class="lede">Follow a rotor from infeed through inspection. Run a part by hand, investigate a jam and check the results. The sample runs on your computer without a PLC or account.</p>
-  <div class="actions"><a href="/play/" class="button primary">Launch interactive demo →</a><a href="/OpenWebHMI-demo.zip" download class="button secondary">Offline demo · ZIP</a><a href="/OpenWebHMI-brochure.pdf" download class="button secondary">Download brochure · PDF</a></div>
-  <p>The default OpenWebHMI header shows operating state, job, mode, line status and local time. The icon sidebar and controls stay in place as you navigate. Try all 13 palettes in light or dark mode without losing counts or alarms.</p>
-  <p>The ZIP also includes a <a href="#assembly">Cell 1 Assembly kit for EtherNet/IP</a> and a <a href="#opcua">read-only OPC UA kit</a>. The new <a href="#station">Station 01 example</a> adds four manual device commands.</p>
-  <p><strong>No installation needed.</strong> Try Stop → Manual → Single cycle. Then switch to Auto, start and simulate a jam. For the ZIP, extract everything and open <code>index.html</code>. Keep the legal folder with it.</p>
-  <p><a href={repo+"/issues/new?template=cell-feedback.yml"}>Report a bug or suggest an idea ↗</a> · <a href="#limitations">Read the limitations ↓</a> · <a href="#run">Set up from source ↓</a></p>
-  <a href={shot("overview")}><img src={shot("overview")} width="1440" height="900" alt="OpenWebHMI running Automated Cell 1 with recent inspection results and four shift metrics"/></a>
-  <nav aria-label="Demo topics"><a href="#tour">Operator walkthrough</a><a href="#designer">New Machine Wizard</a><a href="#rockwell">Rockwell driver</a><a href="#tests">Implementation and tests</a></nav>
+  <span class="badge">Local deployment · Pre-alpha</span>
+  <h1>Choose a deployment kit</h1>
+  <p class="lede">Download a project and follow its local setup guide. The browser previews use simulated data and work without an account, PLC or gateway.</p>
+  <DemoChoices />
+  <section id="deployment">
+    <h2>Run a project locally</h2>
+    <p>Extract the entire ZIP. Open <code>index.html</code> for the offline simulation or <code>DEPLOY.md</code> for the local gateway walkthrough. Each kit includes a built web runtime.</p>
+    <p>For gateway use, install Node.js 24.22.1 and build the gateway and simulator from a matching checkout using the <a href={repo+"/blob/main/rust-toolchain.toml"}>pinned Rust toolchain</a>. The ZIPs contain no gateway executable. Start on loopback before configuring a separate device connection. <a href="/download#build">Build prerequisites →</a></p>
+  </section>
+  <section id="cooling">
+    <h2>North Loop cooling plant</h2>
+    <p><a href="/downloads/cooling-plant.zip" download>Download North Loop ZIP ↓</a> · <a href={repo+"/blob/main/examples/projects/cooling-plant/README.md"}>OPC UA deployment guide ↗</a></p>
+    <p>Start the OPC UA simulator and gateway as described in <code>DEPLOY.md</code>. No PLC is needed. Sign in as Viewer and confirm <strong>13 / 13 measurements available</strong>. The local simulator raises the supply temperature once a minute.</p>
+    <p>For a separate server, use Python 3.11 or newer to prepare the 13 numeric mappings. A CompactLogix needs OPC UA enabled, matching signals and a compatible security configuration. The kit includes NorthLoop.ACD and L5X source for an isolated 5069-L330ERM v37.11. Studio 5000 verified the offline build. Physical controller testing is pending.</p>
+    <h3>Try the browser preview</h3>
+    <p>Monitor the cooling circuit in the Process theme. The sample tracks 13 signals, including water temperature, pump speed, flow and chiller power.</p>
+    <ol>
+      <li>Compare the supply temperature at TT-201 with the warmer return at TT-202. Select the supply reading to open Trends.</li>
+      <li>Select <strong>Simulate high supply</strong>. Watch the supply cross 22 °C and check the alarm.</li>
+      <li>Select <strong>Restore cooling</strong>. Compare the five-minute trend with the recovery entry in Events.</li>
+    </ol>
+    <p><a href="/cooling/">Preview North Loop in your browser →</a></p>
+  </section>
+  <section id="cell">
+    <h2>Automated Cell 1</h2>
+    <p><a href="/OpenWebHMI-demo.zip" download>Download Cell 1 ZIP ↓</a> · <a href={repo+"/blob/main/examples/projects/cell1-station/AGENTS.md"}>Station 01 deployment guide ↗</a></p>
+    <p>The Station 01 launcher also needs Python 3.11 or newer and <code>websocket-client</code> for the recorder. Follow <code>DEPLOY.md</code> to start the local EtherNet/IP simulator. Expect 67 signals and a static snapshot at step 04.</p>
+    <p>The optional controller example targets an isolated CompactLogix 5069-L330ERM with Studio 5000 v37 and simulated equipment. A controller download replaces the running program.</p>
+    <h3>Try the browser preview</h3>
+    <p>Follow a rotor from infeed through inspection. Run a part by hand, investigate a jam and check the results.</p>
+    <p><a href="/play/">Preview Cell 1 in your browser →</a> · <a href="/OpenWebHMI-brochure.pdf" download>Product brochure (PDF)</a></p>
+    <p>The default OpenWebHMI header shows operating state, job, mode, line status and local time. The icon sidebar and controls stay in place as you navigate. Try all 13 palettes in light or dark mode without losing counts or alarms.</p>
+    <p>The ZIP also includes a <a href="#assembly">Cell 1 Assembly kit for EtherNet/IP</a> and a <a href="#opcua">read-only OPC UA kit</a>. The new <a href="#station">Station 01 example</a> adds four manual device commands.</p>
+    <p><strong>No installation needed.</strong> Try Stop → Manual → Single cycle. Then switch to Auto, start and simulate a jam. For the ZIP, extract everything and open <code>index.html</code>. Keep the legal folder with it.</p>
+    <p><a href={repo+"/issues/new?template=cell-feedback.yml"}>Report a bug or suggest an idea ↗</a> · <a href="#limitations">Read the limitations ↓</a> · <a href="#run">Set up from source ↓</a></p>
+    <a href={shot("overview")}><img src={shot("overview")} width="1440" height="900" alt="OpenWebHMI running Automated Cell 1 with recent inspection results and four shift metrics"/></a>
+    <nav aria-label="Cell 1 topics"><a href="#tour">Operator walkthrough</a><a href="#designer">New Machine Wizard</a><a href="#rockwell">Rockwell driver</a><a href="#tests">Implementation and tests</a></nav>
+  </section>
   <section id="run">
-    <h2>Run from source on your own PC</h2>
+    <h2>Build the Cell 1 browser preview from source</h2>
     <p>Choose your own laptop, industrial PC or monitor. OpenWebHMI is free and open source, with no per-screen license fee. Hardware, hosting and optional AI tools may cost extra.</p>
     <h3>Start with your coding agent</h3>
     <p>Give Codex, Claude Code or your preferred agent this prompt. Review proposed changes before applying them.</p>
@@ -100,7 +129,7 @@ node scripts/verify_rockwell_cell.ts ac1.json</code></pre>
   </section>
   <section id="station">
     <h2>Station 01 &middot; EtherNet/IP simulation</h2>
-    <p>Follow one part through robot pick, clamping, pressing, fastening, inspection and sorting. The <code>cell1-station/</code> folder pairs a seven-page HMI with <code>Cell1_Station.ACD</code> and its L5X source. An isolated CompactLogix 5069-L330ERM bench returned good quality for all 67 tags and feedback for all ten commands. The PLC simulates the devices in memory. No field equipment was connected.</p>
+    <p>Follow one part through robot pick, clamping, pressing, fastening, inspection and sorting. The <code>cell1-station/</code> folder pairs the HMI with <code>Cell1_Station.ACD</code> and its L5X source. An isolated CompactLogix 5069-L330ERM bench returned good quality for all 67 tags and feedback for all ten commands. The PLC simulates the devices in memory. No field equipment was connected.</p>
     <p>To check communication from a built source checkout, run <code>node scripts/verify_rockwell_cell.ts --station</code>. The local simulator holds step 04 while the check verifies loss and recovery of all 67 signals. Use the browser demo above to exercise Manual tools without a PLC.</p>
     <p>Start with the <a href={source+"/examples/projects/cell1-station/AGENTS.md"}>deployment and test guide</a>. It includes an agent prompt, sign-in checks and alarm recovery. The <a href={source+"/docs/station-production.md"}>production recorder walkthrough</a> collects three simulated parts in SQLite and produces CSV and PDF reports.</p>
   </section>
@@ -108,7 +137,7 @@ node scripts/verify_rockwell_cell.ts ac1.json</code></pre>
     <h2>Cell 1 Assembly · OPC UA</h2>
     <p><strong>Hardware tested</strong> on the same 5069-L330ERM/A 37.11. Watch six steps, OEE, good parts, rejects and automatic recovery from two simulated faults. All 53 read-only signals recovered over a signed, encrypted connection after three Ethernet disconnects. The bench took 24–30 seconds to mark frozen data unavailable.</p>
     <a href="/screenshots/cell1-opcua.png"><img width="1600" height="950" loading="lazy" src="/screenshots/cell1-opcua.png" alt="Read-only Viewer monitoring simulated parts on a physical CompactLogix controller over OPC UA"/></a>
-    <p><a href="/OpenWebHMI-demo.zip" download>Download both kits</a>. Use <code>opcua/Cell1_OPCUA.ACD</code> only on an approved isolated bench after backup. It replaces the running program and cycles automatically. The <a href={source+"/examples/projects/cell1-opcua/README.md"}>bench guide</a> covers the local build, server configuration, certificate checks and controller time verification. The gateway uses local timestamps.</p>
+    <p><a href="/OpenWebHMI-demo.zip" download>Download the Cell 1 kit</a>. Use <code>opcua/Cell1_OPCUA.ACD</code> only on an approved isolated bench after backup. It replaces the running program and cycles automatically. The <a href={source+"/examples/projects/cell1-opcua/README.md"}>bench guide</a> covers the local build, server configuration, certificate checks and controller time verification. The gateway uses local timestamps.</p>
     <pre><code>Read opcua/AGENTS.md. Stage the OPC UA demo offline in a fresh private folder, verify the 53 mappings and explain the bench handoff. Do not contact equipment, trust certificates, download logic, change settings or write tags.</code></pre>
   </section>
   <section id="tests">
@@ -126,10 +155,11 @@ pnpm --dir apps/runtime-web build:cell</code></pre>
 .tour{padding-block:56px;max-width:1020px}
 h1{font-size:clamp(38px,6vw,68px);letter-spacing:-.045em;margin:16px 0}
 .lede{font-size:1.25rem;max-width:760px}
-.actions,nav{display:flex;flex-wrap:wrap;gap:16px;margin:28px 0}
+nav{display:flex;flex-wrap:wrap;gap:16px;margin:28px 0}
 nav{justify-content:space-between}
+section:first-of-type{margin-top:40px}
 section{scroll-margin-top:92px;border-top:1px solid var(--border);padding:30px 0}
-h2{font-size:clamp(26px,4vw,36px);letter-spacing:-.03em}
+h2{margin-top:0;font-size:clamp(26px,4vw,36px);letter-spacing:-.03em}
 p{line-height:1.65;color:var(--text-muted)}
 .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:24px}
 img{display:block;width:100%;height:auto;border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow)}

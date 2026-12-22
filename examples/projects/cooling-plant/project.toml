@@ -1,0 +1,79 @@
+schema_version = 1
+name = "cooling-plant"
+
+# The launcher fills in the actual ephemeral simulator port and namespace.
+[[drivers]]
+id = "plant"
+type = "opcua"
+
+[drivers.config]
+endpoint = "opc.tcp://127.0.0.1:0/"
+security_policy = "None"
+message_security_mode = "None"
+sampling_interval_ms = 250
+pki_dir = "./cooling-client-pki"
+
+[[tags]]
+path = "plant/supply"
+driver = "plant"
+address = "ns=2;s=supply"
+
+[[tags]]
+path = "plant/returnTemp"
+driver = "plant"
+address = "ns=2;s=returnTemp"
+
+[[tags]]
+path = "plant/primaryIn"
+driver = "plant"
+address = "ns=2;s=primaryIn"
+
+[[tags]]
+path = "plant/primaryOut"
+driver = "plant"
+address = "ns=2;s=primaryOut"
+
+[[tags]]
+path = "plant/flow"
+driver = "plant"
+address = "ns=2;s=flow"
+
+[[tags]]
+path = "plant/pressure"
+driver = "plant"
+address = "ns=2;s=pressure"
+
+[[tags]]
+path = "plant/level"
+driver = "plant"
+address = "ns=2;s=level"
+
+[[tags]]
+path = "plant/valve"
+driver = "plant"
+address = "ns=2;s=valve"
+
+[[tags]]
+path = "plant/pumpA"
+driver = "plant"
+address = "ns=2;s=pumpA"
+
+[[tags]]
+path = "plant/pumpB"
+driver = "plant"
+address = "ns=2;s=pumpB"
+
+[[tags]]
+path = "plant/load"
+driver = "plant"
+address = "ns=2;s=load"
+
+[[tags]]
+path = "plant/power"
+driver = "plant"
+address = "ns=2;s=power"
+
+[[tags]]
+path = "plant/ambient"
+driver = "plant"
+address = "ns=2;s=ambient"

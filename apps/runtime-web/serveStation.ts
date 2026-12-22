@@ -8,6 +8,7 @@ import { reportHandler } from "./stationReports.ts";
 const { values } = parseArgs({
   options: {
     dist: { type: "string", default: join(import.meta.dirname, "dist") },
+    gateway: { type: "string" },
     db: { type: "string" },
     journal: { type: "string" },
     run: { type: "string", default: "station-01" },
@@ -21,7 +22,7 @@ if (
   throw Error(
     "Supply --db PARTS.sqlite --journal ALARMS.sqlite [--run NAME] [--dist FOLDER]",
   );
-const gateway = (
+const gateway = values.gateway ?? (
   await readFile(join(values.dist, "station-gateway.txt"), "utf8")
 ).trim();
 const reports = reportHandler(
@@ -31,6 +32,13 @@ const reports = reportHandler(
   resolve(values.journal),
   values.run,
 );
+// The report handler validates the same loopback address used by the browser.
+const template = await readFile(join(values.dist, "index.html"), "utf8");
+if (values.gateway && !template.includes("</head>"))
+  throw Error("Expected the built OpenWebHMI runtime in --dist");
+const html = values.gateway
+  ? template.replace("</head>", '<meta name="gateway" content="' + gateway + '"></head>')
+  : template;
 const server = createServer((req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");
@@ -51,9 +59,7 @@ const server = createServer((req, res) => {
       return;
     }
     try {
-      const data = await readFile(
-        join(values.dist, index ? "index.html" : path.slice(1)),
-      );
+      const data = index ? html : await readFile(join(values.dist, path.slice(1)));
       res.setHeader(
         "Content-Type",
         index

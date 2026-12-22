@@ -68,8 +68,14 @@ function RuntimeSession({ reset }: { reset: () => void }) {
   );
   const clientRef = useRef<GatewayClient | null>(null);
   if (clientRef.current === null) {
+    const localGateway = PROJECT_ID === "cell1-station"
+      ? document.head.querySelector<HTMLMetaElement>('meta[name="gateway"]')?.content
+      : undefined;
+    const port = localGateway?.match(/^ws:\/\/127\.0\.0\.1:(\d{1,5})$/)?.[1];
     clientRef.current = new GatewayClient({
-      url: import.meta.env.VITE_GATEWAY_URL ?? "ws://localhost:8080",
+      url: localGateway && port && Number(port) > 0 && Number(port) <= 65535
+        ? localGateway
+        : import.meta.env.VITE_GATEWAY_URL ?? "ws://localhost:8080",
       tokenProvider: () =>
         window.localStorage.getItem("openwebhmi.sessionToken"),
     });
@@ -175,6 +181,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
         )}
         <Login
           client={client}
+          initialUser={PROJECT_ID === "cell1-station" ? "viewer" : undefined}
           onAuthenticated={(token, identity) => {
             setOperatorSession(identity);
             window.localStorage.setItem("openwebhmi.identity", JSON.stringify(identity));

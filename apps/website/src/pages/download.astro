@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import DemoChoices from "../components/DemoChoices.astro";
 
 const REPO = "https://github.com/sergiogallegos/OpenWebHMI";
 const BLOB = `${REPO}/blob/main`;
@@ -7,25 +8,25 @@ const BLOB = `${REPO}/blob/main`;
 
 <BaseLayout
   title="Download"
-  description="OpenWebHMI is pre-alpha. Build from source today; pre-built installers for the gateway and designer ship later."
+  description="Download the Automated Cell 1 and North Loop cooling plant deployment kits. Each includes a built web runtime, an offline preview and local setup instructions."
 >
   <div class="container download">
     <header class="download-header">
-      <span class="badge warn">Pre-alpha · no installers yet</span>
-      <h1>Download</h1>
-      <p class="lede muted">
-        OpenWebHMI is still source-first. Pre-built gateway and designer
-        installers come later; today the supported path is building and
-        running the demo locally.
-      </p>
+      <span class="badge">Pre-alpha · No installers yet</span>
+      <h1>Download a deployment kit</h1>
+      <p class="lede muted">Extract the ZIP and open <code>DEPLOY.md</code> for local setup or <code>index.html</code> for the offline preview. Both kits include a built web runtime. Gateway mode requires Node.js 24.22.1 and native binaries built from a matching source checkout.</p>
     </header>
-
+    <DemoChoices downloads />
+    <section class="download-section">
+      <h2>North Loop cooling plant</h2>
+      <p>Follow the <a href={BLOB+"/examples/projects/cooling-plant/README.md"}>North Loop source guide</a> for the gateway and OPC UA simulator. The loopback setup needs no PLC. A separate OPC UA server must support all 13 numeric mappings and the security profile in the guide. This ZIP includes NorthLoop.ACD and its L5X source. The controller project passed an offline build. Hardware validation is pending for North Loop.</p>
+    </section>
     <section class="download-section">
       <h2>Automated Cell 1</h2>
-      <p>Extract the ZIP and open index.html for the offline simulation. Choose <a href="/demo/#assembly">EtherNet/IP with Cell1.ACD</a> for 59 signals including six Operator requests or <a href="/demo/#opcua">OPC UA with Cell1_OPCUA.ACD</a> for 53 read-only signals and automatic cycles. Both hardware-tested kits include one-prompt instructions and require a local source build. Hardware use requires an authorized isolated bench and Studio 5000 v37.</p>
+      <p>Use <code>index.html</code> for offline inspection. For a local gateway, follow the <a href={BLOB+"/examples/projects/cell1-station/AGENTS.md"}>Station 01 source guide</a>. Install Python 3.11 or newer for the production archive and reports.</p>
+      <p>For a CompactLogix 5069-L330ERM bench, choose <a href="/demo/#assembly">EtherNet/IP with Cell1.ACD</a> for 59 signals including six Operator requests or <a href="/demo/#opcua">OPC UA with Cell1_OPCUA.ACD</a> for 53 read-only signals and automatic cycles. Both hardware-tested kits include one-prompt instructions and require a local source build. Hardware use requires an authorized isolated bench and Studio 5000 v37.</p>
       <p>The separate <a href="/demo/#station">Station 01 kit</a> adds simulated robot, clamp, servo and vision commands. All ten commands were exercised on an isolated CompactLogix with simulated devices.</p>
-      <p><a class="button primary" href="/play/">Launch simulation →</a> <a class="button secondary" href="/OpenWebHMI-demo.zip" download>Download demo · ZIP</a></p>
-      <p><a class="button primary" href="/OpenWebHMI-brochure.pdf" download>Download brochure · PDF</a> <a class="button secondary" href="/demo">Run the demo →</a></p>
+      <p><a href="/OpenWebHMI-brochure.pdf" download>Download the brochure (PDF)</a> · <a href="/demo/#cell">Cell 1 setup and walkthrough →</a></p>
     </section>
 
     <section class="download-section">
@@ -33,8 +34,8 @@ const BLOB = `${REPO}/blob/main`;
       <p><a href="/rockwell-tags.csv" download>Download the 18-tag contract (CSV)</a> · <a href={`${BLOB}/docs/rockwell-cell.md`}>Read the mapping and deployment runbook ↗</a></p>
       <p>The mapping tool prepares an editable monitoring project. The included verifier uses a local EtherNet/IP simulator.</p>
     </section>
-    <section class="download-section">
-      <h2>Prerequisites</h2>
+    <section class="download-section" id="build">
+      <h2>Build prerequisites</h2>
       <ul class="prereqs">
         <li>
           <strong>Rust</strong> — stable toolchain (pinned in
@@ -47,7 +48,7 @@ const BLOB = `${REPO}/blob/main`;
           <a href="https://pnpm.io/installation" target="_blank" rel="noopener noreferrer">pnpm install instructions ↗</a>
         </li>
         <li>
-          <strong>Python 3.11+</strong> for the scripting host work in Phase 3.
+          <strong>Python 3.11+</strong> for the Cell 1 recorder, North Loop hardware mapping and the scripting host.
         </li>
         <li>
           <strong>Tauri prerequisites</strong> only for the optional desktop designer shell.
@@ -173,7 +174,7 @@ cargo build --workspace</code></pre>
 
 <style>
   .download {
-    padding: 56px 0;
+    padding-block: 56px;
   }
 
   .download-header {
@@ -186,8 +187,11 @@ cargo build --workspace</code></pre>
   }
 
   .download-section {
+    scroll-margin-top: 96px;
     margin-top: 40px;
   }
+
+  .download-section h2 { margin-top: 0; }
 
   .prereqs,
   .future {
@@ -221,7 +225,7 @@ cargo build --workspace</code></pre>
 
   @media (max-width: 640px) {
     .download {
-      padding: 40px 0;
+      padding-block: 40px;
     }
 
     .download-header {

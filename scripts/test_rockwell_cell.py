@@ -136,6 +136,25 @@ class AssemblyStationTests(unittest.TestCase):
             self.assertTrue((project / "views/machine.json").is_file())
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
 
+    def test_connected_assets_exclude_unreviewed_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "assets").mkdir()
+            for name in ("cooling.html", "assets/main.js", "assets/site.css",
+                         "assets/secret.sqlite", "station-gateway.txt", "assets/debug.js.map"):
+                (root / name).write_bytes(b"example")
+            self.assertEqual(set(package_cell.connected_files(root, "cooling.html")),
+                             {"index.html", "assets/main.js", "assets/site.css"})
+
+    def test_embedded_preview_rejects_gateway(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "assets").mkdir()
+            (root / "assets/demo.js").write_text("new WebSocket(url)")
+            (root / "assets/demo.css").write_text("body{}")
+            with self.assertRaisesRegex(ValueError, "offline"):
+                package_cell.offline_files(root, "cooling.html")
+
     def test_offline_zip_includes_only_reviewed_station_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

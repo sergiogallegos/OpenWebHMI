@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="37.00" TargetName="NorthLoop_UA" TargetType="Controller" ContainsContext="false" Owner="OpenWebHMI" ExportDate="Mon Dec 21 10:06:53 2026" ExportOptions="NoRawData L5KData DecoratedData Dependencies ForceProtectedEncoding AllProjDocTrans">
+<Controller Use="Target" Name="NorthLoop_UA" ProcessorType="5069-L330ERM" MajorRev="37" MinorRev="11" ProjectCreationDate="Mon Dec 21 10:06:50 2026" LastModifiedDate="Mon Dec 21 10:06:52 2026" SFCExecutionControl="CurrentActive" SFCRestartPosition="MostRecent" SFCLastScan="DontScan" ProjectSN="16#0000_0000"
+ MatchProjectToController="false" CanUseRPIFromProducer="false" InhibitAutomaticFirmwareUpdate="0" PassThroughConfiguration="EnabledWithAppend" DownloadProjectDocumentationAndExtendedProperties="true" DownloadProjectCustomProperties="true" ReportMinorOverflow="false" EtherNetIPMode="A1/A2: Dual-IP" AutoDiagsEnabled="true" WebServerEnabled="false" DataExchangeId="{377F85B2-60DF-439D-92BA-AC9317446C83}"
+>
+<RedundancyInfo Enabled="false" KeepTestEditsOnSwitchOver="false"/>
+<Security Code="0" ChangesToDetect="16#ffff_ffff_ffff_ffff"/>
+<SafetyInfo/>
+<DataTypes/>
+<Modules>
+<Module Name="Local" CatalogNumber="5069-L330ERM" Vendor="1" ProductType="14" ProductCode="193" Major="37" Minor="11" ParentModule="Local" ParentModPortId="1" Inhibited="false" MajorFault="true"
+>
+<EKey State="Disabled"/>
+<Ports>
+<Port Id="1" Address="0" Type="5069" Upstream="false">
+<Bus Size="32"/>
+</Port>
+<Port Id="3" Type="Ethernet" Upstream="false">
+<Bus/>
+</Port>
+<Port Id="4" Type="Ethernet" Upstream="false">
+<Bus/>
+</Port>
+</Ports>
+</Module>
+</Modules>
+<AddOnInstructionDefinitions/>
+<Tags>
+<Tag Name="NL_supply" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_returnTemp" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_primaryIn" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_primaryOut" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_flow" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_pressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_level" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_valve" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_pumpA" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_pumpB" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_load" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_power" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="NL_ambient" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="Read Only"/>
+<Tag Name="SimTicks" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None" OpcUaAccess="None"/>
+<Tag Name="SimRise" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="None" OpcUaAccess="None"/>
+<Tag Name="SimWave" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="None" OpcUaAccess="None"/>
+</Tags>
+<Programs><Program Name="Cooling" MainRoutineName="HeatBalance" Disabled="false"><Tags/><Routines><Routine Name="HeatBalance" Type="ST"><STContent>
+<Line Number="0"><![CDATA[// Simulated water circuit, 100 ms per scan. All data is internal.]]></Line>
+<Line Number="1"><![CDATA[IF S:FS OR (SimTicks >= 599) THEN]]></Line>
+<Line Number="2"><![CDATA[    SimTicks := 0;]]></Line>
+<Line Number="3"><![CDATA[ELSE]]></Line>
+<Line Number="4"><![CDATA[    SimTicks := SimTicks + 1;]]></Line>
+<Line Number="5"><![CDATA[END_IF;]]></Line>
+<Line Number="6"><![CDATA[SimRise := 0.0;]]></Line>
+<Line Number="7"><![CDATA[IF (SimTicks >= 180) AND (SimTicks < 240) THEN]]></Line>
+<Line Number="8"><![CDATA[    SimRise := (SimTicks - 180) * 0.1;]]></Line>
+<Line Number="9"><![CDATA[ELSIF (SimTicks >= 240) AND (SimTicks < 320) THEN]]></Line>
+<Line Number="10"><![CDATA[    SimRise := 6.0;]]></Line>
+<Line Number="11"><![CDATA[ELSIF (SimTicks >= 320) AND (SimTicks < 380) THEN]]></Line>
+<Line Number="12"><![CDATA[    SimRise := (380 - SimTicks) * 0.1;]]></Line>
+<Line Number="13"><![CDATA[END_IF;]]></Line>
+<Line Number="14"><![CDATA[SimWave := SIN(SimTicks * 0.0104719755);]]></Line>
+<Line Number="15"><![CDATA[NL_supply := 18.0 + SimRise;]]></Line>
+<Line Number="16"><![CDATA[NL_returnTemp := NL_supply + 6.0;]]></Line>
+<Line Number="17"><![CDATA[NL_primaryIn := NL_supply - 5.0;]]></Line>
+<Line Number="18"><![CDATA[NL_primaryOut := NL_primaryIn + 6.0;]]></Line>
+<Line Number="19"><![CDATA[NL_flow := 180.0 + 4.0 * SimWave;]]></Line>
+<Line Number="20"><![CDATA[NL_pressure := 255.0 + 6.0 * SimWave;]]></Line>
+<Line Number="21"><![CDATA[NL_level := 68.0 + 2.0 * SimWave;]]></Line>
+<Line Number="22"><![CDATA[NL_valve := 62.0 + 5.0 * SimRise + 3.0 * SimWave;]]></Line>
+<Line Number="23"><![CDATA[NL_pumpA := 1450.0 + 21.0 * SimWave;]]></Line>
+<Line Number="24"><![CDATA[NL_pumpB := 0.0;]]></Line>
+<Line Number="25"><![CDATA[NL_load := NL_flow * 1.163 * (NL_returnTemp - NL_supply);]]></Line>
+<Line Number="26"><![CDATA[NL_power := NL_load / (4.0 - SimRise * 0.15);]]></Line>
+<Line Number="27"><![CDATA[NL_ambient := 28.0 + SimWave;]]></Line>
+</STContent></Routine></Routines></Program></Programs>
+<Tasks><Task Name="DemoTask" Type="PERIODIC" Rate="100" Priority="10" Watchdog="500" DisableUpdateOutputs="true" InhibitTask="false"><ScheduledPrograms><ScheduledProgram Name="Cooling"/></ScheduledPrograms></Task></Tasks>
+<CST MasterID="0"/>
+<WallClockTime LocalTimeAdjustment="0" TimeZone="0"/>
+<Trends/>
+<DataLogs/>
+<TimeSynchronize Priority1="128" Priority2="128" PTPEnable="false"/>
+<EthernetPorts>
+<EthernetPort Port="1" Label="A1" PortEnabled="true"/>
+<EthernetPort Port="2" Label="A2" PortEnabled="true"/>
+</EthernetPorts>
+<OpcUaInfo EnabledPorts=""/>
+</Controller>
+</RSLogix5000Content>
