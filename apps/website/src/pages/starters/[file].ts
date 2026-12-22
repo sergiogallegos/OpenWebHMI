@@ -5,21 +5,15 @@ import {
 } from "../../../../../examples/machine-profiles/catalog";
 
 export function getStaticPaths() {
-  return Object.keys(palettes).flatMap((palette) =>
-    (["light", "dark"] as const).map((mode) => ({
-      params: { file: starterFilename(palette, mode) },
-      props: { palette, mode },
-    })),
-  );
+  return Object.keys(palettes).map((palette) => ({
+    params: { file: starterFilename(palette, "light") },
+    props: { palette },
+  }));
 }
 
-export function GET({
-  props,
-}: {
-  props: { palette: string; mode: "light" | "dark" };
-}) {
+export function GET({ props }: { props: { palette: string } }) {
   return new Response(
-    JSON.stringify(catalogProfile(props.palette, props.mode), null, 2),
+    JSON.stringify(catalogProfile(props.palette, "light"), null, 2),
     {
       headers: { "Content-Type": "application/json; charset=utf-8" },
     },

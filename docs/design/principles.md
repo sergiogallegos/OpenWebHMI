@@ -85,7 +85,7 @@ Every screen below Level 1 shows a breadcrumb path back to the overview, in the 
 Normal process state uses muted gray-scale graphics with high-contrast text. Color is reserved for: alarms, mode indicators, operator-actionable items. When 80% of the screen is gray and one valve glows red, the operator's eye finds the valve instantly. When everything is colorful, nothing is.
 
 **Theme defaults for OpenWebHMI:**
-- Background: `--surface-base` (off-white in light mode, near-black in dark mode)
+- Background: `--surface-base` (off-white)
 - Primary text: `--ink-primary` (high-contrast neutral)
 - Process graphics (running state): `--ink-tertiary` / `--surface-elevated` (low-saturation gray)
 - Status colors used *only* by alarm/quality/mode indicators
@@ -200,7 +200,7 @@ Every design value (color, spacing, typography size, motion duration, density fa
 The theme file format aligns with [Style Dictionary](https://amzn.github.io/style-dictionary/) JSON conventions: `color.background.base`, `motion.duration.fast`, etc. Designers use familiar tooling; the runtime imports tokens directly.
 
 ### TB-3. Default theme is opinionated, ISA-101-aligned, AAA-capable
-Out of the box, the runtime ships a single high-quality default theme that follows ISA-101 color philosophy, exceeds WCAG AA on all defaults, and supports light + dark + distance modes. OEMs override on top; new users don't have to design a theme to get a credible runtime.
+Out of the box, the runtime ships a single high-quality default theme that follows ISA-101 color philosophy, exceeds WCAG AA on all defaults, and uses Compact in Light. OEMs override on top; new users don't have to design a theme to get a credible runtime.
 
 ### TB-4. Brand-book import is a one-step workflow
 An OEM ships `tokens.json`. The designer imports it. The runtime re-skins. No code changes, no rebuild. This is the workflow industrial-design studios deliver against today; we match it.

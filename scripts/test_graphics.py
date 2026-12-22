@@ -45,9 +45,9 @@ class GraphicsTests(unittest.TestCase):
     def test_full_hd_gallery(self):
         captures = Path(__file__).resolve().parents[1] / "apps/website/public/screenshots"
         for theme in graphics.PALETTES:
-            modes = ["dark" if theme == "Tide" else "light"]
+            modes = ["light"]
             if theme == "Process":
-                modes = ["light", "light-fault", "dark", "dark-fault"]
+                modes = ["light", "light-fault"]
             for mode in modes:
                 path = captures / f"palette-{theme.lower()}-{mode}.png"
                 with self.subTest(image=path.name), path.open("rb") as image:

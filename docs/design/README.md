@@ -16,16 +16,16 @@ Use a quiet work surface, one continuous slate-blue rail and a small number of s
 
 The OpenWebHMI project palette supplies the general surface and text colors. The station supplies stable colors for the operating state and controls. Changing the project accent should leave the meaning of a fault intact.
 
-| Project token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `--background` | `#f5f7fa` | `#0a0e1a` | Page behind panels |
-| `--surface` | `#ffffff` | `#131826` | Work area, cards and fields |
-| `--text-primary` | `#0a0e1a` | `#f5f7fa` | Values and instructions |
-| `--text-secondary` | `#4a5568` | `#cbd6e2` | Units, timestamps and captions |
-| `--primary-color` | `#008cc2` | `#008cc2` | Project identity |
-| `--accent` | `#00658e` | `#65d1fa` | Interactive emphasis |
-| `--warning` | `#e47543` | `#efaa36` | Warning accent alongside readable text |
-| `--error` | `#c5352c` | `#b42325` | Validation and error accents |
+| Project token | Light | Use |
+| --- | --- | --- |
+| `--background` | `#f5f7fa` | Page behind panels |
+| `--surface` | `#ffffff` | Work area, cards and fields |
+| `--text-primary` | `#0a0e1a` | Values and instructions |
+| `--text-secondary` | `#4a5568` | Units, timestamps and captions |
+| `--primary-color` | `#008cc2` | Project identity |
+| `--accent` | `#00658e` | Interactive emphasis |
+| `--warning` | `#e47543` | Warning accent alongside readable text |
+| `--error` | `#c5352c` | Validation and error accents |
 
 | Station input | Visible state | Shape | Fill |
 | --- | --- | --- | --- |
@@ -260,7 +260,7 @@ Make the station recognizable to its owner while preserving operator expectation
 | Layer | Configure | Preserve |
 | --- | --- | --- |
 | Identity | Machine title, approved local logo, product and line names | Upper-left state, data source, alarm count and user access |
-| Theme | Project surfaces, accent, typography and light/dark variables | Legible contrast, fault semantics, quality states and selected-page cues |
+| Theme | Project surfaces, accent, typography and light palette variables | Legible contrast, fault semantics, quality states and selected-page cues |
 | Layout | Named pages, device details and supported languages | Consistent command positions, touch size, feedback and navigation order |
 | Engineering | Logical paths, units, decimal places, documented limits and response text | Controller-owned interlocks, approved permissions and command feedback |
 | Records | Shift definitions, time zone, ideal cycle, retention and export format | Source attribution, actual record scope and disclosure of gaps |

@@ -1,5 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
+import AgentPrompts from "../components/AgentPrompts.astro";
 import DemoChoices from "../components/DemoChoices.astro";
 import PaletteGallery from "../components/PaletteGallery.astro";
 import DeviceStage from "../components/DeviceStage.astro";
@@ -18,9 +19,10 @@ const BLOB = `${REPO}/blob/main`;
       <h1>Open-source SCADA and HMI</h1>
       <p class="lede">
         Each kit includes a web runtime and a local setup guide.
-        Preview either project without a PLC or build the gateway from source.
+        Preview either project without a PLC or <a href="#agent-prompts">copy a prompt to run it locally</a>.
       </p>
       <DemoChoices />
+      <AgentPrompts />
       <div class="hero-actions">
         <a class="button secondary" href="/download#build">Build from source</a>
         <a
@@ -117,29 +119,30 @@ const BLOB = `${REPO}/blob/main`;
   </section>
 
   <section class="container section">
-    <span class="badge">Planned for v1</span>
-    <h2>Build visually. Bring your favorite coding agent.</h2>
+    <span class="badge">Engineering workflow</span>
+    <h2>Start with a machine description. Review it in Designer.</h2>
     <p>
-      Author your SCADA/HMI in the Designer, or use an external coding agent to
-      help create screens, bindings, configuration, and Python scripts. The goal
-      is one open project you can edit from either workflow, then preview and
-      review in the browser Designer before publishing.
+      Describe the stations, devices, signals and operator actions in your repository.
+      Ask your coding agent to adapt the example specification, then use the OpenWebHMI
+      CLI to validate it and generate a simulation. Open the snapshot in Designer
+      to test the sequence offline.
+      <a href={`${BLOB}/docs/agent-projects.md`}>Try the experimental workflow →</a>
     </p>
+    <h3>Prefer to build by hand?</h3>
     <p>
-      Your HMI application will have its own local project folder, ready for
-      an optional Git repository. Use GitHub or another Git host to share branches,
-      review changes as a team, and validate in CI. Coding agents and the visual
-      Designer will work with the same documented source, validation tools, and
-      preview. Pushing or merging source will not publish to a running gateway;
-      deployment remains a separate authorized step.
+      Explore 41 components in the graphics catalog without signing in.
+      Start a machine from a palette or downloaded profile. In a connected test
+      project, add components to the screen tree, edit properties, bind existing tags
+      and preview the result. No AI account is required.
+      <a href={`${BLOB}/docs/graphics-catalog.md`}>Open the Designer guide →</a>
     </p>
+    <a href="/screenshots/designer-graphics-catalog.png">
+      <img src="/screenshots/designer-graphics-catalog.png" loading="lazy" width="1440" height="900" style="max-width:100%;height:auto;border:1px solid var(--border);border-radius:12px" alt="Designer graphics catalog with MachineCommand selected, its preview, properties and bindings" />
+    </a>
     <p class="muted">
-      No required AI provider or AI subscription to use the Designer. Portable
-      project files, terminal tools, team repository workflows, and conflict-aware
-      editing are planned; the supported team and agent workflows are not
-      available yet.
-      <a href={`${BLOB}/docs/planning/agent-authoring.md`}>Read the authoring plan →</a>
-      <a href={`${BLOB}/docs/planning/project-engineering.md#team-repositories-and-agent-friendly-collaboration`}>See the team workflow →</a>
+      Designer uses a form-based editor. The agent snapshot is a simulation.
+      Shared editing of the same project files and deployment review are
+      <a href={`${BLOB}/docs/planning/agent-authoring.md`}>planned</a>.
     </p>
   </section>
 
@@ -282,7 +285,7 @@ const BLOB = `${REPO}/blob/main`;
       </li>
       <li>
         <strong>Project themes and Material-inspired demo widgets:</strong>
-        light/dark CSS-variable themes plus an opt-in demo pack covering
+        CSS-variable themes plus an opt-in demo pack covering
         representative controls without changing widget prop contracts.
         <a
           href={`${BLOB}/docs/theme-editor.md`}

@@ -109,6 +109,7 @@ async function launch() {
     assert(address && typeof address === "object");
     const base = "http://127.0.0.1:" + address.port;
     for (const mode of ["light", "dark"]) {
+      await call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: mode }] });
       const loaded = receive(message => message.method === "Page.loadEventFired");
       await call("Page.navigate", { url: base + "/tests/station.html?mode=" + mode });
       await loaded;
@@ -121,9 +122,9 @@ async function launch() {
         await call("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
         await evaluate(`window.stationSample(${width}, ${height}, "${state}")`);
         const snapshot = (await call<{ data: string }>("Page.captureScreenshot", { format: "png" })).data;
-        const name = `${mode}-${width}-${state}.png`;
+        const name = `light-${width}-${state}.png`;
         const path = join(references, name);
-        if (update) {
+        if (update && mode === "light") {
           mkdirSync(references, { recursive: true });
           writeFileSync(path, Buffer.from(snapshot, "base64"));
           console.log("Updated", name);

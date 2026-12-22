@@ -81,3 +81,16 @@ it("activates process rules from a saved theme and clears them on switch", () =>
   expect(document.documentElement.dataset.projectTheme).toBe("Fern");
   removeRuntimeTheme();
 });
+
+it("keeps demo projects light even with a saved dark preference", () => {
+  localStorage.setItem("openwebhmi.themeMode", "dark");
+  try {
+    for (const project of ["cell1-station", "cell1-opcua", "automated-cell-1", "cooling-plant"]) {
+      applyRuntimeTheme(projectPalettes.Process, project);
+      expect(document.documentElement.style.getPropertyValue("--background")).toBe(projectPalettes.Process.light.background);
+    }
+  } finally {
+    localStorage.removeItem("openwebhmi.themeMode");
+    removeRuntimeTheme();
+  }
+});

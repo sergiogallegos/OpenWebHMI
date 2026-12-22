@@ -1,6 +1,7 @@
 /* OpenWebHMI website — design tokens + base styles */
 
 :root {
+  color-scheme: light;
   --brand: #008cc2;
   --brand-link: #00658e;
   --brand-hover: #004968;
@@ -38,30 +39,6 @@
     0 1px 2px rgba(15, 23, 42, 0.04);
   --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.08),
     0 2px 4px rgba(15, 23, 42, 0.04);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0a0e1a;
-    --header-bg: rgba(10, 14, 26, 0.92);
-    --sponsor: #ef98c7;
-    --surface: #131826;
-    --surface-alt: #1c2233;
-    --border: #2d3748;
-    --border-strong: #3a4658;
-
-    --text: #f5f7fa;
-    --text-muted: #a0aec0;
-    --text-subtle: #718096;
-
-    --brand-link: #65d1fa;
-    --brand-hover: #a6e7ff;
-    --brand-soft: #073248;
-
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.5);
-  }
 }
 
 * {

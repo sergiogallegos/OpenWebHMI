@@ -9,7 +9,7 @@ const measurements = [
   ["Commands", [["Button height", size.commandHeight], ["Icon", size.commandIcon], ["Text", size.commandText], ["Gap", size.gap]]],
   ["Typography", [["Status", size.status], ["Body", size.body], ["Label", size.label], ["KPI", size.kpi]]],
 ] as const;
-const themes = ["light", "dark"] as const;
+const palette = palettes.OpenWebHMI.light;
 const states = [
   { id: "running", label: "Running", message: "Inspecting part AC-1284", icon: "M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M10 8v8l6-4z" },
   { id: "stopped", label: "Stopped", message: "Cycle stopped by operator", icon: "M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M8 8h8v8H8z" },
@@ -27,19 +27,16 @@ const screens = [
 const source = "https://github.com/sergiogallegos/OpenWebHMI/blob/main";
 const title = (value: string) => value[0].toUpperCase() + value.slice(1);
 const rules = [
-  ...themes.map((mode) => {
-    const palette = palettes.OpenWebHMI[mode];
-    return `#station-guide:has(#${mode}:checked) {
+  `#station-guide {
       --paper:${palette.surface}; --canvas:${palette.background}; --ink:${palette.text_primary};
       --caption:${palette.text_secondary}; --highlight:${palette.accent};
-    }`;
-  }),
+    }`,
   ...states.map(({ id }) =>
     `#station-guide:has(#${id}:checked) [data-state="${id}"] { display:flex; background:${tokens.colors[id]} }`),
 ].join("\n");
 ---
 
-<BaseLayout title="Station design system" description="Preview the OpenWebHMI station design system, check Compact control sizes and inspect operating states in light and dark themes.">
+<BaseLayout title="Station design system" description="Preview the OpenWebHMI station design system, check Compact control sizes and inspect operating states.">
   <style is:inline set:html={rules}></style>
   <div class="container" id="station-guide" style={{
     ...Object.fromEntries(Object.entries(size).map(([key, value]) => ["--" + key, value + "px"])),
@@ -54,14 +51,6 @@ const rules = [
     <section aria-label="Station preview" class="preview">
       <div class="settings">
         <div><strong>Cell 1 · Inspection</strong><span class="muted">Compact preview</span></div>
-        <fieldset>
-          <legend>Appearance</legend>
-          <div class="choices">
-            {themes.map((mode) => (
-              <label><input type="radio" name="mode" form="try-demo" value={mode} id={mode} checked={mode === palettes.OpenWebHMI.mode} /><span>{title(mode)}</span></label>
-            ))}
-          </div>
-        </fieldset>
       </div>
       <div class="panel">
         <nav aria-label="Design system sections">
@@ -180,7 +169,6 @@ const rules = [
   fieldset, legend, dl, dd { margin: 0; padding: 0; border: 0; min-width: 0; }
   legend { margin-bottom: 6px; }
   .choices, .metrics, .scale { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
-  .settings .choices { grid-template-columns: repeat(2,1fr); }
   label { position: relative; }
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   label span { display: flex; align-items: center; justify-content: center; min-height: var(--target); padding: 4px 14px; height: 100%; font-size: .95rem; font-weight: 600; border: 1px solid var(--border-strong); border-radius: var(--corner); }
@@ -231,7 +219,7 @@ const rules = [
   }
   @media (max-width: 690px) {
     .settings, .summary { padding: 14px; }
-    .settings fieldset, form, button { width: 100%; }
+    form, button { width: 100%; }
     .summary div { gap: 6px 12px; }
     label span { padding: 4px; font-size: .87rem; }
     .status div { flex-wrap: wrap; }

@@ -151,13 +151,13 @@ it("browses the graphics catalog without connecting or sending commands", async 
   expect(screen.getByText("permitted", { selector: "code" })).toBeTruthy();
   expect(screen.getByText("actual", { selector: "code" })).toBeTruthy();
   await user.selectOptions(screen.getByLabelText("Project palette"), "Sky");
-  await user.selectOptions(screen.getByLabelText("Preview mode"), "dark");
+  expect(screen.queryByLabelText("Preview mode")).toBeNull();
   await user.click(
     screen.getByRole("button", { name: "New machine with Sky" }),
   );
   expect(
     document.querySelector(
-      '.mw-panel [data-project-theme="Sky"][data-theme="dark"]',
+      '.mw-panel [data-project-theme="Sky"][data-theme="light"]',
     ),
   ).toBeTruthy();
   expect(

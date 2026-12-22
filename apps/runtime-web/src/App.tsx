@@ -122,7 +122,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
       .readTheme(PROJECT_ID)
       .then((theme) => {
         if (!cancelled) {
-          applyRuntimeTheme(theme);
+          applyRuntimeTheme(theme, PROJECT_ID);
           setProjectTheme(document.documentElement.dataset.projectTheme);
           setPackId(theme?.pack ?? null);
         }
@@ -270,7 +270,12 @@ function RuntimeSession({ reset }: { reset: () => void }) {
   );
 }
 
-export function applyRuntimeTheme(theme: Theme | null) {
+const lightDemoProjects = new Set([
+  "phase1-demo", "material-demo", "automated-cell-1", "cooling-plant",
+  "cell1", "cell1-station", "cell1-modbus", "cell1-opcua",
+]);
+
+export function applyRuntimeTheme(theme: Theme | null, projectId = "") {
   if (!theme) {
     removeRuntimeTheme();
     return;
@@ -291,6 +296,10 @@ export function applyRuntimeTheme(theme: Theme | null) {
   document.documentElement.dataset.projectTheme =
     theme.presentation === "process" ? "Process" : preset?.[0] ?? "active";
   style.textContent = css;
+  if (lightDemoProjects.has(projectId)) {
+    applyTheme({ ...theme, mode: "light" });
+    return;
+  }
   const storedMode = window.localStorage?.getItem("openwebhmi.themeMode");
   const mode =
     storedMode === "dark" || storedMode === "light" ? storedMode : theme.mode;

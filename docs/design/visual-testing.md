@@ -13,17 +13,17 @@ Set `STATION_CHROME` to the absolute path of a Chromium executable if Chrome is 
 
 ## Coverage
 
-[The viewport fixture](../../apps/runtime-web/tests/station.html) checks the Compact Overview in light and dark themes while running, stopped and faulted. It exercises 320 × 568, 360 × 640, 390 × 844, 700 × 750, 768 × 1024, 844 × 390, 1024 × 600, 1024 × 768, 1280 × 800, 1366 × 768 and 1920 × 1080. Open `/tests/station.html?mode=dark` on the local runtime Vite server for a manual layout check.
+[The viewport fixture](../../apps/runtime-web/tests/station.html) checks the Compact Overview in Light under both browser color preferences while running, stopped and faulted. It exercises 320 × 568, 360 × 640, 390 × 844, 700 × 750, 768 × 1024, 844 × 390, 1024 × 600, 1024 × 768, 1280 × 800, 1366 × 768 and 1920 × 1080. Open `/tests/station.html?mode=dark` on the local runtime Vite server for a manual layout check.
 
 The test measures the station header, navigation and command buttons against a 48 × 48 CSS pixel minimum. It checks label clipping, horizontal overflow, overlap, available work area and distinct operating state colors and icons. Full HD also checks equal command sizes, Compact rail dimensions, type sizes, the shared font token, branding and Overview height. The simulation includes a seventh scenario button. An operator still needs to verify reach, gloves and viewing angle on the actual panel.
 
 [The runner](../../scripts/test_station_visuals.ts) captures six PNGs at device scale 1 with a fixed UTC clock, paused simulation intervals and reduced motion. It waits for rendered controls and loaded fonts. It compares decoded RGB pixels in the browser against these references.
 
-| Viewport and state | Light | Dark |
-| --- | --- | --- |
-| 1920 × 1080 running | [Full HD](../../apps/runtime-web/tests/station/light-1920-running.png) | [Full HD](../../apps/runtime-web/tests/station/dark-1920-running.png) |
-| 768 × 1024 stopped | [Tablet](../../apps/runtime-web/tests/station/light-768-stopped.png) | [Tablet](../../apps/runtime-web/tests/station/dark-768-stopped.png) |
-| 390 × 844 faulted | [Phone](../../apps/runtime-web/tests/station/light-390-alarm.png) | [Phone](../../apps/runtime-web/tests/station/dark-390-alarm.png) |
+| Viewport and state | Light |
+| --- | --- |
+| 1920 × 1080 running | [Full HD](../../apps/runtime-web/tests/station/light-1920-running.png) |
+| 768 × 1024 stopped | [Tablet](../../apps/runtime-web/tests/station/light-768-stopped.png) |
+| 390 × 844 faulted | [Phone](../../apps/runtime-web/tests/station/light-390-alarm.png) |
 
 A pixel counts as changed when any RGB channel differs by more than 24 out of 255. More than 0.5% changed pixels in any screenshot fails the check. Smaller local changes can fall below this tolerance, so the layout and state checks run independently. Size mismatches and missing baselines also fail.
 
@@ -31,5 +31,5 @@ A pixel counts as changed when any RGB channel differs by more than 24 out of 25
 
 1. Rebuild the demo before testing. Inspect failing captures and the red pixel masks under `apps/runtime-web/build/station-diffs/` or the CI artifact `station-diffs`. Compare old and new screens at the same zoom.
 2. Check the design guide, tokens, icon, button and text dimensions. Correct unexpected differences at their source. Verify the browser version and fonts if the entire page differs.
-3. For an intentional change, run `node scripts/test_station_visuals.ts --update` locally. This replaces all six references. Review the PNG changes alongside the implementation. CI disallows replacement.
+3. For an intentional change, run `node scripts/test_station_visuals.ts --update` locally. This replaces all three references. Review the PNG changes alongside the implementation. CI disallows replacement.
 4. Run the comparison without `--update` three times. Each run should produce consistent results. The independent Python design check runs on Linux and screenshot comparisons run on Windows.

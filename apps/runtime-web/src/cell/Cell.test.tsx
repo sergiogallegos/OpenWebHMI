@@ -302,19 +302,16 @@ it("previews every catalog theme without clearing a jam or changing screens", ()
   );
   for (const [name, theme] of Object.entries(projectPalettes)) {
     fireEvent.change(menu, { target: { value: name } });
-    for (const mode of ["light", "dark"] as const) {
-      fireEvent.change(screen.getByLabelText("Theme mode"), {
-        target: { value: mode },
-      });
-      const scope = screen
-        .getByText("AC-1284")
-        .closest<HTMLElement>("[data-project-theme]");
-      expect(scope?.dataset.projectTheme).toBe(name);
-      expect(scope?.dataset.theme).toBe(mode);
-      expect(scope?.style.getPropertyValue("--surface")).toBe(
-        theme[mode].surface,
-      );
-    }
+    expect(screen.queryByLabelText("Theme mode")).toBeNull();
+    const mode = "light";
+    const scope = screen
+      .getByText("AC-1284")
+      .closest<HTMLElement>("[data-project-theme]");
+    expect(scope?.dataset.projectTheme).toBe(name);
+    expect(scope?.dataset.theme).toBe(mode);
+    expect(scope?.style.getPropertyValue("--surface")).toBe(
+      theme[mode].surface,
+    );
   }
   expect(screen.getByRole("button", { name: "Clear jam" })).toBeTruthy();
 });
@@ -401,33 +398,30 @@ it("requests full screen for the whole demo without restarting the cell", () => 
   }
 });
 
-it("downloads an offline Designer starter for every theme and appearance", () => {
+it("downloads an offline Designer starter for every theme in Light", () => {
   vi.useFakeTimers();
   render(<Cell />);
   for (const palette of Object.keys(projectPalettes)) {
     fireEvent.change(screen.getByLabelText("Project theme"), {
       target: { value: palette },
     });
-    for (const mode of ["light", "dark"]) {
-      fireEvent.change(screen.getByLabelText("Theme mode"), {
-        target: { value: mode },
-      });
-      const link = screen.getByRole("link", {
-        name: "Download Designer starter",
-      }) as HTMLAnchorElement;
-      expect(link.download).toBe(
-        palette.toLowerCase() + "-" + mode + ".profile.json",
-      );
-      expect(
-        JSON.parse(decodeURIComponent(link.href.split(",")[1])),
-      ).toMatchObject({
-        palette,
-        paletteMode: mode,
-        width: 1920,
-        controller: "Offline",
-        template: "Machine HMI",
-      });
-    }
+    expect(screen.queryByLabelText("Theme mode")).toBeNull();
+    const mode = "light";
+    const link = screen.getByRole("link", {
+      name: "Download Designer starter",
+    }) as HTMLAnchorElement;
+    expect(link.download).toBe(
+      palette.toLowerCase() + "-" + mode + ".profile.json",
+    );
+    expect(
+      JSON.parse(decodeURIComponent(link.href.split(",")[1])),
+    ).toMatchObject({
+      palette,
+      paletteMode: mode,
+      width: 1920,
+      controller: "Offline",
+      template: "Machine HMI",
+    });
   }
 });
 

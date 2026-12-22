@@ -35,7 +35,8 @@
       });
       await preview.contentDocument.fonts.ready;
       const station = preview.contentDocument.querySelector(".machine-frame");
-      if (!station.closest('[data-theme="' + mode + '"]')) throw Error("Incorrect station theme");
+      if (station.ownerDocument.querySelector('[aria-label="Theme mode"]')) throw Error("Unexpected appearance selector");
+      if (!station.closest('[data-theme="light"]')) throw Error("Incorrect station theme");
       return station;
     }
     window.stationChecks = (async () => {

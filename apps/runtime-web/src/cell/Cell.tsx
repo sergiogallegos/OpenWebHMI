@@ -6,7 +6,6 @@ import { useState, useEffect, useReducer } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
   themeProperties,
-  type ThemeMode,
   type ComponentNode,
   type View,
 } from "@openwebhmi/protocol";
@@ -271,12 +270,7 @@ interface DemoPreviewProps {
   setName: (name: string) => void;
 }
 function DemoPreview({ children, name, setName }: DemoPreviewProps) {
-  const [mode, setMode] = useState<ThemeMode>(() => {
-    const mode = new URLSearchParams(location.search).get("mode");
-    return mode === "light" || mode === "dark"
-      ? mode
-      : projectPalettes[name].mode;
-  });
+  const mode = "light";
   const [fullscreenDenied, setFullscreenDenied] = useState(false);
   const theme = projectPalettes[name];
   const home = location.protocol === "file:" ? "https://openwebhmi.com/" : "/";
@@ -290,7 +284,7 @@ function DemoPreview({ children, name, setName }: DemoPreviewProps) {
       <div
         className="demo-tools"
         role="group"
-        aria-label="Demo navigation and appearance"
+        aria-label="Demo navigation and palette"
       >
         <a href={home} aria-label="Back to OpenWebHMI">
           ← <span>OpenWebHMI</span>
@@ -310,16 +304,6 @@ function DemoPreview({ children, name, setName }: DemoPreviewProps) {
             ))}
           </select>
         </label>
-        <select
-          aria-label="Theme mode"
-          value={mode}
-          onChange={(event) =>
-            setMode(event.currentTarget.value === "dark" ? "dark" : "light")
-          }
-        >
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-        </select>
         {location.pathname === "/play/" &&
           /^https?:$/.test(location.protocol) && (
             <a

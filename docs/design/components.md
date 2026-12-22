@@ -4,7 +4,7 @@
 
 The heading for each component is its exact JSON `kind` in the default pack. **Behavior** and **States** describe the renderer. **Acceptance** describes checks to perform before using it in a station. A check may require surrounding UI or a project-specific guard. It is not a claim that the renderer enforces the requirement. Find the implementation under [components](../../packages/component-library/src/components) using the kind name unless a shared file is linked.
 
-For every kind, verify the longest label, keyboard order, light and dark surfaces, the intended role and the smallest supported screen. Require 48 × 48 px station touch targets. Several general-purpose inputs have smaller intrinsic sizes, so measure actual hit boxes. Verify missing, stale, zero and false separately. A quality style can leave an old value visible. Pair it with explicit freshness information when a decision depends on it.
+For every kind, verify the longest label, keyboard order, light surfaces, the intended role and the smallest supported screen. Require 48 × 48 px station touch targets. Several general-purpose inputs have smaller intrinsic sizes, so measure actual hit boxes. Verify missing, stale, zero and false separately. A quality style can leave an old value visible. Pair it with explicit freshness information when a decision depends on it.
 
 ## Layout and navigation
 

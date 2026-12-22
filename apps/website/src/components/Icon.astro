@@ -8,7 +8,6 @@ const { name, inverse = false } = Astro.props;
 
 {name === "github" ? (
   <picture class="icon" aria-hidden="true">
-    {!inverse && <source media="(prefers-color-scheme: dark)" srcset="/brands/github-white.svg" />}
     <img src={`/brands/github-${inverse ? "white" : "black"}.svg`} width="20" height="20" alt="" />
   </picture>
 ) : name === "x" ? (

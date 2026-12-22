@@ -19,7 +19,7 @@ export function GraphicsCatalog({ close, createMachine }: CatalogProps) {
   const [group, setGroup] = useState("");
   const [kind, setKind] = useState("Button");
   const [name, setName] = useState("OpenWebHMI");
-  const [mode, setMode] = useState<"light" | "dark">("light");
+  const mode = "light" as const;
   const theme = { ...projectPalettes[name], mode };
   const matches = graphicsCatalog.filter(
     (entry) =>
@@ -91,23 +91,8 @@ export function GraphicsCatalog({ close, createMachine }: CatalogProps) {
               <ProjectPalette
                 name={name}
                 mode={mode}
-                onChoose={(next) => {
-                  setName(next);
-                  setMode(projectPalettes[next].mode);
-                }}
+                onChoose={setName}
               />
-              <label>
-                Preview mode
-                <select
-                  value={mode}
-                  onChange={(event) =>
-                    setMode(event.target.value === "dark" ? "dark" : "light")
-                  }
-                >
-                  <option value="light">Light</option>
-                  <option value="dark">Dark</option>
-                </select>
-              </label>
             </div>
             <button
               className="graphics-create"

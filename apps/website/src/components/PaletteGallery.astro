@@ -18,12 +18,12 @@ const descriptions = {
   Sun: "Compare the part log and rolling yield above the equipment row.",
 } satisfies Record<keyof typeof palettes, string>;
 const styles = Object.keys(descriptions) as (keyof typeof palettes)[];
-const modes = ["Light", "Light fault", "Dark", "Dark fault"];
+const modes = ["Running", "Fault"];
 ---
 <div class="gallery">
   <div class="choices" role="group" aria-label="Project palette">
     {styles.map((name) => {
-      const ink = name === "Tide" ? palettes[name].dark : palettes[name].light;
+      const ink = palettes[name].light;
       return (
         <label>
           <input type="radio" name="project-palette" value={name} checked={name === "OpenWebHMI"} />
@@ -35,25 +35,24 @@ const modes = ["Light", "Light fault", "Dark", "Dark fault"];
   </div>
   <div class="process">
     <p><strong>Process</strong> uses ISA-101 guidance. A site review and operator testing are still required.</p>
-    <div class="choices" role="group" aria-label="Process appearance">
+    <div class="choices" role="group" aria-label="Process state">
       {modes.map((mode, index) => (
-        <label><input type="radio" name="process-mode" value={mode} checked={index === 0} />{mode}</label>
+        <label><input type="radio" name="process-state" value={mode} checked={index === 0} />{mode}</label>
       ))}
     </div>
   </div>
-  <p>Start with an editable six-page machine profile. In Designer, open <strong>New machine → Identity → Use a custom profile</strong>. The starter includes the selected theme, mode and navigation. The inspection drawings and simulated cycles run in the <a href="https://github.com/sergiogallegos/OpenWebHMI/blob/main/docs/machine-profiles.md#catalog-starters">demo source</a>.</p>
-  {styles.map((name) => (name === "Process" ? modes : [name === "Tide" ? "Dark" : "Light"]).map((mode) => {
-    const source = "/screenshots/palette-" + name.toLowerCase() + "-" + mode.toLowerCase().replace(" ", "-") + ".png";
-    const appearance = mode.startsWith("Dark") ? "dark" : "light";
+  <p>Start with an editable six-page machine profile. In Designer, open <strong>New machine → Identity → Use a custom profile</strong>. The starter includes the selected light palette and navigation. The inspection drawings and simulated cycles run in the <a href="https://github.com/sergiogallegos/OpenWebHMI/blob/main/docs/machine-profiles.md#catalog-starters">demo source</a>.</p>
+  {styles.map((name) => (name === "Process" ? modes : ["Running"]).map((mode) => {
+    const source = "/screenshots/palette-" + name.toLowerCase() + "-light" + (mode === "Fault" ? "-fault" : "") + ".png";
     return (
       <div class="screen" data-name={name} data-mode={mode}>
         <div class="caption">
           <span>{descriptions[name]}</span>
-          <a download href={`/starters/${starterFilename(name,appearance)}`}>Download {name} starter ↓</a>
-          <a href={`/play/?theme=${name}&mode=${appearance}`}>Try {name} in the demo →</a>
+          <a download href={`/starters/${starterFilename(name, "light")}`}>Download {name} starter ↓</a>
+          <a href={`/play/?theme=${name}`}>Try {name} in the demo →</a>
         </div>
         <a href={source}>
-          <img src={source} width="1920" height="1080" loading="lazy" alt={`Automated Cell 1 in ${name}, ${mode.toLowerCase()}. ${mode.includes("fault") ? "Outfeed blocked with one active alarm." : "Simulated inspection running."}`} />
+          <img src={source} width="1920" height="1080" loading="lazy" alt={`Automated Cell 1 in ${name}, ${mode.toLowerCase()}. ${mode === "Fault" ? "Outfeed blocked with one active alarm." : "Simulated inspection running."}`} />
           <span>{name} · {mode} · Open 1920 × 1080 ↗</span>
         </a>
       </div>
@@ -100,10 +99,8 @@ const modes = ["Light", "Light fault", "Dark", "Dark fault"];
   }
   .screen img { display: block; width: 100%; height: auto; border: 1px solid var(--border-strong); border-radius: 8px; margin-bottom: 10px; }
   .gallery:has([value="Process"]:checked) .process,
-  .gallery:has([value="Process"]:checked):has([value="Light"]:checked) [data-name="Process"][data-mode="Light"],
-  .gallery:has([value="Process"]:checked):has([value="Dark"]:checked) [data-name="Process"][data-mode="Dark"],
-  .gallery:has([value="Process"]:checked):has([value="Light fault"]:checked) [data-mode="Light fault"],
-  .gallery:has([value="Process"]:checked):has([value="Dark fault"]:checked) [data-mode="Dark fault"],
+  .gallery:has([value="Process"]:checked):has([value="Running"]:checked) [data-name="Process"][data-mode="Running"],
+  .gallery:has([value="Process"]:checked):has([value="Fault"]:checked) [data-mode="Fault"],
   .gallery:has([value="Sky"]:checked) [data-name="Sky"],
   .gallery:has([value="Tide"]:checked) [data-name="Tide"],
   .gallery:has([value="Fern"]:checked) [data-name="Fern"],
