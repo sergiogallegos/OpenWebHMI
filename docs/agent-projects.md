@@ -4,6 +4,8 @@ This experimental workflow creates a simulation for a station-based machine. An 
 
 Already have a generated HMI? [Edit a candidate, compare revisions and simulate the changes](agent-edits.md). [Transfer a package and rehearse rollback](offline-packages.md).
 
+For your own project, start with the [requirements template and acceptance examples](requirements.md). Ask the agent to translate supported requirements into the JSON specification and list gaps separately.
+
 ## Give your coding agent this prompt
 
 > Read docs/agent-projects.md and use the offline OpenWebHMI project CLI. Create an Assembly Cell HMI in a fresh folder with the Fern light palette. Loading has feed and index motors plus clamp and lift cylinders. Inspection has a discharge motor, locator and reject cylinders and a camera. Set operator_pages and faceplates to true. Include the overview, station pages, production, alarms, I/O, maintenance and Auto and Manual controls. Preserve stable IDs from examples/authoring/assembly.json. Suggest read-only Rockwell feedback names. Validate the project, generate a preview and test each manual device, both modes, cycle counts, alarm history, I/O and maintenance in Designer. Give me the project path, preview file, screenshots, observed results and any assumptions or unsupported requests. Do not contact a PLC, run project scripts, publish or deploy.

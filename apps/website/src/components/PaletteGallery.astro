@@ -1,4 +1,5 @@
 ---
+import CopyPrompt from "./CopyPrompt.astro";
 import {starterFilename} from "../../../../examples/machine-profiles/catalog";
 import palettes from "../../../../packages/component-library/src/project-palettes.json";
 
@@ -19,6 +20,14 @@ const descriptions = {
 } satisfies Record<keyof typeof palettes, string>;
 const styles = Object.keys(descriptions) as (keyof typeof palettes)[];
 const modes = ["Running", "Fault"];
+
+function themePrompt(name: keyof typeof descriptions) {
+  const profile = "https://openwebhmi.com/starters/" + starterFilename(name, "light");
+  const goal = name === "Sky"
+    ? "Show shift yield beside the last 35 inspections. Label both time windows and verify that 34 passes and one reject give 97.1% recent yield."
+    : descriptions[name];
+  return `Use the ${name} theme in Light to update my existing OpenWebHMI project. Read my requirements and editable source. Use ${profile} as a reference and compare https://openwebhmi.com/play/?theme=${name}. My operator goal is to ${goal[0].toLowerCase() + goal.slice(1)} Preserve project IDs, tag bindings, permissions and commands. Flag missing data or unsupported features. Test locally with simulated data at 1920 × 1080. Show the diff, screenshot and test results. Do not connect to equipment or deploy.`;
+}
 ---
 <div class="gallery">
   <div class="choices" role="group" aria-label="Project palette">
@@ -41,11 +50,12 @@ const modes = ["Running", "Fault"];
       ))}
     </div>
   </div>
-  <p>Start with an editable six-page machine profile. In Designer, open <strong>New machine → Identity → Use a custom profile</strong>. The starter includes the selected light palette and navigation. The inspection drawings and simulated cycles run in the <a href="https://github.com/sergiogallegos/OpenWebHMI/blob/main/docs/machine-profiles.md#catalog-starters">demo source</a>.</p>
+  <p class="starter-note">Copy the prompt below or download the six-page Designer profile. The drawings and simulation logic live in the <a href="https://github.com/sergiogallegos/OpenWebHMI/blob/main/docs/machine-profiles.md#catalog-starters">demo source</a>.</p>
   {styles.map((name) => (name === "Process" ? modes : ["Running"]).map((mode) => {
     const source = "/screenshots/palette-" + name.toLowerCase() + "-light" + (mode === "Fault" ? "-fault" : "") + ".png";
     return (
       <div class="screen" data-name={name} data-mode={mode}>
+        <CopyPrompt name={`Ask your agent to use ${name}`} text={themePrompt(name)} expanded />
         <div class="caption">
           <span>{descriptions[name]}</span>
           <a download href={`/starters/${starterFilename(name, "light")}`}>Download {name} starter ↓</a>
@@ -85,9 +95,11 @@ const modes = ["Running", "Fault"];
   label:has(:checked) { box-shadow: inset 0 0 0 1px var(--brand); border-color: var(--brand); background: var(--brand-soft); }
   label:hover { border-color: var(--brand); }
   label:focus-within { outline: 2px solid currentColor; outline-offset: 3px; }
+  .starter-note { margin: 18px 0; color: var(--text-muted); }
   .process p { max-width: 80ch; margin: 18px 0; }
   .process label { font-size: .9rem; }
   .screen, .process { display: none; }
+  .screen { min-width: 0; }
   .caption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 18px; margin: 18px 0 12px; }
   .caption a { font-weight: 600; }
   .gallery > .choices { display:grid; grid-template-columns:repeat(auto-fit,minmax(138px,1fr)); }

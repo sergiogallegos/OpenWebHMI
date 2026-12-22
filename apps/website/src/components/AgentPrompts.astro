@@ -1,4 +1,6 @@
 ---
+import CopyPrompt from "./CopyPrompt.astro";
+
 const source = "https://github.com/sergiogallegos/OpenWebHMI";
 const local = "Use a fresh folder, read DEPLOY.md, verify SHA256SUMS and open the offline index.html on my laptop. Use simulated data only. Keep PLC connections and writes disabled.";
 const prompts = [
@@ -20,45 +22,12 @@ const prompts = [
   <h2 id="prompt-title">Ask your agent to run a kit</h2>
   <p>Paste a prompt into Codex, Claude or your coding agent. Try it as written, or change the PLC model, driver and goal.</p>
   {prompts.map(({ name, text }, index) => (
-    <details open={index === 0}>
-      <summary>{name}</summary>
-      <p>{text}</p>
-      <div>
-        <button hidden type="button" aria-label={"Copy prompt for " + name}>Copy prompt</button>
-        <span role="status"></span>
-      </div>
-    </details>
+    <CopyPrompt name={name} text={text} expanded={index === 0} />
   ))}
 </section>
-
-<script>
-  for (const item of document.querySelectorAll("#agent-prompts details")) {
-    const button = item.querySelector("button");
-    const prompt = item.querySelector("p");
-    const status = item.querySelector('[role="status"]');
-    if (!button || !prompt || !status) continue;
-    button.hidden = false;
-    button.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(prompt.innerText.trim());
-        status.textContent = "Copied";
-      } catch {
-        status.textContent = "Select the prompt above and copy it manually.";
-      }
-    });
-    item.addEventListener("toggle", () => { status.textContent = ""; });
-  }
-</script>
 
 <style>
   section { width: min(100%, 880px); text-align: left; margin: 12px auto 0; }
   h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.75rem); }
   p { margin: 8px 0 14px; line-height: 1.55; color: var(--text-muted); overflow-wrap: anywhere; }
-  details { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0 18px; margin-top: 8px; }
-  summary { padding: 14px 0; cursor: pointer; font-weight: 600; }
-  details p { margin-top: 0; color: var(--text); user-select: all; }
-  div { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-bottom: 16px; }
-  button { font: inherit; font-weight: 600; border: 0; cursor: pointer; background: var(--brand-dark); color: white; border-radius: 8px; padding: 10px 16px; min-height: 48px; }
-  button:hover { background: var(--brand-hover); }
-  button:active { box-shadow: inset 0 0 0 2px currentColor; }
 </style>

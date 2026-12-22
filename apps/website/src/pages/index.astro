@@ -16,10 +16,12 @@ const BLOB = `${REPO}/blob/main`;
   <section class="hero">
     <div class="container hero-inner">
       <span class="badge">Pre-alpha · Two deployment kits</span>
-      <h1>Open-source SCADA and HMI</h1>
+      <h1>Open-source HMI and SCADA</h1>
+      <strong class="positioning">A requirements-driven, agent-native platform for industrial automation</strong>
       <p class="lede">
-        Each kit includes a web runtime and a local setup guide.
-        Preview either project without a PLC or <a href="#agent-prompts">copy a prompt to run it locally</a>.
+        Describe your machine. Generate your HMI. Own your project.
+        <br /><a href="#agent-prompts">Copy a prompt</a> to try a kit offline.
+        <a href="#workflow">See the workflow →</a>
       </p>
       <DemoChoices />
       <AgentPrompts />
@@ -36,6 +38,20 @@ const BLOB = `${REPO}/blob/main`;
         AGPL core · MPL protocol packages · no JVM · no per-server fees
       </p>
     </div>
+  </section>
+
+  <section class="container section" id="workflow">
+    <span class="badge">Engineering workflow</span>
+    <h2>From operator requirements to a tested project</h2>
+    <ol class="workflow-steps">
+      <li><strong>Write the brief</strong>List the equipment, signals, user permissions and the results you expect. <a href={`${BLOB}/docs/requirements.md`}>Copy the template →</a></li>
+      <li><strong>Choose a starting point</strong>Try Cell 1 for machine control or North Loop for process monitoring. Pick a <a href="#palettes">theme for your HMI</a>.</li>
+      <li><strong>Generate a draft</strong>Ask your agent to adapt the station specification. The <a href={`${BLOB}/docs/agent-projects.md`}>experimental CLI</a> validates it and builds an offline machine preview.</li>
+      <li><strong>Test locally</strong>Simulate a jam or high supply temperature. Compare the alarm, history and recovery with your brief.</li>
+      <li><strong>Review and refine</strong>Inspect the preview in Designer. Ask for a source diff, update the brief and repeat your tests.</li>
+      <li><strong>Approve deployment</strong>Verify the controller, mappings and rollback plan. Follow the <a href="/demo/">kit instructions</a> for a separate, authorized deployment.</li>
+    </ol>
+    <p class="muted">Both kits run offline today. A shared project that agents and Designer can edit and publish together is planned.</p>
   </section>
 
   <section class="container section" id="automated-cell-1">
@@ -58,8 +74,8 @@ const BLOB = `${REPO}/blob/main`;
 
   <section class="container section" id="palettes">
     <span class="badge">Project catalog</span>
-    <h2>One inspection line, 13 operator layouts</h2>
-    <p class="muted">Preview each layout at 1920 × 1080. Try it in the simulation on a monitor, tablet or phone.</p>
+    <h2>Choose a theme for your project</h2>
+    <p class="muted">Try Sky to compare recent inspection results with shift yield, or explore the other 12 layouts.</p>
     <PaletteGallery />
     <p>Choose from 13 presets in Designer under <strong>New machine → Identity</strong>. OpenWebHMI remains the default. <a href={`${BLOB}/docs/graphics-catalog.md`}>Graphics catalog ↗</a> · <a href={`${BLOB}/docs/theme-editor.md`}>Theme guide ↗</a></p>
   </section>
@@ -119,16 +135,8 @@ const BLOB = `${REPO}/blob/main`;
   </section>
 
   <section class="container section">
-    <span class="badge">Engineering workflow</span>
-    <h2>Start with a machine description. Review it in Designer.</h2>
-    <p>
-      Describe the stations, devices, signals and operator actions in your repository.
-      Ask your coding agent to adapt the example specification, then use the OpenWebHMI
-      CLI to validate it and generate a simulation. Open the snapshot in Designer
-      to test the sequence offline.
-      <a href={`${BLOB}/docs/agent-projects.md`}>Try the experimental workflow →</a>
-    </p>
-    <h3>Prefer to build by hand?</h3>
+    <span class="badge">Designer</span>
+    <h2>Preview and edit by hand</h2>
     <p>
       Explore 41 components in the graphics catalog without signing in.
       Start a machine from a palette or downloaded profile. In a connected test
@@ -433,11 +441,23 @@ const BLOB = `${REPO}/blob/main`;
     gap: 20px;
   }
 
+  .positioning { font-size: clamp(1.1rem, 2vw, 1.45rem); line-height: 1.35; }
+  .workflow-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 24px 36px;
+    padding-left: 1.6rem;
+    line-height: 1.55;
+  }
+  .workflow-steps li { padding-left: 4px; }
+  .workflow-steps li::marker { color: var(--brand-dark); font-weight: 700; }
+  .workflow-steps strong { display: block; margin-bottom: 4px; }
   .hero h1 {
     margin: 0;
     letter-spacing: -.03em;
   }
 
+  .lede a { white-space: nowrap; }
   .lede {
     font-size: 1.2rem;
     line-height: 1.55;

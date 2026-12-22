@@ -1,0 +1,46 @@
+---
+interface Props {
+  name: string;
+  text: string;
+  expanded?: boolean;
+}
+
+const { name, text, expanded = false } = Astro.props;
+---
+<details data-agent-prompt open={expanded}>
+  <summary>{name}</summary>
+  <p>{text}</p>
+  <div>
+    <button hidden type="button" aria-label={"Copy prompt — " + name}>Copy prompt</button>
+    <span role="status"></span>
+  </div>
+</details>
+<script>
+  for (const item of document.querySelectorAll("details[data-agent-prompt]")) {
+    const button = item.querySelector("button");
+    const prompt = item.querySelector("p");
+    const status = item.querySelector('[role="status"]');
+    if (!button || !prompt || !status) continue;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(prompt.innerText.trim());
+        status.textContent = "Copied";
+      } catch {
+        status.textContent = "Select the prompt above and copy it manually.";
+      }
+    });
+    item.addEventListener("toggle", () => { status.textContent = ""; });
+  }
+</script>
+
+<style>
+  p { margin: 8px 0 14px; line-height: 1.55; color: var(--text-muted); overflow-wrap: anywhere; }
+  details { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0 18px; margin-top: 8px; }
+  summary { padding: 14px 0; cursor: pointer; font-weight: 600; }
+  details p { margin-top: 0; color: var(--text); user-select: all; }
+  div { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding-bottom: 16px; }
+  button { font: inherit; font-weight: 600; border: 0; cursor: pointer; background: var(--brand-dark); color: white; border-radius: 8px; padding: 10px 16px; min-height: 48px; }
+  button:hover { background: var(--brand-hover); }
+  button:active { box-shadow: inset 0 0 0 2px currentColor; }
+</style>

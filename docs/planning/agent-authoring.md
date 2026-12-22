@@ -8,11 +8,12 @@ terminal tools and coding agents must be able to author the same project without
 automating clicks or editing private gateway databases. This extends the
 [engine and capacity plan](engine-and-capacity.md), not the runtime's control scope.
 
-Product positioning: **Build visually. Bring your favorite coding agent.** The
-engineering benefit to demonstrate is a shorter path from project source to a
-reviewed working HMI: generating layouts/bindings/configuration/scripts, diagnosing
-errors and iterating in the Designer. Manual authoring remains fully supported;
-using an external agent is optional and subject to that tool's own requirements.
+Product positioning — **Describe your machine. Generate your HMI. Own your project.**
+
+Start with [requirements and acceptance checks](../requirements.md). Prioritize documented project inputs, reusable components, explicit tag mappings, reproducible generation, offline validation and a reviewable diff. Engineers should be able to iterate with their own coding agent and inspect the result in a lightweight Designer.
+
+A requirements checklist or file editor in Designer is an option to evaluate. Test whether it helps engineers identify missing units, unresolved tags and untested conditions before choosing a UI. Keep manual editing available and measure how quickly an engineer can review a change and reproduce the preview.
+
 Public copy must label this workflow planned until DX/DY/DZ/DR pass. Do not claim
 market-first status, universal agent compatibility or quantified time savings
 without comparative research, interoperability evidence or measured user workflows.

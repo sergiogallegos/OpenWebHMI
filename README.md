@@ -8,7 +8,8 @@
 <h1 align="center">OpenWebHMI</h1>
 
 <p align="center">
-  <strong>Open-source, web-first SCADA / HMI platform</strong> for small and mid-size industrial systems.<br />
+  <strong>Describe your machine. Generate your HMI. Own your project.</strong><br />
+  An open-source, requirements-driven, agent-native HMI/SCADA platform for industrial systems.<br />
   Five v1 drivers: <strong>Rockwell EtherNet/IP</strong>, <strong>OPC UA</strong>, <strong>Modbus TCP/RTU</strong>, <strong>MQTT</strong> (incl. Sparkplug B), and <strong>Beckhoff TwinCAT (ADS)</strong>. AGPL core, MPL protocol packages.
 </p>
 
@@ -19,6 +20,16 @@
 
 ---
 
+## Start with the operator’s requirements
+
+Describe the equipment, signals, operating limits and what a successful test looks like. Use your coding agent to turn that brief into a draft, then review the result locally. You own the files and choose when to deploy.
+
+1. **Run a working example.** [Copy a starter prompt](https://openwebhmi.com/#agent-prompts) for Cell 1 (EtherNet/IP) or North Loop (OPC UA). Both run offline without a PLC.
+2. **Adapt it to your application.** [Copy the requirements template](docs/requirements.md), choose a [Light theme](https://openwebhmi.com/#palettes) and give the matching prompt to your agent.
+3. **Generate and review.** Try the [experimental station generator](docs/agent-projects.md), inspect the simulation in Designer and check the results against your brief. Follow the kit’s deployment guide only after engineering review.
+
+> Use the Sky theme in my inspection project. Show shift yield next to the last 35 inspections. Preserve tag IDs and permissions. Run locally with simulated parts and show me a screenshot and test results. Leave the PLC offline.
+
 ## What this is
 
 OpenWebHMI is an **open-source alternative to Inductive Automation Ignition** (with Rockwell FactoryTalk Optix as a secondary reference). Self-hosted, gateway-centric, web-first runtime and designer (optional desktop shell). Built for plant-floor SCADA and HMI on **small and mid-size industrial systems**.
@@ -27,11 +38,7 @@ A single **Rust gateway** owns the project, the tags, the drivers, the historian
 
 ### v1.0 target scope
 
-**Build visually. Bring your favorite coding agent.** Planned authoring tools let
-engineers use the Designer or an external agent to create layouts, bindings,
-configuration and Python scripts in the same open project, then review and publish
-explicitly. No AI provider is required. The [supported agent workflow](docs/planning/agent-authoring.md)
-is planned, not available yet.
+The [authoring plan](docs/planning/agent-authoring.md) targets a shared, versioned project for coding agents and manual editing. The [current Designer](docs/graphics-catalog.md) supports preview and form-based edits. Shared round-trip editing and integrated publishing are planned. No AI provider is required.
 
 - **Single gateway** per deployment (no clustering / federation).
 - **Target: ≤ 50,000 live tags** under one gateway on the defined Medium workload; capacity is not yet validated.

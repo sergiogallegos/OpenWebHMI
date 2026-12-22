@@ -6,34 +6,33 @@ import Icon from "../components/Icon.astro";
 
 <BaseLayout
   title="About"
-  description="OpenWebHMI is an open-source, web-first SCADA/HMI platform. Learn about the mission, contribution model, current license, and pre-alpha status."
+  description="OpenWebHMI is a requirements-driven, agent-native HMI/SCADA platform. Learn about the mission, contribution model, current license, and pre-alpha status."
 >
   <div class="container about">
     <header>
       <h1>About OpenWebHMI</h1>
       <p class="lede muted">
-        An open-source, web-first SCADA/HMI platform for small and mid-size
-        industrial systems. The product core is AGPL-3.0-only, the wire-protocol
-        packages are MPL-2.0, and development happens in public on GitHub.
+        Describe your machine. Generate your HMI. Own your project.
       </p>
     </header>
 
     <section>
       <h2>Mission</h2>
       <p>
-        Industrial automation has been locked behind closed source and
-        per-server licenses for decades. There is no equivalent open-source
-        platform with reach comparable to Inductive Automation Ignition or
-        Rockwell FactoryTalk Optix. Most open-source HMIs are toy-scale,
-        abandoned, or single-language stacks that don't address the SCADA +
-        HMI surface seriously.
+        OpenWebHMI is an open-source, requirements-driven, agent-native HMI/SCADA platform.
+        Our goal is to help automation engineers turn an operator’s needs into a working
+        application faster, while keeping control of the source and deployment.
       </p>
       <p>
-        OpenWebHMI's goal is a credible open-source platform a small or
-        mid-size plant could actually run — without a JVM, without
-        per-server licensing. Rust handles the plant-facing core, TypeScript
-        handles the designer and browser runtime, and CPython workers provide
-        an automation surface without placing Python in the control path.
+        Start with a brief that describes the equipment, signals and acceptance tests.
+        Give it to your preferred coding agent along with a kit or theme.
+        Review the result locally and use a lightweight Designer for inspection and manual edits.
+        The runtime is self-hosted and requires no AI service.
+      </p>
+      <p>
+        Try the <a href="/#workflow">engineering workflow</a> with the offline kits
+        or experimental station generator. Shared editing of the same project files
+        by agents and Designer remains planned.
       </p>
     </section>
 

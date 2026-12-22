@@ -1,5 +1,13 @@
 # OpenWebHMI Vision
 
+**Describe your machine. Generate your HMI. Own your project.**
+
+OpenWebHMI is a requirements-driven, agent-native HMI/SCADA platform. Our mission is to shorten the path from an operator’s needs to a tested industrial application that the engineering team owns. The starting point is a [project brief](docs/requirements.md) with equipment, signals, permissions and acceptance checks.
+
+Engineers should be able to give those requirements to their preferred coding agent, generate a reviewable project from reusable templates, simulate it locally and refine the source. A lightweight Designer supports preview, inspection and manual changes. The engineer retains control over deployment. No agent or hosted AI service is required to run the system.
+
+The experimental station generator and offline demos support parts of this workflow today. Shared editing and deployment review remain v1 goals.
+
 OpenWebHMI is an open-source, web-first SCADA/HMI platform for small and mid-size industrial systems — a credible alternative to Inductive Automation Ignition and Rockwell FactoryTalk Optix that a plant could actually run. The product core is AGPL-3.0-only, the Rust and TypeScript wire-protocol packages are MPL-2.0, and the system is gateway-centric and self-hosted. Three languages total (Rust gateway, TypeScript runtime/designer, Python scripting), five v1 drivers (Rockwell EtherNet/IP, OPC UA, Modbus TCP/RTU, MQTT incl. Sparkplug B, Beckhoff ADS).
 
 This document defines what OpenWebHMI **is**, what it explicitly **is not**, and what we **will not merge**. The bullet lists are load-bearing — they describe the project's identity, not a snapshot of current code. Changes here are project-direction decisions, not implementation choices.
