@@ -21,6 +21,7 @@ function Preview() {
   }, [incident, start]);
   return (
     <Plant
+      demo
       state={state}
       source="Browser simulation"
       action={

@@ -122,10 +122,12 @@ export function Plant({
   state,
   source,
   action,
+  demo = false,
 }: {
   state: PlantState;
   source: string;
   action: ReactNode;
+  demo?: boolean;
 }) {
   const [showDrawing, toggleDrawing] = useState(false);
   const [page, show] = useState<(typeof pages)[number]>("Overview");
@@ -147,6 +149,14 @@ export function Plant({
   return (
     <div className="cooling" style={colors}>
       <header>
+        {demo && (
+          <a
+            href={location.protocol === "file:" ? "https://openwebhmi.com/" : "/"}
+            aria-label="Back to OpenWebHMI"
+          >
+            ← OpenWebHMI
+          </a>
+        )}
         <svg
           width="34"
           height="34"

@@ -54,11 +54,26 @@ body {
       border-left: 1px solid #fff6;
       padding-left: 16px;
     }
+    a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 48px;
+      padding: 0 10px;
+      color: white;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    a:focus-visible {
+      outline-color: white;
+    }
+    a,
     button {
       border: 1px solid #ffffff75;
       border-radius: 4px;
       font-weight: 600;
     }
+    a:hover,
+    a:active,
     button:hover {
       background: #ffffff20;
     }
@@ -327,6 +342,10 @@ body {
     header svg,
     .status span:nth-child(2) {
       display: none;
+    }
+    header:has(a) .source {
+      width: 100%;
+      text-align: center;
     }
     header button {
       width: 100%;
