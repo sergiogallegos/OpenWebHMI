@@ -1,5 +1,8 @@
 {
   "assets": {
+    "apps/website/public/screenshots/packml-overview.png": "First-party OpenWebHMI PackML Carton Cell overview with simulated data.",
+    "apps/website/public/screenshots/packml-sequence.png": "First-party OpenWebHMI PackML Carton Cell simulated sequence.",
+    "apps/website/public/screenshots/requirements-preview.png": "First-party Designer preview of the generated assembly requirements example.",
     "apps/website/public/screenshots/cooling-plant-bench.png": "First-party Viewer connected to an isolated CompactLogix running the North Loop simulation.",
     "apps/website/public/screenshots/cooling-plant-trends.png": "First-party North Loop supply trend with browser simulation data.",
     "examples/projects/cooling-plant/NorthLoop.L5X": "First-party North Loop simulated thermal plant. No field modules or actuator commands.",

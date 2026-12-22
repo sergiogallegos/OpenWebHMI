@@ -1,0 +1,193 @@
+---
+const localMachines = [
+  {
+    id: "standalone-pc",
+    name: "Standalone PC",
+    description: "Run the gateway and open the HMI in a browser on the same workstation. The PC connects directly to the controller.",
+    device: "desktop",
+    controller: "Logix PLC",
+    protocol: "EtherNet/IP",
+  },
+  {
+    id: "touch-panel",
+    name: "Embedded panel PC",
+    description: "Mount a touch computer on the machine. Its embedded PC runs the gateway and displays the HMI in a full-screen browser.",
+    device: "panel",
+    controller: "TwinCAT",
+    protocol: "ADS",
+  },
+];
+---
+
+<div class="topologies">
+  <svg width="0" height="0" aria-hidden="true" class="devices">
+    <defs>
+      <g id="network-screen">
+        <rect x="-40" y="-25" width="80" height="50" rx="5" fill="#193248"/>
+        <rect x="-36" y="-21" width="72" height="42" rx="2" fill="#e0f4fc"/>
+        <path d="M-36 -17H36" stroke="#008cc2" stroke-width="8"/>
+        <circle cx="-30" cy="-17" r="2" fill="white"/>
+        <path d="M-31 11V-7H-15V11Z" fill="#00b894"/>
+        <path d="M-10 10L-1 3L6 7L16 -5L23 0L31 -7" stroke="#00658e" stroke-width="3" fill="none"/>
+      </g>
+      <g id="network-desktop">
+        <path d="M-5 20H5V32H20V36H-20V32H-5Z" fill="#597084"/>
+        <use href="#network-screen"/>
+      </g>
+      <g id="network-panel">
+        <rect x="-52" y="-36" width="104" height="72" rx="5" fill="#597084"/>
+        <use href="#network-screen"/>
+        <circle cx="15" cy="4" r="9" fill="none" stroke="#008cc2" stroke-width="2"/>
+        <path d="M12 25V5a3 3 0 0 1 6 0v11l13 3q5 1 4 8l-3 13H15L3 24q-1-6 4-4Z" fill="white" stroke="#193248" stroke-width="2"/>
+      </g>
+      <g id="network-plc">
+        <rect x="-37" y="-23" width="74" height="46" rx="3" fill="#193248"/>
+        <path d="M-31 -16h18v13h-18Z" fill="#008cc2"/>
+        <path d="M-31 6h12v9h-12Z" fill="#d2e2eb"/>
+        {[0, 13, 26].map((position) => (
+          <g transform={`translate(${position} 0)`}>
+            <rect x="-6" y="-21" width="11" height="42" fill="#597084"/>
+            <path d="M-3 -15h5m-5 6h5m-5 6h5" stroke="#68f6cc" stroke-width="3"/>
+            <path d="M-3 8h5m-5 6h5" stroke="#193248" stroke-width="3"/>
+          </g>
+        ))}
+      </g>
+      <g id="network-server">
+        <rect x="-27" y="-40" width="54" height="80" rx="5" fill="#193248"/>
+        <path d="M-20 -28H20M-20 -19H20M-20 -10H20" stroke="#597084" stroke-width="5"/>
+        <circle cy="17" r="7" fill="none" stroke="#68f6cc" stroke-width="3"/>
+      </g>
+      <g id="network-broker">
+        {[-17, 0, 17].map((position) => (
+          <g transform={`translate(0 ${position})`}>
+            <rect x="-32" y="-7" width="64" height="14" rx="3" fill="#193248"/>
+            <circle cx="-24" r="3" fill="#68f6cc"/>
+            <path d="M0 0H23" stroke="#597084" stroke-width="4"/>
+          </g>
+        ))}
+      </g>
+      <g id="network-access">
+        <path d="M-29 0V-27M29 0V-27" stroke="#193248" stroke-width="5" stroke-linecap="round"/>
+        <rect x="-36" y="-2" width="72" height="17" rx="4" fill="#193248"/>
+        <path d="M-29 6h5m5 0h5m5 0h5" stroke="#68f6cc" stroke-width="4"/>
+        <path d="M-16 -24Q0 -39 16 -24M-10 -17Q0 -26 10 -17M-4 -10Q0 -14 4 -10" stroke="#008cc2" stroke-width="4" fill="none"/>
+      </g>
+    </defs>
+  </svg>
+
+  <figure id="shared-server">
+    <figcaption>
+      <h2>One server, multiple screens</h2>
+      <p>A single PC runs the OpenWebHMI gateway. Its drivers read equipment data. Operators open the HMI on wired PCs, while supervisors monitor the same process over Wi-Fi.</p>
+    </figcaption>
+    <div class="diagram shared">
+      <svg viewBox="0 0 420 340" role="img" aria-label="A server PC connects to a Logix PLC over EtherNet/IP, a process server over OPC UA and an MQTT broker over MQTT.">
+        <text class="group" x="122" y="29">Equipment and drivers</text>
+        <path class="field" d="M60 81H242Q252 81 252 91V260Q252 270 242 270H60M60 175H344"/>
+        <circle cx="252" cy="175" r="5" fill="#008064"/>
+        <use href="#network-plc" x="60" y="81"/>
+        <text x="60" y="125">Logix PLC</text>
+        <text class="protocol" x="174" y="70">EtherNet/IP</text>
+        <use href="#network-broker" x="60" y="175"/>
+        <text x="60" y="219">UA server</text>
+        <text class="protocol" x="174" y="164">OPC UA</text>
+        <use href="#network-broker" x="60" y="270"/>
+        <text x="60" y="314">Broker</text>
+        <text class="protocol" x="174" y="259">MQTT</text>
+        <path class="lan horizontal" d="M344 175H420"/>
+        <path class="lan vertical" d="M344 175H405V326Q405 334 397 334H210V340"/>
+        <use href="#network-server" x="344" y="175"/>
+        <text x="344" y="110">Server PC</text>
+        <text x="344" y="241" class="group">Gateway</text>
+      </svg>
+      <svg viewBox="0 0 420 340" role="img" aria-label="The gateway serves browser clients over WebSocket. The LAN connects two wired PCs and a Wi-Fi access point for a laptop, tablet and phone.">
+        <text class="group" x="238" y="29">Browser clients</text>
+        <path class="lan horizontal" d="M0 175H42"/>
+        <path class="lan vertical" d="M210 0V6H15V175H42"/>
+        <path class="lan" d="M42 267V59Q42 49 52 49H327V90M146 49V90M42 267H105"/>
+        <circle cx="42" cy="175" r="5" fill="#008cc2"/>
+        <use href="#network-desktop" x="146" y="90"/>
+        <use href="#network-desktop" x="327" y="90"/>
+        <text x="146" y="149">Operator PC</text>
+        <text x="327" y="149">Office PC</text>
+        <text x="164" y="195" class="group">LAN · WebSocket</text>
+        <path class="lan wifi" d="M105 267H367"/>
+        <use href="#network-access" x="105" y="267"/>
+        <text x="105" y="314">Wi-Fi AP</text>
+        <use href="#network-screen" x="229" y="263"/>
+        <path d="M184 288H274L268 294H190Z" fill="#597084"/>
+        <text x="229" y="314">Laptop</text>
+        <use href="#network-screen" transform="translate(311 266) rotate(90) scale(.78 .88)"/>
+        <text x="311" y="314">Tablet</text>
+        <use href="#network-screen" transform="translate(380 274) rotate(90) scale(.57 .52)"/>
+        <text x="380" y="314">Phone</text>
+      </svg>
+    </div>
+    <p class="note">The Wi-Fi access point extends the client network. Each browser connects to the gateway, which manages the PLC connections.</p>
+  </figure>
+
+  {localMachines.map((machine) => (
+    <figure id={machine.id}>
+      <figcaption>
+        <h2>{machine.name}</h2>
+        <p>{machine.description}</p>
+      </figcaption>
+      <div class="diagram">
+        <svg viewBox="0 0 420 175" role="img" aria-label={`${machine.controller} connects over ${machine.protocol} to the ${machine.name} running both gateway and browser.`}>
+          <path class="field" d="M74 80H326"/>
+          <text class="protocol" x="191" y="66">{machine.protocol}</text>
+          <use href="#network-plc" x="74" y="80"/>
+          <text x="74" y="145">{machine.controller}</text>
+          <use href={`#network-${machine.device}`} x="326" y="80"/>
+          <text x="326" y="145">Gateway + browser</text>
+        </svg>
+      </div>
+      <p class="note">{machine.device === "panel" ? "A Modbus TCP driver can also read a meter on the machine network." : "The local browser uses the PC’s loopback connection."}</p>
+    </figure>
+  ))}
+</div>
+
+<style>
+  .topologies {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+    gap: 1.25rem;
+  }
+  figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    scroll-margin-top: 6rem;
+  }
+  #shared-server { grid-column: 1 / -1; }
+  figcaption { padding: 1.35rem; flex: 1; }
+  h2 { margin: 0 0 .5rem; font-size: 1.5rem; }
+  p { margin: 0; color: var(--text-muted); }
+  .note { padding: 1rem 1.35rem; font-size: .95rem; }
+  .diagram {
+    display: grid;
+    justify-items: center;
+    background: radial-gradient(var(--border) 1px, transparent 1px) 0 0 / 16px 16px, var(--surface);
+    border-block: 1px solid var(--border);
+  }
+  .shared { grid-template-columns: 1fr 1fr; }
+  .devices { position: absolute; }
+  .diagram svg { width: 100%; display: block; }
+  text { fill: var(--text); text-anchor: middle; font-size: 17px; font-weight: 600; }
+  .group { fill: var(--brand-link); font-weight: 700; }
+  .protocol { fill: #006850; }
+  .field, .lan { fill: none; stroke: #008064; stroke-width: 3; }
+  .lan { stroke: var(--brand); }
+  .wifi { stroke-dasharray: 5 5; }
+  .vertical { display: none; }
+  @container (max-width: 760px) {
+    .shared { grid-template-columns: 1fr; }
+    .diagram svg { max-width: 480px; }
+    .horizontal { display: none; }
+    .vertical { display: block; }
+  }
+</style>

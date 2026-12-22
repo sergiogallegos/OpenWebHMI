@@ -8,9 +8,16 @@ This is a **plan**, not a contract. Sequencing reflects what unlocks the next ph
 
 The [Automated Cell 1 walkthrough](machine-profiles.md) covers the current offline sample, wizard and simulator-tested monitoring export. Physical hardware qualification, complete screen parity and managed deployment remain open.
 
+## Where we are · December 2026
+
+- **Available for evaluation.** The [three demo kits](../README.md#try-the-demos) illustrate EtherNet/IP assembly, OPC UA cooling and a TwinCAT ADS packaging application. Each separates offline simulation from connected commissioning.
+- **Experimental authoring.** The [requirements workflow](requirements.md#generate-from-a-structured-brief) compiles a versioned station brief into an offline plan, project and Designer snapshot. Proposed addresses remain unverified. The CLI does not execute acceptance checks.
+- **Next priorities.** Extend tag mapping, validate requirements against actual evidence, and keep agent and manual edits reviewable in a shared project. The lightweight Designer checklist remains a proposal.
+- **Release work.** Driver recovery, command correctness, secure publishing, workload measurements and sustained hardware validation remain open. The historical phase descriptions below do not establish production readiness.
+
 ## Gateway integration order
 
-[First run and driver delivery](planning/first-run-and-drivers.md) prioritizes Rockwell EtherNet/IP hardware validation, then OPC UA, Modbus TCP/RTU, MQTT and Beckhoff ADS. Native Siemens S7 follows those five as a post-v1 extension. The [gateway routes all five project driver types](gateway-drivers.md). A mixed simulator test covers OPC UA loss while Modbus TCP continues. Local tests cover OPC UA restart recovery and an encrypted client read with mutual certificate trust. External server and hardware commissioning remain pending.
+[First run and driver delivery](planning/first-run-and-drivers.md) prioritizes Rockwell EtherNet/IP hardware validation, then OPC UA, Modbus TCP/RTU, MQTT and Beckhoff ADS. Native Siemens S7 follows those five as a post-v1 extension. The [gateway routes all five project driver types](gateway-drivers.md). A mixed simulator test covers OPC UA loss while Modbus TCP continues. Local tests cover OPC UA restart recovery and an encrypted client read with mutual certificate trust. The North Loop kit adds a CompactLogix OPC UA bench exercise. Broader server compatibility and sustained hardware qualification remain open.
 
 ## Beta planning horizon — updated 2026-10-24
 

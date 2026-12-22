@@ -1,0 +1,416 @@
+{
+  "id": "overview",
+  "title": "PackML carton cell",
+  "schema_version": 1,
+  "root": {
+    "id": "cell",
+    "kind": "Container",
+    "props": {
+      "direction": "column",
+      "gap": 12,
+      "padding": 12
+    },
+    "bindings": [],
+    "children": [
+      {
+        "id": "signature",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Protocol",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/signature"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "state",
+        "kind": "KpiCard",
+        "props": {
+          "label": "PackML state",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/state"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "mode",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Mode",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/mode"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "station",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Station",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/station"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "phase",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Stroke phase",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/phase"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "accepted",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Accepted cartons",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/accepted"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "airFault",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Air fault",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/airFault"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "lowStock",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Low blanks",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/lowStock"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "lastRequest",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Last request",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/lastRequest"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "heartbeat",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Heartbeat",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/heartbeat"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "requestAccepted",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Request accepted",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/requestAccepted"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "feed",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Feed",
+          "unit": "mm",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/feed"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "track",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Track",
+          "unit": "mm",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/track"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "sortX",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Sorter X",
+          "unit": "mm",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/sortX"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "sortY",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Sorter Y",
+          "unit": "mm",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/sortY"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "inspection",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Inspection",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/inspection"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "rejected",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Rejected cartons",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/rejected"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "missingSeal",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Seal missing",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/missingSeal"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "indexing",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Indexing",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/indexing"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "bright",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Bright samples",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/bright"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "continuous",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Continuous line",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "cell/continuous"
+            }
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

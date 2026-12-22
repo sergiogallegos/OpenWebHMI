@@ -19,11 +19,62 @@ Save a copy as `requirements.md` in your own project. Replace the example values
 
 For process SCADA, replace the part example with a monitoring question. In [North Loop](https://openwebhmi.com/cooling/), compare TT-201 supply and TT-202 return in °C. Simulate high supply, check the 22 °C limit and confirm the return to normal in Events. Record the OPC UA node IDs and quality expectations separately.
 
+For a packaging example, try the [PackML Carton Cell](https://openwebhmi.com/packml/). Record the expected unit state, operating mode, seal result and discharge counts. Check a normal carton and a missing seal in the browser. Use the [ADS guide](../examples/projects/packml-ads/README.md) for read-only monitoring of a local TwinCAT simulation.
+
+## Generate from a structured brief
+
+The CLI accepts a versioned JSON brief. A coding agent can translate your Markdown requirements into this format. Start from [assembly.requirements.json](../examples/authoring/assembly.requirements.json). The example generates the same machine as [assembly.json](../examples/authoring/assembly.json) with additional review information outside the project.
+
+> Read docs/requirements.md and my requirements.md. Inspect the requirements_schema from the OpenWebHMI project catalog. Adapt examples/authoring/assembly.requirements.json in a fresh local workspace. Preserve existing IDs, use only addresses from my approved signal list and flag unsupported requirements separately. Return the plan and unmapped devices. Generate the offline project, validate it, export a Designer preview and record each observed acceptance result. Keep the PLC disconnected and leave deployment to a separate review.
+
+Run from the repository root. These commands work in a POSIX shell or PowerShell 7.4+ with the repository’s Rust toolchain installed. On Windows the executable is `target/debug/owhmi.exe`. Use a new project directory each time and keep reports outside it.
+
+```sh
+cargo build --locked -p openwebhmi-cli
+target/debug/owhmi project catalog > target/catalog.json
+target/debug/owhmi project plan --requirements examples/authoring/assembly.requirements.json > target/plan.json
+target/debug/owhmi project init target/assembly-draft --requirements examples/authoring/assembly.requirements.json > target/generated.json
+target/debug/owhmi project validate target/assembly-draft
+target/debug/owhmi project preview target/assembly-draft > target/assembly-draft.preview.json
+```
+
+Check each exit code before continuing. Exit code 2 returns a JSON error with a code, file and message. The plan command writes only to standard output. Compare `plan.json` and `generated.json` before accepting the output. For the same generator and unchanged brief, they should match.
+
+### What the schema covers
+
+| Input | Meaning |
+| --- | --- |
+| `schema_version`, `name`, `palette` | Use version 1, a short machine name and a case-sensitive palette from `project catalog`. This workflow generates Light with operator pages enabled. |
+| `goal` | One operator outcome. The CLI retains the text for review. It does not interpret prose as control logic. |
+| `controller` | Record `model` and a proposed `driver` from `ethernet_ip`, `opc_ua`, `ads`, `modbus` or `mqtt`. These fields do not configure a connection. |
+| `stations` | Use 1–6 stations with 1–12 devices each. Choose motor, cylinder, sensor, valve or camera. Keep station and device IDs globally unique. |
+| `faceplates` | Optional. Enable expandable device cards and simulated manual controls with `true`. |
+| `sources` | Optional list of device IDs and proposed read-only BOOL addresses. Omit unknown addresses. Use one entry per mapped device. No credentials. |
+| `acceptance` | Supply 1–128 device checks with `device_id`, `action` and `expected`. Each device must exist in the brief. |
+
+The CLI validates the document and cross-references. A proposed address is an unverified string. Check type, controller compatibility and access separately. The generated `mapping.json` contains simulation suggestions. Physical addresses remain in the brief and report. The generator creates no live drivers and enables no scripts.
+
+### Read the plan and verify the preview
+
+The assembly example has seven pages and eight simulated inputs. Only the feed motor has a proposed address. The other seven paths appear in `unmapped_devices`. The report links each check to the corresponding input and marks it `not_run`. A successful plan verifies the structure only.
+
+Start [Designer](agent-projects.md#try-the-sample), choose **Preview project** and open `target/assembly-draft.preview.json`. Use the local simulation.
+
+1. Start and stop the simulation. Select Manual, open Loading and expand Feed motor. Press Run motor and confirm Running. Press Stop motor to release it.
+2. Expand Clamp cylinder. Extend and retract it. Check for Extended followed by Retracted.
+3. Save actual observations, failures and a screenshot alongside the plan. Keep both revision IDs with this evidence.
+
+![Generated assembly preview showing manual feed motor feedback](../apps/website/public/screenshots/requirements-preview.png)
+
+`requirements_revision` identifies the normalized brief. `revision` identifies the generated simulation files. A changed goal or controller address changes the first ID even when the simulation is identical. A palette or layout change affects both. Re-run the plan after changes, generate into a fresh folder and use the [diff workflow](agent-edits.md) before replacing a reviewed draft.
+
+For process measurements, a complete PackML state machine or a live connection, use the appropriate kit and record the unsupported parts of the brief. The station generator does not synthesize PLC logic or deliver the demo-specific applications.
+
 ## Engineering workflow
 
 1. **Write the requirements.** Use the table above. Give your agent only approved project material. Keep credentials and private plant details out of shared prompts.
 2. **Pick a reference.** [Download a kit](https://openwebhmi.com/#agent-prompts) to run a simulation, or use the [theme catalog](https://openwebhmi.com/#palettes) to adapt an editable project. A kit's offline HTML runs the demo. A catalog starter is a six-page machine profile. Neither contains a complete editable copy of the demo logic.
-3. **Generate a first draft.** For the experimental station generator, follow the [CLI walkthrough](agent-projects.md). Translate the brief into a copy of [assembly.json](../examples/authoring/assembly.json), validate it and export the preview. Track unsupported requirements separately. The generator covers a station simulation. Use the [cooling plant source](../examples/projects/cooling-plant/README.md) for SCADA work.
+3. **Generate a first draft.** For the experimental station generator, follow the [CLI walkthrough](agent-projects.md). Translate the brief into a copy of [assembly.requirements.json](../examples/authoring/assembly.requirements.json), validate it and export the preview. Track unsupported requirements separately. The generator covers a station simulation. Use the [cooling plant source](../examples/projects/cooling-plant/README.md) for SCADA work.
 4. **Simulate and test.** Open the snapshot in Designer under **Preview project**, or run the kit locally. Record the expected and observed values for each acceptance check. Distinguish simulated evidence from tests on hardware.
 5. **Revise and review.** Ask for a diff and repeat the checks. Use the [agent edit guide](agent-edits.md) for supported changes or [Designer](graphics-catalog.md) for manual work on a test project. Connected edits save to that gateway. A preview snapshot does not synchronize edits back to the specification.
 6. **Approve deployment separately.** Follow the selected kit's `DEPLOY.md`. Confirm the target, backup and recovery plan, tag mapping, permissions and test scope with the responsible engineer. A reviewed source change alone grants no permission to connect or deploy.

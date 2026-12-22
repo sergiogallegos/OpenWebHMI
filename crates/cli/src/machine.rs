@@ -1,4 +1,5 @@
 mod edits;
+pub(crate) mod requirements;
 pub(crate) use edits::patch_schema;
 
 use crate::{Result, SOURCE, error};
@@ -442,7 +443,10 @@ impl Machine {
                 ".gitignore",
                 "*.sqlite*\n.env*\n.venv/\n__pycache__/\n".into(),
             ),
-            ("AGENTS.md", include_str!("instructions.md").into()),
+            (
+                "AGENTS.md",
+                include_str!("instructions.md").replace("\r\n", "\n"),
+            ),
         ]))
     }
 }

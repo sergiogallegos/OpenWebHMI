@@ -12,7 +12,10 @@ use openwebhmi_driver_api::{
     TagNode, make_metadata,
 };
 use openwebhmi_protocol::{Quality, TagValue};
-use rumqttc::{AsyncClient, Event, MqttOptions, Packet, Publish, QoS, Transport};
+use rumqttc::{
+    AsyncClient, ConnectionError, Event, MqttOptions, Packet, Publish, QoS, Request, Subscribe,
+    Transport,
+};
 use tokio::sync::{RwLock, broadcast};
 use tokio::task::JoinHandle;
 
@@ -70,9 +73,9 @@ impl Driver for MqttDriver {
         let filters = subscription_filters(&config);
         // Requests are queued before the worker starts consuming them.
         let (client, mut event_loop) = AsyncClient::new(options, filters.len().max(32));
-        for topic in filters {
+        for topic in &filters {
             client
-                .subscribe(topic, QoS::AtLeastOnce)
+                .subscribe(topic.clone(), QoS::AtLeastOnce)
                 .await
                 .map_err(map_client_error)?;
         }
@@ -87,23 +90,30 @@ impl Driver for MqttDriver {
         let worker_tx = tx.clone();
         let cache = Arc::clone(&self.cache);
         let mappings = topic_mappings(&config)?;
-        seed_uncertain_cache(&cache, &mappings).await;
+        cache.write().await.clear();
         let worker = tokio::spawn(async move {
             let mut sparkplug = SparkplugState::default();
             loop {
-                match event_loop.poll().await {
-                    Ok(Event::Incoming(Packet::Publish(publish))) => {
-                        handle_publish(publish, &mappings, &cache, &worker_tx, &mut sparkplug)
-                            .await;
-                    }
-                    Ok(_) => {}
-                    Err(err) => {
-                        tracing::warn!(%err, "MQTT event loop stopped");
-                        break;
+                let event = event_loop.poll().await;
+                if matches!(event, Ok(Event::Incoming(Packet::ConnAck(_)))) {
+                    // Clean sessions lose subscriptions. The worker cannot await its own bounded queue.
+                    for topic in &filters {
+                        event_loop
+                            .pending
+                            .push_back(Request::Subscribe(Subscribe::new(
+                                topic.clone(),
+                                QoS::AtLeastOnce,
+                            )));
                     }
                 }
+                let failed = event.is_err();
+                if !process_event(event, &mappings, &cache, &worker_tx, &mut sparkplug).await {
+                    break;
+                }
+                if failed {
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                }
             }
-            mark_bad(&cache, &worker_tx).await;
         });
 
         self.client = Some(client);
@@ -116,7 +126,9 @@ impl Driver for MqttDriver {
     async fn disconnect(&mut self) -> DriverResult<()> {
         if let Some(worker) = self.worker.take() {
             worker.abort();
+            let _ = worker.await;
         }
+        self.cache.write().await.clear();
         self.client = None;
         self.tx = None;
         self.config = None;
@@ -143,6 +155,7 @@ impl Driver for MqttDriver {
         let cache = self.cache.read().await;
         cache
             .get(&address.raw)
+            .filter(|update| update.quality == Quality::Good)
             .map(|update| update.value.clone())
             .ok_or(DriverError::NotConnected)
     }
@@ -177,13 +190,15 @@ impl Driver for MqttDriver {
         let rx = tx.subscribe();
         let stream = tokio_stream::wrappers::BroadcastStream::new(rx)
             .filter_map(move |item| {
-                let wanted = wanted.clone();
-                async move {
-                    match item {
-                        Ok(update) if wanted.contains(&update.address.raw) => Some(update),
-                        _ => None,
+                std::future::ready(match item {
+                    Ok(update) => wanted.contains(&update.address.raw).then_some(update),
+                    Err(tokio_stream::wrappers::errors::BroadcastStreamRecvError::Lagged(
+                        dropped,
+                    )) => {
+                        tracing::warn!(dropped, "MQTT subscriber lagged");
+                        None
                     }
-                }
+                })
             })
             .boxed();
         Ok(Box::pin(stream))
@@ -254,6 +269,31 @@ fn topic_mappings(config: &MqttConfig) -> DriverResult<HashMap<String, Vec<Topic
         }
     }
     Ok(mappings)
+}
+
+async fn process_event(
+    event: Result<Event, rumqttc::ConnectionError>,
+    mappings: &HashMap<String, Vec<TopicMapping>>,
+    cache: &Cache,
+    sender: &broadcast::Sender<DriverUpdate>,
+    sparkplug: &mut SparkplugState,
+) -> bool {
+    match event {
+        Ok(Event::Incoming(Packet::Publish(publish))) => {
+            handle_publish(publish, mappings, cache, sender, sparkplug).await;
+        }
+        Ok(_) => {}
+        Err(err) => {
+            mark_bad(cache, sender).await;
+            *sparkplug = SparkplugState::default();
+            if matches!(err, ConnectionError::RequestsDone) {
+                return false;
+            }
+            tracing::warn!(%err, "MQTT connection lost, retrying in one second");
+        }
+    }
+
+    true
 }
 
 async fn handle_publish(
@@ -391,25 +431,15 @@ async fn publish_update(
     let _ = tx.send(update);
 }
 
-async fn seed_uncertain_cache(cache: &Cache, mappings: &HashMap<String, Vec<TopicMapping>>) {
-    let mut cache = cache.write().await;
-    for mapping in mappings.values().flatten() {
-        cache
-            .entry(mapping.address.clone())
-            .or_insert(DriverUpdate {
-                address: TagAddress::new(mapping.address.clone()),
-                value: TagValue::String("no value seen".to_string()),
-                quality: Quality::Uncertain,
-                ts_ms: now_ms(),
-            });
-    }
-}
-
 async fn mark_bad(cache: &Cache, tx: &broadcast::Sender<DriverUpdate>) {
-    let updates = cache.read().await.values().cloned().collect::<Vec<_>>();
-    for mut update in updates {
+    let mut cache = cache.write().await;
+    for update in cache
+        .values_mut()
+        .filter(|update| update.quality != Quality::Bad)
+    {
         update.quality = Quality::Bad;
-        let _ = tx.send(update);
+        update.ts_ms = now_ms();
+        let _ = tx.send(update.clone());
     }
 }
 
@@ -586,6 +616,67 @@ fn now_ms() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn loss_degrades_reads_and_stream_until_fresh_publish() {
+        let mut driver = MqttDriver::new();
+        let (sender, _) = broadcast::channel(8);
+        driver.tx = Some(sender.downgrade());
+        let address = TagAddress::new("count");
+        let mut stream = driver.subscribe(vec![address.clone()]).await.unwrap();
+        let mappings = HashMap::from([(
+            "count".into(),
+            vec![TopicMapping {
+                address: "count".into(),
+                payload_type: PayloadType::RawIntBe,
+            }],
+        )]);
+        let mut sparkplug = SparkplugState::default();
+        let sample = |value: i64| {
+            Event::Incoming(Packet::Publish(Publish::new(
+                "count",
+                QoS::AtLeastOnce,
+                value.to_be_bytes().to_vec(),
+            )))
+        };
+        assert!(
+            process_event(
+                Ok(sample(1)),
+                &mappings,
+                &driver.cache,
+                &sender,
+                &mut sparkplug
+            )
+            .await
+        );
+        assert_eq!(stream.next().await.unwrap().quality, Quality::Good);
+        let resume = process_event(
+            Err(rumqttc::ConnectionError::NetworkTimeout),
+            &mappings,
+            &driver.cache,
+            &sender,
+            &mut sparkplug,
+        )
+        .await;
+        assert_eq!(stream.next().await.unwrap().quality, Quality::Bad);
+        assert!(resume);
+        assert_eq!(
+            driver.read(&address).await.unwrap_err().into_quality(),
+            Quality::Bad
+        );
+        assert!(
+            process_event(
+                Ok(sample(2)),
+                &mappings,
+                &driver.cache,
+                &sender,
+                &mut sparkplug
+            )
+            .await
+        );
+        assert_eq!(stream.next().await.unwrap().quality, Quality::Good);
+        assert_eq!(driver.read(&address).await.unwrap(), TagValue::Int(2));
+    }
 
     #[test]
     fn decodes_binary_big_endian_payloads() {

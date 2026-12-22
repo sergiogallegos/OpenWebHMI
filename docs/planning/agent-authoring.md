@@ -18,6 +18,10 @@ Public copy must label this workflow planned until DX/DY/DZ/DR pass. Do not clai
 market-first status, universal agent compatibility or quantified time savings
 without comparative research, interoperability evidence or measured user workflows.
 
+## Requirements milestone · December 2026
+
+The [version 1 requirements input](../requirements.md#generate-from-a-structured-brief) now drives the offline station generator. The catalog publishes a JSON Schema, the plan identifies missing device addresses, and the project revision can be checked independently of changes to the brief. The sample reproduces the existing assembly snapshot. Users still run the acceptance steps themselves. Typed process signals, commissioning evidence, synchronization of manual changes and integrated deployment remain open.
+
 ## Agent-assisted HMI/SCADA engineering
 
 Accepted clarification, 2026-10-18; implementation pending. Engineers will be able

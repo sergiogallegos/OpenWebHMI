@@ -1,0 +1,34 @@
+[
+  {
+    "id": "f01-air",
+    "label": "F01 · Air pressure fault",
+    "priority": 2,
+    "tag_path": "cell/airFault",
+    "condition": {
+      "kind": "equals",
+      "value": {
+        "type": "int",
+        "value": 1
+      }
+    },
+    "message": "F01 · Air pressure fault",
+    "enabled": true,
+    "require_ack": false
+  },
+  {
+    "id": "w01-blanks",
+    "label": "W01 · Low blank stock",
+    "priority": 2,
+    "tag_path": "cell/lowStock",
+    "condition": {
+      "kind": "equals",
+      "value": {
+        "type": "int",
+        "value": 1
+      }
+    },
+    "message": "W01 · Low blank stock",
+    "enabled": true,
+    "require_ack": false
+  }
+]

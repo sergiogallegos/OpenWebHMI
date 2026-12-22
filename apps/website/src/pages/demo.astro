@@ -19,7 +19,7 @@ const photos = [
 ];
 const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
 ---
-<BaseLayout title="Machine HMI and process SCADA deployment kits" description="Run the Automated Cell 1 inspection line and North Loop cooling plant in your browser. Download either simulation for offline use or explore the gateway projects.">
+<BaseLayout title="Machine HMI and process SCADA deployment kits" description="Download Automated Cell 1, North Loop cooling plant or PackML Carton Cell. Try each offline preview and review the EtherNet/IP, OPC UA and TwinCAT ADS deployment guides.">
 <div class="container tour">
   <span class="badge">Local deployment · Pre-alpha</span>
   <h1>Choose a deployment kit</h1>
@@ -29,12 +29,13 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
     <a href="#deployment">Local setup</a>
     <a href="#cooling">North Loop</a>
     <a href="#cell">Cell 1</a>
+    <a href="#packml">PackML</a>
     <a href="#feedback">Give feedback</a>
   </nav>
   <section id="deployment">
     <h2>Run a project locally</h2>
     <p>Extract the entire ZIP. Open <code>index.html</code> for the offline simulation or <code>DEPLOY.md</code> for the local gateway walkthrough. Each kit includes a built web runtime.</p>
-    <p>For gateway use, install Node.js 24.22.1 and build the gateway and simulator from a matching checkout using the <a href={repo+"/blob/main/rust-toolchain.toml"}>pinned Rust toolchain</a>. The ZIPs contain no gateway executable. Start on loopback before configuring a separate device connection. <a href="/download#build">Build prerequisites →</a></p>
+    <p>For gateway use, install Node.js 24.22.1 and build the gateway from a matching checkout using the <a href={repo+"/blob/main/rust-toolchain.toml"}>pinned Rust toolchain</a>. The ZIPs contain no gateway executable. Cell 1 and North Loop include local simulator instructions. PackML uses a separate TwinCAT runtime for ADS. <a href="/download#build">Build prerequisites →</a></p>
     <p><strong>Before any PLC download</strong>, confirm the target and backup with the responsible controls engineer. Use an authorized, isolated bench without field equipment. Each ACD replaces the running program, including any other demo on that controller.</p>
   </section>
   <section id="cooling">
@@ -61,6 +62,14 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
     <p>The ZIP also includes a <a href="#assembly">Cell 1 Assembly kit for EtherNet/IP</a> and a <a href="#opcua">read-only OPC UA kit</a>. The new <a href="#station">Station 01 example</a> adds four manual device commands.</p>
     <p><a href="/OpenWebHMI-brochure.pdf" download>Product brochure (PDF)</a> · <a href="#limitations">Read the limitations ↓</a> · <a href="#run">Set up from source ↓</a> · <a href="#feedback">Report a Cell 1 issue</a></p>
     <nav aria-label="Cell 1 topics"><a href="#tour">Operator walkthrough</a><a href="#designer">New Machine Wizard</a><a href="#rockwell">Rockwell driver</a><a href="#tests">Implementation and tests</a></nav>
+  </section>
+  <section id="packml">
+    <h2>PackML Carton Cell</h2>
+    <p><a href="/downloads/packml-ads.zip" download>Download PackML ZIP ↓</a> · <a href={repo+"/blob/main/examples/projects/packml-ads/README.md"}>TwinCAT ADS deployment guide ↗</a></p>
+    <p>Follow a carton through blank feed, forming, loading, flap close and discharge. Use the <a href="/packml/">offline browser simulation</a> to test machine states and quality faults without connecting to a controller.</p>
+    <DeploymentWalkthrough project="packml" />
+    <p><strong>ADS commissioning is separate.</strong> The connected Viewer monitors an isolated TwinCAT runtime. Browser controls act only on simulated cartons. Live ADS operation with this project remains unverified.</p>
+    <p><a href="/#agent-prompts">Copy a setup prompt</a> · <a href={source+"/examples/projects/packml-ads/TwinCAT"}>PLC source and license ↗</a> · <a href="#feedback">Report a PackML issue</a></p>
   </section>
   <section id="feedback">
     <h2>Share a test result or an idea</h2>

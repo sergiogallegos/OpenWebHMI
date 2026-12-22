@@ -38,6 +38,7 @@ struct AmsAddr {
     port: u16,
 }
 
+type AdsReadState = unsafe extern "system" fn(i32, *const AmsAddr, *mut u16, *mut u16) -> i32;
 type AdsPortOpenEx = unsafe extern "system" fn() -> i32;
 type AdsPortCloseEx = unsafe extern "system" fn(i32) -> i32;
 type AdsSyncReadReqEx2 =
@@ -78,7 +79,9 @@ struct AdsNotificationAttrib {
     cycle_time: u32,
 }
 
-#[repr(C)]
+// TcAdsDef.h packs the callback header at one-byte alignment. Its trailing
+// data array starts directly after cbSampleSize.
+#[repr(C, packed)]
 #[derive(Clone, Copy, Debug)]
 struct AdsNotificationHeader {
     notification_handle: u32,
@@ -112,6 +115,7 @@ impl Drop for LibraryHandle {
 
 struct TcAdsApi {
     _library: LibraryHandle,
+    read_state: AdsReadState,
     port_open: AdsPortOpenEx,
     port_close: AdsPortCloseEx,
     read: AdsSyncReadReqEx2,
@@ -158,6 +162,7 @@ impl TcAdsApi {
             )?;
 
             Ok(Self {
+                read_state: load_symbol::<AdsReadState>(&library, "AdsSyncReadStateReqEx")?,
                 _library: library,
                 port_open,
                 port_close,
@@ -246,6 +251,27 @@ impl Drop for TcAdsClient {
 
 #[async_trait]
 impl AdsClientLike for TcAdsClient {
+    async fn ensure_running(self: Arc<Self>, port: u16) -> DriverResult<()> {
+        spawn_blocking_driver(move || {
+            let _guard = self
+                .call_lock
+                .lock()
+                .map_err(|_| DriverError::Other(anyhow::anyhow!("TcAdsDll mutex poisoned")))?;
+            let mut state = 0;
+            let mut device = 0;
+            // SAFETY: The client keeps the DLL and port alive throughout the blocking call.
+            ads_result(unsafe {
+                (self.api.read_state)(self.port, &self.target(port), &mut state, &mut device)
+            })?;
+            if state == ads::AdsState::Run as u16 {
+                Ok(())
+            } else {
+                Err(DriverError::NotConnected)
+            }
+        })
+        .await
+    }
+
     async fn symbol_table(&self, port: u16) -> DriverResult<SymbolTable> {
         let api = self.api.clone();
         let call_lock = self.call_lock.clone();
@@ -463,7 +489,7 @@ unsafe extern "system" fn ads_notification_trampoline(
 
 unsafe fn dispatch_notification_for_user(user: u32, notification: *const AdsNotificationHeader) {
     #[cfg(test)]
-    if FORCE_NOTIFICATION_DISPATCH_PANIC.load(Ordering::SeqCst) {
+    if FORCE_NOTIFICATION_DISPATCH_PANIC.load(Ordering::SeqCst) == user {
         panic!("forced notification dispatch panic");
     }
 
@@ -475,12 +501,27 @@ unsafe fn dispatch_notification_for_user(user: u32, notification: *const AdsNoti
     }
 
     let header = unsafe { std::ptr::read_unaligned(notification) };
+    let length = header.sample_size as usize;
+    if length != context.entry.size {
+        let error = DriverError::RemoteFault {
+            code: "ads-notification-size".into(),
+            message: format!("expected {} bytes, received {length}", context.entry.size),
+        };
+        let _ = context.updates.send(update_from_result(
+            context.entry.raw.clone(),
+            Err(error),
+            now_ms(),
+        ));
+        return;
+    }
+    // SAFETY: TcAdsDll provides the packed header followed by the sample for
+    // the duration of the callback. The length matches the registered symbol.
     let payload = unsafe {
         std::slice::from_raw_parts(
             notification
                 .cast::<u8>()
                 .add(std::mem::size_of::<AdsNotificationHeader>()),
-            header.sample_size as usize,
+            length,
         )
     };
     dispatch_notification(&context, payload);
@@ -749,12 +790,11 @@ fn string_field(bytes: &[u8], start: usize, len: usize) -> DriverResult<String> 
 }
 
 #[cfg(test)]
-static FORCE_NOTIFICATION_DISPATCH_PANIC: std::sync::atomic::AtomicBool =
-    std::sync::atomic::AtomicBool::new(false);
+static FORCE_NOTIFICATION_DISPATCH_PANIC: AtomicU32 = AtomicU32::new(0);
 
 #[cfg(test)]
 mod tests {
-    use std::mem::{MaybeUninit, offset_of};
+    use std::mem::offset_of;
     use std::sync::atomic::Ordering;
 
     use openwebhmi_driver_api::TagAddress;
@@ -777,6 +817,27 @@ mod tests {
     }
 
     #[test]
+    fn notification_callback_reads_packed_sdk_bytes() {
+        let (context, mut receiver) = test_notification_context(AdsDataType::Dint);
+        let id = next_notification_id();
+        insert_notification_context(id, context).unwrap();
+        let mut bytes = [0_u8; 28];
+        bytes[12..16].copy_from_slice(&4_u32.to_le_bytes());
+        bytes[16..20].copy_from_slice(&4_i32.to_le_bytes());
+        unsafe { ads_notification_trampoline(std::ptr::null(), bytes.as_ptr().cast(), id) };
+        let sample = receiver.try_recv().unwrap();
+        assert_eq!(sample.value, TagValue::Int(4));
+        assert_eq!(sample.quality, Quality::Good);
+
+        for length in [0_u32, 3, 5] {
+            bytes[12..16].copy_from_slice(&length.to_le_bytes());
+            unsafe { ads_notification_trampoline(std::ptr::null(), bytes.as_ptr().cast(), id) };
+            assert_eq!(receiver.try_recv().unwrap().quality, Quality::Bad);
+        }
+        remove_notification_context(id);
+    }
+
+    #[test]
     fn notification_dispatch_decodes_payload() {
         let (context, mut rx) = test_notification_context(AdsDataType::Real);
 
@@ -793,13 +854,13 @@ mod tests {
         let (context, _rx) = test_notification_context(AdsDataType::Real);
         let id = next_notification_id();
         insert_notification_context(id, context).unwrap();
-        FORCE_NOTIFICATION_DISPATCH_PANIC.store(true, Ordering::SeqCst);
+        FORCE_NOTIFICATION_DISPATCH_PANIC.store(id, Ordering::SeqCst);
 
         unsafe {
             ads_notification_trampoline(std::ptr::null(), std::ptr::null(), id);
         }
 
-        FORCE_NOTIFICATION_DISPATCH_PANIC.store(false, Ordering::SeqCst);
+        FORCE_NOTIFICATION_DISPATCH_PANIC.store(0, Ordering::SeqCst);
         remove_notification_context(id);
     }
 
@@ -822,10 +883,10 @@ mod tests {
         assert_eq!(offset_of!(AdsNotificationAttrib, cycle_time), 12);
 
         assert_eq!(offset_of!(AdsNotificationHeader, notification_handle), 0);
-        assert_eq!(offset_of!(AdsNotificationHeader, timestamp), 8);
-        assert_eq!(offset_of!(AdsNotificationHeader, sample_size), 16);
-        assert_eq!(std::mem::size_of::<AdsNotificationHeader>(), 24);
-        let _ = MaybeUninit::<AdsNotificationHeader>::uninit();
+        assert_eq!(offset_of!(AdsNotificationHeader, timestamp), 4);
+        assert_eq!(offset_of!(AdsNotificationHeader, sample_size), 12);
+        assert_eq!(std::mem::size_of::<AdsNotificationHeader>(), 16);
+        assert_eq!(std::mem::align_of::<AdsNotificationHeader>(), 1);
     }
 
     fn test_notification_context(

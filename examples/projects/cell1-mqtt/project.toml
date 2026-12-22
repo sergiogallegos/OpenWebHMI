@@ -1,0 +1,331 @@
+schema_version = 1
+name = "cell1-mqtt"
+
+[[drivers]]
+id = "cell"
+type = "mqtt"
+
+[drivers.config]
+host = "127.0.0.1"
+port = 1883
+client_id = "openwebhmi-cell1"
+topics = [
+  { address = "cell/infeed", topic = "factory/cell1/status", payload_type = { json_path = "$.infeed" } },
+  { address = "cell/vision", topic = "factory/cell1/status", payload_type = { json_path = "$.vision" } },
+  { address = "cell/outfeedClear", topic = "factory/cell1/status", payload_type = { json_path = "$.outfeedClear" } },
+  { address = "cell/running", topic = "factory/cell1/status", payload_type = { json_path = "$.running" } },
+  { address = "cell/auto", topic = "factory/cell1/status", payload_type = { json_path = "$.auto" } },
+  { address = "cell/fault", topic = "factory/cell1/status", payload_type = { json_path = "$.fault" } },
+  { address = "cell/startAllowed", topic = "factory/cell1/status", payload_type = { json_path = "$.startAllowed" } },
+  { address = "cell/manual", topic = "factory/cell1/status", payload_type = { json_path = "$.manual" } },
+  { address = "cell/stopped", topic = "factory/cell1/status", payload_type = { json_path = "$.stopped" } },
+  { address = "cell/singleActive", topic = "factory/cell1/status", payload_type = { json_path = "$.singleActive" } },
+  { address = "cell/clear", topic = "factory/cell1/status", payload_type = { json_path = "$.clear" } },
+  { address = "cell/autoAllowed", topic = "factory/cell1/status", payload_type = { json_path = "$.autoAllowed" } },
+  { address = "cell/manualAllowed", topic = "factory/cell1/status", payload_type = { json_path = "$.manualAllowed" } },
+  { address = "cell/singleAllowed", topic = "factory/cell1/status", payload_type = { json_path = "$.singleAllowed" } },
+  { address = "cell/stopAllowed", topic = "factory/cell1/status", payload_type = { json_path = "$.stopAllowed" } },
+  { address = "cell/resetAllowed", topic = "factory/cell1/status", payload_type = { json_path = "$.resetAllowed" } },
+  { address = "cell/partPresent", topic = "factory/cell1/status", payload_type = { json_path = "$.partPresent" } },
+  { address = "cell/clamped", topic = "factory/cell1/status", payload_type = { json_path = "$.clamped" } },
+  { address = "cell/pressExtended", topic = "factory/cell1/status", payload_type = { json_path = "$.pressExtended" } },
+  { address = "cell/torqueOK", topic = "factory/cell1/status", payload_type = { json_path = "$.torqueOK" } },
+  { address = "cell/inspectionOK", topic = "factory/cell1/status", payload_type = { json_path = "$.inspectionOK" } },
+  { address = "cell/rejectGate", topic = "factory/cell1/status", payload_type = { json_path = "$.rejectGate" } },
+  { address = "cell/jam", topic = "factory/cell1/status", payload_type = { json_path = "$.jam" } },
+  { address = "cell/lowAir", topic = "factory/cell1/status", payload_type = { json_path = "$.lowAir" } },
+  { address = "cell/airOK", topic = "factory/cell1/status", payload_type = { json_path = "$.airOK" } },
+  { address = "cell/alarms", topic = "factory/cell1/status", payload_type = { json_path = "$.alarms" } },
+  { address = "cell/total", topic = "factory/cell1/status", payload_type = { json_path = "$.total" } },
+  { address = "cell/passed", topic = "factory/cell1/status", payload_type = { json_path = "$.passed" } },
+  { address = "cell/failed", topic = "factory/cell1/status", payload_type = { json_path = "$.failed" } },
+  { address = "cell/step", topic = "factory/cell1/status", payload_type = { json_path = "$.step" } },
+  { address = "cell/heartbeat", topic = "factory/cell1/status", payload_type = { json_path = "$.heartbeat" } },
+  { address = "cell/plannedSeconds", topic = "factory/cell1/status", payload_type = { json_path = "$.plannedSeconds" } },
+  { address = "cell/runSeconds", topic = "factory/cell1/status", payload_type = { json_path = "$.runSeconds" } },
+  { address = "cell/downSeconds", topic = "factory/cell1/status", payload_type = { json_path = "$.downSeconds" } },
+  { address = "cell/faultCode", topic = "factory/cell1/status", payload_type = { json_path = "$.faultCode" } },
+  { address = "cell/faultEvents", topic = "factory/cell1/status", payload_type = { json_path = "$.faultEvents" } },
+  { address = "cell/cyclesToService", topic = "factory/cell1/status", payload_type = { json_path = "$.cyclesToService" } },
+  { address = "cell/yield", topic = "factory/cell1/status", payload_type = { json_path = "$.yield" } },
+  { address = "cell/availability", topic = "factory/cell1/status", payload_type = { json_path = "$.availability" } },
+  { address = "cell/performance", topic = "factory/cell1/status", payload_type = { json_path = "$.performance" } },
+  { address = "cell/oee", topic = "factory/cell1/status", payload_type = { json_path = "$.oee" } },
+  { address = "cell/torque", topic = "factory/cell1/status", payload_type = { json_path = "$.torque" } },
+  { address = "cell/pressure", topic = "factory/cell1/status", payload_type = { json_path = "$.pressure" } },
+  { address = "cell/cycleSeconds", topic = "factory/cell1/status", payload_type = { json_path = "$.cycleSeconds" } },
+  { address = "cell/idealSeconds", topic = "factory/cell1/status", payload_type = { json_path = "$.idealSeconds" } },
+  { address = "cell/state", topic = "factory/cell1/status", payload_type = { json_path = "$.state" } },
+  { address = "cell/message", topic = "factory/cell1/status", payload_type = { json_path = "$.message" } },
+  { address = "cell/faultMessage", topic = "factory/cell1/status", payload_type = { json_path = "$.faultMessage" } },
+  { address = "cell/clock", topic = "factory/cell1/status", payload_type = { json_path = "$.clock" } },
+  { address = "cell/part", topic = "factory/cell1/status", payload_type = { json_path = "$.part" } },
+  { address = "cell/result", topic = "factory/cell1/status", payload_type = { json_path = "$.result" } },
+  { address = "cell/operation", topic = "factory/cell1/status", payload_type = { json_path = "$.operation" } },
+  { address = "cell/mode", topic = "factory/cell1/status", payload_type = { json_path = "$.mode" } },
+]
+
+[[tags]]
+path = "cell/infeed"
+driver = "cell"
+address = "cell/infeed"
+
+[[tags]]
+path = "cell/vision"
+driver = "cell"
+address = "cell/vision"
+
+[[tags]]
+path = "cell/outfeedClear"
+driver = "cell"
+address = "cell/outfeedClear"
+
+[[tags]]
+path = "cell/running"
+driver = "cell"
+address = "cell/running"
+
+[[tags]]
+path = "cell/auto"
+driver = "cell"
+address = "cell/auto"
+
+[[tags]]
+path = "cell/fault"
+driver = "cell"
+address = "cell/fault"
+
+[[tags]]
+path = "cell/startAllowed"
+driver = "cell"
+address = "cell/startAllowed"
+
+[[tags]]
+path = "cell/manual"
+driver = "cell"
+address = "cell/manual"
+
+[[tags]]
+path = "cell/stopped"
+driver = "cell"
+address = "cell/stopped"
+
+[[tags]]
+path = "cell/singleActive"
+driver = "cell"
+address = "cell/singleActive"
+
+[[tags]]
+path = "cell/clear"
+driver = "cell"
+address = "cell/clear"
+
+[[tags]]
+path = "cell/autoAllowed"
+driver = "cell"
+address = "cell/autoAllowed"
+
+[[tags]]
+path = "cell/manualAllowed"
+driver = "cell"
+address = "cell/manualAllowed"
+
+[[tags]]
+path = "cell/singleAllowed"
+driver = "cell"
+address = "cell/singleAllowed"
+
+[[tags]]
+path = "cell/stopAllowed"
+driver = "cell"
+address = "cell/stopAllowed"
+
+[[tags]]
+path = "cell/resetAllowed"
+driver = "cell"
+address = "cell/resetAllowed"
+
+[[tags]]
+path = "cell/partPresent"
+driver = "cell"
+address = "cell/partPresent"
+
+[[tags]]
+path = "cell/clamped"
+driver = "cell"
+address = "cell/clamped"
+
+[[tags]]
+path = "cell/pressExtended"
+driver = "cell"
+address = "cell/pressExtended"
+
+[[tags]]
+path = "cell/torqueOK"
+driver = "cell"
+address = "cell/torqueOK"
+
+[[tags]]
+path = "cell/inspectionOK"
+driver = "cell"
+address = "cell/inspectionOK"
+
+[[tags]]
+path = "cell/rejectGate"
+driver = "cell"
+address = "cell/rejectGate"
+
+[[tags]]
+path = "cell/jam"
+driver = "cell"
+address = "cell/jam"
+
+[[tags]]
+path = "cell/lowAir"
+driver = "cell"
+address = "cell/lowAir"
+
+[[tags]]
+path = "cell/airOK"
+driver = "cell"
+address = "cell/airOK"
+
+[[tags]]
+path = "cell/alarms"
+driver = "cell"
+address = "cell/alarms"
+
+[[tags]]
+path = "cell/total"
+driver = "cell"
+address = "cell/total"
+
+[[tags]]
+path = "cell/passed"
+driver = "cell"
+address = "cell/passed"
+
+[[tags]]
+path = "cell/failed"
+driver = "cell"
+address = "cell/failed"
+
+[[tags]]
+path = "cell/step"
+driver = "cell"
+address = "cell/step"
+
+[[tags]]
+path = "cell/heartbeat"
+driver = "cell"
+address = "cell/heartbeat"
+
+[[tags]]
+path = "cell/plannedSeconds"
+driver = "cell"
+address = "cell/plannedSeconds"
+
+[[tags]]
+path = "cell/runSeconds"
+driver = "cell"
+address = "cell/runSeconds"
+
+[[tags]]
+path = "cell/downSeconds"
+driver = "cell"
+address = "cell/downSeconds"
+
+[[tags]]
+path = "cell/faultCode"
+driver = "cell"
+address = "cell/faultCode"
+
+[[tags]]
+path = "cell/faultEvents"
+driver = "cell"
+address = "cell/faultEvents"
+
+[[tags]]
+path = "cell/cyclesToService"
+driver = "cell"
+address = "cell/cyclesToService"
+
+[[tags]]
+path = "cell/yield"
+driver = "cell"
+address = "cell/yield"
+
+[[tags]]
+path = "cell/availability"
+driver = "cell"
+address = "cell/availability"
+
+[[tags]]
+path = "cell/performance"
+driver = "cell"
+address = "cell/performance"
+
+[[tags]]
+path = "cell/oee"
+driver = "cell"
+address = "cell/oee"
+
+[[tags]]
+path = "cell/torque"
+driver = "cell"
+address = "cell/torque"
+
+[[tags]]
+path = "cell/pressure"
+driver = "cell"
+address = "cell/pressure"
+
+[[tags]]
+path = "cell/cycleSeconds"
+driver = "cell"
+address = "cell/cycleSeconds"
+
+[[tags]]
+path = "cell/idealSeconds"
+driver = "cell"
+address = "cell/idealSeconds"
+
+[[tags]]
+path = "cell/state"
+driver = "cell"
+address = "cell/state"
+
+[[tags]]
+path = "cell/message"
+driver = "cell"
+address = "cell/message"
+
+[[tags]]
+path = "cell/faultMessage"
+driver = "cell"
+address = "cell/faultMessage"
+
+[[tags]]
+path = "cell/clock"
+driver = "cell"
+address = "cell/clock"
+
+[[tags]]
+path = "cell/part"
+driver = "cell"
+address = "cell/part"
+
+[[tags]]
+path = "cell/result"
+driver = "cell"
+address = "cell/result"
+
+[[tags]]
+path = "cell/operation"
+driver = "cell"
+address = "cell/operation"
+
+[[tags]]
+path = "cell/mode"
+driver = "cell"
+address = "cell/mode"

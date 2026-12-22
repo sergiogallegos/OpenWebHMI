@@ -24,7 +24,7 @@
 
 Describe the equipment, signals, operating limits and what a successful test looks like. Use your coding agent to turn that brief into a draft, then review the result locally. You own the files and choose when to deploy.
 
-1. **Run a working example.** [Copy a starter prompt](https://openwebhmi.com/#agent-prompts) for Cell 1 (EtherNet/IP) or North Loop (OPC UA). Both run offline without a PLC.
+1. **Run a working example.** [Copy a starter prompt](https://openwebhmi.com/#agent-prompts) for Cell 1 (EtherNet/IP), North Loop (OPC UA) or PackML Carton Cell (TwinCAT ADS). All three run offline without a PLC.
 2. **Adapt it to your application.** [Copy the requirements template](docs/requirements.md), choose a [Light theme](https://openwebhmi.com/#palettes) and give the matching prompt to your agent.
 3. **Generate and review.** Try the [experimental station generator](docs/agent-projects.md), inspect the simulation in Designer and check the results against your brief. Follow the kit’s deployment guide only after engineering review.
 
@@ -57,6 +57,18 @@ These bounds are *the* design constraint. If anything in this repo implies bigge
 
 ## Try offline HMI generation
 
+Start with the [structured requirements example](examples/authoring/assembly.requirements.json). Run the following from the repository root with Rust installed. Use a fresh destination for each build.
+
+```sh
+cargo build --locked -p openwebhmi-cli
+target/debug/owhmi project plan --requirements examples/authoring/assembly.requirements.json
+target/debug/owhmi project init target/my-cell --requirements examples/authoring/assembly.requirements.json
+target/debug/owhmi project validate target/my-cell
+target/debug/owhmi project preview target/my-cell > target/my-cell.preview.json
+```
+
+The plan lists seven pages, eight simulated device signals, seven unmapped devices and two pending operator checks. It never contacts a PLC. See the [requirements workflow](docs/requirements.md#generate-from-a-structured-brief) for the contract and a prompt to adapt the example.
+
 The [experimental agent guide](docs/agent-projects.md) includes a copyable prompt and a two-station project. Generate the files with the Rust CLI and open the snapshot in Designer under **Preview project**. The seven-page sample includes Auto and Manual controls, expandable simulation faceplates, production yield, alarm history, I/O feedback and maintenance counts. This prototype supports local simulation only. [Edit an existing machine and review the changes](docs/agent-edits.md) without overwriting the original. [Transfer a package and rehearse offline rollback](docs/offline-packages.md).
 
 ## Graphics and project branding
@@ -67,7 +79,7 @@ Open **Graphics catalog** in Designer to search components by operator goal. Use
 
 ## Try the demos
 
-Both browser simulations run without a PLC or account. Each ZIP includes an offline `index.html` and a separate gateway setup in `DEPLOY.md`.
+All three browser simulations run without a PLC or account. Each ZIP includes an offline `index.html` and a separate gateway setup in `DEPLOY.md`.
 
 | Automated Cell 1 · Machine HMI | North Loop · Process SCADA |
 | --- | --- |
@@ -75,18 +87,27 @@ Both browser simulations run without a PLC or account. Each ZIP includes an offl
 | Inspect a part, switch to Manual and recover from a simulated outfeed jam. | Select a temperature on the schematic, simulate high supply and compare the five-minute trend with Events. |
 | [Run Cell 1](https://openwebhmi.com/play/) · [Download ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) · [Station guide](examples/projects/cell1-station/DEPLOY.md) · [Feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml) | [Run North Loop](https://openwebhmi.com/cooling/) · [Download ZIP](https://openwebhmi.com/downloads/cooling-plant.zip) · [OPC UA guide](examples/projects/cooling-plant/README.md) · [Feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml) |
 
+### PackML Carton Cell · Packaging HMI
+
+[![PackML packaging overview with a carton moving through five stations](apps/website/public/screenshots/packml-overview.png)](https://openwebhmi.com/packml/)
+
+Follow a carton from blank feed through seal inspection to discharge. Compare a good carton with a missing seal in the browser, then follow the read-only ADS setup for a local TwinCAT simulation. The kit adapts [Sergio Gallegos’s Carton Cell](https://github.com/sergiogallegos/demo-twincat).
+
+[Run PackML](https://openwebhmi.com/packml/) · [Download ZIP](https://openwebhmi.com/downloads/packml-ads.zip) · [ADS setup and tests](examples/projects/packml-ads/README.md) · [See the sequence](apps/website/public/screenshots/packml-sequence.png)
+
 ### Gateway projects
 
 | Project | Protocol and controller project | Local check |
 | --- | --- | --- |
 | [Cell 1 · Station 01](examples/projects/cell1-station/README.md) | EtherNet/IP · `Cell1_Station.ACD` | Read 67 signals at assembly step 04, open Production and export saved parts. |
 | [North Loop cooling plant](examples/projects/cooling-plant/README.md) | OPC UA · `NorthLoop.ACD` | Monitor 13 read-only signals as the simulator raises and clears a high supply temperature alarm. |
+| [PackML Carton Cell](examples/projects/packml-ads/README.md) | TwinCAT ADS · `CartonCell.sln` | Compare PackML state and production counts with the local PLC simulation. |
 | [Original Cell 1 bench](examples/projects/cell1/README.md) | EtherNet/IP · `Cell1.ACD` | Check the separate 59-signal snapshot in `rockwell/`. |
 | [Cell 1 OPC UA](examples/projects/cell1-opcua/README.md) | OPC UA · `Cell1_OPCUA.ACD` | Check the 53-signal mapping offline in `opcua/`. |
 
 Both Station 01 and North Loop ran on an isolated CompactLogix 5069-L330ERM/A v37.11 with simulated equipment. Station 01 verified command feedback and part recording. North Loop verified encrypted read-only measurements and alarm recovery.
 
-The kits include L5X source for the controller projects. Keep each project with its matching signal map. Use a private copy of the matching ACD on an approved isolated bench only. A download replaces the running controller project.
+The two CompactLogix kits include L5X source for the controller projects. Keep each project with its matching signal map. Use a private copy of the matching ACD on an approved isolated bench only. A download replaces the running controller project.
 
 ### Try Automated Cell 1
 
@@ -123,11 +144,14 @@ Three languages total — Rust, TypeScript, Python. Deliberately *not* five.
 
 | Layer | Ignition | FactoryTalk Optix | **OpenWebHMI** |
 |---|---|---|---|
+| Agent-assisted engineering | [Ignition 2027 Catalyst](https://docs.inductiveautomation.com/docs/2027/ignition-modules/catalyst) integrates models and agent tools | [FactoryTalk Conductor](https://www.rockwellautomation.com/en-se/company/news/press-releases/Rockwell-Automation-Introduces-FactoryTalk-Conductor-an-AI-Native-Orchestration-Platform-for-Industrial-Automation.html) integration announced | **Bring your agent and requirements.** Generate and edit an offline station project, inspect tag proposals and review deployment separately. |
 | Core / runtime | Java 17 / JVM | C++/Qt native platform + C#/.NET NetLogic[^optix-stack] | **Rust** |
 | Designer | Java/Swing | C++/Qt + web technology; C#/.NET authoring[^optix-stack] | **Browser-first React/TypeScript; optional Tauri** |
 | Web HMI | Perspective — React/TypeScript over Java | Web Presentation Engine — HTML5/browser | **React + TypeScript** |
 | Scripting | Jython 2.7.4 — Python 2.7 language level | C#/.NET NetLogic | **CPython 3.11+** in worker subprocesses |
-| Open source? | ❌ | ❌ | ✅ AGPL core / MPL protocols |
+| Open source? | Proprietary | Proprietary | **AGPL core / MPL protocols** |
+
+OpenWebHMI has no per-server license fee. Your coding agent, engineering tools and PLC runtime may have separate costs.
 
 [^optix-stack]: Optix is closed source. C++/Qt is supported by [Rockwell's native-runtime documentation](https://www.rockwellautomation.com/en-se/docs/factorytalk-optix/1-4-4/contents-ditamap/creating-projects/object-and-variable-reference/ftoptix-nativeui/datatypes/textrendertypeenum.html) and [current ASEM/Rockwell engineering roles](https://rockwellautomation.wd1.myworkdayjobs.com/en-US/External_Rockwell_Automation/job/Software-Engineer--C----Qt-_R26-1796); [C#/.NET NetLogic](https://www.rockwellautomation.com/en-us/docs/factorytalk-optix/1-5-7/contents-ditamap/extending-projects/netlogic.html) is publicly documented. The exact designer/runtime implementation boundary is not public.
 

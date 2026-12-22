@@ -25,6 +25,16 @@ const projects = [
     guide: "/demo/#cooling",
     guideLabel: "North Loop deployment",
   },
+  {
+    type: "Packaging HMI",
+    name: "PackML Carton Cell",
+    task: "Trace a carton through five stations offline or monitor TwinCAT over ADS.",
+    screen: "/screenshots/packml-overview.png",
+    run: "/packml/",
+    zip: "/downloads/packml-ads.zip",
+    guide: "/demo/#packml",
+    guideLabel: "PackML deployment",
+  },
 ];
 ---
 
@@ -52,8 +62,8 @@ const projects = [
   .demo-choices {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: clamp(16px, 2vw, 24px);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
     text-align: left;
   }
 
@@ -61,7 +71,7 @@ const projects = [
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    padding: clamp(16px, 2.1vw, 24px);
+    padding: clamp(14px, 1.5vw, 20px);
     padding-bottom: 16px;
     background: var(--bg);
     border: 1px solid var(--border-strong);
@@ -78,7 +88,7 @@ const projects = [
   }
 
   h2 {
-    font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+    font-size: clamp(1.27rem, 2vw, 1.45rem);
     letter-spacing: -.025em;
     margin: 4px 0 8px;
   }
@@ -108,7 +118,7 @@ const projects = [
 
   .options {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1.3fr 1fr;
     gap: 10px;
     margin-top: auto;
     padding-top: 16px;
@@ -145,6 +155,12 @@ const projects = [
     .preview:hover { border-color: var(--brand-link); }
     .options a:hover { background: var(--surface-alt); text-decoration: none; }
     .options .launch:hover { background: var(--brand-hover); }
+  }
+
+  @media (min-width: 731px) and (max-width: 960px) {
+    .options { grid-template-columns: 1fr; }
+    .guide { font-size: .84rem; }
+    h2 { min-height: 2.4em; }
   }
 
   @media (max-width: 730px) {

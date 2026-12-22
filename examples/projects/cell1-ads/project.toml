@@ -1,0 +1,294 @@
+schema_version = 1
+name = "cell1-ads"
+
+[[drivers]]
+id = "cell"
+type = "ads"
+
+[drivers.config]
+backend = "twincat_router"
+host = "127.0.0.1"
+ams_net_id = "127.0.0.1.1.1"
+ports = [851]
+poll_rate_ms = 250
+timeout_ms = 2000
+
+[[tags]]
+path = "cell/infeed"
+driver = "cell"
+address = "851:MAIN.cell_infeed"
+
+[[tags]]
+path = "cell/vision"
+driver = "cell"
+address = "851:MAIN.cell_vision"
+
+[[tags]]
+path = "cell/outfeedClear"
+driver = "cell"
+address = "851:MAIN.cell_outfeedClear"
+
+[[tags]]
+path = "cell/running"
+driver = "cell"
+address = "851:MAIN.cell_running"
+
+[[tags]]
+path = "cell/auto"
+driver = "cell"
+address = "851:MAIN.cell_auto"
+
+[[tags]]
+path = "cell/fault"
+driver = "cell"
+address = "851:MAIN.cell_fault"
+
+[[tags]]
+path = "cell/startAllowed"
+driver = "cell"
+address = "851:MAIN.cell_startAllowed"
+
+[[tags]]
+path = "cell/manual"
+driver = "cell"
+address = "851:MAIN.cell_manual"
+
+[[tags]]
+path = "cell/stopped"
+driver = "cell"
+address = "851:MAIN.cell_stopped"
+
+[[tags]]
+path = "cell/singleActive"
+driver = "cell"
+address = "851:MAIN.cell_singleActive"
+
+[[tags]]
+path = "cell/clear"
+driver = "cell"
+address = "851:MAIN.cell_clear"
+
+[[tags]]
+path = "cell/autoAllowed"
+driver = "cell"
+address = "851:MAIN.cell_autoAllowed"
+
+[[tags]]
+path = "cell/manualAllowed"
+driver = "cell"
+address = "851:MAIN.cell_manualAllowed"
+
+[[tags]]
+path = "cell/singleAllowed"
+driver = "cell"
+address = "851:MAIN.cell_singleAllowed"
+
+[[tags]]
+path = "cell/stopAllowed"
+driver = "cell"
+address = "851:MAIN.cell_stopAllowed"
+
+[[tags]]
+path = "cell/resetAllowed"
+driver = "cell"
+address = "851:MAIN.cell_resetAllowed"
+
+[[tags]]
+path = "cell/partPresent"
+driver = "cell"
+address = "851:MAIN.cell_partPresent"
+
+[[tags]]
+path = "cell/clamped"
+driver = "cell"
+address = "851:MAIN.cell_clamped"
+
+[[tags]]
+path = "cell/pressExtended"
+driver = "cell"
+address = "851:MAIN.cell_pressExtended"
+
+[[tags]]
+path = "cell/torqueOK"
+driver = "cell"
+address = "851:MAIN.cell_torqueOK"
+
+[[tags]]
+path = "cell/inspectionOK"
+driver = "cell"
+address = "851:MAIN.cell_inspectionOK"
+
+[[tags]]
+path = "cell/rejectGate"
+driver = "cell"
+address = "851:MAIN.cell_rejectGate"
+
+[[tags]]
+path = "cell/jam"
+driver = "cell"
+address = "851:MAIN.cell_jam"
+
+[[tags]]
+path = "cell/lowAir"
+driver = "cell"
+address = "851:MAIN.cell_lowAir"
+
+[[tags]]
+path = "cell/airOK"
+driver = "cell"
+address = "851:MAIN.cell_airOK"
+
+[[tags]]
+path = "cell/alarms"
+driver = "cell"
+address = "851:MAIN.cell_alarms"
+
+[[tags]]
+path = "cell/total"
+driver = "cell"
+address = "851:MAIN.cell_total"
+
+[[tags]]
+path = "cell/passed"
+driver = "cell"
+address = "851:MAIN.cell_passed"
+
+[[tags]]
+path = "cell/failed"
+driver = "cell"
+address = "851:MAIN.cell_failed"
+
+[[tags]]
+path = "cell/step"
+driver = "cell"
+address = "851:MAIN.cell_step"
+
+[[tags]]
+path = "cell/heartbeat"
+driver = "cell"
+address = "851:MAIN.cell_heartbeat"
+
+[[tags]]
+path = "cell/plannedSeconds"
+driver = "cell"
+address = "851:MAIN.cell_plannedSeconds"
+
+[[tags]]
+path = "cell/runSeconds"
+driver = "cell"
+address = "851:MAIN.cell_runSeconds"
+
+[[tags]]
+path = "cell/downSeconds"
+driver = "cell"
+address = "851:MAIN.cell_downSeconds"
+
+[[tags]]
+path = "cell/faultCode"
+driver = "cell"
+address = "851:MAIN.cell_faultCode"
+
+[[tags]]
+path = "cell/faultEvents"
+driver = "cell"
+address = "851:MAIN.cell_faultEvents"
+
+[[tags]]
+path = "cell/cyclesToService"
+driver = "cell"
+address = "851:MAIN.cell_cyclesToService"
+
+[[tags]]
+path = "cell/yield"
+driver = "cell"
+address = "851:MAIN.cell_yield"
+
+[[tags]]
+path = "cell/availability"
+driver = "cell"
+address = "851:MAIN.cell_availability"
+
+[[tags]]
+path = "cell/performance"
+driver = "cell"
+address = "851:MAIN.cell_performance"
+
+[[tags]]
+path = "cell/oee"
+driver = "cell"
+address = "851:MAIN.cell_oee"
+
+[[tags]]
+path = "cell/torque"
+driver = "cell"
+address = "851:MAIN.cell_torque"
+
+[[tags]]
+path = "cell/pressure"
+driver = "cell"
+address = "851:MAIN.cell_pressure"
+
+[[tags]]
+path = "cell/cycleSeconds"
+driver = "cell"
+address = "851:MAIN.cell_cycleSeconds"
+
+[[tags]]
+path = "cell/idealSeconds"
+driver = "cell"
+address = "851:MAIN.cell_idealSeconds"
+
+[[tags]]
+path = "cell/state"
+driver = "cell"
+address = "851:MAIN.cell_state"
+
+[[tags]]
+path = "cell/message"
+driver = "cell"
+address = "851:MAIN.cell_message"
+
+[[tags]]
+path = "cell/faultMessage"
+driver = "cell"
+address = "851:MAIN.cell_faultMessage"
+
+[[tags]]
+path = "cell/clock"
+driver = "cell"
+address = "851:MAIN.cell_clock"
+
+[[tags]]
+path = "cell/part"
+driver = "cell"
+address = "851:MAIN.cell_part"
+
+[[tags]]
+path = "cell/result"
+driver = "cell"
+address = "851:MAIN.cell_result"
+
+[[tags]]
+path = "cell/operation"
+driver = "cell"
+address = "851:MAIN.cell_operation"
+
+[[tags]]
+path = "cell/mode"
+driver = "cell"
+address = "851:MAIN.cell_mode"
+
+[[tags]]
+path = "cell/startRequest"
+driver = "cell"
+address = "851:MAIN.cell_startRequest"
+
+[[tags]]
+path = "cell/stopRequest"
+driver = "cell"
+address = "851:MAIN.cell_stopRequest"
+
+[[tags]]
+path = "cell/resetRequest"
+driver = "cell"
+address = "851:MAIN.cell_resetRequest"

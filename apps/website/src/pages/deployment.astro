@@ -1,0 +1,70 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import DeploymentTopologies from "../components/DeploymentTopologies.astro";
+
+const docs = "https://github.com/sergiogallegos/OpenWebHMI/blob/main/docs";
+const commands = [
+  ["Simulate a Logix controller", "cargo run --locked -p sim-rockwell -- --bind 127.0.0.1 --port 44818 --config examples/machine-profiles/Sim.toml"],
+  ["Start the local gateway", "cargo run --locked -p openwebhmi-gateway -- --dev-insecure --project examples/machine-profiles/cell-01/project.toml"],
+  ["Serve the browser interface", "pnpm --dir apps/runtime-web exec vite --host 127.0.0.1"],
+];
+---
+<BaseLayout title="Deployment diagrams" description="See how OpenWebHMI connects PLCs to standalone PCs, touch panels and networked browser clients. Run a simulated machine locally.">
+  <div class="container">
+    <header>
+      <strong>Deployment diagrams</strong>
+      <h1>Where should the HMI run?</h1>
+      <p>Start with the people who need a screen. A machine operator can work from a single touch panel. A shift supervisor can follow several stations from a laptop using the same gateway.</p>
+      <nav aria-label="Deployment guide">
+        <a href="#shared-server">Shared server</a>
+        <a href="#standalone-pc">Standalone PC</a>
+        <a href="#touch-panel">Touch panel</a>
+        <a href="#run-local">Run locally ↓</a>
+        <a href="#host">Set up a server ↓</a>
+      </nav>
+    </header>
+    <DeploymentTopologies />
+    <section id="run-local">
+      <strong>Local lab · No hardware required</strong>
+      <h2>Run a simulated machine on one PC</h2>
+      <p>Follow the <a href="/download/">source setup</a> through dependency installation. From the repository root, run each command in its own terminal. Keep this development login and both listeners on the local machine.</p>
+      <ol>
+        {commands.map(([label, command]) => (
+          <li><b>{label}</b><pre><code>{command}</code></pre></li>
+        ))}
+      </ol>
+      <p>Open the address Vite prints and append <code>/?project=cell-01&amp;view=machine</code>. A fresh gateway prints the initial admin password once. Sign in, change it and select <b>I/O</b>. Check that Infeed, Vision and Outfeed clear are active. Stop each process with Ctrl+C.</p>
+      <a href={`${docs}/machine-profiles.md`}>Check the simulated signals →</a>
+    </section>
+    <section id="host">
+      <strong>Shared network · Example configuration</strong>
+      <h2>Give every screen one address</h2>
+      <p>For a shared installation, host the browser files and gateway on the server PC. The example uses <code>hmi.example.com</code>. Substitute your internal hostname and configure its DNS and certificate.</p>
+      <ol>
+        <li><b>Start the gateway on the server.</b> Configure the project, driver addresses, persistent storage, accounts and a private <code>OPENWEBHMI_JWT_SECRET</code>. With the gateway binary on your path and your project at the example location, run
+          <pre><code>openwebhmi-gateway --bind 127.0.0.1:8080 --project projects/cell-01/project.toml</code></pre>
+        </li>
+        <li><b>Build the browser app.</b> Set the build environment variable <code>VITE_GATEWAY_URL</code> to <code>wss://hmi.example.com/ws</code>. Run <code>pnpm --filter @openwebhmi/runtime-web build</code>.</li>
+        <li><b>Configure the web server.</b> Serve <code>apps/runtime-web/dist</code> over HTTPS. Configure the reverse proxy to forward WebSocket upgrades from <code>/ws</code> to <code>http://127.0.0.1:8080/</code>. The loopback address belongs to the server.</li>
+        <li><b>Check a second screen.</b> On a wired PC, open <code>https://hmi.example.com/?project=cell-01&amp;view=machine</code> with your project and view IDs. Sign in as a Viewer and compare a changing tag and its quality with the local display. Repeat on an authorized Wi-Fi device and check that the view fits its screen.</li>
+      </ol>
+      <p>These are reference layouts for a pre-alpha build. The <a href="/demo/">downloadable kits</a> use local launchers. Validate your network, permissions and target devices separately before commissioning.</p>
+      <a href={`${docs}/deployment/raspberry-pi.md`}>Explore the Raspberry Pi service example →</a>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  header { padding: clamp(2rem, 5vw, 4rem) 0 2rem; }
+  strong { color: var(--brand-link); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; }
+  h1, h2 { margin: .4rem 0 1rem; }
+  header p { max-width: 68ch; font-size: 1.125rem; color: var(--text-muted); }
+  nav { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; font-weight: 600; }
+  section { margin: 3rem 0; padding-top: 2rem; border-top: 1px solid var(--border); overflow-wrap: anywhere; scroll-margin-top: 5rem; }
+  section p, li { max-width: 85ch; }
+  ol { padding-left: 1.5rem; }
+  li { margin: 1rem 0; padding-left: .4rem; }
+  li::marker { color: var(--brand-link); font-weight: bold; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  pre code { background: transparent; padding: 0; }
+</style>

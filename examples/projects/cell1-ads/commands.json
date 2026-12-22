@@ -1,0 +1,38 @@
+{
+  "project": "cell1-ads",
+  "commands": [
+    {
+      "action": "machine.start",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/startRequest",
+      "permissive": "cell/startAllowed",
+      "feedback": "cell/running",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "machine.stop",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/stopRequest",
+      "permissive": "cell/stopAllowed",
+      "feedback": "cell/stopped",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "machine.reset",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/resetRequest",
+      "permissive": "cell/resetAllowed",
+      "feedback": "cell/clear",
+      "timeout_ms": 2000
+    }
+  ]
+}

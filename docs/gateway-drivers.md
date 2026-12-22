@@ -7,8 +7,8 @@ The gateway reads each project's `[[drivers]]` entry, selects by `type`, and pas
 | `rockwell` | EtherNet/IP | [Cell 1 bench](../examples/projects/cell1/README.md) passed 59 signals, six commands and three cable pulls. |
 | `opcua` | OPC UA client | Local trust rejection and encrypted read, cleanup, namespace aliases and gateway recovery. [Cell 1 bench](../examples/projects/cell1-opcua/README.md) passed 53 read-only signals and three cable pulls. |
 | `modbus` | Modbus TCP or RTU | TCP simulator alongside OPC UA. [Cell 1 hardware](../examples/projects/cell1-modbus/README.md) passed 53 read-only signals using FC02 and FC04. Serial hardware untested. |
-| `mqtt` | MQTT and Sparkplug B | Local broker adapter tests. Broker loss differs from an invalid payload. |
-| `ads` | TwinCAT ADS | Routing and mock notification tests. Native router behavior and hardware unverified. |
+| `mqtt` | MQTT and Sparkplug B | [Cell 1 loopback demo](../examples/projects/cell1-mqtt/README.md) covers 53 JSON fields and TCP recovery. Broker loss degrades all cached values. Invalid payloads affect individual mappings. |
+| `ads` | TwinCAT ADS | [Cell 1](../examples/projects/cell1-ads/README.md#validation) verified 56 tags, Start, Stop, Reset alarm and three process recoveries with the Windows router and Usermode Runtime. Physical Cell 1 hardware remains untested. |
 
 ## Reproduce Modbus TCP recovery
 

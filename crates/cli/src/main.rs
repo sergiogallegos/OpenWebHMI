@@ -252,8 +252,18 @@ fn run(args: &[String]) -> Result<Value> {
             schema["properties"]["palette"]["enum"] = json!(names);
             Ok(json!({
                 "graphics": graphics, "palettes": names, "machine_schema": schema,
+                "requirements_schema": machine::requirements::schema(&schema),
                 "patch_schema": machine::patch_schema(&schema)
             }))
+        }
+        ["project", "plan", "--requirements", input] => {
+            let (_, report) = machine::requirements::compile(input, &palettes)?;
+            Ok(report)
+        }
+        ["project", "init", dest, "--requirements", input] => {
+            let (project, report) = machine::requirements::compile(input, &palettes)?;
+            project.write(Path::new(dest), &[])?;
+            Ok(report)
         }
         ["project", "init", dest, "--spec", input] => {
             let project = Project::generate(load_spec(Path::new(input), input)?, &palettes)?;
@@ -315,7 +325,7 @@ fn run(args: &[String]) -> Result<Value> {
         _ => Err(error(
             "usage",
             "",
-            "owhmi package | target | project catalog | init DEST --spec INPUT.json | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
+            "owhmi package | target | project catalog | plan --requirements BRIEF.json | init DEST (--spec INPUT.json | --requirements BRIEF.json) | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
         )),
     }
 }

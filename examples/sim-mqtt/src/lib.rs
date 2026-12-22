@@ -1,5 +1,8 @@
 //! MQTT simulator used by OpenWebHMI driver tests.
 
+#[path = "../../cell1.rs"]
+mod cell1;
+
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::thread::JoinHandle;
@@ -42,6 +45,94 @@ impl SimHandle {
     /// Broker WebSocket URL.
     pub fn ws_url(&self) -> String {
         format!("ws://{}/mqtt", self.ws_addr)
+    }
+
+    /// Publish a Cell 1 snapshot at the given elapsed decisecond and await broker acknowledgement.
+    pub async fn publish_assembly(&self, ticks: u32) -> Result<()> {
+        let cell1::Snapshot {
+            flags,
+            numbers,
+            readings,
+            labels,
+        } = cell1::snapshot(ticks);
+        let fields = [
+            "infeed",
+            "vision",
+            "outfeedClear",
+            "running",
+            "auto",
+            "fault",
+            "startAllowed",
+            "manual",
+            "stopped",
+            "singleActive",
+            "clear",
+            "autoAllowed",
+            "manualAllowed",
+            "singleAllowed",
+            "stopAllowed",
+            "resetAllowed",
+            "partPresent",
+            "clamped",
+            "pressExtended",
+            "torqueOK",
+            "inspectionOK",
+            "rejectGate",
+            "jam",
+            "lowAir",
+            "airOK",
+            "alarms",
+            "total",
+            "passed",
+            "failed",
+            "step",
+            "heartbeat",
+            "plannedSeconds",
+            "runSeconds",
+            "downSeconds",
+            "faultCode",
+            "faultEvents",
+            "cyclesToService",
+            "yield",
+            "availability",
+            "performance",
+            "oee",
+            "torque",
+            "pressure",
+            "cycleSeconds",
+            "idealSeconds",
+            "state",
+            "message",
+            "faultMessage",
+            "clock",
+            "part",
+            "result",
+            "operation",
+            "mode",
+        ];
+        let values = flags
+            .into_iter()
+            .map(serde_json::Value::from)
+            .chain(numbers.into_iter().map(serde_json::Value::from))
+            .chain(readings.into_iter().map(serde_json::Value::from))
+            .chain(labels.into_iter().map(serde_json::Value::from));
+        let payload: serde_json::Map<String, serde_json::Value> =
+            fields.into_iter().map(str::to_owned).zip(values).collect();
+        let options = MqttOptions::new("sim-cell1", self.host(), self.port());
+        let (client, mut events) = AsyncClient::new(options, 1);
+        client
+            .publish(
+                "factory/cell1/status",
+                QoS::AtLeastOnce,
+                true,
+                serde_json::to_vec(&payload)?,
+            )
+            .await?;
+        loop {
+            if let rumqttc::Event::Incoming(rumqttc::Packet::PubAck(_)) = events.poll().await? {
+                return Ok(());
+            }
+        }
     }
 
     /// Publish the deterministic generic and Sparkplug values.

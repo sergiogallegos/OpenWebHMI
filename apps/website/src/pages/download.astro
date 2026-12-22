@@ -8,15 +8,20 @@ const BLOB = `${REPO}/blob/main`;
 
 <BaseLayout
   title="Download"
-  description="Download the Automated Cell 1 and North Loop cooling plant deployment kits. Each includes a built web runtime, an offline preview and local setup instructions."
+  description="Download Automated Cell 1, North Loop cooling plant or PackML Carton Cell. Each kit includes a built web runtime, an offline preview and local setup instructions."
 >
   <div class="container download">
     <header class="download-header">
       <span class="badge">Pre-alpha · No installers yet</span>
       <h1>Download a deployment kit</h1>
-      <p class="lede muted">Extract the ZIP and open <code>DEPLOY.md</code> for local setup or <code>index.html</code> for the offline preview. Both kits include a built web runtime. Gateway mode requires Node.js 24.22.1 and native binaries built from a matching source checkout.</p>
+      <p class="lede muted">Extract the ZIP and open <code>DEPLOY.md</code> for local setup or <code>index.html</code> for the offline preview. Each kit includes a built web runtime. Gateway mode requires Node.js 24.22.1 and native binaries built from a matching source checkout.</p>
     </header>
     <DemoChoices downloads />
+    <section class="download-section">
+      <h2>PackML Carton Cell</h2>
+      <p>Use the <a href="/demo/#packml">illustrated walkthrough</a> to simulate a missing seal or loss of air without TwinCAT. The kit includes PLC source and a separate read-only ADS Viewer.</p>
+      <p>For an isolated Windows lab, follow the <a href={BLOB+"/examples/projects/packml-ads/README.md"}>TwinCAT setup guide</a>. The Viewer requires the ADS router and 64-bit <code>TcAdsDll.dll</code>. Building and running the supplied PLC project requires TwinCAT 3 XAE, a licensed runtime or trial and the libraries listed in the guide. Obtain these separately.</p>
+    </section>
     <section class="download-section">
       <h2>North Loop cooling plant</h2>
       <p>Follow the <a href={BLOB+"/examples/projects/cooling-plant/README.md"}>North Loop source guide</a> for the gateway and OPC UA simulator. The loopback setup needs no PLC. A separate OPC UA server must support all 13 numeric mappings and the security profile in the guide. This ZIP includes NorthLoop.ACD and its L5X source. The packaged Viewer received 13 read-only signals and a temperature alarm cycle from an isolated CompactLogix 5069-L330ERM/A v37.11 running simulated plant logic.</p>

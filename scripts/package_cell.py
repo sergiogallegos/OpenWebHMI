@@ -1,4 +1,4 @@
-"""Package the Vite simulation as a self-contained page and downloadable archive."""
+"""Package the offline Vite demos and their separate gateway runtimes."""
 
 import base64
 import hashlib
@@ -13,6 +13,20 @@ PLAY = PUBLIC / "play"
 ENTRY = ROOT / "apps/website/.demo/index.html"
 STATION = ROOT / "examples/projects/cell1"
 BENCH_SHA256 = "86e54a935813c673e7a9fb8f8317198774c5dcc85b19384c48064bb89f20f2a5"
+MODULE_PACKAGE = b'{"private":true,"type":"module"}\n'
+
+# Keep TwinCAT's generated boot projects, routes and user-specific files out of the ZIP.
+PACKML_PROJECT_FILES = (
+    "README.md", "project.toml", "views/overview.json", "alarms/alarms.json",
+    "AGENTS.md", "packml_ads.ts", "serve.ts", "TwinCAT/LICENSE", "TwinCAT/CartonCell.sln",
+    "TwinCAT/CartonCell.tsproj",
+) + tuple("TwinCAT/CartonPLC/" + name for name in (
+    "CartonPLC.plcproj", "E_ConsoleCommand.TcDUT", "FB_CartonCell.TcPOU",
+    "FB_CellDevices.TcPOU", "FB_ContinuousLine.TcPOU", "FB_LineClamp.TcPOU",
+    "FB_LineEvents.TcPOU", "FB_SealInspection.TcPOU", "FB_SimAxis.TcPOU",
+    "FB_StrokeStation.TcPOU", "FB_VirtualCylinder.TcPOU", "GVL_HMI.TcGVL",
+    "I_LineClamp.TcIO", "MAIN.TcPOU", "PlcTask.TcTTO",
+))
 
 
 def station_files():
@@ -179,6 +193,9 @@ The loopback gateway holds step 04. The isolated controller runs the six-step se
     elif project == "cooling-plant":
         guide = (source / "README.md").read_text(encoding="utf-8")
         names = ("cooling-plant-overview", "cooling-plant-trends", "cooling-plant-bench")
+    elif project == "packml-ads":
+        guide = (source / "README.md").read_text(encoding="utf-8")
+        names = ("packml-overview", "packml-sequence")
     else:
         raise ValueError("Unknown demo project")
     guide = guide.replace("https://openwebhmi.com/screenshots/", "screenshots/")
@@ -189,35 +206,64 @@ The loopback gateway holds step 04. The isolated controller runs the six-step se
     return files
 
 
+def runtime_bundle(runtime, name):
+    entry = name + ".html"
+    connected_build = runtime / "build" / (name + "-connected")
+    files = offline_files(runtime / "build" / name, entry)
+    # These single-entry builds have no lazy chunks. Never package unrelated files
+    # left in assets/ by another build or a local debugging session.
+    page = (connected_build / entry).read_bytes()
+    connected = {"index.html": page}
+    for extension in ("js", "css"):
+        pattern = rf'(?:href|src)="\./(assets/{re.escape(name)}-[\w-]+\.{extension})"'
+        paths = re.findall(pattern, page.decode())
+        if len(paths) != 1:
+            raise ValueError(f"Expected one connected {name} {extension} asset")
+        connected[paths[0]] = (connected_build / paths[0]).read_bytes()
+    for path, data in files.items():
+        if path.startswith("legal/"):
+            if (connected_build / path).read_bytes() != data:
+                raise ValueError(f"Inconsistent runtime notices for {name}")
+            connected[path] = data
+    for path, data in files.items():
+        target = ENTRY.parent / entry if path == "index.html" else PUBLIC / name / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    files.update({"runtime/" + key: data for key, data in connected.items()})
+    files["package.json"] = MODULE_PACKAGE
+    return files
+
+
+def write_kit(project, files):
+    files.update(deployment_guide(project))
+    if project == "packml-ads":
+        files["README.md"] = files["DEPLOY.md"]
+    downloads = PUBLIC / "downloads"
+    downloads.mkdir(exist_ok=True)
+    with ZipFile(downloads / (project + ".zip"), "w", compression=ZIP_DEFLATED) as archive:
+        for name, data in with_checksums(files).items():
+            archive.writestr(name, data)
+
+
+def packml_files():
+    source = ROOT / "examples/projects/packml-ads"
+    return {name: (source / name).read_bytes() for name in PACKML_PROJECT_FILES}
+
+
 def deployments():
     runtime = ROOT / "apps/runtime-web"
     project = ROOT / "examples/projects/cooling-plant"
-    files = offline_files(runtime / "build/cooling", "cooling.html")
-    for name, data in files.items():
-        target = ENTRY.parent / "cooling.html" if name == "index.html" else PUBLIC / "cooling" / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
-        if name.startswith("legal/"):
-            files_to_copy = runtime / "build/cooling-connected" / name
-            if files_to_copy.read_bytes() != data:
-                raise ValueError("Inconsistent runtime notices")
-    connected = connected_files(runtime / "build/cooling-connected", "cooling.html")
-    files.update({"runtime/" + key: data for key, data in connected.items()})
-    files.update({"runtime/" + key: data for key, data in files.items() if key.startswith("legal/")})
+    files = runtime_bundle(runtime, "cooling")
     for name in ("project.toml", "views/overview.json", "alarms/alarms.json", "prepare.py", "serve.ts"):
         files[name] = (project / name).read_bytes()
     files["NorthLoop.ACD"] = (project / "NorthLoop.ACD").read_bytes()
     if hashlib.sha256(files["NorthLoop.ACD"]).hexdigest() != "68c78e53ef952ac39fc37e821fb0bbf01346c618ce208370997613ff2bc86802":
         raise ValueError("Review the North Loop controller build before packaging.")
     files["NorthLoop.L5X"] = (project / "NorthLoop.L5X").read_bytes()
-    files.update(deployment_guide("cooling-plant"))
-    files["package.json"] = b'{"private":true,"type":"module"}\n'
     files["cooling_plant.ts"] = (ROOT / "scripts/cooling_plant.ts").read_bytes()
-    downloads = PUBLIC / "downloads"
-    downloads.mkdir(exist_ok=True)
-    with ZipFile(downloads / "cooling-plant.zip", "w", compression=ZIP_DEFLATED) as archive:
-        for name, data in with_checksums(files).items():
-            archive.writestr(name, data)
+    write_kit("cooling-plant", files)
+
+    write_kit("packml-ads", runtime_bundle(runtime, "packml") | packml_files())
 
     station = connected_files(runtime / "dist", "index.html")
     additions = {"apps/runtime-web/dist/" + name: data for name, data in station.items()}
@@ -226,7 +272,7 @@ def deployments():
     for name in ("apps/runtime-web/serveStation.ts", "apps/runtime-web/stationReports.ts",
                  "scripts/station_production.py"):
         additions[name] = (ROOT / name).read_bytes()
-    additions["package.json"] = files["package.json"]
+    additions["package.json"] = MODULE_PACKAGE
     additions.update(deployment_guide("cell1-station"))
     with ZipFile(PUBLIC / "OpenWebHMI-demo.zip", "a", compression=ZIP_DEFLATED) as archive:
         for name, data in additions.items():

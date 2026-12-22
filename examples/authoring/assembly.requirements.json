@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "faceplates": true,
+  "name": "Assembly Cell",
+  "palette": "Fern",
+  "goal": "Inspect a part at the second station and check manual motion feedback before a simulated cycle.",
+  "controller": { "model": "CompactLogix 5069-L330ERM", "driver": "ethernet_ip" },
+  "sources": [
+    { "device_id": "feed", "address": "FeedMotor_Running" }
+  ],
+  "acceptance": [
+    {
+      "device_id": "feed",
+      "action": "Stop the simulation, select Manual and run the feed motor.",
+      "expected": "The loading faceplate shows Running."
+    },
+    {
+      "device_id": "clamp",
+      "action": "In Manual, extend and then retract the clamp.",
+      "expected": "The clamp shows Extended, then Retracted."
+    }
+  ],
+  "stations": [
+    {
+      "id": "load",
+      "label": "Loading",
+      "equipment": [
+        { "id": "feed", "label": "Feed motor", "kind": "motor" },
+        { "id": "index", "label": "Index motor", "kind": "motor" },
+        { "id": "clamp", "label": "Clamp cylinder", "kind": "cylinder" },
+        { "id": "lift", "label": "Lift cylinder", "kind": "cylinder" }
+      ]
+    },
+    {
+      "id": "inspect",
+      "label": "Inspection",
+      "equipment": [
+        { "id": "exit", "label": "Discharge motor", "kind": "motor" },
+        { "id": "locate", "label": "Locator cylinder", "kind": "cylinder" },
+        { "id": "reject", "label": "Reject cylinder", "kind": "cylinder" },
+        { "id": "vision", "label": "Inspection camera", "kind": "camera" }
+      ]
+    }
+  ]
+}

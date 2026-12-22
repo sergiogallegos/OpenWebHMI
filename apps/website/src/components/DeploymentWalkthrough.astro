@@ -1,11 +1,30 @@
 ---
 interface Props {
-  project: "cooling" | "cell";
+  project: "cooling" | "cell" | "packml";
 }
 
 const { project } = Astro.props;
 const source = "https://github.com/sergiogallegos/OpenWebHMI/blob/main/examples/projects/";
 const kits = {
+  packml: {
+    application: "Packaging HMI · Five stations",
+    protocol: "Beckhoff ADS · 21 read-only mappings",
+    folder: "packml-ads",
+    steps: [
+      {
+        title: "Follow a carton",
+        screen: "packml-overview",
+        alt: "PackML Carton Cell overview with the five stations from blank feed through discharge",
+        copy: "In the offline preview, watch the carton advance. During Execute, select Hold, wait for Held and choose Unhold. After Complete, select Reset and wait for Idle.",
+      },
+      {
+        title: "Trace a missing seal",
+        screen: "packml-sequence",
+        alt: "Carton sequence showing the active station and progress through the packaging cycle",
+        copy: "Open Sequence. Select Missing seal before starting the next carton. Press Start, follow the carton through flap close and verify one reject at discharge. Select Restore seal before the next cycle.",
+      },
+    ],
+  },
   cooling: {
     application: "Process SCADA · Data center cooling",
     protocol: "OPC UA · 13 read-only measurements",
@@ -54,18 +73,30 @@ const kits = {
   },
 };
 const kit = kits[project];
-const program = source + kit.folder + "/" + kit.program;
-const launch = `node ${kit.launcher} --bin-dir "/path/to/target/debug"`;
+const program = "program" in kit ? source + kit.folder + "/" + kit.program : null;
+const launch = "launcher" in kit ? `node ${kit.launcher} --bin-dir "/path/to/target/debug"` : null;
 ---
 
 <dl>
   <div><dt>Application</dt><dd>{kit.application}</dd></div>
   <div><dt>Gateway</dt><dd>{kit.protocol}</dd></div>
-  <div><dt>Optional PLC</dt><dd>CompactLogix 5069-L330ERM · v37.11</dd></div>
-  <div>
-    <dt>Studio 5000 v37</dt>
-    <dd><a href={program + ".ACD"}>{kit.program}.ACD</a> · <a href={program + ".L5X"}>{kit.program}.L5X</a></dd>
-  </div>
+  {"program" in kit ? (
+    <>
+      <div><dt>Optional PLC</dt><dd>CompactLogix 5069-L330ERM · v37.11</dd></div>
+      <div>
+        <dt>Studio 5000 v37</dt>
+        <dd><a href={program + ".ACD"}>{kit.program}.ACD</a> · <a href={program + ".L5X"}>{kit.program}.L5X</a></dd>
+      </div>
+    </>
+  ) : (
+    <>
+      <div><dt>Optional PLC runtime</dt><dd>Beckhoff TwinCAT 3 · Windows</dd></div>
+      <div>
+        <dt>TwinCAT source</dt>
+        <dd><a href={source + kit.folder + "/TwinCAT/CartonCell.sln"}>CartonCell.sln</a> · <a href={source + kit.folder + "/TwinCAT/CartonPLC/GVL_HMI.TcGVL"}>HMI symbols</a></dd>
+      </div>
+    </>
+  )}
 </dl>
 
 <div class="walkthrough">
@@ -82,6 +113,7 @@ const launch = `node ${kit.launcher} --bin-dir "/path/to/target/debug"`;
   ))}
 </div>
 
+{"launcher" in kit ? (
 <details>
   <summary>Test the local {project === "cooling" ? "OPC UA" : "EtherNet/IP"} gateway without a PLC</summary>
   <p>After installing the prerequisites in <code>DEPLOY.md</code>, run this from the matching source checkout.</p>
@@ -92,6 +124,16 @@ const launch = `node ${kit.launcher} --bin-dir "/path/to/target/debug"`;
   <pre><code>{launch}</code></pre>
   <p>Open the printed local URL. Use the private sign-in file for the Viewer credentials. When finished, sign out and press Ctrl+C in the launcher terminal.</p>
 </details>
+) : (
+<details>
+  <summary>Check the PackML kit without a controller</summary>
+  <p>Extract the ZIP. With Node.js 24.22.1, run the offline check from the extracted folder.</p>
+  <pre><code>node packml_ads.ts --check</code></pre>
+  <p>Expect confirmation of 21 status mappings and matching TwinCAT source files. This check reads local files and never opens an ADS connection.</p>
+  <p>Open <code>index.html</code>. Select Drop air, then open Alarms. After Aborted, select Restore air, Clear and Reset. Verify that the machine returns to Idle and waits for a separate Start.</p>
+  <p>For a separate ADS test, follow <code>DEPLOY.md</code> with an approved, isolated TwinCAT runtime. Keep the target, routes and symbol mapping under engineering review.</p>
+</details>
+)}
 
 <style>
   dl, .walkthrough {

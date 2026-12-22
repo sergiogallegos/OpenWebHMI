@@ -33,3 +33,4 @@ tracing = { workspace = true }
 
 [dev-dependencies]
 sim-mqtt = { path = "../../examples/sim-mqtt" }
+toml = { workspace = true }

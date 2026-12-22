@@ -1,6 +1,7 @@
 //! ADS symbol metadata and primitive value mapping.
 
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 use openwebhmi_driver_api::{DriverError, DriverResult, TagAddress, TagNode};
 use openwebhmi_protocol::TagValue;
@@ -20,6 +21,8 @@ pub enum AdsDataType {
     Uint,
     /// `DINT`
     Dint,
+    /// A read-only DINT derived from an uploaded array's layout.
+    IndexedDint,
     /// `UDINT` / `DWORD`
     Udint,
     /// `LINT`
@@ -85,22 +88,67 @@ pub struct SymbolEntry {
 #[derive(Debug, Clone, Default)]
 pub struct SymbolTable {
     by_name: BTreeMap<String, SymbolEntry>,
+    dint_arrays: BTreeMap<String, OnceLock<Vec<SymbolEntry>>>,
+}
+
+// ADS uploads can describe just the parent. Derive byte offsets only for
+// small contiguous, zero-based DINT arrays with an exact size match.
+fn dint_array(entry: &SymbolEntry) -> bool {
+    if entry.size == 0 || entry.size > 4096 || !entry.size.is_multiple_of(4) {
+        return false;
+    }
+    let compact = entry.type_name.split_ascii_whitespace().collect::<String>();
+    compact.eq_ignore_ascii_case(&format!("ARRAY[0..{}]OFDINT", entry.size / 4 - 1))
+        && entry
+            .index_offset
+            .checked_add(entry.size as u32 - 1)
+            .is_some()
 }
 
 impl SymbolTable {
     /// Build a table from symbol entries.
     pub fn new(entries: impl IntoIterator<Item = SymbolEntry>) -> Self {
+        let by_name: BTreeMap<_, _> = entries
+            .into_iter()
+            .map(|entry| (entry.name.clone(), entry))
+            .collect();
+        let dint_arrays = by_name
+            .values()
+            .filter(|entry| dint_array(entry))
+            .map(|entry| (entry.name.clone(), OnceLock::new()))
+            .collect();
         Self {
-            by_name: entries
-                .into_iter()
-                .map(|entry| (entry.name.clone(), entry))
-                .collect(),
+            by_name,
+            dint_arrays,
         }
     }
 
     /// Return a symbol by name.
     pub fn get(&self, name: &str) -> Option<&SymbolEntry> {
-        self.by_name.get(name)
+        if let Some(entry) = self.by_name.get(name) {
+            return Some(entry);
+        }
+        let (root, subscript) = name.strip_suffix(']')?.rsplit_once('[')?;
+        let index = subscript.parse::<usize>().ok()?;
+        let cache = self.dint_arrays.get(root)?;
+        let parent = self.by_name.get(root)?;
+        if index >= parent.size / 4 || subscript != index.to_string() {
+            return None;
+        }
+        let members = cache.get_or_init(|| {
+            (0..parent.size / 4)
+                .map(|position| SymbolEntry {
+                    name: format!("{root}[{position}]"),
+                    index_group: parent.index_group,
+                    index_offset: parent.index_offset + (position * 4) as u32,
+                    size: 4,
+                    base_type: 3,
+                    type_name: "DINT".to_owned(),
+                    data_type: Some(AdsDataType::IndexedDint),
+                })
+                .collect()
+        });
+        members.get(index)
     }
 
     /// Return all entries in sorted name order.
@@ -149,7 +197,7 @@ pub fn decode_ads_value(data_type: AdsDataType, bytes: &[u8]) -> DriverResult<Ta
         AdsDataType::Uint => {
             require(bytes, 2).map(|b| TagValue::Int(u16::from_le_bytes([b[0], b[1]]) as i64))
         }
-        AdsDataType::Dint => require(bytes, 4)
+        AdsDataType::Dint | AdsDataType::IndexedDint => require(bytes, 4)
             .map(|b| TagValue::Int(i32::from_le_bytes([b[0], b[1], b[2], b[3]]) as i64)),
         AdsDataType::Udint => require(bytes, 4)
             .map(|b| TagValue::Int(u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as i64)),
@@ -229,6 +277,54 @@ fn require(bytes: &[u8], len: usize) -> DriverResult<&[u8]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn indexes_read_only_dint_arrays_without_exposing_synthetic_symbols_to_browse() {
+        let array = SymbolEntry {
+            name: "GVL.Status".to_owned(),
+            index_group: 0x4040,
+            index_offset: 1024,
+            type_name: "ARRAY [0..105] OF DINT".to_owned(),
+            size: 424,
+            base_type: 65,
+            data_type: None,
+        };
+        let table = SymbolTable::new([array.clone()]);
+        let member = table.get("GVL.Status[105]").unwrap();
+        assert_eq!(member.index_offset, 1444);
+        assert_eq!(member.index_group, array.index_group);
+        assert_eq!(member.size, 4);
+        let kind = member.data_type.unwrap();
+        let value = TagValue::Int(-120);
+        assert_eq!(
+            decode_ads_value(kind, &(-120_i32).to_le_bytes()).unwrap(),
+            value
+        );
+        assert!(encode_ads_value(kind, value, 4).is_err());
+        assert_eq!(table.entries().count(), 1);
+        for name in [
+            "GVL.Status[106]",
+            "GVL.Status[-1]",
+            "GVL.Status[0][1]",
+            "GVL.Status[00]",
+        ] {
+            assert!(table.get(name).is_none());
+        }
+        for (typ, size, offset) in [
+            ("ARRAY[0..19] OF DINT", 76, 0),
+            ("ARRAY[0..19] OF DINT", 80, u32::MAX - 4),
+            ("ARRAY[0..19] OF REAL", 80, 0),
+            ("ARRAY[0..19,0..1] OF DINT", 160, 0),
+        ] {
+            let invalid = SymbolTable::new([SymbolEntry {
+                type_name: typ.to_owned(),
+                size,
+                index_offset: offset,
+                ..array.clone()
+            }]);
+            assert!(invalid.get("GVL.Status[0]").is_none());
+        }
+    }
 
     #[test]
     fn decodes_primitives() {

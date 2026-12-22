@@ -15,6 +15,120 @@ fn run(root: &Path, args: &[&str], status: i32) -> Value {
     serde_json::from_slice(&result.stdout).unwrap()
 }
 const SPEC: &str = include_str!("../../../examples/authoring/assembly.json");
+const BRIEF: &str = include_str!("../../../examples/authoring/assembly.requirements.json");
+
+#[test]
+fn requirements_plan_and_generation_agree() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    fs::write(root.join("brief.json"), BRIEF).unwrap();
+    let plan = ["project", "plan", "--requirements", "brief.json"];
+    let report = run(root, &plan, 0);
+    assert_eq!(fs::read_dir(root).unwrap().count(), 1);
+    assert_eq!(report["simulation"], true);
+    assert_eq!(report["controller"]["driver"], "ethernet_ip");
+    assert_eq!(
+        report["signals"][0]["proposed_address"],
+        "FeedMotor_Running"
+    );
+    assert_eq!(report["signals"][0]["access"], "read");
+    assert_eq!(report["signals"][1]["proposed_address"], Value::Null);
+    assert_eq!(report["unmapped_devices"].as_array().unwrap().len(), 7);
+    assert_eq!(report["acceptance"][0]["status"], "not_run");
+    assert_eq!(report["acceptance"][0]["path"], "cell/device/feed");
+    assert_eq!(report["pages"].as_array().unwrap().len(), 7);
+    assert_eq!(report, run(root, &plan, 0));
+    for dest in ["first", "second"] {
+        let args = ["project", "init", dest, "--requirements", "brief.json"];
+        assert_eq!(report, run(root, &args, 0));
+        assert_eq!(run(root, &args, 2)["code"], "destination");
+        assert_eq!(
+            run(root, &["project", "validate", dest], 0)["revision"],
+            report["revision"]
+        );
+        let preview = run(root, &["project", "preview", dest], 0);
+        assert_eq!(
+            preview,
+            serde_json::from_str::<Value>(include_str!(
+                "../../../examples/authoring/assembly.preview.json"
+            ))
+            .unwrap()
+        );
+        let project = ProjectStore::open(root).unwrap().load(dest).unwrap();
+        assert!(project.drivers.is_empty() && project.scripts.iter().all(|s| !s.enabled));
+    }
+    let catalog = run(root, &["project", "catalog"], 0);
+    let schema = &catalog["requirements_schema"];
+    assert_eq!(schema["properties"]["palette"]["enum"], catalog["palettes"]);
+    assert_eq!(schema["additionalProperties"], false);
+    let mut changed: Value = serde_json::from_str(BRIEF).unwrap();
+    changed["goal"] = "Review timing at discharge".into();
+    fs::write(root.join("brief.json"), changed.to_string()).unwrap();
+    let revised = run(root, &plan, 0);
+    assert_ne!(
+        report["requirements_revision"],
+        revised["requirements_revision"]
+    );
+    assert_eq!(report["revision"], revised["revision"]);
+    changed["palette"] = "Sky".into();
+    changed["controller"]["driver"] = "ads".into();
+    changed["sources"][0]["address"] = "MAIN.Feed.bRunning".into();
+    fs::write(root.join("brief.json"), changed.to_string()).unwrap();
+    let revised = run(root, &plan, 0);
+    assert_ne!(report["revision"], revised["revision"]);
+    assert_eq!(
+        revised["signals"][0]["proposed_address"],
+        "MAIN.Feed.bRunning"
+    );
+}
+
+#[test]
+fn invalid_requirements_leave_no_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    for (pointer, value) in [
+        ("/schema_version", "2"),
+        ("/goal", r#"" ""#),
+        ("/controller/driver", r#""guess""#),
+        ("/sources/0/device_id", r#""unknown""#),
+        ("/sources/0/address", r#"" ""#),
+        ("/acceptance", "[]"),
+        ("/acceptance/0/device_id", r#""load""#),
+        ("/acceptance/0/expected", r#""""#),
+        ("/palette", r#""Unknown""#),
+        ("/stations/1/id", r#""load""#),
+    ] {
+        let mut brief: Value = serde_json::from_str(BRIEF).unwrap();
+        *brief.pointer_mut(pointer).unwrap() = serde_json::from_str(value).unwrap();
+        fs::write(root.join("brief.json"), brief.to_string()).unwrap();
+        let result = run(
+            root,
+            &["project", "init", "out", "--requirements", "brief.json"],
+            2,
+        );
+        assert_eq!(result["file"], "brief.json", "{pointer}");
+        assert!(!root.join("out").exists());
+    }
+    let mut brief: Value = serde_json::from_str(BRIEF).unwrap();
+    let duplicate = brief["sources"][0].clone();
+    brief["sources"].as_array_mut().unwrap().push(duplicate);
+    for key in ["duplicate", "write"] {
+        if key == "write" {
+            brief["sources"].as_array_mut().unwrap().pop();
+            brief["sources"][0]["access"] = "write".into();
+        }
+        fs::write(root.join("brief.json"), brief.to_string()).unwrap();
+        assert_eq!(
+            run(
+                root,
+                &["project", "plan", "--requirements", "brief.json"],
+                2
+            )["code"],
+            "requirements"
+        );
+    }
+}
+
 #[test]
 fn portable_assembly() {
     let temp = tempfile::tempdir().unwrap();

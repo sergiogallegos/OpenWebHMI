@@ -3685,6 +3685,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-stream",
+ "toml 1.1.8+spec-1.1.0",
  "tracing",
 ]
 
@@ -5277,6 +5278,7 @@ dependencies = [
  "prost",
  "rumqttc",
  "rumqttd",
+ "serde_json",
  "tokio",
  "tracing",
  "tracing-subscriber",

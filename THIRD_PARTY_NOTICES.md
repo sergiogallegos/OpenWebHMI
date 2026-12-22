@@ -17,6 +17,12 @@ Important direct dependencies include the independently published MIT
 `prost`, `ads`, React, Vite, Tauri, and Monaco Editor. Each retains its upstream
 copyright and license.
 
+The [Carton Cell PLC source](examples/projects/packml-ads/TwinCAT/) is adapted from
+[Sergio Gallegos’s demo-twincat](https://github.com/sergiogallegos/demo-twincat),
+copyright 2026 Sergio Gallegos. Its [MIT notice](examples/projects/packml-ads/TwinCAT/LICENSE)
+accompanies the source. TwinCAT and PackML libraries are installed separately
+under their respective terms. No vendor artwork is included in this demo.
+
 Release builders must generate a dependency-license report from the locked
 dependency graph and ship it beside this notice. This repository-level notice is
 not a substitute for that release-specific report.

@@ -85,6 +85,16 @@ A broker hiccup (TCP drop, broker restart, keep-alive timeout) no longer kills t
 
 ## Codex log
 
+### 2026-12-22 09:41  codex [gpt-6]
+
+Local implementation and [Cell 1 demo](../../../examples/projects/cell1-mqtt/README.md). The pinned rumqttc 0.25.1 EventLoop::poll returns Result<Event, ConnectionError>. Initial handshake errors propagate to the caller. After startup, RequestsDone ends polling because the request channel has closed. All other errors including ConnectionRefused retry after one second since broker availability, certificates or access rules may change. A clean session needs explicit subscriptions after ConnAck. Bad samples stay unreadable until replaced. Retained data alone cannot establish publisher freshness.
+
+The original worker stopped on injected NetworkTimeout. The original driver also failed the new loopback test on a fabricated cell/infeed value before publication. After the fix, three consecutive locked all-feature runs passed for openwebhmi-driver-mqtt, sim-mqtt and sim-modbus, including 53 Good to Bad to Good transitions through a TCP relay and rumqttd. Scoped all-target Clippy passed with warnings denied. Workspace Clippy, browser smoke, TLS and physical equipment remain unverified.
+
+### 2026-12-22 10:17  codex [gpt-6]
+
+Three consecutive [Chrome Viewer checks](../../../examples/projects/cell1-mqtt/README.md#local-browser-results--2026-12-22) passed with the debug gateway. Replacing rumqttd with aMQTT on loopback took all 53 tags through Good, Bad and Good. Two Paho snapshots matched all gateway values and the same Overview session showed both new part IDs. TLS, hardware and endurance remain open.
+
 ## Claude review
 
 ## Verdict

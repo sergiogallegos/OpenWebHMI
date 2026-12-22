@@ -1,0 +1,119 @@
+schema_version = 1
+name = "packml-ads"
+
+[[drivers]]
+id = "cell"
+type = "ads"
+
+[drivers.config]
+backend = "twincat_router"
+host = "127.0.0.1"
+ams_net_id = "127.0.0.1.1.1"
+ports = [851]
+poll_rate_ms = 100
+timeout_ms = 2000
+
+[[tags]]
+path = "cell/signature"
+driver = "cell"
+address = "851:GVL_HMI.Status[0]"
+
+[[tags]]
+path = "cell/state"
+driver = "cell"
+address = "851:GVL_HMI.Status[1]"
+
+[[tags]]
+path = "cell/mode"
+driver = "cell"
+address = "851:GVL_HMI.Status[2]"
+
+[[tags]]
+path = "cell/station"
+driver = "cell"
+address = "851:GVL_HMI.Status[3]"
+
+[[tags]]
+path = "cell/phase"
+driver = "cell"
+address = "851:GVL_HMI.Status[4]"
+
+[[tags]]
+path = "cell/accepted"
+driver = "cell"
+address = "851:GVL_HMI.Status[5]"
+
+[[tags]]
+path = "cell/airFault"
+driver = "cell"
+address = "851:GVL_HMI.Status[6]"
+
+[[tags]]
+path = "cell/lowStock"
+driver = "cell"
+address = "851:GVL_HMI.Status[7]"
+
+[[tags]]
+path = "cell/lastRequest"
+driver = "cell"
+address = "851:GVL_HMI.Status[8]"
+
+[[tags]]
+path = "cell/heartbeat"
+driver = "cell"
+address = "851:GVL_HMI.Status[9]"
+
+[[tags]]
+path = "cell/requestAccepted"
+driver = "cell"
+address = "851:GVL_HMI.Status[10]"
+
+[[tags]]
+path = "cell/feed"
+driver = "cell"
+address = "851:GVL_HMI.Status[11]"
+
+[[tags]]
+path = "cell/track"
+driver = "cell"
+address = "851:GVL_HMI.Status[12]"
+
+[[tags]]
+path = "cell/sortX"
+driver = "cell"
+address = "851:GVL_HMI.Status[13]"
+
+[[tags]]
+path = "cell/sortY"
+driver = "cell"
+address = "851:GVL_HMI.Status[14]"
+
+[[tags]]
+path = "cell/inspection"
+driver = "cell"
+address = "851:GVL_HMI.Status[15]"
+
+[[tags]]
+path = "cell/rejected"
+driver = "cell"
+address = "851:GVL_HMI.Status[16]"
+
+[[tags]]
+path = "cell/missingSeal"
+driver = "cell"
+address = "851:GVL_HMI.Status[17]"
+
+[[tags]]
+path = "cell/indexing"
+driver = "cell"
+address = "851:GVL_HMI.Status[18]"
+
+[[tags]]
+path = "cell/bright"
+driver = "cell"
+address = "851:GVL_HMI.Status[19]"
+
+[[tags]]
+path = "cell/continuous"
+driver = "cell"
+address = "851:GVL_HMI.Status[20]"

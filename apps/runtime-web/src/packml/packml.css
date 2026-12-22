@@ -1,0 +1,323 @@
+body:has(.packml-cell) {
+  margin: 0;
+}
+.packml-cell {
+  font:
+    16px system-ui,
+    sans-serif;
+  color: var(--text-primary);
+  background: var(--background);
+  .pc-tools {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-height: 42px;
+    background: #172b40;
+    color: white;
+    font-size: 14px;
+  }
+  .pc-tools a {
+    display: flex;
+    min-height: 48px;
+    align-items: center;
+    color: white;
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .pc-tools a:hover {
+    text-decoration: underline;
+  }
+  .pc-tools span {
+    margin-left: auto;
+  }
+  .pc-tools strong {
+    font-weight: 500;
+    color: #d4e0ec;
+  }
+  .pc-panel,
+  .pc-steps > div,
+  .pc-metrics > div {
+    min-width: 0;
+    border-radius: 10px;
+    border: 1px solid #d2dbe4;
+    background: white;
+    padding: 18px 22px;
+    box-shadow: var(--station-shadow);
+  }
+  .pc-panel h3 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 19px;
+    letter-spacing: -0.02em;
+    margin: 0 0 16px;
+  }
+  .pc-panel h3 span {
+    font-size: 16px;
+    color: var(--accent);
+    font-weight: 600;
+    letter-spacing: normal;
+  }
+  .pc-panel p {
+    margin: 0;
+    padding: 20px 0;
+    line-height: 1.5;
+    border-top: 1px solid #dee4eb;
+  }
+  .pc-line-scroll {
+    overflow: auto;
+  }
+  .pc-line {
+    display: block;
+    width: 100%;
+    min-width: 840px;
+    max-height: 34vh;
+    min-height: 165px;
+  }
+  .pc-label {
+    fill: #485b70;
+    stroke: none;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .pc-shade {
+    stroke: none;
+    fill: #f6f8fa;
+  }
+  .pc-head {
+    fill: #8398a9;
+  }
+  .pc-current {
+    .pc-label {
+      fill: #005584;
+    }
+    .pc-shade {
+      fill: #e0f1fa;
+      stroke: #82b1cf;
+    }
+    .pc-head {
+      fill: #2779ab;
+    }
+  }
+  .pc-steps,
+  .pc-metrics,
+  .pc-registers {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .pc-steps {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .pc-steps > div,
+  .pc-metrics > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 7px;
+  }
+  .pc-metrics span,
+  .pc-steps span,
+  .pc-registers span {
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .pc-metrics strong {
+    font-size: clamp(26px, 2.2vw, 42px);
+    font-weight: 630;
+    line-height: 1.1;
+    letter-spacing: -0.04em;
+  }
+  .pc-panel ~ .pc-metrics strong {
+    font-size: clamp(20px, 1.5vw, 28px);
+  }
+  .pc-steps strong {
+    font-size: 21px;
+    font-weight: 600;
+  }
+  .pc-steps b {
+    font-weight: 500;
+  }
+  .pc-steps > div[data-active="true"] {
+    border-color: #82b1cf;
+    background: #edf7fc;
+  }
+  .pc-steps progress {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .pc-route,
+  .pc-samples {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    flex-wrap: wrap;
+    border-top: 1px solid #d2dbe4;
+    padding: 20px 0;
+  }
+  .pc-route strong {
+    width: 160px;
+  }
+  .pc-route span,
+  .pc-samples span {
+    background: #edf1f5;
+    border-radius: 6px;
+    min-width: 70px;
+    padding: 14px;
+    text-align: center;
+    position: relative;
+  }
+  .pc-route span + span:before {
+    content: "→";
+    position: absolute;
+    left: -18px;
+    color: #465d74;
+  }
+  .pc-route span[data-active="true"],
+  .pc-samples span[data-active="true"] {
+    background: var(--station-running);
+    color: white;
+  }
+  .pc-registers div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 16px 8px;
+    border-top: 1px solid #e3e9ef;
+  }
+  .machine-frame > .commands:has(.control-status) {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .machine-frame > .commands:has(.control-status) button {
+    min-width: 0;
+    margin: 0;
+    display: grid;
+    place-content: center;
+    padding: 4px;
+    border-radius: 8px;
+  }
+  .ow-command-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  @media (min-width: 1101px) and (max-height: 900px) {
+    .machine-frame > .machine-content {
+      padding: 12px 2%;
+      gap: 10px;
+    }
+    .pc-metrics > div,
+    .pc-panel,
+    .pc-steps > div {
+      padding: 10px 16px;
+      gap: 3px;
+    }
+    .pc-panel h3 {
+      margin-bottom: 4px;
+      font-size: 17px;
+    }
+    .pc-metrics strong {
+      font-size: 25px;
+    }
+    .pc-panel ~ .pc-metrics strong {
+      font-size: 21px;
+    }
+    .pc-line {
+      max-height: 26vh;
+    }
+  }
+  .machine-frame .heading .pill[data-state="Running"] {
+    background: #d4f1e6;
+    color: #185941;
+  }
+  .machine-frame .heading .pill[data-state="Faulted"] {
+    background: #ffe0de;
+    color: #8c2922;
+  }
+  @media (max-width: 1100px) {
+    .pc-registers {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pc-steps {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .pc-panel,
+    .pc-metrics > div,
+    .pc-steps > div {
+      padding: 14px;
+    }
+  }
+  @media (max-width: 760px) {
+    .machine-frame .station-band .station-alarms {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .machine-frame .station-band .station-brand {
+      display: none;
+    }
+    .machine-frame .station-band:has(.station-user) .station-alarms {
+      grid-row: 3;
+      grid-column: 2;
+    }
+    .machine-frame .station-band:has(.station-user) .station-brand {
+      display: block;
+    }
+    .machine-frame nav button {
+      flex-direction: column;
+      gap: 2px;
+    }
+    .pc-tools strong {
+      display: none;
+    }
+    .pc-tools span:before {
+      content: "PackML Carton Cell · ";
+    }
+    .pc-tools span {
+      font-size: 11px;
+      text-align: right;
+    }
+    .pc-tools {
+      gap: 4px;
+      font-size: 12px;
+    }
+    .pc-metrics,
+    .pc-steps {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pc-metrics span,
+    .pc-steps span {
+      font-size: 13px;
+    }
+    .pc-metrics strong,
+    .pc-panel ~ .pc-metrics strong {
+      font-size: 19px;
+    }
+    .pc-registers {
+      grid-template-columns: auto;
+    }
+    .machine-frame > .commands:has(.control-status) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .machine-frame > .commands:has(.control-status) button {
+      height: 62px;
+      font-size: 13px;
+    }
+    .ow-command-label {
+      flex-direction: column;
+      line-height: 1.1;
+      gap: 3px;
+    }
+    .ow-command-label svg {
+      width: 18px;
+      height: 18px;
+    }
+    .machine-frame .strip {
+      font-size: 12px;
+    }
+  }
+}

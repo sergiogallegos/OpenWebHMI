@@ -140,6 +140,7 @@ class AssemblyStationTests(unittest.TestCase):
         for project, names in (
             ("cell1-station", ["station-compact", "automated-cell-1-overview"]),
             ("cooling-plant", ["cooling-plant-overview", "cooling-plant-trends", "cooling-plant-bench"]),
+            ("packml-ads", ["packml-overview", "packml-sequence"]),
         ):
             files = package_cell.deployment_guide(project)
             text = files["DEPLOY.md"].decode()
@@ -159,6 +160,33 @@ class AssemblyStationTests(unittest.TestCase):
             self.assertEqual(set(package_cell.connected_files(root, "cooling.html")),
                              {"index.html", "assets/main.js", "assets/site.css"})
 
+    def test_packml_bundle_distributes_only_entry_assets_and_matching_notices(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            entry = root / ".demo/index.html"
+            for name in ("packml", "packml-connected"):
+                build = root / "build" / name
+                (build / "assets").mkdir(parents=True)
+                (build / "legal").mkdir()
+                for notice in ("LICENSE", "LICENSE-POLICY.md", "MPL-2.0.txt", "THIRD_PARTY_NOTICES.md"):
+                    (build / "legal" / notice).write_text(notice)
+                (build / "packml.html").write_text(
+                    '<head><link href="./assets/packml-test.css"></head>'
+                    '<body><script src="./assets/packml-test.js"></script></body>')
+                (build / "assets/packml-test.js").write_text("void 0")
+                (build / "assets/packml-test.css").write_text("body{}")
+            (build / "assets/debug.js").write_text("private")
+            with patch.multiple(package_cell, ENTRY=entry, PUBLIC=root / "public"):
+                bundle = package_cell.runtime_bundle(root, "packml")
+                self.assertEqual(bundle["index.html"], (entry.parent / "packml.html").read_bytes())
+                self.assertIn(b"connect-src 'none'", bundle["index.html"])
+                self.assertEqual(set(name for name in bundle if name.startswith("runtime/assets/")),
+                                 {"runtime/assets/packml-test.js", "runtime/assets/packml-test.css"})
+                self.assertEqual(bundle["runtime/legal/LICENSE"], bundle["legal/LICENSE"])
+                (build / "legal/LICENSE").write_text("changed")
+                with self.assertRaisesRegex(ValueError, "notices"):
+                    package_cell.runtime_bundle(root, "packml")
+
     def test_embedded_preview_rejects_gateway(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -167,6 +195,35 @@ class AssemblyStationTests(unittest.TestCase):
             (root / "assets/demo.css").write_text("body{}")
             with self.assertRaisesRegex(ValueError, "offline"):
                 package_cell.offline_files(root, "cooling.html")
+
+    def test_packml_kit_manifest_excludes_workstation_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "examples/projects/packml-ads"
+            for name in (*package_cell.PACKML_PROJECT_FILES, "sign-in.txt", "TwinCAT/Boot/Port_851.app",
+                         "TwinCAT/CartonPLC/Private.TcPOU", "TwinCAT/CartonCell.sln.user"):
+                path = source / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(name)
+            images = root / "public/screenshots"
+            images.mkdir(parents=True)
+            for image in ("packml-overview.png", "packml-sequence.png"):
+                (images / image).write_bytes(b"demo")
+            with patch.multiple(package_cell, ROOT=root, PUBLIC=root / "public"):
+                package_cell.write_kit("packml-ads", package_cell.packml_files())
+            with ZipFile(root / "public/downloads/packml-ads.zip") as archive:
+                files = set(archive.namelist())
+                self.assertEqual(files, set(package_cell.PACKML_PROJECT_FILES) | {
+                    "SHA256SUMS", "DEPLOY.md", "screenshots/packml-overview.png",
+                    "screenshots/packml-sequence.png",
+                })
+                self.assertTrue({"TwinCAT/LICENSE", "TwinCAT/CartonPLC/MAIN.TcPOU",
+                                 "TwinCAT/CartonCell.sln", "packml_ads.ts", "AGENTS.md"} <= files)
+                manifest = archive.read("SHA256SUMS").decode().splitlines()
+                self.assertEqual(set(manifest), {
+                    f"{hashlib.sha256(archive.read(path)).hexdigest()}  {path}"
+                    for path in files - {"SHA256SUMS"}
+                })
 
     def test_offline_zip_includes_only_reviewed_station_files(self):
         with tempfile.TemporaryDirectory() as temporary:

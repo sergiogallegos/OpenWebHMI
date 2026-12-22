@@ -1,12 +1,12 @@
 //! ADS driver implementation.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use futures_util::Stream;
 use futures_util::stream::{self, BoxStream};
+use futures_util::{Stream, StreamExt};
 use openwebhmi_driver_api::{
     Capabilities, Driver, DriverError, DriverMetadata, DriverResult, DriverUpdate, TagAddress,
     TagNode, make_metadata,
@@ -25,6 +25,7 @@ type SharedClient = Arc<dyn AdsClientLike>;
 
 #[async_trait]
 pub(crate) trait AdsClientLike: Send + Sync {
+    async fn ensure_running(self: Arc<Self>, port: u16) -> DriverResult<()>;
     async fn symbol_table(&self, port: u16) -> DriverResult<SymbolTable>;
     async fn read_symbol(&self, port: u16, symbol: &str, size: usize) -> DriverResult<Vec<u8>>;
     async fn write_symbol(&self, port: u16, symbol: &str, data: Vec<u8>) -> DriverResult<()>;
@@ -61,6 +62,25 @@ impl RealAdsClient {
 
 #[async_trait]
 impl AdsClientLike for RealAdsClient {
+    async fn ensure_running(self: Arc<Self>, port: u16) -> DriverResult<()> {
+        spawn_blocking_driver(move || {
+            let guard = self
+                .client
+                .lock()
+                .map_err(|_| DriverError::Other(anyhow::anyhow!("ADS client mutex poisoned")))?;
+            let (state, _) = guard
+                .device(self.target(port))
+                .get_state()
+                .map_err(map_ads_error)?;
+            if matches!(state, ads::AdsState::Run) {
+                Ok(())
+            } else {
+                Err(DriverError::NotConnected)
+            }
+        })
+        .await
+    }
+
     async fn symbol_table(&self, port: u16) -> DriverResult<SymbolTable> {
         let client = self.client.clone();
         let target = self.target(port);
@@ -272,7 +292,9 @@ impl Driver for AdsDriver {
     async fn write(&self, address: &TagAddress, value: TagValue) -> DriverResult<()> {
         let resolved = self.resolve(address).await?;
         let bytes = encode_ads_value(resolved.data_type, value, resolved.entry.size)?;
-        self.client()?
+        let client = self.client()?;
+        client.clone().ensure_running(resolved.port).await?;
+        client
             .write_symbol(resolved.port, &resolved.symbol, bytes)
             .await
     }
@@ -320,15 +342,35 @@ impl Driver for AdsDriver {
             .map(|config| config.poll_rate_ms)
             .unwrap_or(250)
             .max(10);
-        let guard = self
-            .client()?
-            .subscribe_symbols(entries, poll_rate_ms, tx)
-            .await?;
-
-        Ok(Box::pin(GuardedUpdateStream {
-            inner: UnboundedReceiverStream::new(rx),
-            _guard: guard,
-        }))
+        let client = self.client()?;
+        let ports = entries
+            .iter()
+            .map(|entry| entry.port)
+            .collect::<BTreeSet<_>>();
+        for &port in &ports {
+            client.clone().ensure_running(port).await?;
+        }
+        let guard = client.subscribe_symbols(entries, poll_rate_ms, tx).await?;
+        // On-change callbacks can stay silent indefinitely, including after PLC STOP.
+        // Ending the stream lets the gateway invalidate all tags and re-browse symbols.
+        let lost = async move {
+            loop {
+                for &port in &ports {
+                    if let Err(error) = client.clone().ensure_running(port).await {
+                        tracing::warn!(port, %error, "ADS runtime unavailable or not running");
+                        return;
+                    }
+                }
+                tokio::time::sleep(Duration::from_millis(poll_rate_ms.clamp(250, 1000))).await;
+            }
+        };
+        Ok(Box::pin(
+            GuardedUpdateStream {
+                inner: UnboundedReceiverStream::new(rx),
+                _guard: guard,
+            }
+            .take_until(lost),
+        ))
     }
 }
 
@@ -350,7 +392,7 @@ pub(crate) struct SubscriptionGuard {
 }
 
 impl SubscriptionGuard {
-    #[allow(dead_code)]
+    #[cfg(windows)]
     pub(crate) fn backend(guard: impl Send + Sync + 'static) -> Self {
         Self {
             client: None,
@@ -512,18 +554,31 @@ pub(crate) fn now_ms() -> u64 {
 
 #[cfg(test)]
 mod tests {
+    use futures_util::FutureExt;
+    use openwebhmi_driver_api::DriverEvent;
     use std::collections::VecDeque;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
 
     #[derive(Default)]
     struct MockAdsClient {
+        stopped: AtomicBool,
+        sender: StdMutex<Option<mpsc::UnboundedSender<DriverUpdate>>>,
         reads: StdMutex<VecDeque<Vec<u8>>>,
         writes: StdMutex<Vec<(u16, String, Vec<u8>)>>,
     }
 
     #[async_trait]
     impl AdsClientLike for MockAdsClient {
+        async fn ensure_running(self: Arc<Self>, _port: u16) -> DriverResult<()> {
+            if self.stopped.load(Ordering::SeqCst) {
+                Err(DriverError::NotConnected)
+            } else {
+                Ok(())
+            }
+        }
+
         async fn symbol_table(&self, _port: u16) -> DriverResult<SymbolTable> {
             Ok(test_table())
         }
@@ -551,6 +606,7 @@ mod tests {
             _poll_rate_ms: u64,
             updates: mpsc::UnboundedSender<DriverUpdate>,
         ) -> DriverResult<SubscriptionGuard> {
+            *self.sender.lock().unwrap() = Some(updates.clone());
             for entry in entries {
                 let _ = updates.send(update_from_result(
                     entry.raw,
@@ -583,6 +639,18 @@ mod tests {
             .unwrap();
 
         assert_eq!(value, TagValue::Real(12.5));
+    }
+
+    #[tokio::test]
+    async fn stopped_plc_rejects_writes_before_the_next_subscription_check() {
+        let client = Arc::new(MockAdsClient::default());
+        let driver = AdsDriver::with_client(client.clone(), AdsConfig::default(), test_table());
+        client.stopped.store(true, Ordering::SeqCst);
+        let result = driver
+            .write(&TagAddress::new("851:MAIN.Speed"), TagValue::Real(10.0))
+            .await;
+        assert!(matches!(result, Err(DriverError::NotConnected)));
+        assert!(client.writes.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
@@ -620,6 +688,30 @@ mod tests {
         let update = futures_util::StreamExt::next(&mut stream).await.unwrap();
         assert_eq!(update.address.raw, "851:MAIN.Speed");
         assert_eq!(update.quality, Quality::Good);
+    }
+
+    #[tokio::test]
+    async fn stopped_plc_disconnects_even_with_queued_good_notifications() {
+        let client = Arc::new(MockAdsClient::default());
+        let driver = AdsDriver::with_client(client.clone(), AdsConfig::default(), test_table());
+        let address = TagAddress::new("851:MAIN.Speed");
+        let mut events = driver
+            .subscribe_events(vec![address.clone()])
+            .await
+            .unwrap();
+        client.stopped.store(true, Ordering::SeqCst);
+        let next = futures_util::StreamExt::next(&mut events).now_or_never();
+        assert!(matches!(next, Some(Some(DriverEvent::Disconnected))));
+        assert!(driver.subscribe(vec![address.clone()]).await.is_err());
+        client.stopped.store(false, Ordering::SeqCst);
+        let mut fresh = driver.subscribe(vec![address]).await.unwrap();
+        assert_eq!(
+            futures_util::StreamExt::next(&mut fresh)
+                .await
+                .unwrap()
+                .quality,
+            Quality::Good
+        );
     }
 
     fn test_table() -> SymbolTable {

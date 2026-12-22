@@ -1,0 +1,188 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1">
+  <POU Name="MAIN" Id="{f49f24bb-8d75-4d06-804d-811bcba654da}" SpecialFunc="None">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+    timer : TON;
+    paused : BOOL;
+    cycleTicks : DINT;
+    cell_startRequest : BOOL;
+    cell_stopRequest : BOOL;
+    cell_resetRequest : BOOL;
+    phaseTicks : DINT;
+    periods : DINT;
+    runningTicks : DINT;
+    cleared : BOOL;
+    seconds : DINT;
+    cell_infeed : BOOL;
+    cell_vision : BOOL;
+    cell_outfeedClear : BOOL;
+    cell_running : BOOL;
+    cell_auto : BOOL;
+    cell_fault : BOOL;
+    cell_startAllowed : BOOL;
+    cell_manual : BOOL;
+    cell_stopped : BOOL;
+    cell_singleActive : BOOL;
+    cell_clear : BOOL;
+    cell_autoAllowed : BOOL;
+    cell_manualAllowed : BOOL;
+    cell_singleAllowed : BOOL;
+    cell_stopAllowed : BOOL;
+    cell_resetAllowed : BOOL;
+    cell_partPresent : BOOL;
+    cell_clamped : BOOL;
+    cell_pressExtended : BOOL;
+    cell_torqueOK : BOOL;
+    cell_inspectionOK : BOOL;
+    cell_rejectGate : BOOL;
+    cell_jam : BOOL;
+    cell_lowAir : BOOL;
+    cell_airOK : BOOL;
+    cell_alarms : DINT;
+    cell_total : DINT;
+    cell_passed : DINT;
+    cell_failed : DINT;
+    cell_step : DINT;
+    cell_heartbeat : DINT;
+    cell_plannedSeconds : DINT;
+    cell_runSeconds : DINT;
+    cell_downSeconds : DINT;
+    cell_faultCode : DINT;
+    cell_faultEvents : DINT;
+    cell_cyclesToService : DINT;
+    cell_yield : REAL;
+    cell_availability : REAL;
+    cell_performance : REAL;
+    cell_oee : REAL;
+    cell_torque : REAL;
+    cell_pressure : REAL;
+    cell_cycleSeconds : REAL;
+    cell_idealSeconds : REAL;
+    cell_state : STRING(80);
+    cell_message : STRING(80);
+    cell_faultMessage : STRING(80);
+    cell_clock : STRING(80);
+    cell_part : STRING(80);
+    cell_result : STRING(80);
+    cell_operation : STRING(80);
+    cell_mode : STRING(80);
+END_VAR
+]]></Declaration>
+    <Implementation>
+      <ST><![CDATA[IF cell_stopRequest THEN
+    paused := TRUE;
+ELSIF cell_resetRequest AND cell_resetAllowed THEN
+    cycleTicks := (periods + 1) * 820;
+    paused := TRUE;
+ELSIF cell_startRequest AND cell_startAllowed THEN
+    paused := FALSE;
+END_IF
+cell_stopRequest := FALSE;
+cell_resetRequest := FALSE;
+cell_startRequest := FALSE;
+
+timer(IN := NOT timer.Q, PT := T#100MS);
+IF timer.Q THEN
+    cell_heartbeat := cell_heartbeat + 1;
+    IF NOT paused OR cell_fault THEN
+        cycleTicks := cycleTicks + 1;
+    END_IF
+END_IF
+periods := cycleTicks / 820;
+phaseTicks := cycleTicks MOD 820;
+cell_fault := phaseTicks >= 720;
+cleared := phaseTicks >= 770;
+cell_jam := cell_fault AND NOT cleared AND (periods MOD 2 = 0);
+cell_lowAir := cell_fault AND NOT cleared AND NOT cell_jam;
+cell_airOK := NOT cell_lowAir;
+cell_infeed := NOT cell_fault;
+cell_vision := TRUE;
+cell_outfeedClear := NOT cell_jam;
+cell_running := NOT paused AND NOT cell_fault;
+cell_auto := TRUE;
+cell_startAllowed := paused AND NOT cell_fault;
+cell_manual := FALSE;
+cell_stopped := NOT cell_running;
+cell_singleActive := FALSE;
+cell_clear := NOT cell_fault;
+cell_autoAllowed := FALSE;
+cell_manualAllowed := FALSE;
+cell_singleAllowed := FALSE;
+cell_stopAllowed := cell_running;
+cell_resetAllowed := cleared;
+cell_total := periods * 12 + MIN(phaseTicks, 720) / 60;
+cell_failed := cell_total / 10;
+cell_passed := cell_total - cell_failed;
+cell_step := SEL(cell_stopped, 1 + (phaseTicks MOD 60) / 10, 0);
+cell_partPresent := cell_step >= 2;
+cell_clamped := (cell_step >= 2) AND (cell_step <= 5);
+cell_pressExtended := cell_step = 3;
+cell_torqueOK := (cell_step >= 4) AND ((cell_total + 1) MOD 10 <> 0);
+cell_inspectionOK := (cell_step >= 5) AND cell_torqueOK;
+cell_rejectGate := (cell_step = 6) AND NOT cell_inspectionOK;
+cell_alarms := BOOL_TO_DINT(cell_fault);
+cell_faultEvents := periods + cell_alarms;
+cell_cyclesToService := 12 - cell_total MOD 12;
+runningTicks := periods * 720 + MIN(phaseTicks, 720);
+seconds := cell_heartbeat / 10;
+cell_plannedSeconds := seconds;
+cell_runSeconds := runningTicks / 10;
+cell_downSeconds := (cell_heartbeat - runningTicks) / 10;
+cell_yield := 100.0 * DINT_TO_REAL(cell_passed) / DINT_TO_REAL(MAX(cell_total, 1));
+cell_availability := 100.0 * DINT_TO_REAL(runningTicks) / DINT_TO_REAL(MAX(cell_heartbeat, 1));
+cell_performance := 5000.0 * DINT_TO_REAL(cell_total) / DINT_TO_REAL(MAX(runningTicks, 1));
+cell_oee := cell_availability * cell_performance * cell_yield / 10000.0;
+cell_torque := SEL(cell_torqueOK, SEL(cell_step >= 4, REAL#0.0, REAL#8.2), REAL#12.4);
+cell_pressure := SEL(cell_lowAir, REAL#6.2, REAL#3.1);
+cell_cycleSeconds := SEL(cell_stopped, DINT_TO_REAL(phaseTicks MOD 60) / 10.0, REAL#0.0);
+cell_idealSeconds := 5.0;
+CASE cell_step OF
+    1: cell_operation := '01  Feed housing';
+    2: cell_operation := '02  Clamp fixture';
+    3: cell_operation := '03  Press insert';
+    4: cell_operation := '04  Tighten fastener';
+    5: cell_operation := '05  Inspect assembly';
+    6: cell_operation := '06  Sort and eject';
+ELSE
+    cell_operation := '00  Idle';
+END_CASE
+cell_state := 'Running';
+cell_message := cell_operation;
+cell_faultCode := 0;
+cell_faultMessage := '';
+IF paused THEN
+    cell_state := 'Stopped';
+    cell_message := 'Press Start to resume';
+END_IF
+IF cell_fault THEN
+    cell_state := 'Faulted';
+    cell_message := 'Check alarm cause';
+    IF periods MOD 2 = 0 THEN
+        cell_faultCode := 101;
+        cell_faultMessage := '101  Outfeed jam - auto recovery';
+    ELSE
+        cell_faultCode := 202;
+        cell_faultMessage := '202  Low air pressure - auto recovery';
+    END_IF
+    IF cleared THEN
+        cell_faultMessage := 'Cause cleared. Simulated auto resume.';
+        cell_message := cell_faultMessage;
+    END_IF
+END_IF
+cell_clock := CONCAT(RIGHT(CONCAT('0', DINT_TO_STRING(seconds / 3600)), 2), ':');
+cell_clock := CONCAT(cell_clock, RIGHT(CONCAT('0', DINT_TO_STRING(seconds / 60 MOD 60)), 2));
+cell_clock := CONCAT(CONCAT(cell_clock, ':'), RIGHT(CONCAT('0', DINT_TO_STRING(seconds MOD 60)), 2));
+cell_part := CONCAT('AC-', RIGHT(CONCAT('000000', DINT_TO_STRING(cell_total)), 6));
+IF cell_total = 0 THEN
+    cell_result := 'Pending';
+ELSIF cell_total MOD 10 = 0 THEN
+    cell_result := 'Reject';
+ELSE
+    cell_result := 'Pass';
+END_IF
+cell_mode := 'Auto';
+]]></ST>
+    </Implementation>
+  </POU>
+</TcPlcObject>

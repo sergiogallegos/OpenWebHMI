@@ -13,6 +13,10 @@ const prompts = [
     text: `Hey Claude, start my OpenWebHMI project with https://openwebhmi.com/downloads/cooling-plant.zip. ${local} I want to monitor a cooling loop and trend the difference between return and supply temperature. Show me TT-201 and TT-202 in Trends. Draft a read-only OPC UA mapping for a CompactLogix 5069-L330ERM using North Loop. Document units and any unverified node IDs. Use ${source} for editable source.`,
   },
   {
+    name: "Start a PackML Carton Cell",
+    text: `Start my OpenWebHMI project with https://openwebhmi.com/downloads/packml-ads.zip. ${local} I want to trace one carton through five stations and see why a part was rejected. Open Sequence, simulate a missing seal before flap close and check the reject count at discharge. Record the expected PackML states, observed results and open questions in a requirements brief. Draft a read-only TwinCAT ADS mapping using the supplied source. Do not activate a TwinCAT configuration or change any routes. Use ${source} for editable source.`,
+  },
+  {
     name: "Modify an existing project",
     text: `Use my existing OpenWebHMI project brief and editable source. Add a read-only trend for one critical measurement on the overview. Ask which signal to use if unclear. Document its units and stale-data behavior. Keep existing tag IDs, permissions and commands unchanged. Update the brief and source together. Run locally with simulated data, check normal and missing values, then show me the diff, screenshot and test results. Do not connect to equipment or deploy.`,
   },

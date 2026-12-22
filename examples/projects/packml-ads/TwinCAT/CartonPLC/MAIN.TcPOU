@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.53">
+  <POU Name="MAIN" Id="{52592E20-A431-4FDA-93CC-000000000027}">
+    <Declaration><![CDATA[PROGRAM MAIN
+VAR
+    Cell : FB_CartonCell := (Name := 'Carton Cell');
+    // Virtual bench only. This local sequencer owns Request. Never run a second writer.
+    DemoDwell : INT;
+    DemoCommand : DINT;
+    DemoSequence : DINT;
+    DemoReject : BOOL;
+END_VAR]]></Declaration>
+    <Implementation><ST><![CDATA[Cell.RunScan();
+IF GVL_HMI.Status[0] <> 51003 THEN RETURN; END_IF
+IF GVL_HMI.Status[2] <> 0 THEN RETURN; END_IF
+IF GVL_HMI.Status[8] <> GVL_HMI.Request THEN RETURN; END_IF
+DemoCommand := 0;
+CASE GVL_HMI.Status[1] OF
+    2, 4, 17:
+        DemoDwell := DemoDwell + 1;
+        IF DemoDwell >= 100 THEN
+            IF GVL_HMI.Status[20] <> 0 THEN
+                IF GVL_HMI.Status[1] = 2 THEN DemoCommand := E_ConsoleCommand.Bench; END_IF
+            ELSIF GVL_HMI.Status[1] = 4 THEN
+                DemoReject := ((GVL_HMI.Status[5] + GVL_HMI.Status[16]) MOD 5) = 4;
+                IF DemoReject AND (GVL_HMI.Status[17] = 0) THEN
+                    DemoCommand := E_ConsoleCommand.MissingSeal;
+                ELSIF NOT DemoReject AND (GVL_HMI.Status[17] <> 0) THEN
+                    DemoCommand := E_ConsoleCommand.RestoreSeal;
+                ELSE
+                    DemoCommand := E_ConsoleCommand.Start;
+                END_IF
+            ELSE
+                DemoCommand := E_ConsoleCommand.Reset;
+            END_IF
+            DemoDwell := 0;
+        END_IF
+ELSE
+    DemoDwell := 0;
+END_CASE
+IF DemoCommand <> 0 THEN
+    DemoSequence := (DemoSequence MOD 8000000) + 1;
+    GVL_HMI.Request := DemoSequence * 256 + DemoCommand;
+END_IF]]></ST></Implementation>
+
+  </POU>
+</TcPlcObject>
