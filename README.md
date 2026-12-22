@@ -58,29 +58,36 @@ Use the [OpenWebHMI Design System v1.0](docs/design/README.md) for Compact stati
 
 Open **Graphics catalog** in Designer to search components by operator goal. Use **New machine** to preview project palettes and add an approved logo. See the [agent workflow and contribution guide](docs/graphics-catalog.md) and [project palettes](docs/theme-editor.md).
 
-## Try Automated Cell 1
+## Try the demos
 
-[Launch the simulation](https://openwebhmi.com/play/) · [Offline ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) · [Give feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml)
+Both browser simulations run without a PLC or account. Each ZIP includes an offline `index.html` and a separate gateway setup in `DEPLOY.md`.
 
-The website and ZIP entry page run the offline simulation. The local source demo adds a Configuration tab for [Rockwell profile setup and monitoring](docs/rockwell-cell.md). The ZIP also includes a separate assembly station for an isolated bench.
+| Automated Cell 1 · Machine HMI | North Loop · Process SCADA |
+| --- | --- |
+| [![Automated Cell 1 inspection overview](apps/website/public/screenshots/automated-cell-1-overview.png)](https://openwebhmi.com/play/) | [![North Loop chilled water and rack cooling circuits](apps/website/public/screenshots/cooling-plant-overview.png)](https://openwebhmi.com/cooling/) |
+| Inspect a part, switch to Manual and recover from a simulated outfeed jam. | Select a temperature on the schematic, simulate high supply and compare the five-minute trend with Events. |
+| [Run Cell 1](https://openwebhmi.com/play/) · [Download ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) · [Station guide](examples/projects/cell1-station/DEPLOY.md) · [Feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml) | [Run North Loop](https://openwebhmi.com/cooling/) · [Download ZIP](https://openwebhmi.com/downloads/cooling-plant.zip) · [OPC UA guide](examples/projects/cooling-plant/README.md) · [Feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml) |
 
-[Run the offline machine HMI](examples/projects/automated-cell-1/README.md) to inspect
-fictional parts, switch modes and recover from a simulated jam. After installing
-workspace dependencies, run `pnpm --dir apps/runtime-web demo:cell`. No PLC is required.
+### Gateway projects
+
+| Project | Protocol and controller project | Local check |
+| --- | --- | --- |
+| [Cell 1 · Station 01](examples/projects/cell1-station/README.md) | EtherNet/IP · `Cell1_Station.ACD` | Read 67 signals at assembly step 04, open Production and export saved parts. |
+| [North Loop cooling plant](examples/projects/cooling-plant/README.md) | OPC UA · `NorthLoop.ACD` | Monitor 13 read-only signals as the simulator raises and clears a high supply temperature alarm. |
+| [Original Cell 1 bench](examples/projects/cell1/README.md) | EtherNet/IP · `Cell1.ACD` | Check the separate 59-signal snapshot in `rockwell/`. |
+| [Cell 1 OPC UA](examples/projects/cell1-opcua/README.md) | OPC UA · `Cell1_OPCUA.ACD` | Check the 53-signal mapping offline in `opcua/`. |
+
+Both Station 01 and North Loop ran on an isolated CompactLogix 5069-L330ERM/A v37.11 with simulated equipment. Station 01 verified command feedback and part recording. North Loop verified encrypted read-only measurements and alarm recovery.
+
+The kits include L5X source for the controller projects. Keep each project with its matching signal map. Use a private copy of the matching ACD on an approved isolated bench only. A download replaces the running controller project.
+
+### Try Automated Cell 1
+
+After installing workspace dependencies, run `pnpm --dir apps/runtime-web demo:cell` for the [offline machine HMI](examples/projects/automated-cell-1/README.md). Stop → Manual → Single cycle advances one part. The local source demo adds a Configuration tab for [Rockwell profile setup and monitoring](docs/rockwell-cell.md).
 
 [Machine profiles and Rockwell walkthrough](docs/machine-profiles.md) ·
 [Product brochure (PDF)](apps/website/public/OpenWebHMI-brochure.pdf) ·
 [Agent adaptation guide](examples/projects/automated-cell-1/AGENTS.md)
-
-[![Automated Cell 1 overview](apps/website/public/screenshots/automated-cell-1-overview.png)](examples/projects/automated-cell-1/README.md)
-
-| To try | Start here | What to expect |
-| --- | --- | --- |
-| Browser simulation | [Launch online](https://openwebhmi.com/play/) or extract the ZIP and open `index.html` | No account or PLC. Stop → Manual → Single cycle advances one part. |
-| [EtherNet/IP assembly](examples/projects/cell1/README.md) | `rockwell/README.md` in the ZIP | The local Viewer fixture is static. On hardware, use Operator for Start, Stop and mode changes. |
-| [OPC UA assembly](examples/projects/cell1-opcua/README.md) | `opcua/README.md` in the ZIP | Offline staging checks the mapping. The physical PLC cycles automatically and Viewer monitors it. |
-
-Each assembly folder includes a one-prompt setup in `AGENTS.md`. Use a private copy of the matching ACD on an approved isolated bench only. A download replaces the running controller project.
 
 The [demo ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) pairs the offline inspection example with a separate [Cell 1 assembly bench kit](examples/projects/cell1/README.md). Use the [one-prompt setup](examples/projects/cell1/AGENTS.md) to start on loopback. The isolated 5069-L330ERM/A demo passed 59 signals, six commands and three cable recoveries using rust-ethernet-ip 1.2.1. The separate [OPC UA kit](examples/projects/cell1-opcua/README.md) passed 53 read-only signals and automatic recovery from two simulated faults on the same PLC over a signed, encrypted connection. All 53 signals recovered after three cable pulls. Loss detection took 24–30 seconds. The PLC clock was corrected and checked against laptop UTC. The 24-hour hardware gate remains open.
 

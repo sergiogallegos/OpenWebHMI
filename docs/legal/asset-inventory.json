@@ -1,5 +1,7 @@
 {
   "assets": {
+    "apps/website/public/screenshots/cooling-plant-bench.png": "First-party Viewer connected to an isolated CompactLogix running the North Loop simulation.",
+    "apps/website/public/screenshots/cooling-plant-trends.png": "First-party North Loop supply trend with browser simulation data.",
     "examples/projects/cooling-plant/NorthLoop.L5X": "First-party North Loop simulated thermal plant. No field modules or actuator commands.",
     "apps/website/public/screenshots/cooling-plant-overview.png": "First-party North Loop SCADA browser simulation with synthetic plant data.",
     "apps/runtime-web/tests/station/dark-1920-running.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",

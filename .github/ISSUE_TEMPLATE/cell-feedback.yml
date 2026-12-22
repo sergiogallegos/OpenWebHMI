@@ -1,10 +1,20 @@
-name: Automated Cell 1 feedback
+name: OpenWebHMI demo feedback
 description: Report a demo problem or suggest an operator workflow.
-title: "[Automated Cell 1] "
+title: "[Demo] "
 body:
   - type: markdown
     attributes:
       value: "This report is public. Omit plant names, IP addresses, credentials, proprietary tags and sensitive screenshots. Report security issues privately using the repository security policy."
+  - type: dropdown
+    id: project
+    attributes:
+      label: Which demo did you use?
+      options:
+        - Automated Cell 1 / Station 01
+        - North Loop cooling plant
+        - Both demos
+    validations:
+      required: true
   - type: dropdown
     id: category
     attributes:
@@ -25,6 +35,8 @@ body:
         - Source checkout
         - Designer
         - Local Rockwell monitoring
+        - OPC UA simulator or controller
+        - North Loop measurements and trends
         - Station 01 gateway and login
         - Alarm history
         - Production database or reports

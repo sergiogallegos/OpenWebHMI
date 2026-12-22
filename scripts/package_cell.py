@@ -157,6 +157,38 @@ Guide and source: https://openwebhmi.com/demo/ | https://github.com/sergiogalleg
 """)
 
 
+def deployment_guide(project):
+    source = ROOT / "examples/projects" / project
+    if project == "cell1-station":
+        guide = (source / "DEPLOY.md").read_text(encoding="utf-8")
+        guide += """
+
+## Reference screens
+
+![Browser inspection simulation](screenshots/automated-cell-1-overview.png)
+
+The offline inspection preview cycles in the browser. Use the station launcher above to open the separate seven-page assembly project.
+
+![Station 01 gateway overview](screenshots/station-compact.png)
+
+The loopback gateway holds step 04. The isolated controller runs the six-step sequence. See cell1-station/README.md for the control sequence and cell1-station/AGENTS.md for acceptance tests.
+
+[Report a bug or suggest an improvement](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml). Omit private project data and sign-in details.
+"""
+        names = ("automated-cell-1-overview", "station-compact")
+    elif project == "cooling-plant":
+        guide = (source / "README.md").read_text(encoding="utf-8")
+        names = ("cooling-plant-overview", "cooling-plant-trends", "cooling-plant-bench")
+    else:
+        raise ValueError("Unknown demo project")
+    guide = guide.replace("https://openwebhmi.com/screenshots/", "screenshots/")
+    files = {"DEPLOY.md": guide.encode()}
+    for name in names:
+        path = f"screenshots/{name}.png"
+        files[path] = (PUBLIC / path).read_bytes()
+    return files
+
+
 def deployments():
     runtime = ROOT / "apps/runtime-web"
     project = ROOT / "examples/projects/cooling-plant"
@@ -178,7 +210,7 @@ def deployments():
     if hashlib.sha256(files["NorthLoop.ACD"]).hexdigest() != "68c78e53ef952ac39fc37e821fb0bbf01346c618ce208370997613ff2bc86802":
         raise ValueError("Review the North Loop controller build before packaging.")
     files["NorthLoop.L5X"] = (project / "NorthLoop.L5X").read_bytes()
-    files["DEPLOY.md"] = (project / "README.md").read_bytes()
+    files.update(deployment_guide("cooling-plant"))
     files["package.json"] = b'{"private":true,"type":"module"}\n'
     files["cooling_plant.ts"] = (ROOT / "scripts/cooling_plant.ts").read_bytes()
     downloads = PUBLIC / "downloads"
@@ -195,7 +227,7 @@ def deployments():
                  "scripts/station_production.py"):
         additions[name] = (ROOT / name).read_bytes()
     additions["package.json"] = files["package.json"]
-    additions["DEPLOY.md"] = (STATION.parent / "cell1-station/DEPLOY.md").read_bytes()
+    additions.update(deployment_guide("cell1-station"))
     with ZipFile(PUBLIC / "OpenWebHMI-demo.zip", "a", compression=ZIP_DEFLATED) as archive:
         for name, data in additions.items():
             archive.writestr(name, data)

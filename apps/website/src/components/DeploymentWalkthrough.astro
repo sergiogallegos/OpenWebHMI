@@ -1,0 +1,143 @@
+---
+interface Props {
+  project: "cooling" | "cell";
+}
+
+const { project } = Astro.props;
+const source = "https://github.com/sergiogallegos/OpenWebHMI/blob/main/examples/projects/";
+const kits = {
+  cooling: {
+    application: "Process SCADA · Data center cooling",
+    protocol: "OPC UA · 13 read-only measurements",
+    program: "NorthLoop",
+    folder: "cooling-plant",
+    simulator: "sim-opcua",
+    launcher: "cooling_plant.ts",
+    check: "The simulator takes the supply from 18 to 24 °C and back. Verify that the gateway alarm activates and clears.",
+    steps: [
+      {
+        title: "Trace the cooling loop",
+        screen: "cooling-plant-overview",
+        alt: "Chiller and rack cooling circuits linked by a plate heat exchanger, with one running pump and one standby pump",
+        copy: "In the browser preview, compare the supply at TT-201 with the warmer return at TT-202. Select the supply temperature to open Trends.",
+      },
+      {
+        title: "Investigate a temperature rise",
+        screen: "cooling-plant-trends",
+        alt: "Five-minute supply temperature trend with the high limit marked at 22 °C",
+        copy: "Select Simulate high supply. Watch the trace cross the 22 °C limit. Select Restore cooling and check Events for both the high reading and the return to range.",
+      },
+    ],
+  },
+  cell: {
+    application: "Machine HMI · Inspection and assembly",
+    protocol: "EtherNet/IP · 67 tags at Station 01",
+    program: "Cell1_Station",
+    folder: "cell1/controller",
+    simulator: "sim-rockwell",
+    launcher: "rockwell/start.ts --station --standalone",
+    check: "Verify 67 good signals, part AC-000010, alarm history and CSV and PDF exports. The check uses a Viewer account and sends no machine commands.",
+    steps: [
+      {
+        title: "Run one inspection",
+        screen: "automated-cell-1-overview",
+        alt: "Automated Cell 1 inspection totals, equipment states and recent results in the browser simulation",
+        copy: "In the browser preview, select Stop, Manual and Single cycle. Confirm that the inspected count increases by one and the part ID changes.",
+      },
+      {
+        title: "Verify the assembly station",
+        screen: "station-compact",
+        alt: "Station 01 gateway overview with six machine controls and a simulated assembly sequence",
+        copy: "Use the local gateway walkthrough below. Sign in as Viewer and check Sequence and I/O. The simulator holds step 04, Tighten fastener. Machine controls stay disabled.",
+      },
+    ],
+  },
+};
+const kit = kits[project];
+const program = source + kit.folder + "/" + kit.program;
+const launch = `node ${kit.launcher} --bin-dir "/path/to/target/debug"`;
+---
+
+<dl>
+  <div><dt>Application</dt><dd>{kit.application}</dd></div>
+  <div><dt>Gateway</dt><dd>{kit.protocol}</dd></div>
+  <div><dt>Optional PLC</dt><dd>CompactLogix 5069-L330ERM · v37.11</dd></div>
+  <div>
+    <dt>Studio 5000 v37</dt>
+    <dd><a href={program + ".ACD"}>{kit.program}.ACD</a> · <a href={program + ".L5X"}>{kit.program}.L5X</a></dd>
+  </div>
+</dl>
+
+<div class="walkthrough">
+  {kit.steps.map((step, index) => (
+    <figure>
+      <a href={`/screenshots/${step.screen}.png`}>
+        <img src={`/screenshots/${step.screen}.png`} width="1920" height="1080" loading="lazy" alt={step.alt} />
+      </a>
+      <figcaption>
+        <h3>{index + 1}. {step.title}</h3>
+        <p>{step.copy}</p>
+      </figcaption>
+    </figure>
+  ))}
+</div>
+
+<details>
+  <summary>Test the local {project === "cooling" ? "OPC UA" : "EtherNet/IP"} gateway without a PLC</summary>
+  <p>After installing the prerequisites in <code>DEPLOY.md</code>, run this from the matching source checkout.</p>
+  <pre><code>cargo build --locked -p openwebhmi-gateway -p {kit.simulator}</code></pre>
+  <p>From the extracted ZIP root, replace the example directory with the absolute path to that build’s <code>target/debug</code> folder. Run the check first.</p>
+  <pre><code>{launch} --check</code></pre>
+  <p>{kit.check} If the check passes, start the interactive session.</p>
+  <pre><code>{launch}</code></pre>
+  <p>Open the printed local URL. Use the private sign-in file for the Viewer credentials. When finished, sign out and press Ctrl+C in the launcher terminal.</p>
+</details>
+
+<style>
+  dl, .walkthrough {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 28px;
+    margin-block: 20px 24px;
+  }
+
+  dl {
+    background: var(--surface);
+    padding: 18px 20px;
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border);
+  }
+
+  dt {
+    color: var(--text-muted);
+    font-size: .85rem;
+    font-weight: 600;
+  }
+
+  dd { margin: 2px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+  figure, p { margin: 0; }
+  figure a { display: block; }
+  img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    display: block;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+  }
+
+  figure a:hover img { border-color: var(--brand-link); }
+  h3 { margin: 16px 0 6px; }
+  p { color: var(--text-muted); }
+  details { border-block: 1px solid var(--border); margin: 24px 0; }
+  details[open] { padding-bottom: 18px; }
+  summary { padding: 14px 0; color: var(--brand-link); cursor: pointer; font-weight: 650; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    dl, .walkthrough { grid-template-columns: minmax(0, 1fr); }
+    .walkthrough { gap: 24px; }
+  }
+</style>

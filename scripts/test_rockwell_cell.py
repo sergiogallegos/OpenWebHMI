@@ -136,6 +136,19 @@ class AssemblyStationTests(unittest.TestCase):
             self.assertTrue((project / "views/machine.json").is_file())
             self.assertNotEqual(subprocess.run(command, capture_output=True).returncode, 0)
 
+    def test_deployment_guide_includes_local_screens(self):
+        for project, names in (
+            ("cell1-station", ["station-compact", "automated-cell-1-overview"]),
+            ("cooling-plant", ["cooling-plant-overview", "cooling-plant-trends", "cooling-plant-bench"]),
+        ):
+            files = package_cell.deployment_guide(project)
+            text = files["DEPLOY.md"].decode()
+            for name in names:
+                path = f"screenshots/{name}.png"
+                self.assertIn(f"]({path})", text)
+                self.assertTrue(files[path].startswith(b"\x89PNG"))
+            self.assertIn("cell-feedback.yml", text)
+
     def test_connected_assets_exclude_unreviewed_files(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)

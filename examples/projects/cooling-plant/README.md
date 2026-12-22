@@ -1,6 +1,20 @@
 # North Loop cooling plant
 
-North Loop is a fictional data center. Use this Viewer to explore thirteen measurements, see a supply temperature incident and inspect individual trends. The included simulation runs a real local OPC UA server. Hardware mode requires an existing, compatible OPC UA server and authorization from the site engineer. **No physical controller has been tested with this cooling project.** The optional NorthLoop.ACD and NorthLoop.L5X simulate cooling in controller memory. The Viewer has no actuator commands.
+**Process SCADA · OPC UA · 13 read-only measurements**
+
+Follow chilled water through a plate heat exchanger to the server racks of a fictional data center. Select a reading to inspect its five-minute trend. The Viewer has no actuator commands.
+
+[Open the browser simulation](https://openwebhmi.com/cooling/) · [Download the North Loop ZIP](https://openwebhmi.com/downloads/cooling-plant.zip) · [Deployment guide](https://openwebhmi.com/demo/#cooling) · [Give feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml)
+
+| Cooling circuits | Supply temperature |
+| --- | --- |
+| [![Chiller, heat exchanger, rack loop and pumps](https://openwebhmi.com/screenshots/cooling-plant-overview.png)](https://openwebhmi.com/screenshots/cooling-plant-overview.png) | [![Five-minute TT-201 trend with a dashed high limit at 22 °C](https://openwebhmi.com/screenshots/cooling-plant-trends.png)](https://openwebhmi.com/screenshots/cooling-plant-trends.png) |
+
+**Browser exercise.** Open the simulation above or the ZIP's `index.html`. Select **Simulate high supply**, open **TT-201** in Trends and watch the reading cross 22 °C. Select **Restore cooling** and compare the two transitions in Events.
+
+**Gateway exercise.** The launcher below runs a local OPC UA server that cycles through the incident automatically. The optional `NorthLoop.ACD` and `NorthLoop.L5X` simulate cooling in controller memory. Hardware mode requires an existing, compatible OPC UA server and authorization from the site engineer. **Bench verified.** The downloaded NorthLoop.ACD ran in Remote Run on a CompactLogix 5069-L330ERM/A v37.11 with simulated equipment. The packaged Viewer received 13 good REAL measurements over OPC UA using Basic256Sha256 and SignAndEncrypt. The server reported read-only access for all 13 nodes. The browser and gateway journal both recorded a supply excursion above 22 °C and its recovery.
+
+The browser preview starts with a simulated five-minute history. The connected Viewer collects samples after sign-in. Events lists changes observed in the current browser session. Reloading starts fresh. The gateway journal is separate and the temporary launcher removes it on exit. Export trend data before signing out.
 
 ## Run the downloaded kit
 
@@ -30,8 +44,12 @@ The simulator uses anonymous unencrypted OPC UA on an ephemeral IPv4 loopback po
 
 1. Use an authorized, isolated lab controller without field equipment. Verify the exact target and firmware, upload and reopen a backup of the existing project, and record server and port settings separately. A download replaces the current program, including Cell 1. Stop any other bench gateways before a changeover.
 2. Compare the project with a trusted source and verify the ACD in Studio 5000 v37. Only the responsible controls engineer should download and put the lab controller in Run. Check that the project is NorthLoop_UA and observe `NL_supply` and `NL_flow` changing in Studio before connecting a client.
-3. Configure the OPC UA server separately on the approved interface. The source leaves server ports unselected. See the [controller configuration manual](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/1756-um023_-en-p.pdf). Confirm the actual endpoint, security policy and certificate identity. Browse the server and confirm all thirteen NodeIds, access levels and types. Keep the controller isolated.
+3. Configure the OPC UA server separately on the approved interface. The test bench used Dual-IP port A1. The controller also advertised an unsecured endpoint, so keep it on an isolated network even when the Viewer uses encryption. The source leaves server ports unselected. See the [controller configuration manual](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/1756-um023_-en-p.pdf). Confirm the actual endpoint, security policy and certificate identity. Browse the server and confirm all thirteen NodeIds, access levels and types. Keep the controller isolated.
 4. Use the preparation and connection commands below with the actual IP, port and namespace. For this project use `--prefix NL_` when the browsed IDs are strings such as `NL_supply`. Compare all values with Studio, confirm a high excursion and return in Events, then stop the launcher. Closing the browser does not stop the PLC. Restore the approved original project and port settings after the trial.
+
+![Connected OPC UA Viewer with 13 available measurements and a high supply reading of 22.2 °C](https://openwebhmi.com/screenshots/cooling-plant-bench.png)
+
+The connected screen shows **OPC UA · Viewer** and **13 / 13 measurements available**. In this bench capture the amber supply indication appears on both the summary and the rack circuit. Open Events to verify the return to range. The simulation creates the incident in the controller, so the Viewer has no fault injection button.
 
 ## Match an existing controller
 

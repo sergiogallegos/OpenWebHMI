@@ -1,8 +1,16 @@
 # Cell 1 / Station 01
 
-See [deployment, test and feedback instructions](AGENTS.md) for a complete walkthrough and an agent prompt.
+**Machine HMI · Rockwell EtherNet/IP · 67 signals**
 
-Use the ZIP's top-level `index.html` to exercise Manual tools immediately without a controller. The browser runs its own four-stage inspection simulation. This folder contains the separate six-step EtherNet/IP assembly example for the gateway.
+Follow one part through a six-step assembly station. The gateway project pairs with `Cell1_Station.ACD` and its editable source, `Cell1_Station.L5X`.
+
+[Download the Cell 1 ZIP](https://openwebhmi.com/OpenWebHMI-demo.zip) · [Deployment guide](https://openwebhmi.com/demo/#cell) · [Source setup and agent prompt](AGENTS.md) · [Give feedback](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml)
+
+![Station 01 gateway overview showing step 04, assembled parts, device feedback and machine controls](https://openwebhmi.com/screenshots/station-compact.png)
+
+**To see this screen**, follow `DEPLOY.md` at the root of the extracted ZIP and sign in as Viewer. The local simulator holds step 04, Tighten fastener. Open Production to compare the saved part with the last inspection.
+
+**To try Manual tools without a gateway**, [open the browser simulation](https://openwebhmi.com/play/) or open the ZIP's top-level `index.html`. This separate four-stage inspection example lets you stop the cell, select Manual and close the simulated clamp.
 
 ## Check the connection locally
 
