@@ -1,0 +1,34 @@
+[
+  {
+    "id": "station01-jam",
+    "label": "Outfeed jam",
+    "priority": 2,
+    "tag_path": "cell/faultCode",
+    "condition": {
+      "kind": "equals",
+      "value": {
+        "type": "int",
+        "value": 101
+      }
+    },
+    "message": "Station 01 · 101 · Check the outfeed. Reset after the jam clears.",
+    "enabled": true,
+    "require_ack": true
+  },
+  {
+    "id": "station01-low-air",
+    "label": "Low air pressure",
+    "priority": 2,
+    "tag_path": "cell/faultCode",
+    "condition": {
+      "kind": "equals",
+      "value": {
+        "type": "int",
+        "value": 202
+      }
+    },
+    "message": "Station 01 · 202 · Check the air supply. Reset after pressure recovers.",
+    "enabled": true,
+    "require_ack": true
+  }
+]

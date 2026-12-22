@@ -14,6 +14,7 @@ import {
   MachineFrame,
   StationControls,
   StationHeader,
+  stationIcons,
   ControlStatus,
   projectPalettes,
   MachineCommand,
@@ -31,18 +32,128 @@ import {
   ProductionHeader,
   workspaceTitles,
 } from "./InspectionOverview";
+import { Performance, startRun, trackRun, type Run } from "./Performance";
+import { ManualTools, StationSequence } from "./ManualTools";
 import { InspectionFrame } from "./InspectionFrame";
 import { Configuration, defaultProfile, feedback } from "./Configuration";
+import "./alarms.css";
 
 import {
+  alarmHistoryLimit,
+  demoOperator,
   initial,
   snapshot,
   transition,
   enabled,
   blockedReason,
-  cycleSeconds,
   type Command,
 } from "../../../../examples/projects/automated-cell-1/simulation";
+
+const localAlarmTime = new Intl.DateTimeFormat(undefined, {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+
+function AlarmTime({ time }: { time: number }) {
+  return (
+    <time dateTime={new Date(time).toISOString()}>
+      {localAlarmTime.format(time)}
+    </time>
+  );
+}
+
+function SimulationAlarms({
+  state,
+  message,
+  canOperate,
+  acknowledge,
+}: {
+  state: typeof initial;
+  message: string;
+  canOperate: boolean;
+  acknowledge: () => void;
+}) {
+  const { fault, alarmHistory, acknowledged } = state;
+  const activation = alarmHistory.find(
+    (event) => event.transition === "Activated",
+  );
+  return (
+    <>
+      <article className="cell-alarms">
+        <h3>
+          Active alarms <small>{fault ? "1 active" : "0 active"}</small>
+        </h3>
+        {fault && activation ? (
+          <div className="alarm-current">
+            <div>
+              <strong>A01 · Outfeed obstruction</strong>
+              <span>
+                Since <AlarmTime time={activation.time} /> ·{" "}
+                {acknowledged ? "Acknowledged" : "Unacknowledged"}
+              </span>
+              <span>{message}</span>
+            </div>
+            <button
+              type="button"
+              disabled={!canOperate || !enabled(state, "Acknowledge")}
+              onClick={acknowledge}
+            >
+              Acknowledge
+            </button>
+          </div>
+        ) : (
+          <p>
+            No active alarms. Use Simulate jam to exercise the fault sequence.
+          </p>
+        )}
+      </article>
+      <article className="cell-alarms">
+        <h3>
+          Alarm history{" "}
+          <small>Latest {alarmHistoryLimit} events · This session</small>
+        </h3>
+        {alarmHistory.length ? (
+          <div className="alarm-events">
+            <table aria-label="Alarm history">
+              <thead>
+                <tr>
+                  <th>Local time</th>
+                  <th>Event</th>
+                  <th>Alarm</th>
+                  <th>Part</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                {alarmHistory.map((event, index) => (
+                  <tr key={index}>
+                    <td>
+                      <AlarmTime time={event.time} />
+                    </td>
+                    <th scope="row">{event.transition}</th>
+                    <td>Outfeed obstruction</td>
+                    <td>{event.part}</td>
+                    <td>
+                      {event.transition === "Activated"
+                        ? "Simulation"
+                        : demoOperator}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p>No alarm events this session.</p>
+        )}
+      </article>
+    </>
+  );
+}
 
 function section(id: string, title: string): View {
   const view = machine as View;
@@ -63,6 +174,8 @@ const result = section("result", "Inspection result");
 
 const icons = {
   Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+  "Manual tools": stationIcons["Manual tools"],
+  Performance: "M3 3v18h18 M7 16v-4m5 4V6m5 10V9",
   History: "M3 12a9 9 0 1 1 3 6.7 M3 5v7h7 M12 7v5l4 2",
   Camera: "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
   Diagnostics: "M2 12h5l3-8 4 16 3-8h5",
@@ -207,6 +320,17 @@ function DemoPreview({ children, name, setName }: DemoPreviewProps) {
           <option value="light">Light</option>
           <option value="dark">Dark</option>
         </select>
+        {location.pathname === "/play/" &&
+          /^https?:$/.test(location.protocol) && (
+            <a
+              className="starter-download"
+              aria-label="Download offline demo ZIP"
+              href="/OpenWebHMI-demo.zip"
+              download
+            >
+              ZIP
+            </a>
+          )}
         <a
           className="starter-download"
           aria-label="Download Designer starter"
@@ -230,7 +354,7 @@ function DemoPreview({ children, name, setName }: DemoPreviewProps) {
           >
             <path d="M12 2v13m-6-6 6 6 6-6M4 15v6h16v-6" />
           </svg>
-          <span>Designer starter</span>
+          <span>Designer profile JSON</span>
         </a>
         {document.fullscreenEnabled && (
           <button
@@ -270,16 +394,19 @@ export function Cell({ local = false }: CellProps) {
       : "OpenWebHMI";
   });
   const [profile, setProfile] = useState(defaultProfile);
-  const [{ state, capturedAt }, dispatch] = useReducer(
+  const [role, setRole] = useState<"Operator" | "Viewer" | null>("Operator");
+  const canOperate = role === "Operator";
+  const [{ state, capturedAt, run }, dispatch] = useReducer(
     (
-      previous: { state: typeof initial; capturedAt: number },
+      previous: { state: typeof initial; capturedAt: number; run: Run },
       event: { name: Command | "refresh"; time: number },
     ) => {
       if (event.name === "refresh")
         return { ...previous, capturedAt: event.time };
-      const state = transition(previous.state, event.name);
+      const state = transition(previous.state, event.name, event.time);
       return {
         state,
+        run: trackRun(previous.run, previous.state, state, event.time),
         capturedAt:
           state.records === previous.state.records
             ? previous.capturedAt
@@ -287,24 +414,36 @@ export function Cell({ local = false }: CellProps) {
       };
     },
     initial,
-    (state) => ({ state, capturedAt: Date.now() }),
+    (state) => ({ state, capturedAt: Date.now(), run: startRun(Date.now()) }),
   );
-  const send = (name: Command | "refresh") =>
-    dispatch({ name, time: Date.now() });
+  const send = (name: Command | "refresh") => {
+    if (
+      canOperate ||
+      name === "advance" ||
+      name === "vision timeout" ||
+      name === "refresh"
+    )
+      dispatch({ name, time: Date.now() });
+  };
   const [page, setPage] = useState<Page>(
     () =>
       (Object.keys(icons) as Page[]).find(
         (name) =>
-          name.toLowerCase() ===
+          name.toLowerCase().replace(" ", "-") ===
           new URLSearchParams(window.location.search).get("screen"),
       ) ?? "Overview",
   );
   const { running, fault, mode, records } = state;
   useEffect(() => {
     if (!running) return;
-    const timer = window.setInterval(() => send("tick"), cycleSeconds * 1000);
+    const timer = window.setInterval(() => send("advance"), 1000);
     return () => window.clearInterval(timer);
   }, [running]);
+  useEffect(() => {
+    if (!state.devices.vision) return;
+    const timer = window.setTimeout(() => send("vision timeout"), 2000);
+    return () => window.clearTimeout(timer);
+  }, [state.devices.vision]);
   const { status, message, values } = snapshot(state);
   const signal = (value: boolean): BoundValue => ({
     value: { type: "bool", value },
@@ -316,11 +455,32 @@ export function Cell({ local = false }: CellProps) {
       (name) => [actionId(name), { request: () => send(name) }],
     ),
   );
+  if (!canOperate) actions.clear();
+  if (!role)
+    return (
+      <main className="demo-login">
+        <section>
+          <h1>Automated Cell 1</h1>
+          <p>Choose a simulation role. The cycle continues while signed out.</p>
+          <button onClick={() => setRole("Viewer")}>Sign in as Viewer</button>
+          <button onClick={() => setRole("Operator")}>
+            Sign in as Operator
+          </button>
+          <p>
+            Viewer can inspect and report. Operator can also control the
+            simulation. Real accounts require the gateway.
+          </p>
+        </section>
+      </main>
+    );
   const runtime = {
     projectTheme: palette,
     projectId: "automated-cell-1",
     simulation: true,
-    operatorSession: { name: "Demo operator", roles: ["Operator"] },
+    operatorSession: {
+      name: canOperate ? demoOperator : "Demo viewer",
+      roles: [role],
+    },
     cameras: new Map([
       [
         "inspection",
@@ -387,6 +547,7 @@ export function Cell({ local = false }: CellProps) {
                 alarms={fault ? "1" : "0"}
                 onAlarms={() => setPage("Alarms")}
                 session={runtime.operatorSession}
+                logout={() => setRole(null)}
               />
             ) : styled ? (
               <ProductionHeader
@@ -407,7 +568,7 @@ export function Cell({ local = false }: CellProps) {
           shift="Shift A"
           clock={latest.time}
           pages={pages}
-          icons={palette === "OpenWebHMI" ? icons : overviewIcons(palette)}
+          icons={station ? icons : { ...icons, ...overviewIcons(palette) }}
           active={pages.indexOf(page)}
           onSelect={(index) => setPage(pages[index])}
           alarms={fault ? "1" : "0"}
@@ -447,10 +608,33 @@ export function Cell({ local = false }: CellProps) {
               <i />
               <button
                 className="scenario"
-                disabled={!enabled(state, scenario)}
+                disabled={!canOperate || !enabled(state, scenario)}
                 onClick={() => send(scenario)}
               >
-                {scenario}
+                <span className="ow-command-label">
+                  {station && (
+                    <svg
+                      aria-hidden="true"
+                      width="22"
+                      height="22"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path
+                        d={
+                          fault === "jam"
+                            ? "M4 12l5 5L20 6"
+                            : stationIcons.Alarms
+                        }
+                      />
+                    </svg>
+                  )}
+                  {scenario}
+                </span>
               </button>
             </StationControls.Provider>
           }
@@ -467,6 +651,9 @@ export function Cell({ local = false }: CellProps) {
               >
                 Give feedback ↗
               </a>
+              {!station && (
+                <button onClick={() => setRole(null)}>Log out</button>
+              )}
               <ViewRenderer {...runtime} view={session} />
             </>
           }
@@ -493,6 +680,15 @@ export function Cell({ local = false }: CellProps) {
               />
             </div>
           )}
+          {page === "Manual tools" && (
+            <ManualTools state={state} send={send} canOperate={canOperate} />
+          )}
+          {page === "Overview" && station && (
+            <StationSequence
+              state={state}
+              open={() => setPage("Manual tools")}
+            />
+          )}
           {page === "Overview" && palette === "OpenWebHMI" && (
             <div className="layout">
               <article>
@@ -513,6 +709,9 @@ export function Cell({ local = false }: CellProps) {
                 </button>
               </article>
             </div>
+          )}
+          {page === "Performance" && (
+            <Performance run={run} running={running} />
           )}
           {page === "History" && (
             <p>
@@ -535,19 +734,12 @@ export function Cell({ local = false }: CellProps) {
             />
           )}
           {page === "Alarms" && (
-            <article>
-              <h3>
-                Active alarms <small>{fault ? 1 : 0} active</small>
-              </h3>
-              <div className="signal">
-                {fault ? "A01 · Outfeed obstruction" : "No active alarms"}
-              </div>
-              <p>
-                {fault
-                  ? message
-                  : "Use Simulate jam to exercise the fault sequence."}
-              </p>
-            </article>
+            <SimulationAlarms
+              state={state}
+              message={message}
+              canOperate={canOperate}
+              acknowledge={() => send("Acknowledge")}
+            />
           )}
         </MachineFrame>
       </section>

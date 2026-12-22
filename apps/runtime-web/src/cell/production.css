@@ -11,11 +11,11 @@
   .production-band {
     display: flex;
     align-items: center;
-    gap: clamp(12px, 2vw, 36px);
+    gap: clamp(var(--ow-space-12), 2vw, var(--ow-space-36));
     width: 100%;
     align-self: stretch;
-    padding-right: 20px;
-    font-size: 14px;
+    padding-right: var(--ow-space-20);
+    font-size: var(--ow-type-14);
     font-weight: 650;
     svg {
       width: 20px;
@@ -27,26 +27,26 @@
       display: block;
       text-transform: uppercase;
       letter-spacing: 0.065em;
-      font-size: 11px;
+      font-size: var(--ow-type-11);
       font-weight: 550;
       color: inherit;
       opacity: 0.88;
-      margin-bottom: 4px;
+      margin-bottom: var(--ow-space-4);
     }
     .sim-label {
       margin: 0 0 0 auto;
     }
     time {
-      font: 500 14px system-ui;
+      font: 500 var(--ow-type-14) var(--ow-font);
       font-variant-numeric: tabular-nums;
     }
     i {
       display: inline-block;
-      background: #71b759;
+      background: var(--ow-ready);
       border-radius: 50%;
       width: 9px;
       height: 9px;
-      margin-right: 7px;
+      margin-right: var(--ow-space-7);
     }
     &[data-condition="stop"] i {
       background: currentColor;
@@ -62,7 +62,7 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: var(--ow-space-6);
       background: transparent;
       border: 0;
       color: inherit;
@@ -79,11 +79,11 @@
     align-self: stretch;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--ow-space-10);
     background: var(--flag);
     color: var(--flag-text);
-    padding: 8px 18px;
-    font-size: 15px;
+    padding: var(--ow-space-8) var(--ow-space-18);
+    font-size: var(--ow-type-15);
     svg {
       width: 40px;
       height: 40px;
@@ -91,42 +91,42 @@
     }
   }
   .heading h2 {
-    font-size: 19px;
+    font-size: var(--ow-type-19);
     letter-spacing: 0;
   }
   .heading h2 small {
     display: block;
     font-weight: 550;
     letter-spacing: 0.07em;
-    font-size: 11px;
+    font-size: var(--ow-type-11);
     text-transform: uppercase;
     color: var(--text-secondary);
-    margin-bottom: 2px;
+    margin-bottom: var(--ow-space-2);
   }
   .line-note {
     margin-left: auto;
-    font-size: 13px;
+    font-size: var(--ow-type-13);
     color: var(--text-secondary);
   }
   .line-note[role="alert"] {
     background: var(--error);
     color: var(--on-error);
-    padding: 6px 12px;
+    padding: var(--ow-space-6) var(--ow-space-12);
   }
   @media (min-width: 961px) {
     grid-template-rows: 66px minmax(0, 1fr) auto auto auto;
     > .machine-content {
-      padding: 15px 18px;
-      gap: 12px;
+      padding: var(--ow-space-15) var(--ow-space-18);
+      gap: var(--ow-space-12);
     }
     > .commands {
-      padding: 8px 14px;
+      padding: var(--ow-space-8) var(--ow-space-14);
     }
     > .strip {
-      padding: 6px 16px;
+      padding: var(--ow-space-6) var(--ow-space-16);
     }
     > nav button {
-      font-size: 13px;
+      font-size: var(--ow-type-13);
       font-weight: 500;
     }
   }
@@ -144,38 +144,38 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     padding: 4% 4%;
-    font: 12px monospace;
+    font: var(--ow-type-12) monospace;
     color: var(--text-secondary);
   }
   .part-details small {
     display: block;
-    font: 13px system-ui;
-    margin-bottom: 6px;
+    font: var(--ow-type-13) var(--ow-font);
+    margin-bottom: var(--ow-space-6);
   }
   .part-details b {
-    font-size: clamp(18px, 2.5vw, 44px);
+    font-size: clamp(var(--ow-type-18), 2.5vw, var(--ow-type-44));
     font-weight: 500;
     color: var(--ink);
   }
   .checks {
-    padding: 10px;
-    gap: 4px;
+    padding: var(--ow-space-10);
+    gap: var(--ow-space-4);
   }
   .checks li {
     border: 0;
-    font-size: 14px;
-    padding: 5px 10px;
-    gap: 10px;
+    font-size: var(--ow-type-14);
+    padding: var(--ow-space-5) var(--ow-space-10);
+    gap: var(--ow-space-10);
   }
   .checks li span {
     display: grid;
     place-items: center;
     border-radius: 50%;
-    background: #589a45;
-    color: white;
+    background: var(--ow-inspection-ready);
+    color: var(--ow-white);
     width: 26px;
     height: 26px;
-    font: 700 13px system-ui;
+    font: 700 var(--ow-type-13) var(--ow-font);
     padding: 0;
   }
   .checks [data-current="true"] {
@@ -195,20 +195,20 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 12px;
-    padding: 10px 14px;
+    font-size: var(--ow-type-12);
+    padding: var(--ow-space-10) var(--ow-space-14);
     border-top: 1px solid var(--track);
   }
   .map-summary b {
     background: var(--tint);
-    padding: 4px 8px;
+    padding: var(--ow-space-4) var(--ow-space-8);
     color: var(--ink);
   }
   .module-map {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    padding: 14px;
+    gap: var(--ow-space-10);
+    padding: var(--ow-space-14);
     flex: 1;
   }
   .module-map button,
@@ -217,14 +217,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 5px;
-    font: 500 13px system-ui;
+    gap: var(--ow-space-5);
+    font: 500 var(--ow-type-13) var(--ow-font);
     color: var(--text-primary);
     background: var(--surface);
     border: 1px solid var(--track);
-    border-radius: 2px;
+    border-radius: var(--ow-radius-2);
     min-width: 0;
-    padding: 8px;
+    padding: var(--ow-space-8);
     svg {
       width: 24px;
       height: 24px;
@@ -241,11 +241,11 @@
   }
   .module-map button {
     flex-direction: column;
-    border-top: 3px solid var(--ready, #71b759);
-    gap: 3px;
+    border-top: 3px solid var(--ready, var(--ow-ready));
+    gap: var(--ow-space-3);
     small,
     span {
-      font-size: 12px;
+      font-size: var(--ow-type-12);
       color: var(--text-secondary);
     }
     &[data-issue="true"] {
@@ -253,20 +253,20 @@
       span {
         background: var(--error);
         color: var(--on-error);
-        padding: 0 4px;
+        padding: 0 var(--ow-space-4);
       }
     }
   }
   .drawing-tools {
     display: flex;
-    gap: 12px;
+    gap: var(--ow-space-12);
     justify-content: center;
     flex-wrap: wrap;
-    padding: 16px;
+    padding: var(--ow-space-16);
   }
   .drawing-tools button {
     background: var(--tint);
-    padding: 9px 15px;
+    padding: var(--ow-space-9) var(--ow-space-15);
     svg {
       width: 19px;
       height: 19px;
@@ -290,24 +290,24 @@
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 10px;
+    gap: var(--ow-space-10);
     min-width: 42%;
-    font-size: 13px;
+    font-size: var(--ow-type-13);
     color: var(--text-secondary);
     b:not([data-result]) {
-      font-size: clamp(24px, 2.5vw, 48px);
+      font-size: clamp(var(--ow-type-24), 2.5vw, var(--ow-type-48));
       font-weight: 550;
       color: var(--ink);
     }
     small {
-      font: 500 13px system-ui;
+      font: 500 var(--ow-type-13) var(--ow-font);
       color: var(--text-secondary);
     }
     span {
       display: flex;
       justify-content: space-between;
-      gap: 6px;
-      padding: 10px 0 0;
+      gap: var(--ow-space-6);
+      padding: var(--ow-space-10) 0 0;
       border-top: 1px solid var(--track);
     }
     strong {
@@ -317,14 +317,14 @@
   .counter-value,
   .part-readout {
     flex: 1;
-    padding: 16px;
-    gap: 14px;
+    padding: var(--ow-space-16);
+    gap: var(--ow-space-14);
   }
   .part-readout b[data-result] {
-    background: #186844;
-    color: white;
-    font-size: 21px;
-    padding: 12px;
+    background: var(--ow-accepted);
+    color: var(--ow-white);
+    font-size: var(--ow-type-21);
+    padding: var(--ow-space-12);
   }
   .part-readout b[data-result="Reject"] {
     background: var(--error);
@@ -355,18 +355,18 @@
     display: grid;
     flex: 1;
     grid-auto-rows: 1fr;
-    padding: 14px;
-    gap: 6px;
+    padding: var(--ow-space-14);
+    gap: var(--ow-space-6);
   }
   .rate-list div {
     display: grid;
     grid-template-columns: 52px 1fr 52px;
     align-items: center;
-    gap: 6px;
-    font-size: 13px;
+    gap: var(--ow-space-6);
+    font-size: var(--ow-type-13);
     text-align: right;
     small {
-      font-size: 12px;
+      font-size: var(--ow-type-12);
       text-align: left;
     }
   }
@@ -374,8 +374,8 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     flex: 1;
-    gap: 10px;
-    padding: 14px;
+    gap: var(--ow-space-10);
+    padding: var(--ow-space-14);
   }
   .gauge-grid div {
     position: relative;
@@ -391,16 +391,16 @@
     flex: 1;
     justify-content: space-around;
     gap: 7%;
-    padding: 12px 7% 0;
+    padding: var(--ow-space-12) 7% 0;
     min-height: 115px;
   }
   .group-chart > div {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--ow-space-4);
     text-align: center;
     flex: 1;
-    font-size: 13px;
+    font-size: var(--ow-type-13);
   }
   .group-chart > div > div {
     flex: 1;
@@ -412,29 +412,29 @@
     background: var(--instrument);
   }
   .group-chart i[data-loss="true"] {
-    background: #ecae42;
+    background: var(--ow-inspection-warn);
   }
 }
 .demo-preview:has(.production-band) .inspection-workspace .instrument {
   h3 {
-    padding: 10px 14px;
-    font-size: 13px;
+    padding: var(--ow-space-10) var(--ow-space-14);
+    font-size: var(--ow-type-13);
     letter-spacing: 0.015em;
   }
   p {
-    font-size: 13px;
-    padding: 8px 14px;
+    font-size: var(--ow-type-13);
+    padding: var(--ow-space-8) var(--ow-space-14);
   }
 }
 #root [data-project-theme] .machine-frame:has(.production-band) {
   @media (min-width: 961px) {
     > nav {
-      padding: 8px;
+      padding: var(--ow-space-8);
     }
     > nav button {
-      gap: 6px;
-      padding: 4px;
-      font-size: 12px;
+      gap: var(--ow-space-6);
+      padding: var(--ow-space-4);
+      font-size: var(--ow-type-12);
       min-height: 62px;
       border-bottom: 0;
     }
@@ -480,7 +480,7 @@
     border-top: 4px solid var(--primary-color);
   }
   .state-flag {
-    padding-right: 44px;
+    padding-right: var(--ow-space-44);
     clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
   }
   .instrument {
@@ -492,7 +492,7 @@
   }
 }
 #root [data-project-theme="Lime"] .machine-frame {
-  --ready: #a4c63c;
+  --ready: var(--ow-lime-ready);
   > header {
     border-top: 5px solid var(--ready);
   }
@@ -501,14 +501,14 @@
     border-left: 3px solid var(--ready);
   }
   .inspection-workspace {
-    --instrument: #55aac4;
+    --instrument: var(--ow-instrument);
   }
   .shift h3 {
     display: none;
   }
   .shift dl {
     background: var(--background);
-    gap: 12px;
+    gap: var(--ow-space-12);
   }
   .shift dl div {
     background: var(--surface);
@@ -518,15 +518,15 @@
   .shift dt {
     border-left: 3px solid var(--ready);
     border-bottom: 1px solid var(--track);
-    padding: 9px 14px;
-    font-size: 12px;
+    padding: var(--ow-space-9) var(--ow-space-14);
+    font-size: var(--ow-type-12);
     text-transform: uppercase;
     font-weight: 650;
     width: 100%;
     color: inherit;
   }
   .shift dd {
-    padding: 8px 14px;
+    padding: var(--ow-space-8) var(--ow-space-14);
     color: inherit;
   }
   > nav [aria-current] {
@@ -543,10 +543,10 @@
     border: 0;
   }
   .inspection-workspace {
-    --instrument: #549eb9;
+    --instrument: var(--ow-instrument-dark);
   }
   .production-band > div:not(.state-flag) {
-    padding-right: 24px;
+    padding-right: var(--ow-space-24);
     border-right: 1px solid var(--frame-line);
   }
   > nav [aria-current] {
@@ -560,26 +560,26 @@
     [data-project-theme="Lime"]
   )[data-theme="light"]
   .machine-frame {
-  --flag: #397e94;
-  --flag-text: white;
+  --flag: var(--ow-ocean-flag);
+  --flag-text: var(--ow-white);
 }
 #root [data-project-theme="Slate"] .machine-frame {
-  --flag: #24324b;
-  --flag-text: #d0ed56;
+  --flag: var(--ow-slate-flag);
+  --flag-text: var(--ow-slate-label);
   > header,
   > nav {
-    background: linear-gradient(#526079, #24324b);
-    color: #fff;
+    background: linear-gradient(var(--ow-slate-glint), var(--ow-slate-flag));
+    color: var(--ow-white);
   }
   > header {
     border-bottom: 3px solid var(--flag-text);
   }
   > nav {
-    background: linear-gradient(#303d56, #202b42);
+    background: linear-gradient(var(--ow-slate-start), var(--ow-slate-end));
   }
   > nav button {
-    font-size: 14px;
-    padding-left: 12px;
+    font-size: var(--ow-type-14);
+    padding-left: var(--ow-space-12);
     min-height: 48px;
   }
   .instrument h3 {
@@ -590,12 +590,12 @@
   @media (min-width: 961px) {
     .instrument .rate-list {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
+      gap: var(--ow-space-14);
       div {
         grid-template-columns: 20px auto;
         grid-template-rows: auto 1fr;
         align-items: end;
-        gap: 8px;
+        gap: var(--ow-space-8);
         text-align: left;
       }
       small {
@@ -609,22 +609,22 @@
         min-height: 54px;
       }
       b {
-        font-size: clamp(18px, 1.8vw, 32px);
+        font-size: clamp(var(--ow-type-18), 1.8vw, var(--ow-type-32));
         font-weight: 500;
       }
     }
   }
 }
 #root [data-project-theme="Glacier"] .machine-frame {
-  --flag: #253b48;
-  --flag-text: #77d8f4;
+  --flag: var(--ow-deep-flag);
+  --flag-text: var(--ow-deep-ink);
   .instrument h3 {
     background: var(--tint);
     text-transform: uppercase;
     font-weight: 550;
   }
   .inspection-workspace {
-    --instrument: #54a9c7;
+    --instrument: var(--ow-instrument-bright);
   }
   .gauge-grid {
     --dial-color: var(--instrument);
@@ -644,7 +644,7 @@
   .machine-frame {
   @media (min-width: 961px) {
     .production-band {
-      padding: 0 0 0 18px;
+      padding: 0 0 0 var(--ow-space-18);
     }
     .state-flag {
       order: 1;
@@ -652,15 +652,15 @@
   }
 }
 #root [data-project-theme="Harbor"] .machine-frame {
-  --flag: #26425a;
-  --flag-text: #91d4ff;
+  --flag: var(--ow-night-flag);
+  --flag-text: var(--ow-night-label);
   > header,
   .instrument h3 {
-    background: linear-gradient(#415f76, #243d54);
-    color: white;
+    background: linear-gradient(var(--ow-night-start), var(--ow-night-end));
+    color: var(--ow-white);
   }
   > header {
-    border-bottom: 4px solid #75c5ff;
+    border-bottom: 4px solid var(--ow-night-active);
   }
   .instrument h3 {
     text-transform: uppercase;
@@ -673,7 +673,7 @@
       linear-gradient(var(--track) 1px, transparent 1px),
       linear-gradient(90deg, var(--track) 1px, transparent 1px);
     background-size: 32px 32px;
-    margin: 14px;
+    margin: var(--ow-space-14);
   }
 }
 @media (min-width: 961px) {
@@ -685,10 +685,10 @@
     flex-direction: column;
     align-items: start;
     justify-content: center;
-    gap: 6px;
+    gap: var(--ow-space-6);
     dd {
       margin: 0;
-      font-size: clamp(26px, 3vw, 50px);
+      font-size: clamp(var(--ow-type-26), 3vw, var(--ow-type-50));
       font-weight: 500;
     }
   }
@@ -701,24 +701,24 @@
     padding: 10%;
   }
   .counter-value b {
-    font-size: 42px;
+    font-size: var(--ow-type-42);
   }
 }
 #root [data-project-theme="Tide"][data-theme="dark"] .machine-frame {
-  --flag: #81c6a7;
-  --flag-text: #0d2a3a;
+  --flag: var(--ow-mint-flag);
+  --flag-text: var(--ow-flag-ink);
   .inspection-workspace {
-    --ink: #62cae4;
+    --ink: var(--ow-night-ink);
   }
   .instrument {
     border: 0;
-    box-shadow: 0 2px 6px #00192370;
+    box-shadow: 0 2px 6px var(--ow-shadow-dark);
   }
 }
 #root [data-project-theme="Reef"] .machine-frame {
   .instrument {
-    border-radius: 12px;
-    box-shadow: 0 2px 6px #00243408;
+    border-radius: var(--ow-radius-12);
+    box-shadow: 0 2px 6px var(--ow-shadow-soft);
   }
   .instrument h3 {
     border: 0;
@@ -727,12 +727,12 @@
   }
   .module-map button {
     flex-direction: row;
-    border-radius: 5px;
-    gap: 9px;
+    border-radius: var(--ow-radius-5);
+    gap: var(--ow-space-9);
     border-width: 1px;
     border-left: 3px solid var(--accent);
     background: var(--background);
-    padding: 12px;
+    padding: var(--ow-space-12);
     &[aria-pressed="true"] {
       background: var(--tint);
       border-color: var(--ink);
@@ -754,28 +754,28 @@
       grid-template-columns: repeat(3, 1fr);
     }
     .state-flag {
-      padding-left: 36px;
+      padding-left: var(--ow-space-36);
       clip-path: polygon(8% 0, 100% 0, 100% 100%, 0 100%);
     }
     > nav button {
-      border-radius: 40px;
-      box-shadow: 0 2px 5px #00192318;
-      font-size: 11px;
+      border-radius: var(--ow-radius-40);
+      box-shadow: 0 2px 5px var(--ow-shadow);
+      font-size: var(--ow-type-11);
     }
   }
 }
 @media (max-width: 960px) {
   #root .machine-frame:has(.production-band) {
     .production-band {
-      gap: 8px;
-      padding-right: 6px;
-      font-size: 12px;
+      gap: var(--ow-space-8);
+      padding-right: var(--ow-space-6);
+      font-size: var(--ow-type-12);
     }
     .state-flag {
       clip-path: none;
-      padding: 6px 10px;
-      gap: 6px;
-      font-size: 12px;
+      padding: var(--ow-space-6) var(--ow-space-10);
+      gap: var(--ow-space-6);
+      font-size: var(--ow-type-12);
     }
     .production-band :is(.job-field, .run-field, time) {
       display: none;
@@ -788,17 +788,17 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .heading h2 {
-      font-size: 17px;
+      font-size: var(--ow-type-17);
     }
     .line-note {
-      font-size: 12px;
+      font-size: var(--ow-type-12);
     }
     .part-details b {
       display: block;
     }
     .instrument .module-map button {
       flex-direction: column;
-      gap: 3px;
+      gap: var(--ow-space-3);
       span {
         margin: 0;
       }
@@ -814,13 +814,13 @@
     }
     .production-band .sim-label {
       max-width: 80px;
-      font-size: 10px;
+      font-size: var(--ow-type-10);
     }
     .production-band small {
-      font-size: 9px;
+      font-size: var(--ow-type-9);
     }
     .state-flag {
-      padding: 4px;
+      padding: var(--ow-space-4);
     }
     .line-note {
       max-width: 43%;
@@ -832,8 +832,8 @@
       }
     }
     .gauge-grid {
-      padding: 4px;
-      gap: 4px;
+      padding: var(--ow-space-4);
+      gap: var(--ow-space-4);
     }
   }
 }
@@ -841,28 +841,28 @@
   display: flex;
   justify-content: space-between;
   font:
-    12px ui-monospace,
+    var(--ow-type-12) ui-monospace,
     monospace;
-  margin: 0 16px 8px 58px;
+  margin: 0 var(--ow-space-16) var(--ow-space-8) var(--ow-space-58);
   color: var(--text-secondary);
 }
 #root [data-project-theme="Glacier"] .inspection-workspace .shift dl div {
-  padding: 9px 16px;
-  gap: 3px;
+  padding: var(--ow-space-9) var(--ow-space-16);
+  gap: var(--ow-space-3);
   dd {
-    font-size: clamp(23px, 2.5vw, 40px);
+    font-size: clamp(var(--ow-type-23), 2.5vw, var(--ow-type-40));
   }
 }
 #root [data-project-theme="Lime"] .inspection-workspace {
   .module-map {
-    padding: 10px 14px;
-    gap: 8px;
+    padding: var(--ow-space-10) var(--ow-space-14);
+    gap: var(--ow-space-8);
   }
   .module-map button {
-    padding: 5px;
+    padding: var(--ow-space-5);
   }
   .map-summary {
-    padding: 6px 12px;
+    padding: var(--ow-space-6) var(--ow-space-12);
   }
   .shift dl div {
     padding: 0;
@@ -872,8 +872,8 @@
   }
 }
 #root [data-project-theme="Slate"] .machine-frame > nav button[aria-current] {
-  color: #152239;
-  background: #bada34;
+  color: var(--ow-slate-ink);
+  background: var(--ow-lime-active);
 }
 @media (min-width: 1340px) {
   #root
@@ -888,26 +888,26 @@
     > nav {
       grid-column: 1;
       grid-row: 3;
-      padding: 6px;
+      padding: var(--ow-space-6);
       gap: 0;
     }
     > nav button {
       flex-direction: column;
       min-height: 56px;
-      gap: 4px;
-      padding: 0 2px;
-      font-size: 12px;
+      gap: var(--ow-space-4);
+      padding: 0 var(--ow-space-2);
+      font-size: var(--ow-type-12);
     }
     > .commands {
       grid-column: 2;
       grid-row: 3;
-      gap: 8px;
-      padding: 6px 12px;
+      gap: var(--ow-space-8);
+      padding: var(--ow-space-6) var(--ow-space-12);
     }
     > .commands button {
       min-width: 76px;
-      padding: 0 10px;
-      font-size: 14px;
+      padding: 0 var(--ow-space-10);
+      font-size: var(--ow-type-14);
     }
     > .strip {
       grid-row: 4;
@@ -926,20 +926,20 @@
 @media (min-width: 1440px) and (max-height: 940px) {
   #root .machine-frame:has(.production-band) {
     > .machine-content {
-      padding-block: 9px;
-      gap: 8px;
+      padding-block: var(--ow-space-9);
+      gap: var(--ow-space-8);
     }
     .inspection-workspace {
-      row-gap: 8px;
+      row-gap: var(--ow-space-8);
     }
     .instrument .module-map {
-      padding-block: 6px;
+      padding-block: var(--ow-space-6);
     }
     .instrument .checks {
-      padding-block: 5px;
+      padding-block: var(--ow-space-5);
     }
     .instrument .map-summary {
-      padding-block: 4px;
+      padding-block: var(--ow-space-4);
     }
   }
 }

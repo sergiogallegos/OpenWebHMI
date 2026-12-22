@@ -73,6 +73,9 @@ export type RuntimeContext = {
     renderHeader: (navigate: (page: string) => void) => React.ReactNode;
     commandStatus?: React.ReactNode;
     footerDetail?: React.ReactNode;
+    production?: React.ReactElement;
+    alarmHistory?: React.ReactNode;
+    overviewDetail?: React.ReactNode;
     commandIcons?: ReadonlyMap<string, React.ReactNode>;
   };
   operatorSession?: SessionIdentity;

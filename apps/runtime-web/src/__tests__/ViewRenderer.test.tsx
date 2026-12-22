@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react";
 import modbusAssembly from "../../../../examples/projects/cell1-modbus/views/machine.json";
 import uaAssembly from "../../../../examples/projects/cell1-opcua/views/machine.json";
+import stationView from "../../../../examples/projects/cell1-station/views/machine.json";
 import assembly from "../../../../examples/projects/cell1/views/machine.json";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BoundValue } from "@openwebhmi/component-library";
@@ -21,35 +22,49 @@ describe("ViewRenderer", () => {
   it.each([
     ["OPC UA", "cell1-opcua", uaAssembly],
     ["Modbus TCP", "cell1-modbus", modbusAssembly],
-  ] as const)("shows %s automatic recovery with no station commands", (protocol, projectId, view) => {
-    const write = vi.fn();
-    const values: Record<string, BoundValue> = {
-      "cell/state": {
-        value: { type: "string", value: "Faulted" },
-        quality: "good",
-        ts: 0,
-      },
-    };
-    render(
-      <ViewRenderer
-        view={view as unknown as View}
-        projectId={projectId}
-        connected
-        machineFrame={assemblyFrame(values, true, undefined, vi.fn(), new Map(), protocol)}
-        boundValues={values}
-        onWriteTag={write}
-        onSubscribeAlarms={vi.fn()}
-        onAckAlarm={vi.fn()}
-        onReadHistory={vi.fn()}
-      />,
-    );
-    expect(screen.getByText(`${protocol} · Read only`)).toBeTruthy();
-    expect(screen.getByText("Auto recovery")).toBeTruthy();
-    expect(screen.getByTitle("Local date and time")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^(Start|Stop|Auto|Manual|Single cycle|Reset alarm)$/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Alarms" }));
-    expect(write).not.toHaveBeenCalled();
-  });
+  ] as const)(
+    "shows %s automatic recovery with no station commands",
+    (protocol, projectId, view) => {
+      const write = vi.fn();
+      const values: Record<string, BoundValue> = {
+        "cell/state": {
+          value: { type: "string", value: "Faulted" },
+          quality: "good",
+          ts: 0,
+        },
+      };
+      render(
+        <ViewRenderer
+          view={view as unknown as View}
+          projectId={projectId}
+          connected
+          machineFrame={assemblyFrame(
+            values,
+            true,
+            undefined,
+            vi.fn(),
+            new Map(),
+            protocol,
+          )}
+          boundValues={values}
+          onWriteTag={write}
+          onSubscribeAlarms={vi.fn()}
+          onAckAlarm={vi.fn()}
+          onReadHistory={vi.fn()}
+        />,
+      );
+      expect(screen.getByText(`${protocol} · Read only`)).toBeTruthy();
+      expect(screen.getByText("Auto recovery")).toBeTruthy();
+      expect(screen.getByTitle("Local date and time")).toBeTruthy();
+      expect(
+        screen.queryByRole("button", {
+          name: /^(Start|Stop|Auto|Manual|Single cycle|Reset alarm)$/,
+        }),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Alarms" }));
+      expect(write).not.toHaveBeenCalled();
+    },
+  );
 
   it("rolls the local date over at midnight independently of station elapsed time", () => {
     vi.useFakeTimers();
@@ -418,4 +433,99 @@ it("subscribes to every permissive used by the diagnostic list", () => {
     "cell/clear",
     "cell/stopped",
   ]);
+});
+
+it("shows PLC mode, job, operation and stored Station 01 parts without writes", async () => {
+  const values: Record<string, BoundValue> = {};
+  for (const [key, value] of Object.entries({
+    state: "Running",
+    operation: "04 Tighten fastener",
+    mode: "Auto",
+  }))
+    values["cell/" + key] = {
+      value: { type: "string", value },
+      quality: "good",
+      ts: 0,
+    };
+  const write = vi.fn();
+  const request = vi.fn().mockResolvedValue(
+    Response.json({
+      count: 1,
+      passes: 1,
+      missing: 0,
+      rows: [
+        {
+          cycle: 42,
+          part: "AC-000042",
+          result: "Pass",
+          observed_utc: "2026-12-22T11:11:11Z",
+        },
+      ],
+    }),
+  );
+  vi.stubGlobal("fetch", request);
+  try {
+    render(
+      <ViewRenderer
+        view={stationView as unknown as View}
+        projectId="cell1-station"
+        connected
+        machineFrame={assemblyFrame(
+          values,
+          true,
+          undefined,
+          vi.fn(),
+          new Map(),
+          "EtherNet/IP",
+          "cell1-station",
+        )}
+        boundValues={values}
+        onWriteTag={write}
+        onSubscribeAlarms={vi.fn()}
+        onAckAlarm={vi.fn()}
+        onReadHistory={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Automatic")).toBeTruthy();
+    expect(screen.getByText("Cell 1 assembly")).toBeTruthy();
+    expect(screen.getByText("Tighten fastener")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Production" }));
+    expect(await screen.findByText("AC-000042")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download PDF" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Download CSV" })).toBeTruthy();
+    request.mockResolvedValueOnce(
+      Response.json({
+        rows: [
+          {
+            ts_ms: 1000,
+            alarm_id: "station01-jam",
+            from_state: "active",
+            to_state: "acked",
+            who: "operator",
+            note: "Cleared outfeed",
+          },
+        ],
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Alarms" }));
+    expect(await screen.findByText("Cleared outfeed")).toBeTruthy();
+    expect(screen.getByText("Acknowledged")).toBeTruthy();
+    expect(screen.getByText("operator")).toBeTruthy();
+    expect(request).toHaveBeenLastCalledWith(
+      "/station-production/alarms",
+      expect.objectContaining({ cache: "no-store" }),
+    );
+    request.mockResolvedValueOnce(new Response(null, { status: 403 }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh history" }));
+    expect(await screen.findByText(/Alarm history unavailable/)).toBeTruthy();
+    expect(screen.queryByText("Cleared outfeed")).toBeNull();
+    request.mockResolvedValueOnce(Response.json({ rows: [] }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh history" }));
+    expect(
+      await screen.findByText("No recorded Station 01 alarms."),
+    ).toBeTruthy();
+    expect(write).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });

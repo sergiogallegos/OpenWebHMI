@@ -6,6 +6,16 @@ body:
     attributes:
       value: "This report is public. Omit plant names, IP addresses, credentials, proprietary tags and sensitive screenshots. Report security issues privately using the repository security policy."
   - type: dropdown
+    id: category
+    attributes:
+      label: What would you like to share?
+      options:
+        - Bug or unexpected behavior
+        - Setup or documentation problem
+        - Product idea or workflow improvement
+    validations:
+      required: true
+  - type: dropdown
     id: environment
     attributes:
       label: Where did you try it?
@@ -15,6 +25,11 @@ body:
         - Source checkout
         - Designer
         - Local Rockwell monitoring
+        - Station 01 gateway and login
+        - Alarm history
+        - Production database or reports
+        - Agent setup
+        - Other
     validations:
       required: true
   - type: textarea
@@ -28,9 +43,10 @@ body:
     id: result
     attributes:
       label: What happened and what did you expect?
+      description: For bugs, include reproducibility and sanitized errors. For ideas, describe the operator benefit and how you would check success.
     validations:
       required: true
   - type: input
     id: device
     attributes:
-      label: Browser, operating system and screen size
+      label: Build or commit, browser, operating system and screen size

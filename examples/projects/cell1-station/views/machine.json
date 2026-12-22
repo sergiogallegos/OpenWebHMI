@@ -1,0 +1,1640 @@
+{
+  "id": "machine",
+  "title": "Cell 1 · Station 01 simulation",
+  "schema_version": 1,
+  "root": {
+    "id": "machine",
+    "kind": "MachineLayout",
+    "props": {
+      "title": "Cell 1 · Station 01 simulation",
+      "pages": [
+        "Overview",
+        "Sequence",
+        "Manual tools",
+        "OEE",
+        "Alarms",
+        "Diagnostics",
+        "I/O"
+      ],
+      "customHeader": true
+    },
+    "bindings": [
+      {
+        "prop": "message",
+        "source": {
+          "kind": "tag",
+          "path": "cell/message"
+        }
+      },
+      {
+        "prop": "status",
+        "source": {
+          "kind": "tag",
+          "path": "cell/state"
+        }
+      },
+      {
+        "prop": "clock",
+        "source": {
+          "kind": "tag",
+          "path": "cell/clock"
+        }
+      },
+      {
+        "prop": "alarms",
+        "source": {
+          "kind": "tag",
+          "path": "cell/alarms"
+        }
+      }
+    ],
+    "children": [
+      {
+        "id": "controls",
+        "kind": "CommandBar",
+        "props": {
+          "label": "Machine commands",
+          "gap": 12
+        },
+        "bindings": [],
+        "children": [
+          {
+            "id": "modes",
+            "kind": "ModeSelector",
+            "props": {
+              "label": "Operating mode"
+            },
+            "bindings": [],
+            "children": [
+              {
+                "id": "auto",
+                "kind": "MachineCommand",
+                "props": {
+                  "label": "Auto",
+                  "action": "machine.auto",
+                  "appearance": "mode",
+                  "blockedReason": "Stop and clear faults"
+                },
+                "bindings": [
+                  {
+                    "prop": "permitted",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/autoAllowed"
+                    }
+                  },
+                  {
+                    "prop": "actual",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/auto"
+                    }
+                  }
+                ],
+                "children": []
+              },
+              {
+                "id": "manual",
+                "kind": "MachineCommand",
+                "props": {
+                  "label": "Manual",
+                  "action": "machine.manual",
+                  "appearance": "mode",
+                  "blockedReason": "Stop and clear faults"
+                },
+                "bindings": [
+                  {
+                    "prop": "permitted",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/manualAllowed"
+                    }
+                  },
+                  {
+                    "prop": "actual",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/manual"
+                    }
+                  }
+                ],
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "start",
+            "kind": "MachineCommand",
+            "props": {
+              "label": "Start",
+              "action": "machine.start",
+              "appearance": "start",
+              "blockedReason": "Requires stopped Auto"
+            },
+            "bindings": [
+              {
+                "prop": "permitted",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/startAllowed"
+                }
+              },
+              {
+                "prop": "actual",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/running"
+                }
+              }
+            ],
+            "children": []
+          },
+          {
+            "id": "stop",
+            "kind": "MachineCommand",
+            "props": {
+              "label": "Stop",
+              "action": "machine.stop",
+              "appearance": "stop",
+              "blockedReason": "Already stopped"
+            },
+            "bindings": [
+              {
+                "prop": "permitted",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/stopAllowed"
+                }
+              },
+              {
+                "prop": "actual",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/stopped"
+                }
+              }
+            ],
+            "children": []
+          },
+          {
+            "id": "single-cycle",
+            "kind": "MachineCommand",
+            "props": {
+              "label": "Single cycle",
+              "action": "machine.single-cycle",
+              "appearance": "normal",
+              "blockedReason": "Select Manual"
+            },
+            "bindings": [
+              {
+                "prop": "permitted",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/singleAllowed"
+                }
+              },
+              {
+                "prop": "actual",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/singleActive"
+                }
+              }
+            ],
+            "children": []
+          },
+          {
+            "id": "reset",
+            "kind": "MachineCommand",
+            "props": {
+              "label": "Reset alarm",
+              "action": "machine.reset",
+              "appearance": "normal",
+              "blockedReason": "Wait for the cause to clear"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "permitted",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/resetAllowed"
+                }
+              },
+              {
+                "prop": "actual",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/clear"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "operator",
+        "kind": "Container",
+        "props": {
+          "direction": "row",
+          "padding": 0,
+          "gap": 16,
+          "background": "transparent"
+        },
+        "bindings": [],
+        "children": [
+          {
+            "id": "status",
+            "kind": "MachineStatusBar",
+            "props": {},
+            "bindings": [
+              {
+                "prop": "state",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/state"
+                }
+              }
+            ],
+            "children": []
+          },
+          {
+            "id": "instruction",
+            "kind": "OperatorMessage",
+            "props": {},
+            "bindings": [
+              {
+                "prop": "message",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/message"
+                }
+              },
+              {
+                "prop": "alarm",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/faultMessage"
+                }
+              }
+            ],
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "production",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 12,
+          "padding": 4,
+          "background": "transparent"
+        },
+        "children": [
+          {
+            "id": "totals",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 12,
+              "padding": 4,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "total",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Assembled",
+                  "unit": "",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/total"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "passed",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Good parts",
+                  "unit": "",
+                  "decimals": 0,
+                  "accent": "#098467"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/passed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "failed",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Rejects",
+                  "unit": "",
+                  "decimals": 0,
+                  "accent": "#cc5522"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/failed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "oee",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "OEE",
+                  "unit": "%",
+                  "decimals": 1,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/oee"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "live",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 12,
+              "padding": 4,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "mode-label",
+                "kind": "OperatorMessage",
+                "props": {},
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "message",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/mode"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "operation-label",
+                "kind": "OperatorMessage",
+                "props": {},
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "message",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/operation"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "result",
+                "kind": "ResultIndicator",
+                "props": {
+                  "label": "Last inspection"
+                },
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/result"
+                    }
+                  },
+                  {
+                    "prop": "part",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/part"
+                    }
+                  }
+                ],
+                "children": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "station",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 12,
+              "padding": 4,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "infeed",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Infeed",
+                  "healthyText": "Ready",
+                  "faultText": "Hold",
+                  "neutralWhenFalse": true,
+                  "detailPage": "I/O"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/infeed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "running",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Station",
+                  "healthyText": "Running",
+                  "faultText": "Stopped",
+                  "neutralWhenFalse": true,
+                  "detailPage": "I/O"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/running"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "outfeedClear",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Outfeed",
+                  "healthyText": "Clear",
+                  "faultText": "Blocked",
+                  "neutralWhenFalse": false,
+                  "detailPage": "I/O"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/outfeedClear"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "station-devices",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 12,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "overview-robot",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Transfer robot",
+                  "healthyText": "At pick",
+                  "faultText": "Home",
+                  "neutralWhenFalse": true,
+                  "detailPage": "Manual tools"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/robotAtPick"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "overview-clamp",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Clamp cylinder",
+                  "healthyText": "Closed",
+                  "faultText": "Open",
+                  "neutralWhenFalse": true,
+                  "detailPage": "Manual tools"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/clampClosed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "overview-servo",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Index servo",
+                  "healthyText": "Indexed",
+                  "faultText": "Home",
+                  "neutralWhenFalse": true,
+                  "detailPage": "Manual tools"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/servoIndexed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "overview-vision",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Vision sensor",
+                  "healthyText": "Passed",
+                  "faultText": "Ready",
+                  "neutralWhenFalse": true,
+                  "detailPage": "Manual tools"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/visionPassed"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "sequence",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 12,
+          "padding": 4,
+          "background": "transparent"
+        },
+        "children": [
+          {
+            "id": "progress",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 12,
+              "padding": 4,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "step",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Sequence step",
+                  "unit": "/ 6",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/step"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "cycleSeconds",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Cycle elapsed",
+                  "unit": "s",
+                  "decimals": 1,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/cycleSeconds"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "torque",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Fastener torque",
+                  "unit": "N·m",
+                  "decimals": 1,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/torque"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "partPresent",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "02 · Fixture",
+              "healthyText": "Part present",
+              "faultText": "Empty",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/partPresent"
+                }
+              }
+            ]
+          },
+          {
+            "id": "clamped",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "02 · Clamp",
+              "healthyText": "Closed",
+              "faultText": "Open",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/clamped"
+                }
+              }
+            ]
+          },
+          {
+            "id": "pressExtended",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "03 · Press",
+              "healthyText": "Extended",
+              "faultText": "Retracted",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/pressExtended"
+                }
+              }
+            ]
+          },
+          {
+            "id": "torqueOK",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "04 · Tightening",
+              "healthyText": "In range",
+              "faultText": "No valid torque",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/torqueOK"
+                }
+              }
+            ]
+          },
+          {
+            "id": "inspectionOK",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "05 · Inspection",
+              "healthyText": "Accepted",
+              "faultText": "No acceptance",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/inspectionOK"
+                }
+              }
+            ]
+          },
+          {
+            "id": "rejectGate",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "06 · Reject gate",
+              "healthyText": "Diverting",
+              "faultText": "Closed",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/rejectGate"
+                }
+              }
+            ]
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "manual-tools",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "padding": 4,
+          "gap": 12,
+          "background": "transparent"
+        },
+        "children": [
+          {
+            "id": "manual-instructions",
+            "kind": "Label",
+            "props": {
+              "text": "Station 01   /   Simulation only     ·     Stop the cycle, select Manual and clear any fault."
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "manual-robot",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 12,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "device-robot",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Transfer robot",
+                  "healthyText": "At pick",
+                  "faultText": "Home",
+                  "neutralWhenFalse": true
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/robotAtPick"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "test-robot",
+                "kind": "MachineCommand",
+                "props": {
+                  "label": "Move robot",
+                  "action": "station01.robot",
+                  "appearance": "normal",
+                  "blockedReason": "Requires stopped Manual and no active faults"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "permitted",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/autoAllowed"
+                    }
+                  },
+                  {
+                    "prop": "actual",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/robotAtPick"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "manual-clamp",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 12,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "device-clamp",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Clamp cylinder",
+                  "healthyText": "Closed",
+                  "faultText": "Open",
+                  "neutralWhenFalse": true
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/clampClosed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "test-clamp",
+                "kind": "MachineCommand",
+                "props": {
+                  "label": "Toggle clamp",
+                  "action": "station01.clamp",
+                  "appearance": "normal",
+                  "blockedReason": "Requires stopped Manual and no active faults"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "permitted",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/autoAllowed"
+                    }
+                  },
+                  {
+                    "prop": "actual",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/clampClosed"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "manual-servo",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 12,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "device-servo",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Index servo",
+                  "healthyText": "Indexed",
+                  "faultText": "Home",
+                  "neutralWhenFalse": true
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/servoIndexed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "test-servo",
+                "kind": "MachineCommand",
+                "props": {
+                  "label": "Index / return",
+                  "action": "station01.servo",
+                  "appearance": "normal",
+                  "blockedReason": "Requires stopped Manual and no active faults"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "permitted",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/autoAllowed"
+                    }
+                  },
+                  {
+                    "prop": "actual",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/servoIndexed"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "manual-vision",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 12,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "device-vision",
+                "kind": "DeviceCard",
+                "props": {
+                  "label": "Vision sensor",
+                  "healthyText": "Passed",
+                  "faultText": "Ready",
+                  "neutralWhenFalse": true
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "healthy",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/visionPassed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "test-vision",
+                "kind": "MachineCommand",
+                "props": {
+                  "label": "Trigger inspection",
+                  "action": "station01.vision",
+                  "appearance": "normal",
+                  "blockedReason": "Requires stopped Manual and no active faults"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "permitted",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/autoAllowed"
+                    }
+                  },
+                  {
+                    "prop": "actual",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/visionPassed"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "metrics",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 12,
+          "padding": 4,
+          "background": "transparent"
+        },
+        "children": [
+          {
+            "id": "factors",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 12,
+              "padding": 4,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "availability",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Availability",
+                  "unit": "%",
+                  "decimals": 1,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/availability"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "performance",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Performance",
+                  "unit": "%",
+                  "decimals": 1,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/performance"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "yield",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Quality",
+                  "unit": "%",
+                  "decimals": 1,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/yield"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "times",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 12,
+              "padding": 4,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "plannedSeconds",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Planned",
+                  "unit": "s",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/plannedSeconds"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "runSeconds",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Running",
+                  "unit": "s",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/runSeconds"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "downSeconds",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Downtime",
+                  "unit": "s",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/downSeconds"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "idealSeconds",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Ideal cycle",
+                  "unit": "s",
+                  "decimals": 1,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/idealSeconds"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "formula",
+            "kind": "Label",
+            "props": {
+              "text": "OEE = availability × performance × quality. Shift time includes stops. The ideal cycle is 5 s and the simulated cycle takes 6 s."
+            },
+            "children": [],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "alarm-page",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 12,
+          "padding": 4,
+          "background": "transparent"
+        },
+        "children": [
+          {
+            "id": "alarm-data",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 12,
+              "padding": 4,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "faultCode",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Latched code",
+                  "unit": "",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/faultCode"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "faultEvents",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Fault events",
+                  "unit": "",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/faultEvents"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "cyclesToService",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Parts to next fault",
+                  "unit": "",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/cyclesToService"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "clear",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Alarm latch",
+              "healthyText": "Clear",
+              "faultText": "Reset required",
+              "neutralWhenFalse": false,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/clear"
+                }
+              }
+            ]
+          },
+          {
+            "id": "airOK",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Air supply",
+              "healthyText": "Normal",
+              "faultText": "Low",
+              "neutralWhenFalse": false,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/airOK"
+                }
+              }
+            ]
+          },
+          {
+            "id": "resetAllowed",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Reset permissive",
+              "healthyText": "Ready",
+              "faultText": "Blocked",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/resetAllowed"
+                }
+              }
+            ]
+          },
+          {
+            "id": "codes",
+            "kind": "Label",
+            "props": {
+              "text": "101 · Outfeed jam       202 · Low air pressure. The cause clears after 5 s. Reset clears the latch. Start is separate."
+            },
+            "children": [],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "diagnostics",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 12,
+          "padding": 4,
+          "background": "transparent"
+        },
+        "children": [
+          {
+            "id": "process",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 12,
+              "padding": 4,
+              "background": "transparent"
+            },
+            "children": [
+              {
+                "id": "pressure",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Air pressure",
+                  "unit": "bar",
+                  "decimals": 1,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/pressure"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "heartbeat",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "PLC tick",
+                  "unit": "× 100 ms",
+                  "decimals": 0,
+                  "accent": "#008CC2"
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "cell/heartbeat"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "vision",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Vision head",
+              "healthyText": "Online",
+              "faultText": "Offline",
+              "neutralWhenFalse": false,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/vision"
+                }
+              }
+            ]
+          },
+          {
+            "id": "stopped",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Stopped feedback",
+              "healthyText": "Stopped",
+              "faultText": "In cycle",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/stopped"
+                }
+              }
+            ]
+          },
+          {
+            "id": "startAllowed",
+            "kind": "DeviceCard",
+            "props": {
+              "label": "Automatic start",
+              "healthyText": "Permitted",
+              "faultText": "Blocked",
+              "neutralWhenFalse": true,
+              "detailPage": "I/O"
+            },
+            "children": [],
+            "bindings": [
+              {
+                "prop": "healthy",
+                "source": {
+                  "kind": "tag",
+                  "path": "cell/startAllowed"
+                }
+              }
+            ]
+          },
+          {
+            "id": "session",
+            "kind": "OperatorSession",
+            "props": {
+              "showRoles": true
+            },
+            "bindings": [],
+            "children": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "monitor",
+        "kind": "IoMonitor",
+        "props": {
+          "title": "I/O monitor",
+          "tagPaths": [
+            "cell/infeed",
+            "cell/vision",
+            "cell/outfeedClear",
+            "cell/running",
+            "cell/auto",
+            "cell/fault",
+            "cell/startAllowed",
+            "cell/manual",
+            "cell/stopped",
+            "cell/singleActive",
+            "cell/clear",
+            "cell/autoAllowed",
+            "cell/manualAllowed",
+            "cell/singleAllowed",
+            "cell/stopAllowed",
+            "cell/resetAllowed",
+            "cell/partPresent",
+            "cell/clamped",
+            "cell/pressExtended",
+            "cell/torqueOK",
+            "cell/inspectionOK",
+            "cell/rejectGate",
+            "cell/jam",
+            "cell/lowAir",
+            "cell/airOK",
+            "cell/robotAtPick",
+            "cell/clampClosed",
+            "cell/servoIndexed",
+            "cell/visionPassed"
+          ],
+          "labels": [
+            "Infeed ready",
+            "Vision online",
+            "Outfeed clear",
+            "Drive running",
+            "Automatic mode",
+            "Fault latch",
+            "Start permitted"
+          ]
+        },
+        "bindings": [],
+        "children": []
+      }
+    ]
+  }
+}

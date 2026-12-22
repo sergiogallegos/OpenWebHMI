@@ -2,7 +2,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: var(--ow-space-7);
 }
 .ow-bar,
 .ow-filters,
@@ -11,7 +11,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: var(--ow-space-12);
 }
 .ow-bar {
   flex: 1;
@@ -39,7 +39,7 @@
   box-sizing: border-box;
   block-size: 4.25rem;
   min-width: 0;
-  padding: 0 8px;
+  padding: 0 var(--ow-space-8);
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
@@ -55,51 +55,51 @@
 .ow-monitor,
 .ow-inspections,
 .ow-camera {
-  border-radius: 12px;
+  border-radius: var(--ow-radius-12);
   overflow: auto;
-  background: var(--surface, #fff);
-  color: var(--text-primary, #122942);
+  background: var(--surface, var(--ow-white));
+  color: var(--text-primary, var(--ow-instrument-text));
   font-variant-numeric: tabular-nums;
 }
 .ow-monitor table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 15px;
+  font-size: var(--ow-type-15);
 }
 .ow-monitor caption,
 .ow-camera figcaption {
   font-weight: 650;
-  font-size: 18px;
+  font-size: var(--ow-type-18);
   text-align: left;
-  padding: 16px 20px;
+  padding: var(--ow-space-16) var(--ow-space-20);
 }
 .ow-monitor th,
 .ow-monitor td {
-  padding: 10px 20px;
-  border-top: 1px solid #dbe5f0;
+  padding: var(--ow-space-10) var(--ow-space-20);
+  border-top: 1px solid var(--ow-table-divider);
   text-align: left;
 }
 .ow-monitor thead {
-  background: #eff4fa;
-  color: #415976;
+  background: var(--ow-table-head);
+  color: var(--ow-table-label);
 }
 .ow-monitor td[data-quality] {
-  color: #a6271c;
+  color: var(--ow-negative);
 }
 .ow-monitor td[data-quality="good"] {
-  color: #067254;
+  color: var(--ow-positive);
 }
 .ow-filters {
-  padding: 14px 18px 0;
-  font-size: 15px;
+  padding: var(--ow-space-14) var(--ow-space-18) 0;
+  font-size: var(--ow-type-15);
 }
 .ow-filters input,
 .ow-filters select {
-  border: 1px solid #bdccdf;
-  border-radius: 7px;
+  border: 1px solid var(--ow-table-line);
+  border-radius: var(--ow-radius-7);
   background: inherit;
   color: inherit;
-  padding: 10px 12px;
+  padding: var(--ow-space-10) var(--ow-space-12);
   font: inherit;
   max-width: 100%;
 }
@@ -115,8 +115,8 @@
 .ow-camera > div {
   display: grid;
   place-items: center;
-  background: #102033;
-  color: #f5f8fc;
+  background: var(--ow-camera-ink);
+  color: var(--ow-table-row);
   min-height: 220px;
 }
 .ow-camera svg,
@@ -127,5 +127,5 @@
   object-fit: contain;
 }
 .ow-camera footer {
-  padding: 16px 20px;
+  padding: var(--ow-space-16) var(--ow-space-20);
 }

@@ -3,6 +3,10 @@
 Read the [walkthrough](README.md) and repository instructions first.
 Use the example as an offline design reference. Keep the shared sample fictional.
 
+## Station 01 and production reports
+
+Use [the deployment and acceptance guide](../cell1-station/AGENTS.md) for the 67-signal project, role checks, alarm journal, SQLite capture and production reports. Keep browser session KPIs separate from the controller counters. A simulated sign-in exercises role behavior only.
+
 ## Rockwell agent entry point
 
 For the ZIP's optional **59-signal assembly station**, read [the Cell 1 setup guide](../cell1/AGENTS.md). Its launcher and Cell1.ACD belong to a different project from the 18-signal inspection monitor below. Keep the offline browser page independent of both gateways.

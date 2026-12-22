@@ -1,0 +1,248 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import tokens from "../../../../packages/component-library/src/station-tokens.json";
+import palettes from "../../../../packages/component-library/src/project-palettes.json";
+
+const size = tokens.densities.compact;
+const measurements = [
+  ["Navigation", [["Rail width", size.railWidth], ["Button height", size.navHeight], ["Icon", size.navIcon], ["Text", size.navText]]],
+  ["Commands", [["Button height", size.commandHeight], ["Icon", size.commandIcon], ["Text", size.commandText], ["Gap", size.gap]]],
+  ["Typography", [["Status", size.status], ["Body", size.body], ["Label", size.label], ["KPI", size.kpi]]],
+] as const;
+const themes = ["light", "dark"] as const;
+const states = [
+  { id: "running", label: "Running", message: "Inspecting part AC-1284", icon: "M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M10 8v8l6-4z" },
+  { id: "stopped", label: "Stopped", message: "Cycle stopped by operator", icon: "M12 2a10 10 0 1 1 0 20 10 10 0 1 1 0-20M8 8h8v8H8z" },
+  { id: "fault", label: "Fault", message: "Outfeed blocked · Open Alarms", icon: "M12 3 2 21h20zM12 9v5m0 3v.3" },
+] as const;
+const links = [
+  ["sizes", "Sizing", "M3 6h18v12H3zM7 6v5m5-5v3m5-3v5"],
+  ["colors", "Colors", "M12 2C9 6 4 11 4 15a8 8 0 0 0 16 0c0-4-5-9-8-13ZM8 15q0 3 3 4"],
+  ["screens", "Screens", "M2 4h20v13H2zM12 17v4m-5 0h10"],
+];
+const screens = [
+  ["automated-cell-1-overview", "Offline inspection cell", "Browser simulation with a part history and command bar."],
+  ["station-compact", "Station 01 · Compact", "Gateway view with 67 simulated EtherNet/IP signals on loopback."],
+];
+const source = "https://github.com/sergiogallegos/OpenWebHMI/blob/main";
+const title = (value: string) => value[0].toUpperCase() + value.slice(1);
+const rules = [
+  ...themes.map((mode) => {
+    const palette = palettes.OpenWebHMI[mode];
+    return `#station-guide:has(#${mode}:checked) {
+      --paper:${palette.surface}; --canvas:${palette.background}; --ink:${palette.text_primary};
+      --caption:${palette.text_secondary}; --highlight:${palette.accent};
+    }`;
+  }),
+  ...states.map(({ id }) =>
+    `#station-guide:has(#${id}:checked) [data-state="${id}"] { display:flex; background:${tokens.colors[id]} }`),
+].join("\n");
+---
+
+<BaseLayout title="Station design system" description="Preview the OpenWebHMI station design system, check Compact control sizes and inspect operating states in light and dark themes.">
+  <style is:inline set:html={rules}></style>
+  <div class="container" id="station-guide" style={{
+    ...Object.fromEntries(Object.entries(size).map(([key, value]) => ["--" + key, value + "px"])),
+    "--rail": tokens.colors.rail, "--solid": tokens.colors.onSolid, "--target": tokens.minimumTarget + "px",
+    "--family": tokens.fontFamily, "--corner": tokens.commandRadius + "px", "--shadow-card": tokens.cardShadow,
+  }}>
+    <header>
+      <span class="eyebrow">OpenWebHMI &nbsp; / &nbsp; Design system v{tokens.version}</span>
+      <h1>Station design system</h1>
+      <p>Inspect the controls, typography and operating states of a Compact panel. This preview uses sample data and has no equipment connection.</p>
+    </header>
+    <section aria-label="Station preview" class="preview">
+      <div class="settings">
+        <div><strong>Cell 1 · Inspection</strong><span class="muted">Compact preview</span></div>
+        <fieldset>
+          <legend>Appearance</legend>
+          <div class="choices">
+            {themes.map((mode) => (
+              <label><input type="radio" name="mode" form="try-demo" value={mode} id={mode} checked={mode === palettes.OpenWebHMI.mode} /><span>{title(mode)}</span></label>
+            ))}
+          </div>
+        </fieldset>
+      </div>
+      <div class="panel">
+        <nav aria-label="Design system sections">
+          {links.map(([anchor, label, icon]) => (
+            <a href={"#" + anchor}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg>{label}</a>
+          ))}
+        </nav>
+        <div class="station">
+          <div class="status" role="status" aria-atomic="true">
+            {states.map(({ id, label, icon, message }) => (
+              <div data-state={id}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg>
+                <strong>Production {label.toLowerCase()}</strong><span>{message}</span>
+              </div>
+            ))}
+          </div>
+          <dl class="metrics">
+            {[["Inspected", "1,284"], ["Passed", "1,260"], ["Yield", "98.1%"]].map(([key, value]) => (
+              <div><dt>{key}</dt><dd>{value}</dd></div>
+            ))}
+          </dl>
+          <fieldset>
+            <legend>Preview operating state</legend>
+            <div class="choices">
+              {states.map(({ id, label, icon }) => (
+                <label><input type="radio" name="state" id={id} value={id} checked={id === "running"} />
+                  <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d={icon}/></svg>{label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        </div>
+      </div>
+      <div class="summary">
+        <div>
+          <span>Command <b>{size.commandHeight} px</b></span>
+          <span>Body <b>{size.body} px</b></span>
+          <span>Gap <b>{size.gap} px</b></span>
+        </div>
+        <form action="/play/" id="try-demo" method="get">
+          <button>Run the demo <span aria-hidden="true">→</span></button>
+        </form>
+      </div>
+    </section>
+    <section id="sizes">
+      <h2>Compact dimensions</h2>
+      <p>Use Compact on a 1920 × 1080 panel. Check reach, glare and legibility at the operator’s position. Keep each touch target at least {tokens.minimumTarget} CSS pixels across and test with the gloves used on site.</p>
+      <div class="scale">
+        {measurements.map(([name, dimensions]) => (
+          <article>
+            <h3>{name}</h3>
+            <dl>
+              {dimensions.map(([label, pixels]) => <div><dt>{label}</dt><dd>{pixels} px</dd></div>)}
+            </dl>
+          </article>
+        ))}
+      </div>
+      <p>Use the system sans-serif family and tabular numerals for counts. The spacing scale is {tokens.spacing.join(", ")} px. Command corners use a {tokens.commandRadius} px radius.</p>
+    </section>
+    <section id="colors">
+      <h2>Color and state</h2>
+      <p>Keep measurements on neutral surfaces. Pair state colors with an icon and a label. When communication is lost, show unknown status and withhold commands.</p>
+      <ul>
+        {Object.entries(tokens.colors).map(([name, color]) => (
+          <li><i style={{background: color}}></i><span>{name === "onSolid" ? "On solid" : title(name)}</span><code>{color}</code></li>
+        ))}
+      </ul>
+    </section>
+    <section id="screens">
+      <h2>Reference screens</h2>
+      <div class="references">
+        {screens.map(([id, name, description]) => (
+          <a href={`/screenshots/${id}.png`}>
+            <img src={`/screenshots/${id}.png`} width="1920" height="1080" loading="lazy" alt="" />
+            <strong>{name} ↗</strong><span>{description}</span>
+          </a>
+        ))}
+      </div>
+      <div class="resources">
+        <a href={source + "/docs/design/README.md"}>Design guide</a>
+        <a href={source + "/docs/design/station-example.md"}>Station example</a>
+        <a href={source + "/docs/design/AGENTS.md"}>Agent instructions</a>
+        <a href={source + "/docs/design/components.md"}>Component catalog</a>
+        <a href={source + "/docs/design/templates.md"}>Screen templates</a>
+        <a href={source + "/docs/design/visual-testing.md"}>Visual tests</a>
+      </div>
+      <h3>Download for your project</h3>
+      <div class="resources">
+        <a href="/design-system/station-tokens.json" download>Station tokens (JSON)</a>
+        <a href="/design-system/project-palettes.json" download>Project palettes (JSON)</a>
+        <a href="/design-system/AGENTS.md" download>Agent brief (Markdown)</a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  #station-guide { padding-block: clamp(30px, 5vw, 64px); }
+  .eyebrow, legend { font-size: .85rem; font-weight: 700; }
+  .eyebrow { color: var(--brand-link); text-transform: uppercase; letter-spacing: .08em; }
+  h1 { margin: 8px 0 12px; letter-spacing: -.035em; }
+  h2 { margin-top: 0; }
+  p { max-width: 72ch; color: var(--text-muted); font-size: 1.05rem; }
+  header p { font-size: 1.15rem; margin-bottom: 28px; }
+  section { scroll-margin-top: 96px; }
+  section:not(.preview) { margin-top: 56px; }
+  .preview { border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+  .settings, .summary, .summary div, .resources { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+  .settings, .summary { padding: 16px 22px; justify-content: space-between; }
+  .settings strong, .settings .muted { display: block; }
+  .settings strong { font-size: 1.2rem; }
+  .summary div { color: var(--text-muted); font-size: .95rem; font-variant-numeric: tabular-nums; }
+  b { color: var(--text); }
+  button { min-height: var(--target); border: 0; color: var(--bg); background: var(--brand-link); font: inherit; font-weight: 650; padding: 8px 18px; border-radius: var(--radius); cursor: pointer; }
+  button:hover { background: var(--brand-hover); }
+  fieldset, legend, dl, dd { margin: 0; padding: 0; border: 0; min-width: 0; }
+  legend { margin-bottom: 6px; }
+  .choices, .metrics, .scale { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .settings .choices { grid-template-columns: repeat(2,1fr); }
+  label { position: relative; }
+  input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  label span { display: flex; align-items: center; justify-content: center; min-height: var(--target); padding: 4px 14px; height: 100%; font-size: .95rem; font-weight: 600; border: 1px solid var(--border-strong); border-radius: var(--corner); }
+  input:checked + span { color: var(--brand-link); background: var(--brand-soft); border-color: currentColor; box-shadow: inset 0 0 0 1px; }
+  input:focus-visible + span { outline: 3px solid var(--brand-link); outline-offset: 2px; }
+  input:active + span, button:active { transform: translateY(1px); }
+  @media (hover:hover) { input:hover + span { border-color: currentColor; } }
+  .panel { font: var(--body)/1.3 var(--family); background: var(--canvas); color: var(--ink); display: grid; grid-template-columns: var(--railWidth) minmax(0,1fr); border-block: 1px solid var(--border-strong); }
+  svg { width: var(--commandIcon); height: var(--commandIcon); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; flex-shrink: 0; }
+  nav { background: var(--rail); display: flex; flex-direction: column; align-items: stretch; padding-block: var(--gap); }
+  nav a { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: var(--navHeight); gap: 5px; font-size: var(--navText); color: var(--solid); font-weight: 600; }
+  nav a:hover { background: #ffffff17; text-decoration: none; }
+  nav a:focus-visible { outline-color: var(--solid); outline-offset: -4px; }
+  nav svg { width: var(--navIcon); height: var(--navIcon); }
+  .station { padding: calc(var(--gap)*2); display: grid; gap: calc(var(--gap)*1.5); }
+  .station legend { color: var(--caption); font-size: var(--label); font-weight: 550; }
+  .status div { display: none; gap: var(--gap); align-items: center; padding: 14px 16px; border-radius: var(--corner); color: var(--solid); font-size: var(--status); }
+  .status span { padding-left: 16px; border-left: 1px solid #ffffff88; margin-left: 8px; }
+  .metrics, .station .choices { gap: var(--gap); }
+  .metrics div, .station label span { background: var(--paper); box-shadow: var(--shadow-card); border-radius: var(--corner); }
+  .metrics div { padding: 12px 16px; }
+  .metrics dt { font-size: var(--label); color: var(--caption); }
+  .metrics dd { font-size: var(--kpi); font-weight: 650; letter-spacing: -.035em; }
+  dl { font-variant-numeric: tabular-nums; }
+  .station label span { min-height: var(--commandHeight); gap: var(--gap); border-color: color-mix(in srgb, var(--caption) 65%, var(--canvas)); font-size: var(--commandText); }
+  .station input:checked + span { color: var(--highlight); box-shadow: inset 0 0 0 1px; border-color: currentColor; background: color-mix(in srgb, currentColor 8%,var(--paper)); }
+  .station input:focus-visible + span { outline-color: var(--highlight); }
+  .scale, .references, ul { gap: 16px; margin: 22px 0; }
+  article { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 20px; }
+  article dl div, li { display: flex; align-items: center; gap: 10px; padding: 8px 0; }
+  article dl div { justify-content: space-between; border-top: 1px solid var(--border); }
+  article dt, .references span { color: var(--text-muted); }
+  article dd { font-weight: 600; }
+  ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); padding: 0; }
+  i { width: 36px; height: 36px; border-radius: var(--radius); border: 1px solid var(--border); }
+  code { margin-left: auto; font-size: .85rem; }
+  .references { display: grid; grid-template-columns: 1fr 1fr; }
+  .references img { width: 100%; height: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .references strong { display: block; margin-block: 8px 4px; font-size: 1.12rem; }
+  .resources { border-top: 1px solid var(--border); padding-top: 12px; gap: 0 24px; }
+  .resources a { padding-block: 12px; }
+  @media (max-width: 860px) {
+    .scale { grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); }
+    .panel { grid-template-columns: minmax(0,1fr); }
+    nav { flex-direction: row; padding: 0; }
+    nav a { flex: 1; }
+    .station label span { flex-direction: column; padding: 4px; }
+  }
+  @media (max-width: 690px) {
+    .settings, .summary { padding: 14px; }
+    .settings fieldset, form, button { width: 100%; }
+    .summary div { gap: 6px 12px; }
+    label span { padding: 4px; font-size: .87rem; }
+    .status div { flex-wrap: wrap; }
+    .status span { width: 100%; padding: 0; margin: 0; border: 0; }
+    .metrics, .references { grid-template-columns: 1fr; }
+    .metrics div { display: flex; align-items: center; justify-content: space-between; padding-block: 2px; }
+    .station { padding: var(--gap); gap: var(--gap); }
+    .station .choices { grid-template-columns: repeat(3,1fr); }
+  }
+  @media (max-width: 375px) {
+    .station .choices { grid-template-columns: 1fr; }
+    .station label span { flex-direction: row; }
+  }
+</style>

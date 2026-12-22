@@ -1,18 +1,35 @@
 export const cycleSeconds = 4;
 type Mode = "Auto" | "Manual";
 type Fault = "jam" | "cleared" | null;
+interface AlarmEvent {
+  transition: "Activated" | "Acknowledged" | "Cause cleared" | "Reset";
+  time: number;
+  part: string;
+}
+export const alarmHistoryLimit = 100;
+export const demoOperator = "Demo operator";
+export type Device = "robot" | "clamp" | "servo" | "vision";
+const home = { robot: false, clamp: false, servo: false, vision: false };
 interface State {
+  devices: Record<Device, boolean>;
+  phase: number;
   running: boolean;
   mode: Mode;
   fault: Fault;
+  acknowledged: boolean;
+  alarmHistory: AlarmEvent[];
   total: number;
   failed: number;
   records: ReturnType<typeof record>[];
 }
 export type Command =
+  | Device
+  | "vision timeout"
+  | "advance"
   | "Start"
   | "Stop"
   | "Reset"
+  | "Acknowledge"
   | "Auto"
   | "Manual"
   | "Single cycle"
@@ -32,9 +49,13 @@ function record(total: number, mode: Mode) {
 }
 const initialTotal = 1284;
 export const initial: State = {
+  devices: home,
+  phase: 0,
   running: true,
   mode: "Auto",
   fault: null,
+  acknowledged: false,
+  alarmHistory: [],
   total: initialTotal,
   failed: Math.floor(initialTotal / 53),
   records: Array.from({ length: 35 }, (_, index) =>
@@ -44,11 +65,26 @@ export const initial: State = {
 
 export function blockedReason(state: State, command: Command): string {
   switch (command) {
+    case "vision timeout":
+      return state.devices.vision ? "" : "No inspection in progress";
+    case "robot":
+    case "clamp":
+    case "servo":
+    case "vision":
+      if (state.fault) return "Clear and reset the fault first";
+      if (state.running) return "Stop the cycle, then select Manual";
+      return state.mode === "Manual"
+        ? ""
+        : "Select Manual to enable device controls";
+    case "advance":
     case "Stop":
     case "tick":
       return state.running ? "" : "Drive already stopped";
     case "Clear jam":
       return state.fault === "jam" ? "" : "No jam to clear";
+    case "Acknowledge":
+      if (!state.fault) return "No active alarm";
+      return state.acknowledged ? "Already acknowledged" : "";
     case "Reset":
       return state.fault === "cleared"
         ? ""
@@ -71,22 +107,52 @@ export function blockedReason(state: State, command: Command): string {
 export function enabled(state: State, command: Command) {
   return blockedReason(state, command) === "";
 }
-export function transition(state: State, command: Command): State {
+export function transition(state: State, command: Command, time: number): State {
   if (!enabled(state, command)) return state;
+  function recordAlarm(transition: AlarmEvent["transition"]) {
+    const event = { transition, time, part: state.records[0].part };
+    return [event, ...state.alarmHistory.slice(0, alarmHistoryLimit - 1)];
+  }
   switch (command) {
+    case "advance":
+      return state.phase + 1 === cycleSeconds
+        ? transition(state, "tick", time)
+        : { ...state, phase: state.phase + 1 };
+    case "vision timeout":
+      return { ...state, devices: { ...state.devices, vision: false } };
+    case "robot":
+    case "clamp":
+    case "servo":
+    case "vision":
+      return {
+        ...state,
+        devices: {
+          ...state.devices,
+          [command]: command === "vision" || !state.devices[command],
+        },
+      };
     case "Start":
-      return { ...state, running: true };
+      return { ...state, running: true, phase: 0 };
     case "Stop":
       return { ...state, running: false };
     case "Manual":
     case "Auto":
-      return { ...state, mode: command };
+      return { ...state, mode: command, devices: home };
     case "Simulate jam":
-      return { ...state, running: false, fault: "jam" };
+      return {
+        ...state,
+        running: false,
+        fault: "jam",
+        devices: home,
+        acknowledged: false,
+        alarmHistory: recordAlarm("Activated"),
+      };
+    case "Acknowledge":
+      return { ...state, acknowledged: true, alarmHistory: recordAlarm("Acknowledged") };
     case "Clear jam":
-      return { ...state, fault: "cleared" };
+      return { ...state, fault: "cleared", alarmHistory: recordAlarm("Cause cleared") };
     case "Reset":
-      return { ...state, fault: null };
+      return { ...state, fault: null, acknowledged: false, alarmHistory: recordAlarm("Reset") };
     case "tick":
     case "Single cycle": {
       const total = state.total + 1;
@@ -94,6 +160,8 @@ export function transition(state: State, command: Command): State {
       return {
         ...state,
         total,
+        phase: 0,
+        devices: home,
         failed: state.failed + Number(row.result === "Reject"),
         records: [row, ...state.records.slice(0, 34)],
       };
@@ -141,7 +209,7 @@ export function snapshot(state: State) {
     "cell/message": message,
     "cell/state": status,
     "cell/alarms": fault ? 1 : 0,
-    "cell/operator": "Demo operator",
+    "cell/operator": demoOperator,
     "cell/clock": records[0].time,
   };
   return { status, message, values };

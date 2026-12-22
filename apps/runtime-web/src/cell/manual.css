@@ -1,0 +1,177 @@
+.cell-simulation {
+  .station-drawing {
+    display: block;
+    width: 100%;
+    max-width: 176px;
+    color: var(--text-secondary);
+  }
+  .station-joint {
+    fill: var(--surface);
+  }
+  .station-sequence {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--ow-space-16);
+    flex-shrink: 0;
+  }
+  .station-sequence button {
+    display: flex;
+    align-items: center;
+    padding: var(--ow-space-10) var(--ow-space-18);
+    gap: clamp(var(--ow-space-10), 1.3vw, var(--ow-space-24));
+    text-align: left;
+    min-height: 86px;
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--frame-line);
+    font-size: var(--ow-type-17);
+    border-radius: var(--border-radius);
+    line-height: 1.4;
+    .station-drawing {
+      width: 25%;
+    }
+    span span,
+    .sequence-number {
+      display: block;
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: var(--ow-type-16);
+    }
+    .sequence-number {
+      margin-left: auto;
+      align-self: flex-start;
+      font-size: var(--ow-type-14);
+    }
+    &[aria-current="step"] {
+      box-shadow: inset 4px 0 var(--accent);
+      .station-drawing,
+      b {
+        color: var(--accent);
+      }
+    }
+  }
+  .manual-tools {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ow-space-18);
+    flex: 1 0 auto;
+  }
+  .manual-condition {
+    background: var(--surface);
+    border: 1px solid var(--frame-line);
+    border-radius: var(--border-radius);
+    padding: var(--ow-space-16) var(--ow-space-22);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ow-space-8) var(--ow-space-28);
+    font-size: var(--ow-type-18);
+    span {
+      color: var(--text-secondary);
+    }
+  }
+  .manual-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1;
+    gap: var(--ow-space-18);
+    article {
+      padding: 0 var(--ow-space-22) var(--ow-space-18);
+      min-height: 232px;
+      h3 {
+        min-height: 52px;
+        padding: 0;
+        font-size: var(--ow-type-21);
+        border-color: var(--frame-line);
+      }
+    }
+    button {
+      background: var(--station-blue, var(--button-primary));
+      border: 1px solid transparent;
+      color: var(--on-button-primary);
+      font-size: var(--ow-type-18);
+      font-weight: 600;
+      min-height: 60px;
+      border-radius: var(--border-radius);
+      &:disabled {
+        color: var(--text-secondary);
+        background: var(--background);
+        border-color: var(--frame-line);
+        opacity: 1;
+      }
+    }
+  }
+  .manual-readout {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: var(--ow-space-12) 0;
+    gap: 8%;
+    .station-drawing {
+      width: 35%;
+    }
+    &[data-active="true"] .station-drawing {
+      color: var(--accent);
+    }
+    div {
+      width: 40%;
+    }
+    span {
+      color: var(--text-secondary);
+      font-size: var(--ow-type-16);
+    }
+    strong {
+      display: block;
+      font-size: clamp(var(--ow-type-21), 1.6vw, var(--ow-type-32));
+    }
+  }
+  :is(.manual-grid, .station-sequence) button {
+    touch-action: manipulation;
+    &:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+    &:enabled:active {
+      filter: brightness(0.89);
+    }
+    @media (hover: hover) {
+      &:enabled:hover {
+        border-color: var(--accent);
+      }
+    }
+  }
+  @media (max-width: 1350px) {
+    .station-sequence {
+      gap: var(--ow-space-8);
+    }
+    .station-sequence button {
+      padding: var(--ow-space-8) var(--ow-space-12);
+      font-size: var(--ow-type-16);
+    }
+    .station-sequence .sequence-number {
+      display: none;
+    }
+  }
+  @media (max-width: 1100px) {
+    .station-sequence {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (max-width: 740px) {
+    .manual-grid {
+      grid-template-columns: 1fr;
+    }
+    .manual-grid article {
+      padding: 0 var(--ow-space-14) var(--ow-space-14);
+    }
+    .station-sequence button {
+      flex-direction: column;
+      gap: var(--ow-space-5);
+      text-align: center;
+    }
+    .station-sequence button .station-drawing {
+      width: 65px;
+    }
+  }
+}

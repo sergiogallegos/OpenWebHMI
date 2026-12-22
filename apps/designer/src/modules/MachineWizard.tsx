@@ -7,6 +7,7 @@ import {
   initial,
   snapshot,
   transition,
+  type Command,
 } from "../../../../examples/projects/automated-cell-1/simulation";
 import {
   templates,
@@ -58,7 +59,12 @@ function Preview({
   theme: Theme;
   simulate: boolean;
 }) {
-  const [state, send] = useReducer(transition, initial);
+  const [state, dispatch] = useReducer(
+    (previous: typeof initial, event: { command: Command; time: number }) =>
+      transition(previous, event.command, event.time),
+    initial,
+  );
+  const send = (command: Command) => dispatch({ command, time: Date.now() });
   const [scale, setScale] = useState(1);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {

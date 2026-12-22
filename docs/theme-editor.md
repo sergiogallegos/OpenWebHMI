@@ -1,5 +1,7 @@
 # Theme Editor
 
+The [Compact station design system](design/README.md) defines the HMI frame and status colors. The project theme controls palette and presentation. The station has one layout with responsive adjustments for smaller panels.
+
 The Designer Theme panel edits one project-level theme stored as the `theme` artifact. The runtime loads that artifact when a project view opens and injects CSS variables into a single `openwebhmi-project-theme` style block.
 
 The editable variables are:

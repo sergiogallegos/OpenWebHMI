@@ -1,5 +1,6 @@
 /**
  * Run with Node 24+ after building sim-rockwell and openwebhmi-gateway.
+ * Use --assembly for the 59-tag kit or --station for the 67-tag manual tools kit.
  * Only generated loopback inputs are accepted. No machine commands are issued.
  */
 import assert from "node:assert/strict";
@@ -16,6 +17,19 @@ const children: ReturnType<typeof spawn>[] = [];
 const sockets: WebSocket[] = [];
 const script = resolve("scripts/rockwell_cell.py");
 const binaries = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
+const assembly = process.argv[2] === "--station"
+  ? { id: "cell1-station", count: 67 }
+  : process.argv[2] === "--assembly" ? { id: "cell1", count: 59 } : undefined;
+const stationSignals = new Map([
+  ["cell/clampClosed", true],
+  ["cell/servoIndexed", true],
+  ["cell/robotAtPick", false],
+  ["cell/visionPassed", false],
+  ["cell/clampRequest", false],
+  ["cell/servoRequest", false],
+  ["cell/robotRequest", false],
+  ["cell/visionRequest", false],
+]);
 const expected = new Map<string, string | number | boolean>([
   ["infeed", true],
   ["vision", true],
@@ -89,7 +103,11 @@ function startSimulator(port: string) {
 
 async function verifyAssembly(socket: WebSocket, project: string, simulatorPort: string) {
   const paths = Array.from(project.matchAll(/^path = "(cell\/\w+)"$/gm), (match) => match[1]);
-  assert.equal(new Set(paths).size, 59);
+  assert.ok(assembly);
+  assert.equal(paths.length, assembly.count);
+  assert.equal(new Set(paths).size, assembly.count);
+  if (assembly.id === "cell1-station")
+    for (const path of stationSignals.keys()) assert.ok(paths.includes(path), path);
   const pending = new Set(paths);
   const simulator = children[0];
   let phase: "initial" | "lost" | "restored" = "initial";
@@ -106,6 +124,8 @@ async function verifyAssembly(socket: WebSocket, project: string, simulatorPort:
         if (message.quality !== (phase === "lost" ? "bad" : "good")) return;
         if (phase !== "lost" && message.path === "cell/part")
           assert.equal(message.value.value, "AC-000010");
+        if (phase !== "lost" && stationSignals.has(message.path))
+          assert.equal(message.value.value, stationSignals.get(message.path), message.path);
         pending.delete(message.path);
         if (pending.size) return;
         if (phase === "restored") return resolve();
@@ -123,22 +143,25 @@ async function verifyAssembly(socket: WebSocket, project: string, simulatorPort:
         reject(error);
       }
     };
-    socket.send(JSON.stringify({ kind: "view.open", project_id: "cell1", view_id: "machine" }));
+    socket.send(JSON.stringify({ kind: "view.open", project_id: assembly.id, view_id: "machine" }));
   });
-  console.log("PASS · Cell 1 · 59 good → bad → good · loopback restart · no writes");
+  console.log(`PASS · Cell 1 · ${assembly.count} good → bad → good · loopback restart · no writes`);
 }
 
 async function verify() {
   const profile = "profile.json";
   if (process.argv.length > 3)
     throw Error("Expected at most one private mapping profile");
-  const assembly = process.argv[2] === "--assembly";
   if (assembly) {
-    const folder = join(work, "release", "projects", "cell1");
+    const folder = join(work, "release", "projects", assembly.id);
     mkdirSync(join(folder, "views"), { recursive: true });
-    const sample = resolve("examples/projects/cell1");
+    const sample = resolve("examples/projects", assembly.id);
     for (const file of ["project.toml", "commands.json", "views/machine.json"])
       copyFileSync(join(sample, file), join(folder, file));
+    if (assembly.id === "cell1-station") {
+      mkdirSync(join(folder, "alarms"));
+      copyFileSync(join(sample, "alarms/alarms.json"), join(folder, "alarms/alarms.json"));
+    }
     copyFileSync(join(sample, "Sim.toml"), join(work, "release", "Sim.toml"));
   } else if (process.argv[2]) {
     const config = JSON.parse(readFileSync(process.argv[2], "utf8"));
@@ -148,7 +171,7 @@ async function verify() {
     writeFileSync(join(work, profile), JSON.stringify(config));
   } else generate("init", profile);
   if (!assembly) generate("stage", profile, "--out", "release");
-  const id = assembly ? "cell1" : JSON.parse(readFileSync(join(work, profile), "utf8")).id;
+  const id = assembly?.id ?? JSON.parse(readFileSync(join(work, profile), "utf8")).id;
   const project = join(work, "release", "projects", id, "project.toml");
   const source = readFileSync(project, "utf8");
   assert.deepEqual(source.match(/^host = .*$/gm), ['host = "127.0.0.1"']);
@@ -170,7 +193,7 @@ async function verify() {
       password,
       "--project",
       project,
-      ...(assembly ? ["--machine-commands", "release/projects/cell1/commands.json"] : []),
+      ...(assembly ? ["--machine-commands", `release/projects/${assembly.id}/commands.json`] : []),
     ],
     "gateway listening",
   );
@@ -240,8 +263,8 @@ try {
   await Promise.race([
     verify(),
     once(timeout, "abort").then(() => {
-      if (process.argv[2] === "--assembly")
-        throw Error("Timed out waiting for all 59 station tags to recover after simulator restart");
+      if (assembly)
+        throw Error(`Timed out waiting for all ${assembly.count} station tags to recover after simulator restart`);
       throw Error("Timed out waiting for " + [...expected.keys()].join(", "));
     }),
   ]);

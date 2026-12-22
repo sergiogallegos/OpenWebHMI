@@ -25,6 +25,7 @@ import { ProgressBar } from "../ProgressBar";
 import { Slider } from "../Slider";
 import { Spinner } from "../Spinner";
 import { Stepper } from "../Stepper";
+import { StationHeader, stationIcons } from "../Station";
 import { Tabs } from "../Tabs";
 import { ToggleSwitch } from "../ToggleSwitch";
 import { ValueDisplay } from "../ValueDisplay";
@@ -724,6 +725,60 @@ describe("Machine controls", () => {
     button.click();
     expect(request).toHaveBeenCalledTimes(1);
     expect(write).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes live station states by name and icon including unavailable feedback", () => {
+    const header = (state: string) => (
+      <StationHeader title="Line 1" state={state} alarms="0" />
+    );
+    const { container, rerender } = render(header("Running"));
+    const icons = new Set<string>();
+    for (const [value, state, label] of [
+      ["Running", "running", "Production running"],
+      ["Stopped", "stopped", "Production stopped"],
+      ["Faulted", "alarm", "Production fault"],
+      ["Idle", "idle", "Idle"],
+      ["Manual", "manual", "Manual"],
+      ["—", "unknown", "Unavailable"],
+    ]) {
+      rerender(header(value));
+      expect(screen.getByText(label)).toBeTruthy();
+      expect(container.querySelector(".station-band")?.getAttribute("data-state")).toBe(state);
+      const path = container.querySelector(".station-state path")?.getAttribute("d");
+      if (path) icons.add(path);
+    }
+    expect(icons.size).toBe(6);
+    expect(stationIcons["Manual tools"]).toBeTruthy();
+  });
+
+  it("locks the station to Compact without a density control or browser overrides", () => {
+    const layout = componentRegistry.MachineLayout;
+    const key = "openwebhmi.density.test-station";
+    const original = location.href;
+    try {
+      localStorage.setItem(key, "distance");
+      history.replaceState({}, "", "?density=comfortable");
+      const { container } = render(
+        <layout.Render
+          props={layout.defaultProps}
+          context={{ ...runtimeContext, projectId: "test-station", connected: true }}
+          bindings={{}}
+        >
+          <button type="button">Stop</button>
+          <span>First page</span>
+        </layout.Render>,
+      );
+      const frame = container.querySelector<HTMLElement>(".machine-frame");
+      expect(frame?.dataset.density).toBe("compact");
+      expect(frame?.style.getPropertyValue("--station-railWidth")).toBe("96px");
+      expect(frame?.style.getPropertyValue("--station-commandHeight")).toBe("76px");
+      expect(frame?.style.getPropertyValue("--station-navHeight")).toBe("64px");
+      expect(screen.queryByLabelText("Station density")).toBeNull();
+      expect(layout.propsSchema).not.toHaveProperty("density");
+    } finally {
+      history.replaceState({}, "", original);
+      localStorage.removeItem(key);
+    }
   });
 
   it("preserves fault instructions and the command slot during keyboard navigation", async () => {

@@ -43,6 +43,7 @@ function LocalClock() {
 export const stationIcons: Record<string, string> = {
   History: "M3 12a9 9 0 1 1 3 6.7 M3 5v7h7 M12 7v5l4 2",
   Camera: "M3 7h4l2-3h6l2 3h4v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  "Manual tools": "M14 6a5 5 0 0 1 6-4l-3 3 2 2 3-3a5 5 0 0 1-6 6L5 21a2 2 0 0 1-3-3L13 7ZM3 3l4 1 1 2-2 2-2-1ZM7 7l3 3M15 15l2-2 5 5-4 4-5-5Z",
   Quality: "M4 12l5 5L20 6M21 12a9 9 0 1 1-7-9",
   Configuration: "M3 6h6m4 0h8M3 18h10m4 0h4M9 4h4v4H9zM13 16h4v4h-4z",
   Overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
@@ -57,9 +58,11 @@ const paths = {
   alarm: stationIcons.Alarms,
   user: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a8 5 0 0 1 16 0v2Z",
   exit: "M9 3H3v18h6M9 12h12m-5-5 5 5-5 5",
-  running:
+  auto:
     "M21 10a9 9 0 0 0-16-4L3 9m0-5v5h5M3 14a9 9 0 0 0 16 4l2-3m0 5v-5h-5",
-  stopped: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 8v8m6-8v8",
+  running: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM10 8l6 4-6 4Z",
+  stopped: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9h6v6H9Z",
+  idle: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 6v6l4 2",
   unknown: "M2 12h5l3-7 4 14 3-7h5M3 3l18 18",
   brand: "M8 5H4v14h4M16 5h4v14h-4M11 12h2",
   manual:
@@ -86,8 +89,16 @@ function Icon({ name }: { name: keyof typeof paths }) {
   );
 }
 
+export function StationWordmark() {
+  return (
+    <span className="station-wordmark">
+      <Icon name="brand" /> OpenWebHMI
+    </span>
+  );
+}
+
 export const stationCommandIcons = new Map([
-  ["machine.auto", <Icon name="running" />],
+  ["machine.auto", <Icon name="auto" />],
   ["machine.manual", <Icon name="manual" />],
   ["machine.single-cycle", <Icon name="single" />],
   ["machine.reset", <Icon name="reset" />],
@@ -167,6 +178,23 @@ interface StationHeaderProps {
   logout?: () => void;
 }
 
+function stationCondition(state: string) {
+  switch (state) {
+    case "Faulted":
+      return { icon: "alarm", label: "Production fault" } as const;
+    case "Running":
+      return { icon: "running", label: "Production running" } as const;
+    case "Stopped":
+      return { icon: "stopped", label: "Production stopped" } as const;
+    case "Idle":
+      return { icon: "idle", label: state } as const;
+    case "Manual":
+      return { icon: "manual", label: state } as const;
+    default:
+      return { icon: "unknown", label: state && state !== "—" ? state : "Unavailable" } as const;
+  }
+}
+
 export function StationHeader({
   state,
   title,
@@ -180,27 +208,14 @@ export function StationHeader({
   session,
   logout,
 }: StationHeaderProps) {
-  const fault = state === "Faulted";
-  const condition = fault
-    ? "alarm"
-    : state === "Running"
-      ? "running"
-      : state === "Stopped"
-        ? "stopped"
-        : "unknown";
+  const { icon, label } = stationCondition(state);
   return (
-    <div className="station-band" data-state={condition}>
+    <div className="station-band" data-state={icon}>
       <div className="station-state">
-        <Icon name={condition} />
+        <Icon name={icon} />
         <div>
           <small>Operating state</small>
-          {condition === "unknown"
-            ? state && state !== "—"
-              ? state
-              : "Unavailable"
-            : fault
-              ? "Production fault"
-              : "Production " + condition}
+          {label}
         </div>
       </div>
       {job && (
@@ -224,16 +239,12 @@ export function StationHeader({
       )}
       {badge && <div className="station-badge">{badge}</div>}
       <div className="station-brand">
-        {logo ? (
+        {logo && (
           <img
             alt="Company logo"
             src={logo}
             style={{ maxWidth: 120, maxHeight: 28 }}
           />
-        ) : (
-          <div>
-            <Icon name="brand" /> OpenWebHMI
-          </div>
         )}
         <h1>{title}</h1>
       </div>

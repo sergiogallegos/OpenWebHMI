@@ -54,6 +54,8 @@ The [experimental agent guide](docs/agent-projects.md) includes a copyable promp
 
 ## Graphics and project branding
 
+Use the [OpenWebHMI Design System v1.0](docs/design/README.md) for Compact station screens. The [agent brief](docs/design/AGENTS.md) and [worked example](docs/design/station-example.md) cover bindings, command behavior and acceptance checks. Run `python scripts/check_station_design.py` to check the shared measurements and colors.
+
 Open **Graphics catalog** in Designer to search components by operator goal. Use **New machine** to preview project palettes and add an approved logo. See the [agent workflow and contribution guide](docs/graphics-catalog.md) and [project palettes](docs/theme-editor.md).
 
 ## Try Automated Cell 1

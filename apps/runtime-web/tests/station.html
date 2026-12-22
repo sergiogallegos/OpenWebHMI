@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8">
+  <title>Default station viewport checks</title>
+  <style>
+    iframe { display: block; border: 0; }
+    body.capture { margin: 0; overflow: hidden; }
+    body.capture pre { display: none; }
+  </style>
+  <pre>Checking station layout…</pre>
+  <iframe title="Default station"></iframe>
+  <script type="module">
+    // Open /tests/station.html on the runtime Vite server. jsdom has no layout engine.
+    const preview = document.querySelector("iframe");
+    const results = document.querySelector("pre");
+    const failures = [];
+    const sizes = [[320, 568], [360, 640], [390, 844], [700, 750], [768, 1024],
+      [844, 390], [1024, 600], [1024, 768], [1280, 800], [1366, 768], [1920, 1080]];
+    const mode = new URLSearchParams(location.search).get("mode") === "dark" ? "dark" : "light";
+    const frame = () => new Promise(requestAnimationFrame);
+    async function load() {
+      preview.src = "/automated-cell-1.html?mode=" + mode;
+      await new Promise(resolve => {
+        const ready = () => {
+          if (!preview.contentDocument.querySelector(".station-band")) return;
+          observer.disconnect();
+          resolve();
+        };
+        const observer = new MutationObserver(ready);
+        function watch() {
+          observer.observe(preview.contentDocument, { childList: true, subtree: true });
+          ready();
+        }
+        preview.addEventListener("load", watch, { once: true });
+      });
+      await preview.contentDocument.fonts.ready;
+      const station = preview.contentDocument.querySelector(".machine-frame");
+      if (!station.closest('[data-theme="' + mode + '"]')) throw Error("Incorrect station theme");
+      return station;
+    }
+    window.stationChecks = (async () => {
+      const station = await load();
+      if (station.dataset.density !== "compact" || station.querySelector('[aria-label="Station density"]'))
+        failures.push("Expected a fixed Compact station");
+      const nav = station.querySelector("nav");
+      const overview = station.querySelector('[role="region"][aria-label="Overview"]');
+      async function checkLayout(state) {
+        for (const [width, height] of sizes) {
+          preview.width = width;
+          preview.height = height;
+          await frame();
+          const size = state + " " + width + "×" + height;
+          const commands = station.querySelector(".commands");
+          const tabs = [...nav.querySelectorAll("button")];
+          if (tabs.length !== 8 || ["Manual tools", "Configuration"].some(name =>
+            !tabs.some(tab => tab.textContent === name)))
+            failures.push(size + " missing a station screen");
+          const header = station.querySelector(".station-band");
+          if (!header.querySelector(".station-exit") || header.scrollWidth > header.clientWidth + 1)
+            failures.push(size + " station header missing logout or clipped");
+          if (nav.scrollWidth > nav.clientWidth + 1 || tabs.some(tab => tab.scrollWidth > tab.clientWidth + 1))
+            failures.push(size + " clipped tab label");
+          for (const target of station.querySelectorAll(".commands button, nav button, .station-band button")) {
+            const rect = target.getBoundingClientRect();
+            const description = size + " " + (target.getAttribute("aria-label") || target.textContent);
+            if (rect.width < 48 || rect.height < 48)
+              failures.push(description + " target smaller than 48 × 48");
+            if (target.scrollHeight > target.clientHeight + 1 || target.scrollWidth > target.clientWidth + 1)
+              failures.push(description + " clipped label");
+            if (rect.left < 0 || rect.right > width + 1)
+              failures.push(description + " outside station width");
+          }
+          if (width === 1920) {
+            const buttons = [...commands.querySelectorAll("button")];
+            const rects = buttons.map(button => button.getBoundingClientRect());
+            if (buttons.length !== 7 || rects.some(rect => rect.width < 104 || rect.height < 76 ||
+              Math.abs(rect.width - rects[0].width) > 1 || rect.height !== rects[0].height))
+              failures.push(size + " inconsistent touch buttons");
+            const styles = element => preview.contentWindow.getComputedStyle(element);
+            if (!styles(station).getPropertyValue("--ow-font").trim())
+              failures.push(size + " missing shared font token");
+            if (parseFloat(styles(overview.querySelector(".ow-kpi output")).fontSize) < 40 ||
+                parseFloat(styles(overview.querySelector(".ow-kpi > span")).fontSize) < 15 ||
+                header.querySelector(".station-exit").getBoundingClientRect().height < 48)
+              failures.push(size + " small KPI type or logout target");
+            if (overview.scrollHeight > overview.clientHeight + 1)
+              failures.push(size + " Full HD overview needs scrolling");
+            const mark = station.querySelector(".strip .station-wordmark");
+            if (header.textContent.includes("OpenWebHMI") || !mark ||
+                mark.getBoundingClientRect().right < width - 32)
+              failures.push(size + " expected lower-right branding only");
+            if (nav.clientWidth !== 96 || tabs.some(tab =>
+                tab.clientHeight !== 64 || parseFloat(styles(tab).fontSize) !== 13))
+              failures.push(size + " Compact navigation dimensions changed");
+            if (styles(nav).backgroundColor !== "rgb(49, 73, 94)" ||
+                tabs.some(tab => styles(tab).color !== "rgb(255, 255, 255)"))
+              failures.push(size + " missing station rail");
+          }
+          if (width <= 960 && nav.getBoundingClientRect().bottom > overview.getBoundingClientRect().top)
+            failures.push(size + " navigation overlaps the Overview");
+          if (overview.getBoundingClientRect().bottom > commands.getBoundingClientRect().top)
+            failures.push(size + " controls overlap the Overview");
+          if (overview.clientHeight < 160)
+            failures.push(size + " Overview is only " + overview.clientHeight + "px high");
+          if (nav.scrollHeight > nav.clientHeight)
+            failures.push(size + " Alarms requires scrolling inside navigation");
+          if (station.scrollWidth > station.clientWidth)
+            failures.push(size + " station overflows horizontally");
+        }
+      }
+      const colors = new Set();
+      const icons = new Set();
+      for (const [command, state] of [["", "running"], [".command-stop", "stopped"], [".scenario", "alarm"]]) {
+        if (command) {
+          station.querySelector(".commands " + command).click();
+          await frame();
+        }
+        const indicator = station.querySelector(".station-state");
+        if (indicator.parentElement.dataset.state !== state)
+          failures.push("Missing operating state " + state);
+        await checkLayout(state);
+        colors.add(preview.contentWindow.getComputedStyle(indicator).backgroundColor);
+        icons.add(indicator.querySelector("path").getAttribute("d"));
+      }
+      if (colors.size !== 3 || icons.size !== 3)
+        failures.push("Operating states need distinct colors and icons");
+      results.textContent = failures.join("\n") || "Passed all " + sizes.length + " sizes";
+      if (failures.length) throw new Error(results.textContent);
+      return results.textContent;
+    })();
+
+    window.stationSample = async (width, height, state) => {
+      document.body.className = "capture";
+      preview.width = width;
+      preview.height = height;
+      const station = await load();
+      if (state !== "running") {
+        station.querySelector(".commands .command-stop").click();
+        await frame();
+      }
+      if (state === "alarm") {
+        station.querySelector(".commands .scenario").click();
+        await frame();
+      }
+      if (station.querySelector(".station-state").parentElement.dataset.state !== state)
+        throw Error("Expected " + state);
+      for (const animation of preview.contentDocument.getAnimations()) animation.pause();
+      await frame();
+    };
+
+    window.compareScreens = async (expected, actual) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = innerWidth;
+      canvas.height = innerHeight;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      async function pixels(data) {
+        const image = new Image();
+        image.src = "data:image/png;base64," + data;
+        await image.decode();
+        if (image.width !== innerWidth || image.height !== innerHeight)
+          throw Error("Screenshot dimensions do not match the viewport");
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, innerWidth, innerHeight);
+      }
+      const baseline = await pixels(expected);
+      const current = await pixels(actual);
+      const diff = context.createImageData(innerWidth, innerHeight);
+      let changed = 0;
+      for (let index = 0; index < current.data.length; index += 4) {
+        const delta = Math.max(
+          Math.abs(baseline.data[index] - current.data[index]),
+          Math.abs(baseline.data[index + 1] - current.data[index + 1]),
+          Math.abs(baseline.data[index + 2] - current.data[index + 2]),
+        );
+        if (delta > 24) {
+          changed++;
+          diff.data[index] = 255;
+          diff.data[index + 3] = 255;
+        }
+      }
+      const percent = 100 * changed / (innerWidth * innerHeight);
+      if (percent <= 0.5) return { failed: false, percent };
+      context.putImageData(diff, 0, 0);
+      return { failed: true, percent, diff: canvas.toDataURL().split(",")[1] };
+    };
+  </script>
+</html>

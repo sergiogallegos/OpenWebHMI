@@ -3,10 +3,14 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 const repo = "https://github.com/sergiogallegos/OpenWebHMI";
 const source = repo + "/tree/main";
 const photos = [
+  ["manual-tools","Check a device","Press Stop and select Manual. Open Manual tools and close the clamp. The drawing and feedback should both change. Try the robot, servo and vision sensor."],
   ["manual","Run one part","Press Stop, select Manual and press Single cycle. Check that the count and part ID each advance once."],
+  ["performance","Report a production run","Open Performance after an automatic cycle. Check availability, speed and quality. Download the session CSV or use Print / Save PDF. Manual parts appear in the log and stay out of automatic KPIs."],
   ["history","Find a rejected part","Choose History, filter for Reject and search for AC-1272. The table counts matching observations from the latest 35 parts. Overview keeps the shift totals."],
   ["camera","Check the image","Camera pairs a simulated rotor image with the current part. Stop for 15 seconds to see the frame expire. Refresh does not advance production."],
-  ["alarms","Recover from a jam","Select Auto, start the line and press Simulate jam. Inspect Alarms. Clear jam removes the obstruction. Reset clears the latched fault. A separate Start resumes production."],
+  ["alarms","Recover from a jam","Select Auto, start the line and press Simulate jam. Open Alarms and acknowledge the event. Clear jam removes the obstruction. Reset clears the latched fault. A separate Start resumes production."],
+  ["alarm-history","Trace the recovery","After reset, open Alarms again. Match the four events to the affected part. The latest 100 events stay available until reload."],
+  ["roles","Compare roles","Log out and try Viewer. Check that control requests are disabled. Switch back to Operator. These browser roles are simulated. The local gateway uses authenticated accounts."],
   ["diagnostics","Explain a blocked start","Compare the three start conditions before and after reset. The I/O monitor shows the value, quality and age of each signal."],
   ["layout","Inspect the editable layout","Add ?screen=layout to the demo URL. Six pages share one command bar. The recent quality panel and fault controls live in the demo host."],
 ];
@@ -19,9 +23,9 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
   <p class="lede">Follow a rotor from infeed through inspection. Run a part by hand, investigate a jam and check the results. The sample runs on your computer without a PLC or account.</p>
   <div class="actions"><a href="/play/" class="button primary">Launch interactive demo →</a><a href="/OpenWebHMI-demo.zip" download class="button secondary">Offline demo · ZIP</a><a href="/OpenWebHMI-brochure.pdf" download class="button secondary">Download brochure · PDF</a></div>
   <p>The default OpenWebHMI header shows operating state, job, mode, line status and local time. The icon sidebar and controls stay in place as you navigate. Try all 13 palettes in light or dark mode without losing counts or alarms.</p>
-  <p>The ZIP also includes a <a href="#assembly">Cell 1 Assembly kit for EtherNet/IP</a> and a <a href="#opcua">read-only OPC UA kit</a>.</p>
+  <p>The ZIP also includes a <a href="#assembly">Cell 1 Assembly kit for EtherNet/IP</a> and a <a href="#opcua">read-only OPC UA kit</a>. The new <a href="#station">Station 01 example</a> adds four manual device commands.</p>
   <p><strong>No installation needed.</strong> Try Stop → Manual → Single cycle. Then switch to Auto, start and simulate a jam. For the ZIP, extract everything and open <code>index.html</code>. Keep the legal folder with it.</p>
-  <p><a href={repo+"/issues/new?template=cell-feedback.yml"}>Share demo feedback ↗</a> · <a href="#limitations">Read the limitations ↓</a> · <a href="#run">Set up from source ↓</a></p>
+  <p><a href={repo+"/issues/new?template=cell-feedback.yml"}>Report a bug or suggest an idea ↗</a> · <a href="#limitations">Read the limitations ↓</a> · <a href="#run">Set up from source ↓</a></p>
   <a href={shot("overview")}><img src={shot("overview")} width="1440" height="900" alt="OpenWebHMI running Automated Cell 1 with recent inspection results and four shift metrics"/></a>
   <nav aria-label="Demo topics"><a href="#tour">Operator walkthrough</a><a href="#designer">New Machine Wizard</a><a href="#rockwell">Rockwell driver</a><a href="#tests">Implementation and tests</a></nav>
   <section id="run">
@@ -93,6 +97,12 @@ node scripts/verify_rockwell_cell.ts ac1.json</code></pre>
     <pre><code>Read rockwell/AGENTS.md. Verify the 59-signal assembly demo on loopback, start Viewer and give me the URL and private sign-in file location. Explain the optional Studio 5000 bench handoff. Do not connect to hardware, write tags or download logic.</code></pre>
     <p>The local kit requires the OpenWebHMI source checkout, Rust, Node, pnpm and Python. It starts with a static simulator. See <a href={source+"/examples/projects/cell1/README.md"}>setup and bench results</a> for the exact build steps.</p>
     <p>For hardware, have a controls engineer verify an isolated 5069-L330ERM with no field equipment, firmware 37.11 and a recoverable backup. A Studio 5000 v37 download of <code>rockwell/Cell1.ACD</code> replaces the program. Never download it to production. Verify Viewer feedback before authorizing Operator commands.</p>
+  </section>
+  <section id="station">
+    <h2>Station 01 &middot; EtherNet/IP simulation</h2>
+    <p>Follow one part through robot pick, clamping, pressing, fastening, inspection and sorting. The <code>cell1-station/</code> folder pairs a seven-page HMI with <code>Cell1_Station.ACD</code> and its L5X source. An isolated CompactLogix 5069-L330ERM bench returned good quality for all 67 tags and feedback for all ten commands. The PLC simulates the devices in memory. No field equipment was connected.</p>
+    <p>To check communication from a built source checkout, run <code>node scripts/verify_rockwell_cell.ts --station</code>. The local simulator holds step 04 while the check verifies loss and recovery of all 67 signals. Use the browser demo above to exercise Manual tools without a PLC.</p>
+    <p>Start with the <a href={source+"/examples/projects/cell1-station/AGENTS.md"}>deployment and test guide</a>. It includes an agent prompt, sign-in checks and alarm recovery. The <a href={source+"/docs/station-production.md"}>production recorder walkthrough</a> collects three simulated parts in SQLite and produces CSV and PDF reports.</p>
   </section>
   <section id="opcua">
     <h2>Cell 1 Assembly · OPC UA</h2>

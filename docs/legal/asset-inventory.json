@@ -1,5 +1,17 @@
 {
   "assets": {
+    "apps/runtime-web/tests/station/dark-1920-running.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/runtime-web/tests/station/dark-390-alarm.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/runtime-web/tests/station/dark-768-stopped.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/runtime-web/tests/station/light-1920-running.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/runtime-web/tests/station/light-390-alarm.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/runtime-web/tests/station/light-768-stopped.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/website/public/screenshots/automated-cell-1-alarm-history.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/website/public/screenshots/automated-cell-1-manual-tools.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/website/public/screenshots/automated-cell-1-performance.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/website/public/screenshots/automated-cell-1-roles.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "apps/website/public/screenshots/station-compact.png": "First-party OpenWebHMI station capture with simulated data. See TRADEMARKS.md.",
+    "examples/projects/cell1/controller/Cell1_Station.L5X": "First-party simulated Station 01 controller source for an isolated bench.",
     "examples/projects/cell1-modbus/Cell1_Modbus_Map.L5X": "First-party simulation with a Modbus register image. Server integration is separate.",
     "examples/projects/cell1-opcua/Cell1_OPCUA.L5X": "First-party simulated assembly station for read-only OPC UA monitoring.",
     "apps/website/public/screenshots/cell1-opcua.png": "First-party OpenWebHMI capture of simulated parts on an isolated PLC.",

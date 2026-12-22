@@ -1,0 +1,115 @@
+{
+  "project": "cell1-station",
+  "commands": [
+    {
+      "action": "machine.auto",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/autoRequest",
+      "permissive": "cell/autoAllowed",
+      "feedback": "cell/auto",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "machine.manual",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/manualRequest",
+      "permissive": "cell/manualAllowed",
+      "feedback": "cell/manual",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "machine.start",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/startRequest",
+      "permissive": "cell/startAllowed",
+      "feedback": "cell/running",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "machine.stop",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/stopRequest",
+      "permissive": "cell/stopAllowed",
+      "feedback": "cell/stopped",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "machine.single-cycle",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/singleRequest",
+      "permissive": "cell/singleAllowed",
+      "feedback": "cell/singleActive",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "machine.reset",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/resetRequest",
+      "permissive": "cell/resetAllowed",
+      "feedback": "cell/clear",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "station01.robot",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/robotRequest",
+      "permissive": "cell/autoAllowed",
+      "feedback": "cell/robotAtPick",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "station01.clamp",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/clampRequest",
+      "permissive": "cell/autoAllowed",
+      "feedback": "cell/clampClosed",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "station01.servo",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/servoRequest",
+      "permissive": "cell/autoAllowed",
+      "feedback": "cell/servoIndexed",
+      "timeout_ms": 2000
+    },
+    {
+      "action": "station01.vision",
+      "view": "machine",
+      "roles": [
+        "Operator"
+      ],
+      "request": "cell/visionRequest",
+      "permissive": "cell/autoAllowed",
+      "feedback": "cell/visionPassed",
+      "timeout_ms": 2000
+    }
+  ]
+}

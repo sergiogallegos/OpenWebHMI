@@ -7,9 +7,41 @@ import unittest
 from pathlib import Path
 
 import graphics
+import check_station_design as station
 
 
 class GraphicsTests(unittest.TestCase):
+    def test_design_reference_downloads(self):
+        pages = station.ROOT / "apps/website/src/pages"
+        page = (pages / "design-system.astro").read_text(encoding="utf-8")
+        for name in ("station-tokens.json", "project-palettes.json", "AGENTS.md"):
+            self.assertIn(f'href="/design-system/{name}" download', page[:page.index("</BaseLayout>")])
+
+    def test_station_css(self):
+        station.check_styles(station.load_tokens())
+        for style in ("color: #ae302c;", "gap: 12px;", "font-size: 14px;", "color: var(--ow-typo);"):
+            with self.subTest(style=style), self.assertRaises(ValueError):
+                station.check_declarations(style, set())
+
+    def test_station_contract(self):
+        station.validate(station.load_tokens())
+        for group, name, value in [
+            ("colors", "rail", "#eeeeee"),
+            ("compact", "navHeight", 32),
+            ("compact", "commandHeight", 64),
+        ]:
+            data = station.load_tokens()
+            with self.subTest(token=name), self.assertRaises(ValueError):
+                target = data["densities"]["compact"] if group == "compact" else data[group]
+                target[name] = value
+                station.validate(data)
+
+    def test_station_has_one_layout(self):
+        data = station.load_tokens()
+        data["densities"]["other"] = dict(data["densities"]["compact"])
+        with self.assertRaises(ValueError):
+            station.validate(data)
+
     def test_full_hd_gallery(self):
         captures = Path(__file__).resolve().parents[1] / "apps/website/public/screenshots"
         for theme in graphics.PALETTES:

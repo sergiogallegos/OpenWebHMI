@@ -1,18 +1,54 @@
+.machine-frame > .strip > .station-wordmark {
+  display: none;
+}
+
 :is(#root, body) .machine-frame:has(> header > .station-band) {
+  --station-blue: var(--station-rail);
+  font-family: var(--station-font);
+  font-size: var(--station-body);
+  font-variant-numeric: tabular-nums;
+  > .machine-content .heading h2 {
+    letter-spacing: -0.025em;
+    font-weight: 650;
+  }
+  .ow-kpi {
+    --kpi-line: var(--frame-line, var(--ow-card-line));
+    border-top-width: 1px;
+    border-color: var(--frame-line, var(--ow-card-line));
+    box-shadow: var(--station-shadow);
+  }
+  @media (min-width: 1500px) and (min-height: 1000px) {
+    .ow-kpi {
+      padding: var(--station-space-16) var(--ow-space-18);
+      > span { font-size: var(--station-label); font-weight: 550; }
+      output { font-size: var(--station-kpi); }
+    }
+    .ow-device { font-size: var(--station-label); }
+    .ow-badge { font-size: var(--station-status); }
+  }
+  @media (hover: hover) {
+    :is(.commands, .station-band) button:enabled:hover {
+      filter: brightness(0.94);
+      box-shadow: inset 0 0 0 2px currentColor;
+    }
+  }
+  :is(.commands, .station-band, nav) button:enabled:active {
+    filter: brightness(0.84);
+    box-shadow: inset 0 0 0 2px currentColor;
+  }
   > header {
     padding: 0;
-    border-top: 4px solid #008cc2;
   }
   .station-band {
+    --state-color: var(--station-unknown);
     display: flex;
     align-self: stretch;
     align-items: center;
     width: 100%;
-    padding-right: 14px;
-    gap: clamp(12px, 1.7vw, 36px);
-    font-size: 14px;
-    font-weight: 650;
-    font-variant-numeric: tabular-nums;
+    padding-right: var(--ow-space-14);
+    gap: clamp(var(--ow-space-12), 1.7vw, var(--ow-space-36));
+    font-size: var(--station-label);
+    font-weight: 600;
     svg {
       color: inherit;
       flex-shrink: 0;
@@ -20,39 +56,39 @@
     small {
       display: block;
       text-transform: uppercase;
-      font-size: 11px;
+      font-size: var(--ow-type-12);
       letter-spacing: 0.06em;
       font-weight: 600;
-      color: var(--text-secondary, #516277);
-      margin-bottom: 3px;
+      color: var(--text-secondary, var(--ow-station-label));
+      margin-bottom: var(--ow-space-3);
     }
     button,
     .station-state,
-    .station-user,
-    .station-brand div {
+    .station-user {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: var(--station-gap);
     }
     button {
-      padding: 0 10px;
-      min-height: 42px;
+      padding: 0 var(--ow-space-10);
+      min-height: var(--station-min-target);
       justify-content: center;
     }
     .station-state {
       align-self: stretch;
-      background: #00658e;
-      color: white;
-      padding: 10px 20px;
+      background: var(--state-color);
+      color: var(--station-onSolid);
+      padding: var(--ow-space-10) var(--station-space-20);
       box-sizing: border-box;
-      width: 244px;
-      font-size: 16px;
+      width: 264px;
+      font-size: var(--ow-type-17);
       small {
-        color: #fff;
+        color: var(--station-onSolid);
       }
       svg {
-        width: 28px;
-        height: 28px;
+        width: 34px;
+        height: 34px;
+        stroke-width: 1.5;
       }
     }
     .station-line {
@@ -61,74 +97,93 @@
         display: inline-block;
         width: 9px;
         height: 9px;
-        background: #65758a;
+        background: var(--state-color);
         border-radius: 50%;
-        margin-right: 7px;
+        margin-right: var(--ow-space-7);
       }
     }
-    &[data-state="running"] .station-line i {
-      background: #08795a;
+    &[data-state="running"] {
+      --state-color: var(--station-running);
     }
-    &[data-state="unknown"] .station-state {
-      background: #516277;
+    &[data-state="stopped"] {
+      --state-color: var(--station-stopped);
     }
-    &[data-state="alarm"] :is(.station-state, .station-line i),
+    &[data-state="idle"] {
+      --state-color: var(--station-idle);
+    }
+    &[data-state="manual"] {
+      --state-color: var(--station-blue);
+    }
+    &[data-state="alarm"] {
+      --state-color: var(--station-fault);
+    }
     button.station-alarms[data-active="true"] {
-      background: #b52420;
-      color: white;
+      background: var(--station-fault);
+      color: var(--station-onSolid);
     }
     .station-brand {
       margin-left: auto;
-      div {
-        color: var(--accent, #00658e);
-        font-size: 12px;
-        gap: 3px;
-      }
       h1 {
         border: none;
         padding: 0;
-        font-size: 14px;
+        font-size: var(--ow-type-14);
         letter-spacing: 0;
       }
     }
     .station-clock {
       display: block;
       white-space: nowrap;
-      font-size: 15px;
-      small {
-        font-family: system-ui, sans-serif;
-      }
+      font: inherit;
     }
     .station-user {
       max-width: 14em;
       overflow-wrap: anywhere;
     }
     .station-user svg {
-      color: #0079a9;
+      color: var(--ow-selection);
     }
   }
   > nav {
+    background: var(--station-blue);
+    border: 0;
     display: grid;
     padding: 0;
     gap: 0;
     grid-template-columns: repeat(6, minmax(0, 1fr));
+    &:has(> button:nth-child(7)) {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    &:has(> button:nth-child(8)) {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+    }
     button {
+      background: transparent;
+      color: var(--station-onSolid);
       position: relative;
       flex-direction: column;
       justify-content: center;
-      gap: 5px;
+      gap: var(--ow-space-5);
       width: 100%;
       min-height: 60px;
-      font-size: 13px;
+      font-size: var(--ow-type-14);
+      font-weight: 550;
       margin: 0;
-      padding: 4px 0;
+      padding: var(--ow-space-4) 0;
       border-radius: 0;
-      border-bottom: 1px solid #dae3ec;
+      border: 0;
+    }
+    button:hover {
+      background: var(--ow-rail-hover);
+    }
+    button:focus-visible {
+      outline: 2px solid var(--ow-white);
+      outline-offset: -4px;
     }
     svg {
       display: block;
-      width: 24px;
-      height: 24px;
+      width: 26px;
+      height: 26px;
+      stroke-width: 1.65;
     }
     sup {
       position: absolute;
@@ -136,57 +191,144 @@
       right: 6px;
     }
     [aria-current] {
-      background: #0079a9;
-      color: white;
-      box-shadow: inset 4px 0 #6ed8ff;
+      background: var(--ow-rail-active);
+      font-weight: 650;
+      box-shadow: inset 4px 0 var(--ow-white);
     }
   }
   > .strip {
-    padding: 8px 16px;
-    font-size: 12px;
+    padding: var(--station-space-8) var(--station-space-16);
+    font-size: var(--ow-type-13);
     line-height: 16px;
-    gap: 4px 18px;
+    gap: var(--ow-space-4) var(--ow-space-18);
+    > .station-wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--ow-space-3);
+      margin-left: auto;
+      color: var(--text-secondary, var(--ow-muted));
+      font-size: var(--ow-type-12);
+      font-weight: 600;
+      svg { width: 18px; height: 18px; }
+    }
   }
   > .commands {
-    padding: 10px 2%;
-    gap: 8px;
+    padding: var(--ow-space-10) 2%;
+    gap: var(--station-gap);
     .control-status {
       grid-column: 1 / -1;
       width: 100%;
-      color: var(--text-secondary, #41536a);
-      font-size: 14px;
+      color: var(--text-secondary, var(--ow-status-label));
+      font-size: var(--ow-type-14);
       strong {
-        margin-right: 12px;
-        color: var(--accent, #00658e);
+        margin-right: var(--ow-space-12);
+        color: var(--accent, var(--ow-accent));
       }
     }
     .ow-command-grid button {
       grid-template-rows: auto;
       block-size: 54px;
     }
+    button:disabled:not(.selected) {
+      opacity: 1;
+      background: var(--background, var(--ow-station-fill));
+      color: var(--text-secondary, var(--ow-station-hint));
+      border-color: var(--frame-line, var(--ow-station-line));
+    }
+    button.command-start:enabled {
+      background: var(--station-running);
+    }
+    button.command-stop:enabled {
+      background: var(--station-fault);
+    }
+    button.selected:disabled {
+      background: var(--station-blue);
+      border-color: var(--station-blue);
+      color: var(--station-onSolid);
+    }
+  }
+  @media (min-width: 681px) {
+    > .commands:has(> .scenario) {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      > section:has(> .ow-bar),
+      .ow-bar,
+      .ow-modes {
+        display: contents;
+      }
+      > i {
+        display: none;
+      }
+      button {
+        min-width: 0;
+        margin: 0;
+        padding-inline: var(--ow-space-4);
+      }
+    }
+    > .commands:has(.control-status) button {
+      height: var(--station-commandHeight);
+      font-size: var(--station-commandText);
+      font-weight: 600;
+      border-radius: var(--station-command-radius);
+      .ow-command-label {
+        flex-direction: column;
+        gap: var(--ow-space-5);
+        line-height: 1.15;
+        svg {
+          width: var(--station-commandIcon);
+          height: var(--station-commandIcon);
+        }
+      }
+    }
+  }
+  @media (min-width: 681px) and (max-height: 780px) {
+    > .commands:has(.control-status) button {
+      height: 60px;
+      font-size: var(--ow-type-15);
+      .ow-command-label {
+        gap: var(--ow-space-2);
+        svg {
+          width: 20px;
+          height: 20px;
+        }
+      }
+    }
   }
   @media (min-width: 961px) {
-    grid-template-columns: 106px minmax(0, 1fr);
+    grid-template-columns: var(--station-railWidth) minmax(0, 1fr);
     > nav {
       display: block;
       grid-row: 2/4;
       button {
-        min-height: 72px;
+        min-height: clamp(52px, 7dvh, var(--station-navHeight));
+        gap: var(--station-space-4);
+        font-size: var(--station-navText);
+        svg { width: var(--station-navIcon); height: var(--station-navIcon); }
+      }
+    }
+  }
+  @media (min-width: 961px) and (max-height: 660px) {
+    > nav button {
+      min-height: 52px;
+      gap: var(--ow-space-2);
+      font-size: var(--ow-type-13);
+      svg {
+        height: 21px;
       }
     }
   }
   @media (max-width: 1380px) {
     .station-band {
-      gap: 12px;
+      gap: var(--ow-space-12);
       justify-content: space-between;
-      font-size: 13px;
+      font-size: var(--ow-type-13);
       small {
-        font-size: 10px;
+        font-size: var(--ow-type-10);
       }
       .station-state {
-        padding: 8px 12px;
+        padding: var(--ow-space-8) var(--ow-space-12);
         width: 208px;
-        font-size: 14px;
+        font-size: var(--ow-type-14);
       }
     }
   }
@@ -194,8 +336,8 @@
     .station-band {
       display: grid;
       grid-template-columns: 1.3fr repeat(3, 1fr) auto;
-      gap: 4px 10px;
-      padding: 0 10px 0 0;
+      gap: var(--ow-space-4) var(--ow-space-10);
+      padding: 0 var(--ow-space-10) 0 0;
       .station-state {
         width: auto;
         grid-row: 1;
@@ -206,7 +348,7 @@
         grid-row: 2;
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: var(--ow-space-10);
       }
       .station-user {
         grid-column: 4;
@@ -224,7 +366,7 @@
   }
   @media (max-width: 760px) {
     > .commands .control-status {
-      font-size: 12px;
+      font-size: var(--ow-type-12);
     }
     [aria-label="Container"]:has(> .ow-kpi) {
       flex-wrap: wrap;
@@ -235,15 +377,15 @@
     .station-band {
       grid-template-columns: 1.3fr 1fr 1fr;
       padding: 0;
-      gap: 4px;
-      font-size: 12px;
+      gap: var(--ow-space-4);
+      font-size: var(--ow-type-12);
       .station-badge {
-        font-size: 11px;
+        font-size: var(--ow-type-11);
       }
       .station-state {
-        padding: 5px;
-        font-size: 12px;
-        gap: 4px;
+        padding: var(--ow-space-5);
+        font-size: var(--ow-type-12);
+        gap: var(--ow-space-4);
       }
       .station-state svg {
         width: 20px;
@@ -252,10 +394,10 @@
         grid-column: 1;
         grid-row: 2;
         display: block;
-        padding-left: 5px;
+        padding-left: var(--ow-space-5);
       }
       .station-brand h1 {
-        font-size: 11px;
+        font-size: var(--ow-type-11);
       }
       .station-line {
         grid-column: 2;
@@ -269,27 +411,59 @@
       .station-user {
         grid-column: 1;
         grid-row: 3;
-        padding-left: 5px;
+        padding-left: var(--ow-space-5);
       }
       .station-alarms {
         grid-column: 2;
         grid-row: 3;
       }
       button {
-        padding: 0 4px;
+        padding: 0 var(--ow-space-4);
       }
     }
     > nav {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      &:has(> button:nth-child(7)) {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        button {
+          grid-column: span 3;
+          flex-direction: column;
+          line-height: 1.1;
+          font-size: var(--ow-type-11);
+          gap: var(--ow-space-3);
+        }
+        &:has(> button:nth-child(7):last-child) button:nth-last-child(-n + 3) {
+          grid-column: span 4;
+        }
+      }
       button {
-        min-height: 42px;
+        min-height: var(--station-min-target);
         flex-direction: row;
-        font-size: 12px;
+        font-size: var(--ow-type-12);
       }
       svg {
         width: 18px;
         height: 18px;
       }
+    }
+  }
+}
+
+/* Let short viewports scroll the frame before the status and controls
+   squeeze the work area down to its padding. Keep Designer previews local. */
+@media (max-height: 780px) {
+  :is(#root, #root > section, #root > main > section)
+    > .machine-frame:has(> header > .station-band) {
+    overflow: auto;
+    grid-template-rows: minmax(64px, auto) minmax(14rem, 1fr) auto auto auto;
+    @media (max-width: 960px) {
+      grid-template-rows: auto max-content minmax(14rem, 1fr) auto auto auto;
+    }
+    > nav {
+      min-height: min-content;
+    }
+    > .machine-content {
+      overscroll-behavior: auto;
     }
   }
 }

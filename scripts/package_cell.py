@@ -29,6 +29,21 @@ def station_files():
     return with_checksums(files)
 
 
+def station_tools_files():
+    station = STATION.parent / "cell1-station"
+    names = ("project.toml", "commands.json", "Sim.toml", "views/machine.json", "README.md",
+             "AGENTS.md", "alarms/alarms.json")
+    files = {name: (station / name).read_bytes() for name in names}
+    files["station_production.py"] = (ROOT / "scripts/station_production.py").read_bytes()
+    files["station-production.md"] = (ROOT / "docs/station-production.md").read_bytes()
+    for name in ("Cell1_Station.ACD", "Cell1_Station.L5X"):
+        files[name] = (STATION / "controller" / name).read_bytes()
+    digest = "a090839ae133ac68619043323bcdcf7c21e57aacae39a780fab67db0c2f84fb5"
+    if hashlib.sha256(files["Cell1_Station.ACD"]).hexdigest() != digest:
+        raise ValueError("Review the changed Station 01 controller file before packaging.")
+    return with_checksums(files)
+
+
 def opcua_files():
     station = STATION.parent / "cell1-opcua"
     names = ("Cell1_OPCUA.ACD", "Cell1_OPCUA.L5X", "project.toml",
@@ -75,6 +90,7 @@ def package():
     for name in ("LICENSE", "LICENSE-POLICY.md", "MPL-2.0.txt", "THIRD_PARTY_NOTICES.md"):
         files[f"legal/{name}"] = (BUILD / "legal" / name).read_bytes()
     station = station_files()
+    tools = station_tools_files()
     opcua = opcua_files()
     with ZipFile(PUBLIC / "OpenWebHMI-demo.zip", "w", compression=ZIP_DEFLATED) as archive:
         for name, data in files.items():
@@ -84,13 +100,20 @@ def package():
             archive.writestr(name, data)
         for name, data in station.items():
             archive.writestr(f"rockwell/{name}", data)
+        for name, data in tools.items():
+            archive.writestr(f"cell1-station/{name}", data)
         for name, data in opcua.items():
             archive.writestr(f"opcua/{name}", data)
         archive.writestr("README.txt", """OpenWebHMI | Start here
 
+For deployment, tests and the agent prompt open cell1-station/AGENTS.md.
+Report bugs or ideas with Give feedback. Omit private machine data.
+
 1. Offline inspection simulation. Extract everything and open index.html in a modern browser.
-Keep legal/ beside it. Try Stop > Manual > Single cycle. Then Auto > Start > Simulate jam >
-Clear jam > Reset. Start separately. This page never connects to equipment.
+Keep legal/ beside it. Try Stop > Manual > Manual tools. Move the robot, close the clamp,
+index the servo and trigger an inspection. Try Single cycle. Then Auto > Start > Simulate jam >
+Alarms > Acknowledge > Clear jam > Reset. Review history. Start separately.
+Open Performance for session KPIs, CSV and Print / Save PDF. Try Log out to switch roles. This page never connects to equipment.
 
 2. Cell 1 Assembly | EtherNet/IP | Hardware tested on 5069-L330ERM/A 37.11.
 Read rockwell/README.md. The included start.ts launcher
@@ -112,6 +135,10 @@ One prompt for OPC UA:
 Read opcua/AGENTS.md. Stage the OPC UA demo offline in a fresh folder, verify the
 53 mappings and give me the bench handoff. Do not connect, trust certificates,
 change controller settings, download logic or write tags.
+
+4. Cell 1 Station 01 | EtherNet/IP | Isolated CompactLogix bench, simulated devices.
+Read cell1-station/README.md. Use the 67-tag fixture for connection checks.
+Cell1_Station.ACD is a separate simulated machine program for an isolated lab.
 
 Guide and source: https://openwebhmi.com/demo/ | https://github.com/sergiogallegos/OpenWebHMI
 """)

@@ -10,13 +10,14 @@ import {
   rmSync,
 } from "node:fs";
 import { isIPv4 } from "node:net";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { parseArgs, stripVTControlCharacters } from "node:util";
 
 const { values } = parseArgs({
   options: {
+    station: { type: "boolean" },
     controller: { type: "string" },
     isolated: { type: "boolean" },
     operator: { type: "boolean" },
@@ -24,6 +25,11 @@ const { values } = parseArgs({
   },
 });
 const target = values.controller;
+const projectId = values.station ? "cell1-station" : "cell1";
+const signalCount = values.station ? 67 : 59;
+const source = values.station
+  ? join(import.meta.dirname, "..", projectId)
+  : import.meta.dirname;
 if (target !== undefined) {
   if (
     !values.isolated ||
@@ -45,11 +51,11 @@ const children: ChildProcess[] = [];
 const sockets = new Set<WebSocket>();
 const users: Record<string, string> = { viewer: randomUUID() };
 if (values.operator) users.operator = randomUUID();
-const project = join(work, "projects/cell1");
+const project = join(work, "projects", projectId);
 const executable = (name: string) =>
   join(binaries, name + (process.platform === "win32" ? ".exe" : ""));
 const input = (name: string) =>
-  readFileSync(join(import.meta.dirname, name), "utf8");
+  readFileSync(join(source, name), "utf8");
 
 const stop = new AbortController();
 for (const signal of ["SIGINT", "SIGTERM"])
@@ -99,6 +105,10 @@ async function request(url: string, message: object) {
 
 async function launch() {
   mkdirSync(join(project, "views"), { recursive: true });
+  if (values.station) {
+    mkdirSync(join(project, "alarms"), { recursive: true });
+    writeFileSync(join(project, "alarms/alarms.json"), input("alarms/alarms.json"));
+  }
   const template = input("project.toml");
   if (template.match(/^host\s*=.*$/gm)?.join() !== 'host = "127.0.0.1"')
     throw Error("Expected the unmodified loopback project");
@@ -112,7 +122,7 @@ async function launch() {
         "--port",
         "0",
         "--config",
-        join(import.meta.dirname, "Sim.toml"),
+        join(source, "Sim.toml"),
       ],
       "sim-rockwell listening",
     ));
@@ -168,7 +178,7 @@ async function launch() {
     (match) => match[1],
   );
   const pending = new Set(paths);
-  if (pending.size !== 59) throw Error("Expected 59 station tags");
+  if (pending.size !== signalCount) throw Error("Unexpected station tag count");
   await new Promise<void>((ready, reject) => {
     socket.onmessage = ({ data }) => {
       const message = JSON.parse(data);
@@ -184,14 +194,14 @@ async function launch() {
     socket.send(
       JSON.stringify({
         kind: "view.open",
-        project_id: "cell1",
+        project_id: projectId,
         view_id: "machine",
       }),
     );
   });
   socket.close();
   console.log(
-    "Viewer verified 59 good signals from " +
+    `Viewer verified ${signalCount} good signals from ` +
       (target ?? "static loopback") +
       ". No commands sent.",
   );
@@ -200,9 +210,53 @@ async function launch() {
     ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "0"],
     "Local:",
     runtime,
-    { VITE_GATEWAY_URL: url },
+    { VITE_GATEWAY_URL: url,
+      ...(values.station ? { OPENWEBHMI_STATION_JOURNAL: join(work, "openwebhmi-alarms.sqlite") } : {}),
+      ...(values.station && values.check ? { OPENWEBHMI_STATION_TEST_DIR: work } : {}) },
   );
-  const page = "http://" + address + "/?project=cell1&view=machine";
+  if (values.station) {
+    const runtimePid = children.at(-1)?.pid;
+    if (!runtimePid) throw Error("Runtime process unavailable");
+    const port = new URL(url).port;
+    const directory = values.check ? work : join(homedir(), ".openwebhmi", "production");
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const db = join(directory, runtimePid + "-" + port + ".sqlite");
+    writeFileSync(db, "", { flag: "wx", mode: 0o600 });
+    const recorder = spawn(process.platform === "win32" ? "python" : "python3",
+      ["-u", resolve("scripts/station_production.py"), "collect", "--port", port,
+       "--user", "viewer", "--db", db, "--run", "station-01"],
+      { windowsHide: true, stdio: ["ignore", "pipe", "inherit"],
+        env: { ...process.env, OPENWEBHMI_STATION_PASSWORD: users.viewer } });
+    children.push(recorder);
+    recorder.on("error", () => console.error("Recorder unavailable. Check Python and websocket-client."));
+    recorder.on("exit", () => { if (!stop.signal.aborted) console.error("Production recorder stopped."); });
+    if (values.check) {
+      await Promise.race([
+        once(recorder.stdout, "data"),
+        once(recorder, "exit").then(() => { throw Error("Recorder exited before saving"); }),
+      ]);
+      const session = new URL(await login("viewer", users.viewer)).searchParams.get("token");
+      for (const format of ["json", "csv", "pdf", "alarms"]) {
+        const result = await fetch("http://" + address + "/station-production/" + format, {
+          headers: { Authorization: "Bearer " + session, "Sec-Fetch-Site": "same-origin" },
+        });
+        if (!result.ok) throw Error("Report request failed: " + result.status);
+        const body = await result.text();
+        if (format === "alarms") {
+          if (!Array.isArray(JSON.parse(body).rows)) throw Error("Invalid alarm history");
+          continue;
+        }
+        if (format === "json" ? JSON.parse(body).rows[0]?.part !== "AC-000010"
+            : !body.includes("AC-000010") || (format === "pdf" && !body.startsWith("%PDF")))
+          throw Error("Invalid " + format + " report");
+      }
+      console.log("Verified saved part AC-000010 and both exports");
+    } else {
+      recorder.stdout.resume();
+      console.log("Production SQLite:", db);
+    }
+  }
+  const page = "http://" + address + `/?project=${projectId}&view=machine`;
   if (!(await fetch(page)).ok) throw Error("Runtime failed to load");
   if (values.check) return;
   const loginFile = join(work, "sign-in.txt");

@@ -1,0 +1,347 @@
+schema_version = 1
+name = "cell1-station"
+
+[[drivers]]
+id = "cell"
+type = "rockwell"
+
+[drivers.config]
+host = "127.0.0.1"
+slot = 0
+poll_rate_ms = 500
+max_operations_per_packet = 4
+
+[[tags]]
+path = "cell/infeed"
+driver = "cell"
+address = "InfeedReady"
+
+[[tags]]
+path = "cell/vision"
+driver = "cell"
+address = "VisionOnline"
+
+[[tags]]
+path = "cell/outfeedClear"
+driver = "cell"
+address = "OutfeedClear"
+
+[[tags]]
+path = "cell/running"
+driver = "cell"
+address = "Running"
+
+[[tags]]
+path = "cell/auto"
+driver = "cell"
+address = "AutoMode"
+
+[[tags]]
+path = "cell/fault"
+driver = "cell"
+address = "Fault"
+
+[[tags]]
+path = "cell/startAllowed"
+driver = "cell"
+address = "StartAllowed"
+
+[[tags]]
+path = "cell/state"
+driver = "cell"
+address = "HMI_State"
+
+[[tags]]
+path = "cell/message"
+driver = "cell"
+address = "HMI_Message"
+
+[[tags]]
+path = "cell/faultMessage"
+driver = "cell"
+address = "HMI_FaultMessage"
+
+[[tags]]
+path = "cell/alarms"
+driver = "cell"
+address = "HMI_AlarmCount"
+
+[[tags]]
+path = "cell/clock"
+driver = "cell"
+address = "HMI_Clock"
+
+[[tags]]
+path = "cell/total"
+driver = "cell"
+address = "HMI_Inspected"
+
+[[tags]]
+path = "cell/passed"
+driver = "cell"
+address = "HMI_Accepted"
+
+[[tags]]
+path = "cell/failed"
+driver = "cell"
+address = "HMI_Rejected"
+
+[[tags]]
+path = "cell/yield"
+driver = "cell"
+address = "HMI_YieldPct"
+
+[[tags]]
+path = "cell/part"
+driver = "cell"
+address = "HMI_PartID"
+
+[[tags]]
+path = "cell/result"
+driver = "cell"
+address = "HMI_Result"
+
+[[tags]]
+path = "cell/manual"
+driver = "cell"
+address = "Cell_manual"
+
+[[tags]]
+path = "cell/stopped"
+driver = "cell"
+address = "Cell_stopped"
+
+[[tags]]
+path = "cell/singleActive"
+driver = "cell"
+address = "Cell_singleActive"
+
+[[tags]]
+path = "cell/clear"
+driver = "cell"
+address = "Cell_clear"
+
+[[tags]]
+path = "cell/autoAllowed"
+driver = "cell"
+address = "Cell_autoAllowed"
+
+[[tags]]
+path = "cell/manualAllowed"
+driver = "cell"
+address = "Cell_manualAllowed"
+
+[[tags]]
+path = "cell/singleAllowed"
+driver = "cell"
+address = "Cell_singleAllowed"
+
+[[tags]]
+path = "cell/stopAllowed"
+driver = "cell"
+address = "Cell_stopAllowed"
+
+[[tags]]
+path = "cell/resetAllowed"
+driver = "cell"
+address = "Cell_resetAllowed"
+
+[[tags]]
+path = "cell/partPresent"
+driver = "cell"
+address = "Cell_partPresent"
+
+[[tags]]
+path = "cell/clamped"
+driver = "cell"
+address = "Cell_clamped"
+
+[[tags]]
+path = "cell/pressExtended"
+driver = "cell"
+address = "Cell_pressExtended"
+
+[[tags]]
+path = "cell/torqueOK"
+driver = "cell"
+address = "Cell_torqueOK"
+
+[[tags]]
+path = "cell/inspectionOK"
+driver = "cell"
+address = "Cell_inspectionOK"
+
+[[tags]]
+path = "cell/rejectGate"
+driver = "cell"
+address = "Cell_rejectGate"
+
+[[tags]]
+path = "cell/jam"
+driver = "cell"
+address = "Cell_jam"
+
+[[tags]]
+path = "cell/lowAir"
+driver = "cell"
+address = "Cell_lowAir"
+
+[[tags]]
+path = "cell/airOK"
+driver = "cell"
+address = "Cell_airOK"
+
+[[tags]]
+path = "cell/availability"
+driver = "cell"
+address = "Cell_availability"
+
+[[tags]]
+path = "cell/performance"
+driver = "cell"
+address = "Cell_performance"
+
+[[tags]]
+path = "cell/oee"
+driver = "cell"
+address = "Cell_oee"
+
+[[tags]]
+path = "cell/torque"
+driver = "cell"
+address = "Cell_torque"
+
+[[tags]]
+path = "cell/pressure"
+driver = "cell"
+address = "Cell_pressure"
+
+[[tags]]
+path = "cell/cycleSeconds"
+driver = "cell"
+address = "Cell_cycleSeconds"
+
+[[tags]]
+path = "cell/idealSeconds"
+driver = "cell"
+address = "Cell_idealSeconds"
+
+[[tags]]
+path = "cell/step"
+driver = "cell"
+address = "Cell_step"
+
+[[tags]]
+path = "cell/heartbeat"
+driver = "cell"
+address = "Cell_heartbeat"
+
+[[tags]]
+path = "cell/plannedSeconds"
+driver = "cell"
+address = "Cell_plannedSeconds"
+
+[[tags]]
+path = "cell/runSeconds"
+driver = "cell"
+address = "Cell_runSeconds"
+
+[[tags]]
+path = "cell/downSeconds"
+driver = "cell"
+address = "Cell_downSeconds"
+
+[[tags]]
+path = "cell/faultCode"
+driver = "cell"
+address = "Cell_faultCode"
+
+[[tags]]
+path = "cell/faultEvents"
+driver = "cell"
+address = "Cell_faultEvents"
+
+[[tags]]
+path = "cell/cyclesToService"
+driver = "cell"
+address = "Cell_cyclesToService"
+
+[[tags]]
+path = "cell/operation"
+driver = "cell"
+address = "Cell_operation"
+
+[[tags]]
+path = "cell/mode"
+driver = "cell"
+address = "Cell_mode"
+
+[[tags]]
+path = "cell/autoRequest"
+driver = "cell"
+address = "Cmd_autoRequest"
+
+[[tags]]
+path = "cell/manualRequest"
+driver = "cell"
+address = "Cmd_manualRequest"
+
+[[tags]]
+path = "cell/startRequest"
+driver = "cell"
+address = "Cmd_startRequest"
+
+[[tags]]
+path = "cell/stopRequest"
+driver = "cell"
+address = "Cmd_stopRequest"
+
+[[tags]]
+path = "cell/singleRequest"
+driver = "cell"
+address = "Cmd_singleRequest"
+
+[[tags]]
+path = "cell/resetRequest"
+driver = "cell"
+address = "Cmd_resetRequest"
+
+[[tags]]
+path = "cell/robotAtPick"
+driver = "cell"
+address = "Station01_robotAtPick"
+
+[[tags]]
+path = "cell/robotRequest"
+driver = "cell"
+address = "Cmd_robotRequest"
+
+[[tags]]
+path = "cell/clampClosed"
+driver = "cell"
+address = "Station01_clampClosed"
+
+[[tags]]
+path = "cell/clampRequest"
+driver = "cell"
+address = "Cmd_clampRequest"
+
+[[tags]]
+path = "cell/servoIndexed"
+driver = "cell"
+address = "Station01_servoIndexed"
+
+[[tags]]
+path = "cell/servoRequest"
+driver = "cell"
+address = "Cmd_servoRequest"
+
+[[tags]]
+path = "cell/visionPassed"
+driver = "cell"
+address = "Station01_visionPassed"
+
+[[tags]]
+path = "cell/visionRequest"
+driver = "cell"
+address = "Cmd_visionRequest"

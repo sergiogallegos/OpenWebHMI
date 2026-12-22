@@ -19,13 +19,85 @@ it("uses the OpenWebHMI station header and icon controls by default", () => {
   expect(screen.getByText("Operating state")).toBeTruthy();
   expect(screen.getByText("Current job")).toBeTruthy();
   expect(screen.getByTitle("Local date and time")).toBeTruthy();
-  for (const name of ["Manual", "Auto", "Start", "Stop", "Single cycle", "Reset"]) {
+  for (const name of [
+    "Manual",
+    "Auto",
+    "Start",
+    "Stop",
+    "Single cycle",
+    "Reset",
+  ]) {
     const button = screen.getByRole("button", { name });
     expect(button.querySelector("svg")).toBeTruthy();
     expect(button.textContent).toBe(name);
   }
   fireEvent.click(screen.getByRole("button", { name: "View alarms · 0" }));
   expect(screen.getByRole("region", { name: "Alarms" })).toBeTruthy();
+});
+
+it("records alarm transitions across cycles without confusing acknowledgement with reset", () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date("2026-12-22T10:00:00Z"));
+  render(<Cell />);
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  press("Alarms");
+  expect(screen.getByText("No alarm events this session.")).toBeTruthy();
+  press("Simulate jam");
+  const history = screen.getByRole("table", { name: "Alarm history" });
+  const events = () =>
+    Array.from(
+      history.querySelectorAll("tbody th"),
+      (cell) => cell.textContent,
+    );
+  expect(events()).toEqual(["Activated"]);
+  expect(history.querySelector("time")?.dateTime).toBe(
+    "2026-12-22T10:00:00.000Z",
+  );
+  act(() => vi.advanceTimersByTime(1000));
+  press("Acknowledge");
+  expect(history.querySelector("time")?.dateTime).toBe(
+    "2026-12-22T10:00:01.000Z",
+  );
+  expect(history.textContent).toContain("Demo operator");
+  expect(
+    screen.getByRole("button", { name: "Reset" }).hasAttribute("disabled"),
+  ).toBe(true);
+  expect(
+    screen.getByRole("button", { name: "Start" }).hasAttribute("disabled"),
+  ).toBe(true);
+  press("Clear jam");
+  press("Reset");
+  expect(events()).toEqual([
+    "Reset",
+    "Cause cleared",
+    "Acknowledged",
+    "Activated",
+  ]);
+  press("Start");
+  press("Overview");
+  act(() => vi.advanceTimersByTime(4000));
+  press("Alarms");
+  press("Simulate jam");
+  expect(
+    screen
+      .getByRole("button", { name: "Acknowledge" })
+      .hasAttribute("disabled"),
+  ).toBe(false);
+  const reopened = screen.getByRole("table", { name: "Alarm history" });
+  expect(reopened.querySelectorAll("tbody tr")).toHaveLength(5);
+  expect(reopened.textContent).toContain("AC-1285");
+  expect(reopened.textContent).toContain("AC-1284");
+  press("Log out");
+  press("Sign in as Viewer");
+  expect(
+    screen
+      .getByRole("button", { name: "Acknowledge" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  expect(
+    screen.getByRole("table", { name: "Alarm history" }).textContent,
+  ).toContain("Demo operator");
 });
 
 it("runs isolated cycles, blocks starts on a fault and requires explicit restart", () => {
@@ -356,5 +428,109 @@ it("downloads an offline Designer starter for every theme and appearance", () =>
         template: "Machine HMI",
       });
     }
+  }
+});
+
+it("separates Manual tools navigation from mode and keeps simulated moves interlocked", () => {
+  vi.useFakeTimers();
+  const socket = vi.fn();
+  vi.stubGlobal("WebSocket", socket);
+  render(<Cell />);
+  const button = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLButtonElement;
+  const press = (name: string) => fireEvent.click(button(name));
+  press("Manual tools");
+  expect(button("Close clamp").disabled).toBe(true);
+  expect(button("Stop").disabled).toBe(false);
+  press("Stop");
+  expect(button("Close clamp").disabled).toBe(true);
+  press("Manual");
+  press("Close clamp");
+  press("Index servo");
+  press("Move to pick");
+  press("Trigger inspection");
+  expect(screen.getByText("Inspection passed")).toBeTruthy();
+  expect(button("Open clamp").disabled).toBe(false);
+  press("History");
+  press("Manual tools");
+  expect(button("Home servo").disabled).toBe(false);
+  expect(button("Return robot").disabled).toBe(false);
+  act(() => vi.advanceTimersByTime(2000));
+  expect(screen.queryByText("Inspection passed")).toBeNull();
+  press("Simulate jam");
+  expect(button("Close clamp").disabled).toBe(true);
+  press("Clear jam");
+  expect(button("Index servo").disabled).toBe(true);
+  press("Reset");
+  press("Move to pick");
+  press("Single cycle");
+  expect(button("Move to pick").disabled).toBe(false);
+  press("Auto");
+  expect(button("Trigger inspection").disabled).toBe(true);
+  press("Overview");
+  expect(screen.getByLabelText("Inspected").textContent).toBe("1285");
+  expect(socket).not.toHaveBeenCalled();
+});
+
+it("counts only this session's cycles, exports results and enforces the preview role", () => {
+  vi.useFakeTimers();
+  render(<Cell />);
+  const press = (name: string) =>
+    fireEvent.click(screen.getByRole("button", { name }));
+  press("Performance");
+  act(() => vi.advanceTimersByTime(8000));
+  press("Stop");
+  act(() => vi.advanceTimersByTime(8000));
+  expect(screen.getByLabelText("Availability").textContent).toContain("50.0%");
+  expect(
+    screen.getByLabelText("Overall equipment effectiveness").textContent,
+  ).toContain("50.0%");
+  press("Manual");
+  press("Single cycle");
+  const csv = decodeURIComponent(
+    screen.getByRole("link", { name: "Download CSV" }).getAttribute("href")!,
+  );
+  expect(csv).toContain("AC-1287");
+  expect(csv).not.toContain("AC-1284");
+  expect(csv).toContain("Manual");
+  const print = vi.fn();
+  vi.stubGlobal("print", print);
+  press("Print / Save PDF");
+  expect(print).toHaveBeenCalledOnce();
+  press("Log out");
+  press("Sign in as Viewer");
+  expect(
+    (screen.getByRole("button", { name: "Single cycle" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  press("Manual tools");
+  expect(
+    (screen.getByRole("button", { name: "Close clamp" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  press("Log out");
+  press("Sign in as Operator");
+  press("Close clamp");
+  expect(screen.getByText("Closed")).toBeTruthy();
+});
+
+it("offers the demo ZIP on the hosted simulation only", () => {
+  const previous = location.href;
+  try {
+    history.replaceState({}, "", "/play/");
+    render(<Cell />);
+    expect(
+      screen
+        .getByRole("link", { name: "Download offline demo ZIP" })
+        .getAttribute("href"),
+    ).toBe("/OpenWebHMI-demo.zip");
+    cleanup();
+    history.replaceState({}, "", "/index.html");
+    render(<Cell />);
+    expect(
+      screen.queryByRole("link", { name: "Download offline demo ZIP" }),
+    ).toBeNull();
+  } finally {
+    history.replaceState({}, "", previous);
   }
 });

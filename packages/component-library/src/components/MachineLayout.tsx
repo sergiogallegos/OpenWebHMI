@@ -3,10 +3,12 @@ import { Children, useState, type ReactNode } from "react";
 import type { ComponentDefinition } from "../types";
 import { tagValueToText } from "./shared";
 import "./MachineFrame.css";
+import { stationDensity, stationStyle } from "./stationTokens";
 import {
   ControlStatus,
   StationControls,
   StationHeader,
+  StationWordmark,
   stationIcons,
 } from "./Station";
 
@@ -64,7 +66,7 @@ export function MachineFrame({
         )
       }
     >
-      <div className="machine-frame">
+      <div className="machine-frame" data-density={stationDensity} style={stationStyle}>
         <header>
           {statusBar ?? (
             <>
@@ -159,7 +161,10 @@ export function MachineFrame({
           {children}
         </div>
         <div className="commands">{commands}</div>
-        <div className="strip">{footer}</div>
+        <div className="strip">
+          {footer}
+          {statusBar && !logo && <StationWordmark />}
+        </div>
         {extra}
       </div>
     </MachineNavigation.Provider>
@@ -217,6 +222,11 @@ export const MachineLayout: ComponentDefinition<LayoutProps> = {
         ? props.pages[index]
         : "Page " + (index + 1),
     );
+    const frame = context.mode === "runtime" ? context.machineFrame : undefined;
+    if (frame?.production && !pages.includes("Production")) {
+      pages.push("Production");
+      content.push(frame.production);
+    }
     const active = selected < pages.length ? selected : 0;
     const disconnected =
       context.mode === "runtime" && context.connected === false;
@@ -241,7 +251,6 @@ export const MachineLayout: ComponentDefinition<LayoutProps> = {
       return context.connected ? "Gateway connected" : "Connection unknown";
     }
     const badge = connectionLabel();
-    const frame = context.mode === "runtime" ? context.machineFrame : undefined;
     const runtime = context.mode === "runtime" ? context : undefined;
     const station =
       !frame &&
@@ -296,7 +305,12 @@ export const MachineLayout: ComponentDefinition<LayoutProps> = {
         message={disconnected ? "Gateway disconnected" : read("message")}
         clock={read("clock")}
         alarms={read("alarms")}
-        indicators={props.customHeader ? slots[0] : undefined}
+        indicators={props.customHeader ? (
+          <>
+            {slots[0]}
+            {pages[active] === "Overview" && frame?.overviewDetail}
+          </>
+        ) : undefined}
         commands={
           <StationControls.Provider value={compact}>
             {frame?.commandStatus}
@@ -319,6 +333,7 @@ export const MachineLayout: ComponentDefinition<LayoutProps> = {
       >
         {content[active] ??
           "Add a command bar as the first child, then one child per page."}
+        {pages[active] === "Alarms" && frame?.alarmHistory}
       </MachineFrame>
     );
   },

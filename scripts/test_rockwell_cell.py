@@ -20,6 +20,76 @@ import package_cell
 
 
 class AssemblyStationTests(unittest.TestCase):
+    def test_cell_station_manual_requests_are_simulated_and_gated(self):
+        folder = cell.SOURCE.parent / "cell1/controller"
+        source = ET.parse(folder / "Cell1_Station.L5X").find("Controller")
+        self.assertEqual(len(source.findall("Modules/Module")), 1)
+        task = source.find("Tasks/Task")
+        self.assertEqual(task.get("DisableUpdateOutputs"), "true")
+        self.assertEqual([program.get("Name") for program in task.findall(".//ScheduledProgram")],
+                         ["CellMgr", "Station01", "CellHMI"])
+        tags = {tag.get("Name"): tag for tag in source.findall("Tags/Tag")}
+        base = tomllib.loads((folder.parent / "project.toml").read_text())
+        expected = {tag["address"] for tag in base["tags"]}
+        manual = {"Cmd_clampRequest", "Cmd_robotRequest", "Cmd_servoRequest", "Cmd_visionRequest"}
+        sensors = {"Station01_clampClosed", "Station01_servoIndexed",
+                   "Station01_robotAtPick", "Station01_visionPassed"}
+        self.assertEqual({name for name, tag in tags.items() if tag.get("ExternalAccess") != "None"},
+                         expected | manual | sensors)
+        self.assertEqual({name for name, tag in tags.items() if tag.get("ExternalAccess") == "Read/Write"},
+                         {name for name in expected if name.startswith("Cmd_")} | manual)
+        lines = source.findall("Programs/Program[@Name='Station01']//Line")
+        logic = "\n".join(line.text or "" for line in lines)
+        self.assertIn("Cell_autoAllowed := Cell_stopped AND Cell_clear AND Cell_manual;", logic)
+        gated = logic.split("IF Station01_manualPermit THEN", 1)[1].split("END_IF;", 1)[0]
+        for request in manual:
+            self.assertIn(request, gated)
+            self.assertEqual(logic.count(request + " := 0;"), 1)
+        self.assertIn("Station01_manualPermit := Cell_autoAllowed AND NOT Station01_blockDiagnostics;", logic)
+        self.assertIn("Station01_visionTicks := 20;", logic)
+
+    def test_station_simulator_matches_controller_and_manual_tools(self):
+        station = cell.SOURCE.parent / "cell1-station"
+        simulated = tomllib.loads((station / "Sim.toml").read_text())["tag"]
+        self.assertEqual(len(simulated), 67)
+        self.assertTrue(all(tag["behavior"]["kind"] == "static" for tag in simulated))
+        values = {tag["name"]: tag["behavior"]["value"] for tag in simulated}
+        self.assertEqual(values["Cell_step"], 4)
+        self.assertEqual(values["Station01_clampClosed"], values["Cell_clamped"])
+        self.assertTrue(values["Station01_servoIndexed"])
+        self.assertFalse(values["Station01_robotAtPick"])
+        self.assertEqual(values["Station01_visionPassed"], values["Cell_inspectionOK"])
+
+        project = tomllib.loads((station / "project.toml").read_text())
+        self.assertEqual(project["name"], "cell1-station")
+        self.assertEqual(project["drivers"][0]["config"]["host"], "127.0.0.1")
+        addresses = {row["path"]: row["address"] for row in project["tags"]}
+        self.assertEqual(len(addresses), len(simulated))
+        self.assertEqual(set(addresses.values()), set(values))
+        controller = ET.parse(cell.SOURCE.parent / "cell1/controller/Cell1_Station.L5X")
+        exposed = {tag.get("Name"): tag.get("DataType")
+                   for tag in controller.findall("Controller/Tags/Tag")
+                   if tag.get("ExternalAccess") != "None"}
+        self.assertEqual({tag["name"]: tag["type"] for tag in simulated}, exposed)
+
+        policy = json.loads((station / "commands.json").read_text())
+        self.assertEqual(policy["project"], project["name"])
+        requests = {addresses[cmd["request"]] for cmd in policy["commands"]}
+        self.assertEqual(len(requests), 10)
+        self.assertEqual(requests, {name for name in values if name.startswith("Cmd_")})
+        for name in requests:
+            self.assertIs(values[name], False)
+        manual = {cmd["action"]: cmd for cmd in policy["commands"]
+                  if cmd["action"].startswith("station01.")}
+        for device, feedback in (("clamp", "clampClosed"), ("robot", "robotAtPick"),
+                                 ("servo", "servoIndexed"), ("vision", "visionPassed")):
+            command = manual["station01." + device]
+            self.assertEqual(command["roles"], ["Operator"])
+            self.assertEqual(addresses[command["request"]], "Cmd_" + device + "Request")
+            self.assertEqual(addresses[command["feedback"]], "Station01_" + feedback)
+            self.assertEqual(addresses[command["permissive"]], "Cell_autoAllowed")
+            self.assertIs(values["Cell_autoAllowed"], False)
+
     def test_opcua_station_is_separate_and_read_only(self):
         station = cell.SOURCE.parent / "cell1-opcua"
         controller = ET.parse(station / "Cell1_OPCUA.L5X").find("Controller")
@@ -82,6 +152,15 @@ class AssemblyStationTests(unittest.TestCase):
                 package_cell.package()
             with ZipFile(root / "OpenWebHMI-demo.zip") as archive:
                 self.assertIn(b"connect-src 'none'", archive.read("index.html"))
+                names = {"Cell1_Station.ACD", "Cell1_Station.L5X", "project.toml", "commands.json",
+                         "Sim.toml", "views/machine.json", "README.md", "AGENTS.md",
+                         "alarms/alarms.json", "station_production.py", "station-production.md"}
+                self.assertEqual({n for n in archive.namelist() if n.startswith("cell1-station/")},
+                                 {"cell1-station/" + name for name in names | {"SHA256SUMS"}})
+                manifest = archive.read("cell1-station/SHA256SUMS").decode().splitlines()
+                self.assertEqual(set(manifest), {
+                    hashlib.sha256(archive.read("cell1-station/" + name)).hexdigest() + "  " + name
+                    for name in names})
                 self.assertEqual({n for n in archive.namelist() if n.startswith("rockwell/")}, {
                     "rockwell/" + name for name in ("Cell1.ACD", "Cell1.L5X",
                     "project.toml", "commands.json", "Sim.toml", "views/machine.json",
