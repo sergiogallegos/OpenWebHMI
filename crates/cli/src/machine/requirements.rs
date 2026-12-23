@@ -179,6 +179,81 @@ pub(crate) fn compile(input: &str, palettes: &Palettes) -> Result<(Project, Valu
     report["pages"] = project.snapshot["view"]["root"]["props"]["pages"].clone();
     report["signals"] = signals;
     report["unmapped_devices"] = json!(unmapped);
+    report["evidence_template"] = json!({
+        "revision":project.revision,
+        "requirements_revision":requirements_revision,
+        "results":checks.iter().map(|check|json!({
+            "check":check,"status":"not_run","observed":""
+        })).collect::<Vec<_>>()
+    });
     report["acceptance"] = json!(checks);
     Ok((project, report))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Evidence {
+    revision: String,
+    requirements_revision: String,
+    results: Vec<Observation>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Observation {
+    check: Value,
+    status: String,
+    observed: String,
+}
+
+pub(crate) fn review(mut report: Value, revision: &str, input: &str) -> Result<Value> {
+    let invalid = |reason: &str| error("evidence", input, reason);
+    let evidence: Evidence = serde_json::from_str(&read(Path::new(input), input)?)
+        .map_err(|reason| invalid(&reason.to_string()))?;
+    if evidence.revision != revision
+        || report["revision"] != revision
+        || report["requirements_revision"] != evidence.requirements_revision
+    {
+        return Err(invalid(
+            "Project or brief changed. Regenerate the plan and repeat the checks",
+        ));
+    }
+    let checks = report["acceptance"]
+        .as_array_mut()
+        .ok_or_else(|| invalid("Missing acceptance checks"))?;
+    if checks.len() != evidence.results.len() {
+        return Err(invalid("Keep every planned check, including those not run"));
+    }
+    let mut outcome = "passed";
+    for (index, (check, result)) in checks.iter_mut().zip(evidence.results).enumerate() {
+        if *check != result.check {
+            return Err(invalid(&format!(
+                "Check {} differs from the plan",
+                index + 1
+            )));
+        }
+        match result.status.as_str() {
+            "failed" if valid_text(&result.observed) => outcome = "failed",
+            "passed" if valid_text(&result.observed) => (),
+            "not_run" if result.observed.is_empty() => {
+                if outcome != "failed" {
+                    outcome = "incomplete";
+                }
+            }
+            _ => {
+                return Err(invalid(&format!(
+                    "Check {} needs passed or failed with an observation, or not_run with empty text",
+                    index + 1
+                )));
+            }
+        }
+        check["status"] = json!(result.status);
+        check["observed"] = json!(result.observed);
+    }
+    report["outcome"] = json!(outcome);
+    report["evidence_source"] = json!("reported_simulation");
+    if let Some(fields) = report.as_object_mut() {
+        fields.remove("evidence_template");
+    }
+    Ok(report)
 }

@@ -63,6 +63,8 @@ logs/
 /apps/website/public/OpenWebHMI-demo.zip
 /apps/website/.demo/
 /apps/website/public/packml/
+/apps/website/public/cnc/
+/apps/website/public/downloads/cnc-opcua.zip
 /apps/website/public/downloads/packml-ads.zip
 /apps/website/public/cooling/
 /apps/website/public/downloads/cooling-plant.zip

@@ -8,7 +8,7 @@ use opcua::server::address_space::{AccessLevel, VariableBuilder};
 use opcua::server::node_manager::memory::{SimpleNodeManager, simple_node_manager_imports};
 use opcua::server::{ANONYMOUS_USER_TOKEN_ID, ServerBuilder, ServerHandle};
 use opcua::types::{
-    DataTypeId, DataValue, MessageSecurityMode, NodeId, NodeSetNamespaceMapper, ObjectId,
+    DataTypeId, DataValue, MessageSecurityMode, NodeId, NodeSetNamespaceMapper, ObjectId, Variant,
 };
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
@@ -31,6 +31,21 @@ pub struct SimHandle {
 }
 
 impl SimHandle {
+    /// Publish a virtual milling sample without connecting to a controller.
+    pub fn update_orbit(&self, milliseconds: u32) -> Result<()> {
+        for (name, _, value) in orbit_nodes(milliseconds) {
+            self.manager
+                .set_value(
+                    self.server.subscriptions(),
+                    &NodeId::new(self.namespace_index, name),
+                    None,
+                    DataValue::new_now(value),
+                )
+                .map_err(|status| anyhow!("set {name} failed: {status}"))?;
+        }
+        Ok(())
+    }
+
     /// OPC UA endpoint URL.
     pub fn endpoint(&self) -> &str {
         &self.endpoint
@@ -113,6 +128,74 @@ pub async fn start_cooling(listener: TcpListener) -> Result<SimHandle> {
         install_cooling,
     )
     .await
+}
+
+/// Serve Orbit's seven read-only signals on IPv4 loopback.
+pub async fn start_orbit(listener: TcpListener) -> Result<SimHandle> {
+    if listener.local_addr()?.ip() != std::net::Ipv4Addr::LOCALHOST {
+        return Err(anyhow!("Orbit requires 127.0.0.1"));
+    }
+    start_server(
+        listener,
+        Path::new("./target/sim-opcua-pki"),
+        opcua::crypto::SecurityPolicy::None,
+        MessageSecurityMode::None,
+        |manager, namespace| {
+            let mut space = manager.address_space().write();
+            for (name, kind, value) in orbit_nodes(0) {
+                if !VariableBuilder::new(&NodeId::new(namespace, name), name, name)
+                    .value(value)
+                    .data_type(kind)
+                    .access_level(AccessLevel::CURRENT_READ)
+                    .user_access_level(AccessLevel::CURRENT_READ)
+                    .organized_by(ObjectId::ObjectsFolder)
+                    .insert(&mut *space)
+                {
+                    return Err(anyhow!("failed to insert orbit node {name}"));
+                }
+            }
+            Ok(())
+        },
+    )
+    .await
+}
+
+fn orbit(milliseconds: u32) -> [f64; 7] {
+    let phase = milliseconds % 20_000;
+    let angle = f64::from(phase.saturating_sub(4000).min(12000)) * std::f64::consts::TAU / 12000.;
+    let depth = phase
+        .saturating_sub(2000)
+        .min(18000u32.saturating_sub(phase))
+        .min(2000);
+    let block = match phase {
+        0..2000 => 10.,
+        2000..4000 => 20.,
+        4000..16000 => 30.,
+        16000..18000 => 40.,
+        _ => 50.,
+    };
+    [
+        55. + 25. * angle.cos(),
+        40. + 25. * angle.sin(),
+        5. - f64::from(depth) * 0.0035,
+        f64::from(phase.min(20000 - phase).min(2000) * 3),
+        block,
+        f64::from(phase),
+        f64::from(milliseconds / 20000),
+    ]
+}
+
+fn orbit_nodes(milliseconds: u32) -> [(&'static str, DataTypeId, Variant); 7] {
+    let [x, y, z, speed, block, phase, parts] = orbit(milliseconds);
+    [
+        ("Xmm", DataTypeId::Double, Variant::Double(x)),
+        ("Ymm", DataTypeId::Double, Variant::Double(y)),
+        ("Zmm", DataTypeId::Double, Variant::Double(z)),
+        ("Rpm", DataTypeId::Int32, Variant::Int32(speed as i32)),
+        ("Block", DataTypeId::Int32, Variant::Int32(block as i32)),
+        ("PhaseMs", DataTypeId::Int32, Variant::Int32(phase as i32)),
+        ("Parts", DataTypeId::Int32, Variant::Int32(parts as i32)),
+    ]
 }
 
 /// Start a signed and encrypted simulator with a caller-owned PKI directory.
@@ -288,7 +371,21 @@ pub fn default_state() -> (f64, i64) {
 
 #[cfg(test)]
 mod tests {
-    use super::cooling_plant;
+    use super::{cooling_plant, orbit};
+
+    #[test]
+    fn orbit_interpolates_a_full_circle_before_counting_parts() {
+        assert_eq!(orbit(0), [80., 40., 5., 0., 10., 0., 0.]);
+        assert_eq!(orbit(3_000)[2], 1.5);
+        for tick in 40..160 {
+            let [x, y, depth, speed, block, _, parts] = orbit(tick * 100);
+            assert!(((x - 55.).hypot(y - 40.) - 25.).abs() < 1e-9);
+            assert_eq!([depth, speed, block, parts], [-2., 6000., 30., 0.]);
+        }
+        assert_eq!(orbit(7_000)[1], 65.);
+        assert_eq!(orbit(17_000)[2], 1.5);
+        assert_eq!(orbit(20_000), [80., 40., 5., 0., 10., 0., 1.]);
+    }
 
     #[test]
     fn high_supply_temperature_recovers_then_repeats() {

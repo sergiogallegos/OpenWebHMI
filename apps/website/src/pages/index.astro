@@ -16,7 +16,7 @@ const BLOB = `${REPO}/blob/main`;
 <BaseLayout title="OpenWebHMI">
   <section class="hero">
     <div class="container hero-inner">
-      <span class="badge">Pre-alpha · Three deployment kits</span>
+      <span class="badge">Pre-alpha · Four deployment kits</span>
       <h1>Open-source HMI and SCADA</h1>
       <strong class="positioning">A requirements-driven, agent-native platform for industrial automation</strong>
       <p class="lede">
@@ -46,7 +46,7 @@ const BLOB = `${REPO}/blob/main`;
     <h2>From operator requirements to a tested project</h2>
     <ol class="workflow-steps">
       <li><strong>Write the brief</strong>List the equipment, signals, user permissions and the results you expect. <a href={`${BLOB}/docs/requirements.md`}>Copy the template →</a></li>
-      <li><strong>Choose a starting point</strong>Try Cell 1 for inspection, North Loop for process monitoring or <a href="/demo/#packml">PackML Carton Cell</a> for packaging. Pick a <a href="#palettes">theme for your HMI</a>.</li>
+      <li><strong>Choose a starting point</strong>Try Cell 1 for inspection, North Loop for cooling, <a href="/demo/#packml">PackML</a> for packaging or <a href="/demo/#cnc">Orbit 03</a> for CNC. Pick a <a href="#palettes">theme for your HMI</a>.</li>
       <li><strong>Generate a draft</strong>Ask your agent to adapt the station specification. The <a href={`${BLOB}/docs/agent-projects.md`}>experimental CLI</a> validates it and builds an offline machine preview.</li>
       <li><strong>Test locally</strong>Simulate a jam, high supply temperature or missing carton seal. Compare the result and recovery with your brief.</li>
       <li><strong>Review and refine</strong>Inspect the preview in Designer. Ask for a source diff, update the brief and repeat your tests.</li>
@@ -58,7 +58,7 @@ const BLOB = `${REPO}/blob/main`;
       name="Generate a local HMI from requirements"
       text="Use https://github.com/sergiogallegos/OpenWebHMI and follow docs/requirements.md. Start with examples/authoring/assembly.requirements.json in a fresh workspace. Run project plan, show me the missing mappings, then generate and validate a local simulation with project init --requirements. Export a Designer preview. Check the feed motor and clamp against the two acceptance steps. Report observations, any untested steps and both revisions. Keep the PLC offline and do not deploy."
     />
-    <p class="muted">All three kits run offline today. A shared project that agents and Designer can edit and publish together is planned.</p>
+    <p class="muted">All four kits run offline today. A shared project that agents and Designer can edit and publish together is planned.</p>
   </section>
 
   <section class="container section" id="automated-cell-1">
@@ -362,7 +362,7 @@ const BLOB = `${REPO}/blob/main`;
     <ol class="phase-list">
       <li>
         <span class="badge">Available today</span>
-        <div>Three downloadable kits pair machine HMI, process SCADA and PackML packaging with EtherNet/IP, OPC UA and TwinCAT ADS. All three include offline simulations.</div>
+        <div>Four downloadable kits cover inspection, process cooling, packaging and virtual CNC motion. Each includes an offline simulation.</div>
       </li>
       <li>
         <span class="badge">Experimental</span>

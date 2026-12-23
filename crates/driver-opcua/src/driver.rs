@@ -6,8 +6,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use futures_util::stream::{self, BoxStream, StreamExt};
 use opcua::client::{
-    ClientBuilder, IdentityToken, MonitoredItem, OnSubscriptionNotification, Session,
+    ClientBuilder, ConnectionSource, IdentityToken, MonitoredItem, OnSubscriptionNotification,
+    Session,
 };
+use opcua::core::comms::url::url_with_replaced_hostname;
 use opcua::crypto::SecurityPolicy;
 use opcua::types::{
     AttributeId, BrowseDescription, BrowseDescriptionResultMask, BrowseDirection, DataValue,
@@ -25,6 +27,16 @@ use tokio::task::JoinHandle;
 
 use crate::address::OpcUaAddress;
 use crate::connection::{AuthMode, OpcUaConfig, Policy, SecurityMode};
+
+struct LocalTransport(String);
+
+impl ConnectionSource for LocalTransport {
+    type Builder = String;
+
+    fn get_connector(&self, _: &EndpointDescription) -> Result<String, opcua::types::Error> {
+        Ok(self.0.clone())
+    }
+}
 
 /// OPC UA client driver.
 #[derive(Default)]
@@ -86,10 +98,28 @@ impl Driver for OpcUaDriver {
                 IdentityToken::UserName(username.clone(), password.clone().into())
             }
         };
-        let (session, event_loop) = client
-            .connect_to_matching_endpoint(endpoint, identity)
-            .await
-            .map_err(map_opcua_error)?;
+        let (session, event_loop) = if config.connect_via_loopback {
+            // A local PLC can advertise a DNS-only certificate yet listen only on IPv4.
+            let address = url_with_replaced_hostname(&config.endpoint, "127.0.0.1")
+                .map_err(|error| DriverError::Other(error.into()))?;
+            let endpoints = client
+                .get_server_endpoints_from_url(address.clone())
+                .await
+                .map_err(map_opcua_error)?;
+            client
+                .session_builder()
+                .with_endpoints(endpoints)
+                .with_connector(LocalTransport(address))
+                .connect_to_matching_endpoint(endpoint)
+                .map_err(map_opcua_error)?
+                .user_identity_token(identity)
+                .build(client.certificate_store().clone())
+        } else {
+            client
+                .connect_to_matching_endpoint(endpoint, identity)
+                .await
+        }
+        .map_err(map_opcua_error)?;
         // A zero retry limit still permits a first reconnect. The gateway must
         // recreate monitored items when a PLC cannot transfer subscriptions.
         session.disable_reconnects();

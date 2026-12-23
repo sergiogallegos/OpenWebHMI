@@ -20,7 +20,9 @@ copyright and license.
 The [Carton Cell PLC source](examples/projects/packml-ads/TwinCAT/) is adapted from
 [Sergio Gallegos’s demo-twincat](https://github.com/sergiogallegos/demo-twincat),
 copyright 2026 Sergio Gallegos. Its [MIT notice](examples/projects/packml-ads/TwinCAT/LICENSE)
-accompanies the source. TwinCAT and PackML libraries are installed separately
+accompanies the source. The same file includes the MIT notice for the four event
+definitions from [SPT Base Types 3.9.0](https://github.com/Beckhoff-USA-Community/SPT-Libraries/tree/f598024bfe1cbbbca808f36958914b8497119191),
+copyright 2023 Beckhoff Automation LLC. TwinCAT and PackML libraries are installed separately
 under their respective terms. No vendor artwork is included in this demo.
 
 Release builders must generate a dependency-license report from the locked

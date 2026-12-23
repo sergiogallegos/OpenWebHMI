@@ -195,7 +195,10 @@ The loopback gateway holds step 04. The isolated controller runs the six-step se
         names = ("cooling-plant-overview", "cooling-plant-trends", "cooling-plant-bench")
     elif project == "packml-ads":
         guide = (source / "README.md").read_text(encoding="utf-8")
-        names = ("packml-overview", "packml-sequence")
+        names = ("packml-overview", "packml-sequence", "packml-bench")
+    elif project == "cnc-opcua":
+        guide = (source / "README.md").read_text(encoding="utf-8")
+        names = ("cnc-orbit", "cnc-mdi", "cnc-codesys")
     else:
         raise ValueError("Unknown demo project")
     guide = guide.replace("https://openwebhmi.com/screenshots/", "screenshots/")
@@ -264,6 +267,11 @@ def deployments():
     write_kit("cooling-plant", files)
 
     write_kit("packml-ads", runtime_bundle(runtime, "packml") | packml_files())
+    orbit = runtime_bundle(runtime, "cnc")
+    source = ROOT / "examples/projects/cnc-opcua"
+    for name in ("PLC_PRG.st", "project.toml", "views/overview.json", "build_project.py", "README.md"):
+        orbit[name] = (source / name).read_bytes()
+    write_kit("cnc-opcua", orbit)
 
     station = connected_files(runtime / "dist", "index.html")
     additions = {"apps/runtime-web/dist/" + name: data for name, data in station.items()}

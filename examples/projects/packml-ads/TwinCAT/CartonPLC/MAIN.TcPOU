@@ -16,6 +16,13 @@ IF GVL_HMI.Status[2] <> 0 THEN RETURN; END_IF
 IF GVL_HMI.Status[8] <> GVL_HMI.Request THEN RETURN; END_IF
 DemoCommand := 0;
 CASE GVL_HMI.Status[1] OF
+    9:
+        // SPT starts the virtual bench Aborted. Never clear a later abort.
+        IF (DemoSequence = 0) AND (GVL_HMI.Request = 0) AND
+            (GVL_HMI.Status[6] = 0) AND (GVL_HMI.Status[7] = 0) AND
+            (GVL_HMI.Status[20] = 0) AND (GVL_HMI.Status[9] >= 100) THEN
+            DemoCommand := E_ConsoleCommand.Clear;
+        END_IF
     2, 4, 17:
         DemoDwell := DemoDwell + 1;
         IF DemoDwell >= 100 THEN

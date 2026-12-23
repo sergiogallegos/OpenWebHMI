@@ -1,0 +1,8 @@
+---
+import simulation from "../../.demo/cnc.html?raw";
+
+// Preserve the offline entry and its script integrity policy byte for byte.
+return new Response(simulation, {
+  headers: { "Content-Type": "text/html; charset=utf-8" },
+});
+---

@@ -35,6 +35,16 @@ const projects = [
     guide: "/demo/#packml",
     guideLabel: "PackML deployment",
   },
+  {
+    type: "CNC motion",
+    name: "Orbit 03 virtual mill",
+    task: "Jog three virtual axes, step through a circular cut and map seven CODESYS signals to OpenWebHMI.",
+    screen: "/screenshots/cnc-orbit.png",
+    run: "/cnc/",
+    zip: "/downloads/cnc-opcua.zip",
+    guide: "/demo/#cnc",
+    guideLabel: "CODESYS setup",
+  },
 ];
 ---
 
@@ -62,7 +72,7 @@ const projects = [
   .demo-choices {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     text-align: left;
   }

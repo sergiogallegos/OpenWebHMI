@@ -260,6 +260,18 @@ fn run(args: &[String]) -> Result<Value> {
             let (_, report) = machine::requirements::compile(input, &palettes)?;
             Ok(report)
         }
+        [
+            "project",
+            "review",
+            dir,
+            "--requirements",
+            input,
+            "--evidence",
+            evidence,
+        ] => {
+            let (_, report) = machine::requirements::compile(input, &palettes)?;
+            machine::requirements::review(report, &load(dir)?.revision, evidence)
+        }
         ["project", "init", dest, "--requirements", input] => {
             let (project, report) = machine::requirements::compile(input, &palettes)?;
             project.write(Path::new(dest), &[])?;
@@ -325,7 +337,7 @@ fn run(args: &[String]) -> Result<Value> {
         _ => Err(error(
             "usage",
             "",
-            "owhmi package | target | project catalog | plan --requirements BRIEF.json | init DEST (--spec INPUT.json | --requirements BRIEF.json) | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
+            "owhmi package | target | project catalog | plan --requirements BRIEF.json | review DIR --requirements BRIEF.json --evidence RESULTS.json | init DEST (--spec INPUT.json | --requirements BRIEF.json) | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
         )),
     }
 }

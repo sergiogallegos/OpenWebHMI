@@ -15,6 +15,424 @@
 				<Severity>Info</Severity>
 			</EventId>
 		</DataType>
+		<DataType>
+			<Name GUID="{D91DF1E2-6954-4D5F-898A-588BCEA83D28}" PersistentType="true">BaseAlarms</Name>
+			<DisplayName TxtId=""><![CDATA[DT_EventClass_BaseAlarms]]></DisplayName>
+			<EventId>
+				<Name Id="1">InitReferenceEvent</Name>
+				<DisplayName TxtId=""><![CDATA[DT_GLOBAL_INIT_REFERENCE_EVENT]]></DisplayName>
+				<Comment TxtId=""><![CDATA[Reference Event that should be the first in all event classes]]></Comment>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="2">SubModuleError</Name>
+				<DisplayName TxtId=""><![CDATA[DT_BaseAlarms_Event_SubModuleError]]></DisplayName>
+				<Severity>Error</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="3">ComponentError</Name>
+				<DisplayName TxtId=""><![CDATA[DT_BaseAlarms_Event_ComponentError]]></DisplayName>
+				<Severity>Error</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="4">InvalidInterface</Name>
+				<DisplayName TxtId=""><![CDATA[DT_BaseAlarms_Event_InvalidInterface]]></DisplayName>
+				<Severity>Critical</Severity>
+			</EventId>
+			<Translations>
+				<Text TxtId="DT_EventClass_BaseAlarms">
+					<Text LcId="1033"><![CDATA[PackML Base Alarms]]></Text>
+				</Text>
+				<Text TxtId="DT_GLOBAL_INIT_REFERENCE_EVENT">
+					<Text LcId="1033"><![CDATA[Reference Event that should be the first in all event classes]]></Text>
+				</Text>
+				<Text TxtId="Reference Event that should be the first in all event classes"/>
+				<Text TxtId="DT_BaseAlarms_Event_SubModuleError">
+					<Text LcId="1033"><![CDATA[{0} - SubModule Error]]></Text>
+				</Text>
+				<Text TxtId="DT_BaseAlarms_Event_ComponentError">
+					<Text LcId="1033"><![CDATA[{0} - Component Error]]></Text>
+				</Text>
+				<Text TxtId="DT_BaseAlarms_Event_InvalidInterface">
+					<Text LcId="1033"><![CDATA[{0} - Invalid Interface]]></Text>
+				</Text>
+			</Translations>
+			<Hides>
+				<Hide GUID="{DC01438D-1ADF-4F9B-A9AF-92340540357A}"/>
+				<Hide GUID="{621B9BB4-68FB-4C3A-94A2-8833C9769084}"/>
+				<Hide GUID="{76DED498-E2A4-49C2-A5AF-33397B893A10}"/>
+			</Hides>
+		</DataType>
+		<DataType>
+			<Name GUID="{46D3564C-6DD6-47BF-B223-DB48AECC85EE}" PersistentType="true">ComponentBase</Name>
+			<DisplayName TxtId=""><![CDATA[DT_EventClass_ComponentBase]]></DisplayName>
+			<EventId>
+				<Name Id="1">InitReferenceEvent</Name>
+				<DisplayName TxtId=""><![CDATA[DT_GLOBAL_INIT_REFERENCE_EVENT]]></DisplayName>
+				<Comment TxtId=""><![CDATA[Reference Event that should be the first in all event classes]]></Comment>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="2">SimulationWarning</Name>
+				<DisplayName TxtId=""><![CDATA[DT_ComponentBase_Event_SimulationWarning]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<Translations>
+				<Text TxtId="DT_EventClass_ComponentBase"/>
+				<Text TxtId="DT_GLOBAL_INIT_REFERENCE_EVENT"/>
+				<Text TxtId="Reference Event that should be the first in all event classes"/>
+				<Text TxtId="DT_ComponentBase_Event_SimulationWarning">
+					<Text LcId="1033"><![CDATA[{0} - Component is in Simulation mode - Hardware will not operate]]></Text>
+				</Text>
+			</Translations>
+			<Hides>
+				<Hide GUID="{33013DD1-1CDE-49AD-9FCF-652B95DB0B69}"/>
+				<Hide GUID="{C6BB256D-3147-4AB2-AE11-F4E3E862EE2A}"/>
+				<Hide GUID="{949BE30B-68A6-4B8A-A0FC-EB2D4E8C88D9}"/>
+				<Hide GUID="{75E21704-0D1C-4D95-9A87-746549F5A07D}"/>
+				<Hide GUID="{3DFE3E0C-5558-48D5-BDF1-F8F81BAADC6F}"/>
+			</Hides>
+		</DataType>
+		<DataType>
+			<Name GUID="{4C6A18FF-90F9-473D-BF33-8C850284069D}" PersistentType="true">PackMLBase_Alarms</Name>
+			<DisplayName TxtId=""><![CDATA[DT_EventClass_PMLAlarms]]></DisplayName>
+			<EventId>
+				<Name Id="1">InitReferenceEvent</Name>
+				<DisplayName TxtId=""><![CDATA[DT_GLOBAL_INIT_REFERENCE_EVENT]]></DisplayName>
+				<Comment TxtId=""><![CDATA[Reference Event that should be the first in all event classes]]></Comment>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="2">StateStartingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateStartingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="3">StateExecuteEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateExecuteEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="4">StateCompletingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateCompletingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="5">StateCompleteEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateCompleteEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="6">StateResettingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateResettingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="7">StateIdleEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateIdleEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="8">StateHoldingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateHoldingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="9">StateHeldEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateHeldEnter]]></DisplayName>
+				<Severity>Warning</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="10">StateUnholdingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateUnholdingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="11">StateSuspendingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateSuspendingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="12">StateSuspendedEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateSuspendedEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="13">StateUnsuspendingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateUnsuspendingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="14">StateStoppingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateStoppingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="15">StateStoppedEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateStoppedEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="16">StateAbortingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateAbortingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="17">StateAbortedEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateAbortedEnter]]></DisplayName>
+				<Severity>Warning</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="18">StateClearingEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateClearingEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="19">ModeProductionEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeProductionEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="20">ModeMaintenanceEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeMaintenanceEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="21">ModeManualEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeManualEnter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="22">ModeCustom01Enter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCustom01Enter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="23">ModeCustom02Enter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCustom02Enter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="24">ModeCustom03Enter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCustom03Enter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="25">ModeCustom04Enter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCustom04Enter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="26">ModeCustom05Enter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCustom05Enter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="27">ModeCustom06Enter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCustom06Enter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="28">ModeCustom07Enter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCustom07Enter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="29">ModeCustom08Enter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCustom08Enter]]></DisplayName>
+				<Severity>Info</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="30">StateUndefinedEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateUndefinedEnter]]></DisplayName>
+				<Severity>Error</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="31">StateCommandInvalid</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_StateCommandInvalid]]></DisplayName>
+				<Severity>Warning</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="32">ModeInvalidEnter</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeInvalidEnter]]></DisplayName>
+				<Severity>Error</Severity>
+			</EventId>
+			<EventId>
+				<Name Id="33">ModeCommandInvalid</Name>
+				<DisplayName TxtId=""><![CDATA[DT_PMLAlarms_Event_ModeCommandInvalid]]></DisplayName>
+				<Severity>Error</Severity>
+			</EventId>
+			<Translations>
+				<Text TxtId="DT_EventClass_PMLAlarms">
+					<Text LcId="1033"><![CDATA[PackML]]></Text>
+					<Text LcId="1034"><![CDATA[PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_GLOBAL_INIT_REFERENCE_EVENT">
+					<Text LcId="1033"><![CDATA[Reference Event that should be the first in all event classes]]></Text>
+				</Text>
+				<Text TxtId="Reference Event that should be the first in all event classes"/>
+				<Text TxtId="DT_PMLAlarms_Event_StateStartingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Starting" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Starting" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateExecuteEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Execute" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Execute" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateCompletingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Completing" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Completing" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateCompleteEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Complete" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Complete" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateResettingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Resetting" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Resetting" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateIdleEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Idle" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Idle" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateHoldingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Holding" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Holding" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateHeldEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Held" PackML State - Manual intervention required for recovery]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Held" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateUnholdingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Unholding" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Unholding" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateSuspendingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Suspending" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Suspending" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateSuspendedEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Suspended" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Suspended" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateUnsuspendingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Unsuspending" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Unsuspending" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateStoppingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Stopping" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Stopping" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateStoppedEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Stopped" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Stopped" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateAbortingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Aborting" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Aborting" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateAbortedEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Aborted" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Aborted" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateClearingEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Clearing" PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en el estado "Clearing" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeProductionEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Production" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "Clearing" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeMaintenanceEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Maintenance" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "Maintenance" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeManualEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "Manual" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "Manual" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCustom01Enter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "{1}" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "{1}" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCustom02Enter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "{1}" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "{1}" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCustom03Enter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "{1}" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "{1}" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCustom04Enter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "{1}" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "{1}" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCustom05Enter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "{1}" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "{1}" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCustom06Enter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "{1}" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "{1}" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCustom07Enter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "{1}" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "{1}" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCustom08Enter">
+					<Text LcId="1033"><![CDATA[{0} - Entered "{1}" PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en la moda "{1}" de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateUndefinedEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered Undefined PackML State]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en un estado indefinido de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_StateCommandInvalid">
+					<Text LcId="1033"><![CDATA[{0} - Received Invalid PackML State Command]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Comando de estado de PackML no válido recibido]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeInvalidEnter">
+					<Text LcId="1033"><![CDATA[{0} - Entered Invalid PackML Mode]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Entró en una moda indefinida de PackML]]></Text>
+				</Text>
+				<Text TxtId="DT_PMLAlarms_Event_ModeCommandInvalid">
+					<Text LcId="1033"><![CDATA[{0} - Received Invalid PackML Mode Command]]></Text>
+					<Text LcId="1034"><![CDATA[{0} - Comando de moda de PackML no válido recibido]]></Text>
+				</Text>
+			</Translations>
+			<Hides>
+				<Hide GUID="{2703D016-A163-40E4-8E3E-0A5AB4213E19}"/>
+				<Hide GUID="{1DA12C69-7F9B-489D-8075-5CA3B478A7A5}"/>
+				<Hide GUID="{4F57CEF3-B15E-4A32-9295-AC9D8CC8F599}"/>
+				<Hide GUID="{B585D2B1-B892-4171-A7A2-FFB1B437DDB8}"/>
+				<Hide GUID="{B01B9830-7796-4D1D-A8CA-1293F0F942AA}"/>
+				<Hide GUID="{D5C3D4EA-4A06-44AA-B4D0-79916A9C91D9}"/>
+				<Hide GUID="{85932AF2-CCC4-40C5-8B20-E66D015FF883}"/>
+				<Hide GUID="{6FEA9E84-9202-44E6-A5BC-7CA5D259FE6E}"/>
+				<Hide GUID="{9556E551-B2A3-46B3-B3EB-8946C1F0BBA6}"/>
+				<Hide GUID="{103D66AA-5224-4FA9-8E5F-D61C6AB95875}"/>
+			</Hides>
+		</DataType>
+		<DataType>
+			<Name GUID="{53984316-BF60-4C28-8DED-3ECE762FB218}" PersistentType="true">Tracing</Name>
+			<DisplayName TxtId=""><![CDATA[Trace Log]]></DisplayName>
+			<EventId>
+				<Name Id="1">TraceEvent</Name>
+				<DisplayName TxtId=""><![CDATA[{0}|{1}|{2}|{3}|{4}|{5}]]></DisplayName>
+				<Comment TxtId=""><![CDATA[Arguments:
+		0 - Textual message
+		1 - DC Timestamp
+		2 - Instance (FB name)
+		3 - Context (Calling task)
+		4 - ScanCount
+		5 - Flags]]></Comment>
+				<Severity>Verbose</Severity>
+			</EventId>
+			<Hides>
+				<Hide GUID="{1BF6CBDE-E270-42AB-B32C-180848A6EAAC}"/>
+				<Hide GUID="{094D8B4C-B446-421B-AE10-5415746918CC}"/>
+			</Hides>
+		</DataType>
 	</DataTypes>
 	<Project ProjectGUID="{52592E20-A431-4FDA-93CC-000000000001}" Target64Bit="true" ShowHideConfigurations="#x6">
 		<System>

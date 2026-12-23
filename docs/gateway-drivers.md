@@ -57,6 +57,8 @@ New and existing connections without explicit settings request `Basic256Sha256` 
 
 For a secured endpoint, omit both None fields. Arrange peer trust with the server administrator using the site's approved process and a dedicated PKI directory. Check each peer's identity independently before approving its public certificate. Keep private keys and credentials outside project source control. See [OPC UA Part 4, service behaviours](https://reference.opcfoundation.org/specs/OPC-10000-4/6).
 
+For a soft PLC on the gateway host, `connect_via_loopback = true` under `[drivers.config]` routes discovery and session traffic to 127.0.0.1 at the configured port. Keep the advertised hostname in `endpoint` for certificate validation. This option defaults to false. Leave it off for remote controllers.
+
 ```sh
 cargo test --locked -p openwebhmi-driver-opcua --all-features
 ```

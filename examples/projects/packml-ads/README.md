@@ -4,6 +4,14 @@ Track one virtual carton through five stations. Watch the PackML state, station 
 
 ![Carton bench and device feedback](https://openwebhmi.com/screenshots/packml-overview.png)
 
+## Local verification · 2026-12-22
+
+A dedicated TwinCAT Usermode Runtime ran the supplied simulation. XAE built CartonPLC and activated CartonCell on TwinCAT OS (x64) with no field devices. The gateway verified signature 51003, 21 good ADS signals, a changing heartbeat and bench mode. The Viewer displayed four accepted cartons and one reject after five cycles, for an 80% first-pass yield. No physical PLC or production equipment was tested.
+
+![Read-only Viewer connected to the TwinCAT simulation](https://openwebhmi.com/screenshots/packml-bench.png)
+
+The virtual PLC starts in Aborted on this SPT version. Its local sequence issues Clear once after initialization only if no request has been sent, air and stock are healthy and the bench is selected. Later aborts do not trigger this startup clear. The Viewer never sends commands.
+
 ## Choose your setup
 
 **Offline browser demo.** Open the extracted ZIP's `index.html` for a single-carton simulation without TwinCAT or a PLC. Its controls affect only the browser model.
@@ -41,9 +49,11 @@ In a source checkout, after `pnpm install --frozen-lockfile`, invoke `node examp
 
 ## Prepare the supplied TwinCAT project
 
+The project pins Tc3_PackML_V2 **3.4.2.0** and includes the four persistent SPT event classes required for code generation. The isolated Usermode Runtime accepted both the PLC build and configuration on **TwinCAT OS (x64)**. Verify that the target has its own valid runtime license and the PLC has reached Run before starting the Viewer.
+
 1. On a Windows engineering workstation, install TwinCAT 3 XAE with PLC engineering, the x64 runtime and a valid TC1200 license or trial. Use a dedicated local simulation instance. The source targets the 4026 family and a 10 ms task. Work from a private copy of `TwinCAT`.
 2. Obtain [SPT-Libraries at f598024](https://github.com/Beckhoff-USA-Community/SPT-Libraries/tree/f598024bfe1cbbbca808f36958914b8497119191) separately. In XAE, add its **Library Repository** under PLC → Library Repository → Edit Locations. Confirm resolution of SPT Base Types 3.9.0, SPT Event Logger 3.9.0, Tc3_PackML_V2, Tc3_EventLogger and the standard system libraries. These libraries and the TwinCAT runtime are separately installed under their respective licenses.
-3. Open `TwinCAT/CartonCell.sln`, choose **TwinCAT RT (x64)** and build offline. Resolve every error before continuing. Review the PLC task, confirm no field devices or I/O mappings, and verify the exact local Usermode Runtime identity independently. The main Windows runtime and a local Usermode Runtime can have different AMS Net IDs.
+3. Open `TwinCAT/CartonCell.sln` and match the solution platform to the verified target. The tested Usermode Runtime requires **TwinCAT OS (x64)**. Selecting TwinCAT RT (x64) instead compiled the PLC but failed the configuration check. Resolve every build error before continuing. Review the PLC task, confirm no field devices or I/O mappings, and verify the exact local Usermode Runtime identity independently. The main Windows runtime and a local Usermode Runtime can have different AMS Net IDs.
 4. An authorized engineer must first preserve the existing project and restorable boot configuration. Activation replaces the selected runtime configuration and can displace an existing PLC on port 851. Stop if the target, isolation, backup or rollback is uncertain. On the approved local simulator only, activate the configuration and start CartonPLC. Verify `GVL_HMI.Status[0] = 51003`, `Status[20] = 0` and a changing `Status[9]` before launching the Viewer.
 5. After testing, stop only the dedicated simulation or have the engineer restore the previous configuration, boot project and operating mode. The Viewer never installs a PLC program, changes a route or controls runtime state.
 

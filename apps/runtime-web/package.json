@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "build:cnc": "vite build --config vite.cnc.config.ts --mode offline && vite build --config vite.cnc.config.ts",
     "build:packml": "vite build --config vite.packml.config.ts --mode offline && vite build --config vite.packml.config.ts",
     "build:cooling": "vite build --config vite.cooling.config.ts --mode offline && vite build --config vite.cooling.config.ts",
     "build:cell": "vite build --config vite.cell.config.ts",

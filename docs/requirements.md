@@ -40,6 +40,19 @@ target/debug/owhmi project preview target/assembly-draft > target/assembly-draft
 
 Check each exit code before continuing. Exit code 2 returns a JSON error with a code, file and message. The plan command writes only to standard output. Compare `plan.json` and `generated.json` before accepting the output. For the same generator and unchanged brief, they should match.
 
+### Review reported simulation results
+
+Extract the evidence template from the plan. Keep the project directory, brief and evidence separate.
+
+```sh
+node -e "const p = require('./target/plan.json'); console.log(JSON.stringify(p.evidence_template, null, 2))" > target/results.json
+target/debug/owhmi project review target/assembly-draft --requirements examples/authoring/assembly.requirements.json --evidence target/results.json
+```
+
+Ask your agent to run the preview checks, preserve each nested `check`, and fill in only the outer `status` and `observed` fields for each result. Use `passed` or `failed` with a specific observation of 1–512 characters. Leave unperformed checks as `not_run` with empty text. Run review again after recording the observations.
+
+Review rejects stale revisions and missing, reordered or altered checks. Valid reports exit zero even if a check failed. Read `outcome` for `failed`, `incomplete` or `passed` and examine `unmapped_devices` separately. These are reported observations. The CLI cannot verify that the person or agent actually ran the checks. No result authorizes deployment.
+
 ### What the schema covers
 
 | Input | Meaning |

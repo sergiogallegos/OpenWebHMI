@@ -95,7 +95,9 @@ if (values.check) {
       "Words[20] := BOOL_TO_DINT(Enabled)",
     ),
   );
-  assert.ok(input(plc + "MAIN.TcPOU").includes("Cell.RunScan()"));
+  const sequence = input(plc + "MAIN.TcPOU");
+  assert.ok(sequence.includes("Cell.RunScan()"));
+  assert.match(sequence, /DemoSequence = 0[\s\S]*GVL_HMI\.Status\[6\] = 0[\s\S]*DemoCommand := E_ConsoleCommand\.Clear;/);
   console.log(
     "PASS · 21 read-only status mappings and matching TwinCAT sources · no connection made",
   );

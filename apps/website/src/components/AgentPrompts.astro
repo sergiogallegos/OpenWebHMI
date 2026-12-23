@@ -17,6 +17,14 @@ const prompts = [
     text: `Start my OpenWebHMI project with https://openwebhmi.com/downloads/packml-ads.zip. ${local} I want to trace one carton through five stations and see why a part was rejected. Open Sequence, simulate a missing seal before flap close and check the reject count at discharge. Record the expected PackML states, observed results and open questions in a requirements brief. Draft a read-only TwinCAT ADS mapping using the supplied source. Do not activate a TwinCAT configuration or change any routes. Use ${source} for editable source.`,
   },
   {
+    name: "Simulate a CNC toolpath",
+    text: `Use https://openwebhmi.com/downloads/cnc-opcua.zip. ${local} Press Feed Hold at N30 in Orbit 03 and open Tags. Check the center, radius and depth against PLC_PRG.st, then verify one part completes after retract. Record the observed coordinates, screenshot and discrepancies. Draft the seven read-only CODESYS OPC UA mappings and flag every unverified NodeId. Leave runtime configuration unchanged.`,
+  },
+  {
+    name: "Review a generated HMI",
+    text: `Use ${source} and docs/requirements.md. Plan my structured brief, generate a new offline draft, validate it and inspect the Designer preview. Extract evidence_template and record only checks you actually run. Use owhmi project review with the original brief, draft and evidence. Return both revisions, the outcome, observations and unresolved mappings. Do not deploy.`,
+  },
+  {
     name: "Modify an existing project",
     text: `Use my existing OpenWebHMI project brief and editable source. Add a read-only trend for one critical measurement on the overview. Ask which signal to use if unclear. Document its units and stale-data behavior. Keep existing tag IDs, permissions and commands unchanged. Update the brief and source together. Run locally with simulated data, check normal and missing values, then show me the diff, screenshot and test results. Do not connect to equipment or deploy.`,
   },

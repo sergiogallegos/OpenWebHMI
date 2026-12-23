@@ -1,0 +1,49 @@
+schema_version = 1
+name = "cnc-opcua"
+
+[[drivers]]
+id = "mill"
+type = "opcua"
+
+[drivers.config]
+# Replace the endpoint and every example NodeId after browsing the isolated runtime.
+endpoint = "opc.tcp://localhost:4840/"
+security_policy = "Basic256Sha256"
+message_security_mode = "SignAndEncrypt"
+sampling_interval_ms = 100
+pki_dir = "./orbit-client-pki"
+
+[[tags]]
+path = "mill/Xmm"
+driver = "mill"
+address = "ns=4;s=|var|CODESYS Control Win V3 x64.Application.PLC_PRG.Xmm"
+
+[[tags]]
+path = "mill/Ymm"
+driver = "mill"
+address = "ns=4;s=|var|CODESYS Control Win V3 x64.Application.PLC_PRG.Ymm"
+
+[[tags]]
+path = "mill/Zmm"
+driver = "mill"
+address = "ns=4;s=|var|CODESYS Control Win V3 x64.Application.PLC_PRG.Zmm"
+
+[[tags]]
+path = "mill/Rpm"
+driver = "mill"
+address = "ns=4;s=|var|CODESYS Control Win V3 x64.Application.PLC_PRG.Rpm"
+
+[[tags]]
+path = "mill/Block"
+driver = "mill"
+address = "ns=4;s=|var|CODESYS Control Win V3 x64.Application.PLC_PRG.Block"
+
+[[tags]]
+path = "mill/PhaseMs"
+driver = "mill"
+address = "ns=4;s=|var|CODESYS Control Win V3 x64.Application.PLC_PRG.PhaseMs"
+
+[[tags]]
+path = "mill/Parts"
+driver = "mill"
+address = "ns=4;s=|var|CODESYS Control Win V3 x64.Application.PLC_PRG.Parts"

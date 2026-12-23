@@ -1,0 +1,150 @@
+{
+  "id": "overview",
+  "title": "Orbit 03 virtual mill",
+  "schema_version": 1,
+  "root": {
+    "id": "mill",
+    "kind": "Container",
+    "props": {
+      "direction": "column",
+      "gap": 12,
+      "padding": 12
+    },
+    "bindings": [],
+    "children": [
+      {
+        "id": "Xmm",
+        "kind": "KpiCard",
+        "props": {
+          "label": "X",
+          "unit": "mm",
+          "decimals": 3
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "mill/Xmm"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "Ymm",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Y",
+          "unit": "mm",
+          "decimals": 3
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "mill/Ymm"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "Zmm",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Z",
+          "unit": "mm",
+          "decimals": 3
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "mill/Zmm"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "Rpm",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Spindle",
+          "unit": "rpm",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "mill/Rpm"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "Block",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Block",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "mill/Block"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "PhaseMs",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Cycle",
+          "unit": "ms",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "mill/PhaseMs"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "Parts",
+        "kind": "KpiCard",
+        "props": {
+          "label": "Parts",
+          "unit": "",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "mill/Parts"
+            }
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

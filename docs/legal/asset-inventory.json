@@ -1,5 +1,9 @@
 {
   "assets": {
+    "apps/website/public/screenshots/packml-bench.png": "First-party read-only Viewer on a dedicated TwinCAT Usermode Runtime with simulated carton production.",
+    "apps/website/public/screenshots/cnc-orbit.png": "First-party Orbit 03 milling screen during a simulated circular cut.",
+    "apps/website/public/screenshots/cnc-mdi.png": "First-party Orbit 03 virtual manual input and jog controls.",
+    "apps/website/public/screenshots/cnc-codesys.png": "First-party Orbit 03 Viewer displaying the local Control Win test through OpenWebHMI.",
     "apps/website/public/screenshots/packml-overview.png": "First-party OpenWebHMI PackML Carton Cell overview with simulated data.",
     "apps/website/public/screenshots/packml-sequence.png": "First-party OpenWebHMI PackML Carton Cell simulated sequence.",
     "apps/website/public/screenshots/requirements-preview.png": "First-party Designer preview of the generated assembly requirements example.",

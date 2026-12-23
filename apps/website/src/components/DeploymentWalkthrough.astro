@@ -1,11 +1,30 @@
 ---
 interface Props {
-  project: "cooling" | "cell" | "packml";
+  project: "cooling" | "cell" | "packml" | "cnc";
 }
 
 const { project } = Astro.props;
 const source = "https://github.com/sergiogallegos/OpenWebHMI/blob/main/examples/projects/";
 const kits = {
+  cnc: {
+    application: "Orbit 03 · Three-axis mill",
+    protocol: "OPC UA · Seven read-only signals",
+    folder: "cnc-opcua",
+    steps: [
+      {
+        title: "Inspect a circular cut",
+        screen: "cnc-orbit",
+        alt: "Orbit 03 showing the active N30 block, projected toolpath and work coordinates",
+        copy: "Use Feed Hold at N30, switch to TOP and check the 50 mm circle. Select Single block and Cycle Start to hold at the start of retract.",
+      },
+      {
+        title: "Enter a virtual move",
+        screen: "cnc-mdi",
+        alt: "Manual input keypad with G00 X50 ready, manual spindle and jog keys",
+        copy: "Choose MDI. Enter G00 X50 and press Enter. Check that X moves from 80 to 50 mm. Select a 1 mm jog increment and tap X+ to reach 51 mm.",
+      },
+    ],
+  },
   packml: {
     application: "Packaging HMI · Five stations",
     protocol: "Beckhoff ADS · 21 read-only mappings",
@@ -88,6 +107,11 @@ const launch = "launcher" in kit ? `node ${kit.launcher} --bin-dir "/path/to/tar
         <dd><a href={program + ".ACD"}>{kit.program}.ACD</a> · <a href={program + ".L5X"}>{kit.program}.L5X</a></dd>
       </div>
     </>
+  ) : project === "cnc" ? (
+    <>
+      <div><dt>Optional PLC runtime</dt><dd>CODESYS Control Win V3 x64</dd></div>
+      <div><dt>Virtual axes</dt><dd><a href={source + kit.folder + "/PLC_PRG.st"}>PLC_PRG.st</a></dd></div>
+    </>
   ) : (
     <>
       <div><dt>Optional PLC runtime</dt><dd>Beckhoff TwinCAT 3 · Windows</dd></div>
@@ -123,6 +147,11 @@ const launch = "launcher" in kit ? `node ${kit.launcher} --bin-dir "/path/to/tar
   <p>{kit.check} If the check passes, start the interactive session.</p>
   <pre><code>{launch}</code></pre>
   <p>Open the printed local URL. Use the private sign-in file for the Viewer credentials. When finished, sign out and press Ctrl+C in the launcher terminal.</p>
+</details>
+) : project === "cnc" ? (
+<details>
+  <summary>Trace a coordinate from CODESYS to OpenWebHMI</summary>
+  <p>Open DEPLOY.md in the kit. Compare Xmm in PLC_PRG.st with the mill/Xmm address in project.toml. Verify the actual NodeId on your isolated runtime before connecting. In the Viewer, open Tags and compare the seven readings with the running PLC.</p>
 </details>
 ) : (
 <details>

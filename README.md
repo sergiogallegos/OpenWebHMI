@@ -24,7 +24,7 @@
 
 Describe the equipment, signals, operating limits and what a successful test looks like. Use your coding agent to turn that brief into a draft, then review the result locally. You own the files and choose when to deploy.
 
-1. **Run a working example.** [Copy a starter prompt](https://openwebhmi.com/#agent-prompts) for Cell 1 (EtherNet/IP), North Loop (OPC UA) or PackML Carton Cell (TwinCAT ADS). All three run offline without a PLC.
+1. **Run a working example.** [Copy a starter prompt](https://openwebhmi.com/#agent-prompts) for Cell 1 (EtherNet/IP), North Loop (OPC UA), PackML Carton Cell (TwinCAT ADS) or Orbit 03 (CODESYS and OPC UA). All four previews run offline without a PLC.
 2. **Adapt it to your application.** [Copy the requirements template](docs/requirements.md), choose a [Light theme](https://openwebhmi.com/#palettes) and give the matching prompt to your agent.
 3. **Generate and review.** Try the [experimental station generator](docs/agent-projects.md), inspect the simulation in Designer and check the results against your brief. Follow the kit’s deployment guide only after engineering review.
 
@@ -79,7 +79,7 @@ Open **Graphics catalog** in Designer to search components by operator goal. Use
 
 ## Try the demos
 
-All three browser simulations run without a PLC or account. Each ZIP includes an offline `index.html` and a separate gateway setup in `DEPLOY.md`.
+All four browser simulations run without a PLC or account. Each ZIP includes an offline `index.html` and a separate gateway setup in `DEPLOY.md`.
 
 | Automated Cell 1 · Machine HMI | North Loop · Process SCADA |
 | --- | --- |
@@ -95,6 +95,14 @@ Follow a carton from blank feed through seal inspection to discharge. Compare a 
 
 [Run PackML](https://openwebhmi.com/packml/) · [Download ZIP](https://openwebhmi.com/downloads/packml-ads.zip) · [ADS setup and tests](examples/projects/packml-ads/README.md) · [See the sequence](apps/website/public/screenshots/packml-sequence.png)
 
+### Orbit 03 · Virtual CNC mill
+
+[![Orbit 03 toolpath and virtual axes](apps/website/public/screenshots/cnc-orbit.png)](https://openwebhmi.com/cnc/)
+
+Inspect the cut at N30, jog three virtual axes or enter a move on the MDI keypad. The [CODESYS setup guide](examples/projects/cnc-opcua/README.md) includes a project builder and a separate OPC UA loopback test. A [local Control Win test](apps/website/public/screenshots/cnc-codesys.png) verified seven read-only signals through the gateway. The cycle runs without servos.
+
+[Run Orbit](https://openwebhmi.com/cnc/) · [Download ZIP](https://openwebhmi.com/downloads/cnc-opcua.zip)
+
 ### Gateway projects
 
 | Project | Protocol and controller project | Local check |
@@ -102,6 +110,7 @@ Follow a carton from blank feed through seal inspection to discharge. Compare a 
 | [Cell 1 · Station 01](examples/projects/cell1-station/README.md) | EtherNet/IP · `Cell1_Station.ACD` | Read 67 signals at assembly step 04, open Production and export saved parts. |
 | [North Loop cooling plant](examples/projects/cooling-plant/README.md) | OPC UA · `NorthLoop.ACD` | Monitor 13 read-only signals as the simulator raises and clears a high supply temperature alarm. |
 | [PackML Carton Cell](examples/projects/packml-ads/README.md) | TwinCAT ADS · `CartonCell.sln` | Compare PackML state and production counts with the local PLC simulation. |
+| [Orbit 03](examples/projects/cnc-opcua/README.md) | OPC UA · CODESYS Structured Text | Check seven signals and confirm stale values disappear on source loss. |
 | [Original Cell 1 bench](examples/projects/cell1/README.md) | EtherNet/IP · `Cell1.ACD` | Check the separate 59-signal snapshot in `rockwell/`. |
 | [Cell 1 OPC UA](examples/projects/cell1-opcua/README.md) | OPC UA · `Cell1_OPCUA.ACD` | Check the 53-signal mapping offline in `opcua/`. |
 

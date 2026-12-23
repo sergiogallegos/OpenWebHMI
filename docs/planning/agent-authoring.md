@@ -20,6 +20,8 @@ without comparative research, interoperability evidence or measured user workflo
 
 ## Requirements milestone · December 2026
 
+The CLI now provides an evidence template and checks reported simulation results against both the brief and generated project revisions. See [review reported simulation results](../requirements.md#review-reported-simulation-results). Preview execution and independent verification of observations remain separate work.
+
 The [version 1 requirements input](../requirements.md#generate-from-a-structured-brief) now drives the offline station generator. The catalog publishes a JSON Schema, the plan identifies missing device addresses, and the project revision can be checked independently of changes to the brief. The sample reproduces the existing assembly snapshot. Users still run the acceptance steps themselves. Typed process signals, commissioning evidence, synchronization of manual changes and integrated deployment remain open.
 
 ## Agent-assisted HMI/SCADA engineering

@@ -18,6 +18,62 @@ const SPEC: &str = include_str!("../../../examples/authoring/assembly.json");
 const BRIEF: &str = include_str!("../../../examples/authoring/assembly.requirements.json");
 
 #[test]
+fn acceptance_review_is_bound_to_the_brief_and_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    fs::write(root.join("brief.json"), BRIEF).unwrap();
+    let report = run(
+        root,
+        &["project", "init", "draft", "--requirements", "brief.json"],
+        0,
+    );
+    let args = [
+        "project",
+        "review",
+        "draft",
+        "--requirements",
+        "brief.json",
+        "--evidence",
+        "results.json",
+    ];
+    let mut evidence = report["evidence_template"].clone();
+    fs::write(root.join("results.json"), evidence.to_string()).unwrap();
+    assert_eq!(run(root, &args, 0)["outcome"], "incomplete");
+    for result in evidence["results"].as_array_mut().unwrap() {
+        result["status"] = "passed".into();
+        result["observed"] = "Matched the simulated sequence in the preview".into();
+    }
+    fs::write(root.join("results.json"), evidence.to_string()).unwrap();
+    let review = run(root, &args, 0);
+    assert_eq!(review["outcome"], "passed");
+    assert_eq!(review["unmapped_devices"].as_array().unwrap().len(), 7);
+    evidence["results"][0]["status"] = "failed".into();
+    fs::write(root.join("results.json"), evidence.to_string()).unwrap();
+    assert_eq!(run(root, &args, 0)["outcome"], "failed");
+    for (pointer, value) in [
+        ("/revision", "stale"),
+        ("/requirements_revision", "stale"),
+        ("/results/0/observed", ""),
+        ("/results/0/status", "maybe"),
+        ("/results/0/check/expected", "silently changed"),
+    ] {
+        let mut invalid = evidence.clone();
+        *invalid.pointer_mut(pointer).unwrap() = value.into();
+        fs::write(root.join("results.json"), invalid.to_string()).unwrap();
+        assert_eq!(run(root, &args, 2)["code"], "evidence");
+    }
+    let mut missing = evidence.clone();
+    missing["results"].as_array_mut().unwrap().pop();
+    fs::write(root.join("results.json"), missing.to_string()).unwrap();
+    assert_eq!(run(root, &args, 2)["code"], "evidence");
+    fs::write(root.join("results.json"), evidence.to_string()).unwrap();
+    let mut changed: Value = serde_json::from_str(BRIEF).unwrap();
+    changed["goal"] = "A revised goal".into();
+    fs::write(root.join("brief.json"), changed.to_string()).unwrap();
+    assert_eq!(run(root, &args, 2)["code"], "evidence");
+}
+
+#[test]
 fn requirements_plan_and_generation_agree() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();

@@ -20,6 +20,18 @@ import package_cell
 
 
 class AssemblyStationTests(unittest.TestCase):
+    def test_packml_build_includes_persistent_spt_events_and_pinned_types(self):
+        project = package_cell.ROOT / "examples/projects/packml-ads/TwinCAT"
+        events = ET.parse(project / "CartonCell.tsproj").findall("DataTypes/DataType")
+        classes = {item.findtext("Name"): item for item in events
+                   if item.find("Name").get("PersistentType") == "true"}
+        self.assertTrue({"CartonLine", "Tracing", "PackMLBase_Alarms", "BaseAlarms",
+                         "ComponentBase"}.issubset(classes))
+        self.assertEqual(classes["Tracing"].findtext("EventId/Name"), "TraceEvent")
+        plc = ET.parse(project / "CartonPLC/CartonPLC.plcproj")
+        self.assertEqual(plc.findtext(".//{*}PlaceholderResolution[@Include='Tc3_PackML_V2']/{*}Resolution"),
+                         "Tc3_PackML_V2, 3.4.2.0 (Beckhoff Automation GmbH)")
+
     def test_cell_station_manual_requests_are_simulated_and_gated(self):
         folder = cell.SOURCE.parent / "cell1/controller"
         source = ET.parse(folder / "Cell1_Station.L5X").find("Controller")
@@ -140,7 +152,8 @@ class AssemblyStationTests(unittest.TestCase):
         for project, names in (
             ("cell1-station", ["station-compact", "automated-cell-1-overview"]),
             ("cooling-plant", ["cooling-plant-overview", "cooling-plant-trends", "cooling-plant-bench"]),
-            ("packml-ads", ["packml-overview", "packml-sequence"]),
+            ("packml-ads", ["packml-overview", "packml-sequence", "packml-bench"]),
+            ("cnc-opcua", ["cnc-orbit", "cnc-mdi", "cnc-codesys"]),
         ):
             files = package_cell.deployment_guide(project)
             text = files["DEPLOY.md"].decode()
@@ -149,6 +162,19 @@ class AssemblyStationTests(unittest.TestCase):
                 self.assertIn(f"]({path})", text)
                 self.assertTrue(files[path].startswith(b"\x89PNG"))
             self.assertIn("cell-feedback.yml", text)
+
+    def test_orbit_symbols_are_read_only_and_match_the_view(self):
+        source = package_cell.ROOT / "examples/projects/cnc-opcua"
+        tags = tomllib.loads((source / "project.toml").read_text())["tags"]
+        cards = json.loads((source / "views/overview.json").read_text())["root"]["children"]
+        program = (source / "PLC_PRG.st").read_text()
+        self.assertEqual(len(tags), 7)
+        self.assertEqual(len(cards), 7)
+        for tag, card in zip(tags, cards):
+            name = tag["path"].split("/")[1]
+            self.assertTrue(tag["address"].endswith(".PLC_PRG." + name))
+            self.assertIn("{attribute 'symbol' := 'read'}\n    " + name + " :", program)
+            self.assertEqual(card["bindings"][0]["source"]["path"], tag["path"])
 
     def test_connected_assets_exclude_unreviewed_files(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -207,7 +233,7 @@ class AssemblyStationTests(unittest.TestCase):
                 path.write_text(name)
             images = root / "public/screenshots"
             images.mkdir(parents=True)
-            for image in ("packml-overview.png", "packml-sequence.png"):
+            for image in ("packml-overview.png", "packml-sequence.png", "packml-bench.png"):
                 (images / image).write_bytes(b"demo")
             with patch.multiple(package_cell, ROOT=root, PUBLIC=root / "public"):
                 package_cell.write_kit("packml-ads", package_cell.packml_files())
@@ -215,7 +241,7 @@ class AssemblyStationTests(unittest.TestCase):
                 files = set(archive.namelist())
                 self.assertEqual(files, set(package_cell.PACKML_PROJECT_FILES) | {
                     "SHA256SUMS", "DEPLOY.md", "screenshots/packml-overview.png",
-                    "screenshots/packml-sequence.png",
+                    "screenshots/packml-sequence.png", "screenshots/packml-bench.png",
                 })
                 self.assertTrue({"TwinCAT/LICENSE", "TwinCAT/CartonPLC/MAIN.TcPOU",
                                  "TwinCAT/CartonCell.sln", "packml_ads.ts", "AGENTS.md"} <= files)

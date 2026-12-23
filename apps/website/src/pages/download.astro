@@ -8,15 +8,19 @@ const BLOB = `${REPO}/blob/main`;
 
 <BaseLayout
   title="Download"
-  description="Download Automated Cell 1, North Loop cooling plant or PackML Carton Cell. Each kit includes a built web runtime, an offline preview and local setup instructions."
+  description="Download Automated Cell 1, North Loop, PackML Carton Cell or Orbit 03. Each kit includes a web runtime, offline preview and setup instructions."
 >
   <div class="container download">
     <header class="download-header">
       <span class="badge">Pre-alpha · No installers yet</span>
       <h1>Download a deployment kit</h1>
-      <p class="lede muted">Extract the ZIP and open <code>DEPLOY.md</code> for local setup or <code>index.html</code> for the offline preview. Each kit includes a built web runtime. Gateway mode requires Node.js 24.22.1 and native binaries built from a matching source checkout.</p>
+      <p class="lede muted">Extract the ZIP and open <code>DEPLOY.md</code> for setup or <code>index.html</code> for the offline preview. Each kit includes a built web runtime. Connected monitoring requires a matching gateway build. Check each guide for its launcher and controller prerequisites.</p>
     </header>
     <DemoChoices downloads />
+    <section class="download-section">
+      <h2>Orbit 03 virtual mill</h2>
+      <p>Run the <a href="/cnc/">browser cycle</a> or build the Structured Text application using the <a href={BLOB+"/examples/projects/cnc-opcua/README.md"}>CODESYS guide</a>. The ZIP includes an offline project builder for Control Win V3 x64, a read-only Viewer and seven sample OPC UA mappings. Verify each NodeId before connecting.</p>
+    </section>
     <section class="download-section">
       <h2>PackML Carton Cell</h2>
       <p>Use the <a href="/demo/#packml">illustrated walkthrough</a> to simulate a missing seal or loss of air without TwinCAT. The kit includes PLC source and a separate read-only ADS Viewer.</p>

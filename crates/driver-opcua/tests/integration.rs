@@ -13,6 +13,29 @@ use openwebhmi_protocol::{Quality, TagValue};
 use tokio::time::timeout;
 
 #[tokio::test]
+async fn local_runtime_can_use_its_advertised_name_over_ipv4_loopback() {
+    let sim = sim_opcua::start_ephemeral().await.unwrap();
+    let mut driver = OpcUaDriver::new();
+    driver
+        .connect(serde_json::json!({
+            "endpoint": sim.endpoint().replace("127.0.0.1", "mill.invalid"),
+            "connect_via_loopback": true,
+            "security_policy": "None",
+            "message_security_mode": "None",
+            "pki_dir": "./target/opcua-loopback-test-pki"
+        }))
+        .await
+        .unwrap();
+    let pressure = format!("ns={};s=Pressure", sim.namespace_index());
+    assert_eq!(
+        driver.read(&TagAddress::new(pressure)).await.unwrap(),
+        TagValue::Real(12.5)
+    );
+    driver.disconnect().await.unwrap();
+    sim.stop();
+}
+
+#[tokio::test]
 async fn sim_reads_browses_writes_and_subscribes() {
     let sim = sim_opcua::start_ephemeral().await.unwrap();
     let mut driver = OpcUaDriver::new();
@@ -119,6 +142,10 @@ async fn secure_session_requires_explicit_peer_trust() {
     assert!(driver.connect(config.clone()).await.is_err());
     trust_fixture(&server, &client);
     trust_fixture(&client, &server);
+    let mut wrong_identity = config.clone();
+    wrong_identity["connect_via_loopback"] = true.into();
+    wrong_identity["endpoint"] = sim.endpoint().replace("127.0.0.1", "mill.invalid").into();
+    assert!(driver.connect(wrong_identity).await.is_err());
     driver.connect(config.clone()).await.unwrap();
     let pressure = TagAddress::new(format!("ns={};s=Pressure", sim.namespace_index()));
     assert_eq!(driver.read(&pressure).await.unwrap(), TagValue::Real(12.5));

@@ -30,6 +30,7 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
     <a href="#cooling">North Loop</a>
     <a href="#cell">Cell 1</a>
     <a href="#packml">PackML</a>
+    <a href="#cnc">CNC</a>
     <a href="#feedback">Give feedback</a>
   </nav>
   <section id="deployment">
@@ -63,12 +64,20 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
     <p><a href="/OpenWebHMI-brochure.pdf" download>Product brochure (PDF)</a> · <a href="#limitations">Read the limitations ↓</a> · <a href="#run">Set up from source ↓</a> · <a href="#feedback">Report a Cell 1 issue</a></p>
     <nav aria-label="Cell 1 topics"><a href="#tour">Operator walkthrough</a><a href="#designer">New Machine Wizard</a><a href="#rockwell">Rockwell driver</a><a href="#tests">Implementation and tests</a></nav>
   </section>
+  <section id="cnc">
+    <h2>Orbit 03 · Virtual CNC mill</h2>
+    <p><a href="/cnc/">Run the simulation →</a> · <a href="/downloads/cnc-opcua.zip" download>Download CNC ZIP ↓</a> · <a href={repo+"/blob/main/examples/projects/cnc-opcua/README.md"}>CODESYS setup ↗</a></p>
+    <p>Kit 4 runs the operator controls entirely in your browser. Use the separate Viewer to monitor a virtual PLC through the OpenWebHMI gateway.</p>
+    <DeploymentWalkthrough project="cnc" />
+    <p>In a <a href="/screenshots/cnc-codesys.png">local Control Win test</a>, the OpenWebHMI Viewer displayed the circular cut at 6,000 rpm and 34 completed parts. The kit includes the CODESYS project builder and seven read-only OPC UA mappings. No servos are required.</p>
+  </section>
+
   <section id="packml">
     <h2>PackML Carton Cell</h2>
     <p><a href="/downloads/packml-ads.zip" download>Download PackML ZIP ↓</a> · <a href={repo+"/blob/main/examples/projects/packml-ads/README.md"}>TwinCAT ADS deployment guide ↗</a></p>
     <p>Follow a carton through blank feed, forming, loading, flap close and discharge. Use the <a href="/packml/">offline browser simulation</a> to test machine states and quality faults without connecting to a controller.</p>
     <DeploymentWalkthrough project="packml" />
-    <p><strong>ADS commissioning is separate.</strong> The connected Viewer monitors an isolated TwinCAT runtime. Browser controls act only on simulated cartons. Live ADS operation with this project remains unverified.</p>
+    <p><strong>ADS commissioning is separate.</strong> The connected Viewer monitors an isolated TwinCAT runtime. Browser controls act only on simulated cartons. A <a href="/screenshots/packml-bench.png">local TwinCAT test</a> verified 21 read-only signals, four accepted cartons and one reject. No physical equipment was used.</p>
     <p><a href="/#agent-prompts">Copy a setup prompt</a> · <a href={source+"/examples/projects/packml-ads/TwinCAT"}>PLC source and license ↗</a> · <a href="#feedback">Report a PackML issue</a></p>
   </section>
   <section id="feedback">

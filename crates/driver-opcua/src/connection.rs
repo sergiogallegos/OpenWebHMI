@@ -43,6 +43,8 @@ pub enum SecurityMode {
 pub struct OpcUaConfig {
     /// Endpoint URL, for example `opc.tcp://127.0.0.1:4855/`.
     pub endpoint: String,
+    /// Route discovery and session traffic to IPv4 loopback while verifying the configured hostname.
+    pub connect_via_loopback: bool,
     /// Endpoint policy. Set both policy and mode to None for an anonymous simulator.
     pub security_policy: Policy,
     /// Endpoint mode. Defaults to SignAndEncrypt.
@@ -67,6 +69,7 @@ impl Default for OpcUaConfig {
     fn default() -> Self {
         Self {
             endpoint: "opc.tcp://127.0.0.1:4855/".to_string(),
+            connect_via_loopback: false,
             security_policy: Policy::Basic256Sha256,
             message_security_mode: SecurityMode::SignAndEncrypt,
             trust_server_certs: false,

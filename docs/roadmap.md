@@ -10,7 +10,7 @@ The [Automated Cell 1 walkthrough](machine-profiles.md) covers the current offli
 
 ## Where we are · December 2026
 
-- **Available for evaluation.** The [three demo kits](../README.md#try-the-demos) illustrate EtherNet/IP assembly, OPC UA cooling and a TwinCAT ADS packaging application. Each separates offline simulation from connected commissioning.
+- **Available for evaluation.** The [four demo kits](../README.md#try-the-demos) illustrate EtherNet/IP assembly, OPC UA cooling, TwinCAT ADS packaging and virtual CNC milling. Each separates offline simulation from connected commissioning.
 - **Experimental authoring.** The [requirements workflow](requirements.md#generate-from-a-structured-brief) compiles a versioned station brief into an offline plan, project and Designer snapshot. Proposed addresses remain unverified. The CLI does not execute acceptance checks.
 - **Next priorities.** Extend tag mapping, validate requirements against actual evidence, and keep agent and manual edits reviewable in a shared project. The lightweight Designer checklist remains a proposal.
 - **Release work.** Driver recovery, command correctness, secure publishing, workload measurements and sustained hardware validation remain open. The historical phase descriptions below do not establish production readiness.

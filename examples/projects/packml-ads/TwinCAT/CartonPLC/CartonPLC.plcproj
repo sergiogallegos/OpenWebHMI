@@ -63,7 +63,7 @@
       <Namespace>SPT_BaseTypes</Namespace>
     </PlaceholderReference>
     <PlaceholderReference Include="Tc3_PackML_V2">
-      <DefaultResolution>Tc3_PackML_V2, * (Beckhoff Automation GmbH)</DefaultResolution>
+      <DefaultResolution>Tc3_PackML_V2, 3.4.2.0 (Beckhoff Automation GmbH)</DefaultResolution>
       <Namespace>Tc3_PackML_V2</Namespace>
     </PlaceholderReference>
     <PlaceholderReference Include="Tc3_EventLogger">
@@ -82,6 +82,9 @@
       <DefaultResolution>Tc2_Standard, * (Beckhoff Automation GmbH)</DefaultResolution>
       <Namespace>Tc2_Standard</Namespace>
     </PlaceholderReference>
+    <PlaceholderResolution Include="Tc3_PackML_V2">
+      <Resolution>Tc3_PackML_V2, 3.4.2.0 (Beckhoff Automation GmbH)</Resolution>
+    </PlaceholderResolution>
     <PlaceholderResolution Include="SPT Base Types">
       <Resolution>SPT Base Types, 3.9.0 (Beckhoff Automation LLC)</Resolution>
     </PlaceholderResolution>

@@ -15,6 +15,9 @@ struct Args {
     /// Run the read-only North Loop cooling plant on loopback.
     #[arg(long)]
     cooling: bool,
+    /// Run the virtual Orbit CNC cycle on loopback.
+    #[arg(long, conflicts_with = "cooling")]
+    orbit: bool,
 }
 
 #[tokio::main]
@@ -29,13 +32,15 @@ async fn main() -> Result<()> {
     let listener = TcpListener::bind(args.bind)
         .await
         .context("bind sim-opcua")?;
-    let sim = if args.cooling {
+    let sim = if args.orbit {
+        sim_opcua::start_orbit(listener).await?
+    } else if args.cooling {
         sim_opcua::start_cooling(listener).await?
     } else {
         sim_opcua::start_with_listener(listener).await?
     };
     tracing::info!(endpoint = %sim.endpoint(), namespace_index = sim.namespace_index(), "sim-opcua listening");
-    if args.cooling {
+    if args.cooling || args.orbit {
         let start = Instant::now();
         let mut ticks = interval(Duration::from_millis(250));
         ticks.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -47,7 +52,11 @@ async fn main() -> Result<()> {
                     result?;
                     break;
                 }
-                _ = ticks.tick() => sim.update_cooling(start.elapsed().as_secs_f64())?,
+                _ = ticks.tick() => if args.orbit {
+                    sim.update_orbit(start.elapsed().as_millis().try_into()?)?;
+                } else {
+                    sim.update_cooling(start.elapsed().as_secs_f64())?;
+                },
             }
         }
     } else {
