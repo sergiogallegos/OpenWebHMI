@@ -69,6 +69,7 @@ The host test publishes good, stale, uncertain, bad and wrong-type samples to an
 
 | Python call | Behavior |
 |---|---|
+| `def job() -> None` | [Scheduled application job](../../docs/python-jobs.md) in a managed Linux release. Only granted paths can be read. Tag writes are denied. |
 | `@system.on_tag_change(path)` | Register a handler for a configured path. The sample has `tag_path`, typed `value`, `quality` and `ts_ms`. |
 | `system.tag.read(path)` | Return a snapshot with `path`, typed `value`, `quality` and `ts_ms`, or `None` when missing. |
 | `system.tag.write(path, value)` | Request a write through the [gateway sink](../gateway/src/script_writes.rs). Driver-backed tags use the driver queue. Memory tags use the store. A queued request does not establish physical feedback. |
@@ -80,5 +81,5 @@ The host test publishes good, stale, uncertain, bad and wrong-type samples to an
 ## Limits and planned work
 
 - Workers use newline-delimited JSON over stdin and stdout. A handler timeout defaults to five seconds. A timed-out worker is killed and restarted with backoff. OS CPU and memory limits are unenforced. Treat scripts and dependencies as trusted code with access to host resources.
-- Timer, alarm and button-click registrations are inactive. Use only the calls listed above. Scheduling, alarm operations, arbitrary SQL and HTTP helpers, and report generation are unavailable through the current bridge.
+- Legacy `on_timer`, alarm and button-click registrations remain inactive. Use `scheduled_job` for periodic work. Alarm operations, arbitrary SQL, HTTP helpers and report generation are unavailable through the worker bridge.
 - [Project engineering](../../docs/planning/project-engineering.md#optional-python-application-scripting) tracks typed API support and test fixtures (CL), reproducible environments (EC) and bounded jobs with authenticated PDF/CSV artifacts (EB). The [Station recorder](../../docs/station-production.md) is a separate application.

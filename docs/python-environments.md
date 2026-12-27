@@ -1,6 +1,6 @@
 # Prepare a managed Python release
 
-Use this experimental **Linux** workflow for a trusted, file-based gateway project with CPython handlers. It creates a local snapshot and a separate virtual environment. The gateway selects both at startup. Use [Python reports](python-reports.md) for manual and scheduled calculations. Projects without enabled handlers or reports still run without Python. Existing projects without a `[python]` section retain the [unmanaged worker workflow](../crates/scripting/README.md), including explicit interpreter selection with `OPENWEBHMI_PYTHON`.
+Use this experimental **Linux** workflow for a trusted, file-based gateway project with CPython handlers. It creates a local snapshot and a separate virtual environment. The gateway selects both at startup. Use [scheduled application jobs](python-jobs.md) for periodic background work and [Python reports](python-reports.md) for manual and scheduled calculations. Projects without enabled handlers or reports still run without Python. Existing projects without a `[python]` section retain the [unmanaged worker workflow](../crates/scripting/README.md), including explicit interpreter selection with `OPENWEBHMI_PYTHON`.
 
 Start with the [controlled test](#reproduce-the-linux-test) if you have no gateway project. No PLC, registry or AI account is required.
 
@@ -104,7 +104,7 @@ python3 -I scripts/python_env.py live "$base" status
 python3 -I scripts/python_env.py verify "$candidate"
 ```
 
-Compare the two `runtime` fingerprints. A mismatch requires a separate project deployment. Review dependency and source changes. Exercise handlers with `smoke` and run reports against mock samples. Retain the observed `active` and `generation` from status. Set `reviewed` to the exact candidate revision you approved.
+Compare the two `runtime` fingerprints. A mismatch requires a separate project deployment. Review dependency and source changes. Check imports with `smoke` and exercise application jobs and reports against mock samples. Retain the observed `active` and `generation` from status. Set `reviewed` to the exact candidate revision you approved.
 
 ```sh
 python3 -I scripts/python_env.py live "$base" publish \
@@ -124,7 +124,7 @@ python3 -I scripts/python_env.py live "$base" rollback \
 ```
 
 - Stale generations, incorrect rollback targets, incompatible project data and failed readiness checks leave the current selection in place. If the CLI loses its response, check status before retrying. An accepted request may have completed.
-- Activation verifies the snapshot and environment. Up to 32 enabled tag-change scripts must load and register all declared handlers. The report module must load and accept one positional argument. These checks execute module initialization. They do not invoke the calculation or guarantee correct behavior on future inputs.
+- Activation verifies the snapshot and environment. Up to 32 enabled scripts must load and expose their declared tag-change handlers or synchronous job entry points. The report module must load and accept one positional argument. These checks execute module initialization. They do not invoke the calculation or guarantee correct behavior on future inputs.
 - Finish or cancel queued and running reports before switching. Download needed artifacts first. A successful switch discards the old report history and starts a fresh interval schedule. Returning to an earlier revision does not restore its in-memory jobs.
 - Cutover cancels old handlers and joins their supervisors before activating the prepared set. Samples during the handoff can be missed. Previously accepted writes, external effects and module initialization cannot be undone. Choose a maintenance window if missed events or interrupted handlers matter.
 - The gateway records its selection in `live.json` using an atomic rename. Restart using the same **original** bootstrap path and `--python-live` to recover the committed selection. Retain the bootstrap, active and previous releases and their environments.

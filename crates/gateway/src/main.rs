@@ -267,7 +267,11 @@ async fn run_gateway(
                 path.with_file_name("project.toml"),
             )?)?;
             anyhow::ensure!(
-                manifest.get("report").is_none()
+                !project
+                    .scripts
+                    .iter()
+                    .any(|script| script.scheduled_job().is_some())
+                    && manifest.get("report").is_none()
                     && manifest.get("database").is_none()
                     && (manifest.get("python").is_none()
                         || !project.scripts.iter().any(|script| script.enabled)),

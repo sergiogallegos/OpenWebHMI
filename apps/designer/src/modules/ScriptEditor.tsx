@@ -94,12 +94,19 @@ export function ScriptEditor({
     return <section style={styles.panel}>Select a script.</section>;
   }
 
+  const job = script.triggers.find((trigger) => trigger.kind === "scheduled_job");
   return (
     <section style={styles.panel} aria-label="Script editor">
       <header style={styles.header}>
         <div>
           <h2 style={styles.heading}>{script.id}</h2>
           <div style={styles.meta}>{script.path}</div>
+          {job && (
+            <div style={styles.meta}>
+              <div>{job.identity} · {job.every_seconds} s delay · {script.handler_timeout_ms} ms timeout</div>
+              <div>Reads {job.reads.join(", ") || "no tags"} · Tag writes disabled</div>
+            </div>
+          )}
           {grants.length > 0 && (
             <details aria-label="Database grants" style={styles.meta}>
               <summary>Database grants in project.toml</summary>

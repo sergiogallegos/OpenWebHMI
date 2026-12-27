@@ -71,6 +71,16 @@ Workspace build, formatting, Clippy, docs, 249 Rust tests (one hardware test ign
 
 General application jobs, live progress events beyond refreshed status, concurrent handler load testing and additional platforms remain open. No native Designer shell, manual browser smoke or physical controller test ran. The Linux process limits do not provide a sandbox.
 
+### 2026-12-26 21:26  codex [GPT-6]
+
+Implemented [scheduled application jobs](../../python-jobs.md) for managed Linux releases. A dedicated worker waits a full interval between invocations. Each job declares a service identity, tag read grants and timeout. The gateway denies job tag writes. Live cancellation requires the project owner and matching active revision and generation. Legacy timer registrations remain inactive.
+
+Three consecutive runs passed all 13 environment tests with simulated Modbus, Chromium and SQLite. Observed 74,040 L/h in two stored readings, denied undeclared reads and tag writes, rejection of unknown paths and missing entry points on live publication, rejection of stale cancellation and repeated timeout recovery. A cancellation failure exposed an EOF race during termination and passed after fixing acknowledgement delivery. The offline mock CLI returned 7,530 L/h. The scheduled scenario also passed on a gateway built without default features.
+
+Workspace build, Clippy, Rust tests (254 passed, one hardware test ignored), docs, formatting, frontend typechecking, source tests (227) and builds passed. The scripting suite without default features passed 11 tests. Pyright and clean source license checks passed. Designer job metadata was tested with a mock editor. Browser integration covered existing reports and database grants. Manual job display, native shell, Windows, hardware and concurrent load remain unverified.
+
+Authenticated UI invocation for application jobs, durable run history, per-OS CPU and memory limits and live progress remain open.
+
 ## Claude review
 
 ## Verdict

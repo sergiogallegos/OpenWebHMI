@@ -19,6 +19,116 @@ import python_env as manager
 
 
 class EnvironmentTests(unittest.TestCase):
+    def schedule(self, timeout=5000):
+        registration = {"id": "flow", "path": "scripts/flow.py", "enabled": True,
+                        "handler_timeout_ms": timeout, "triggers": [{
+                            "kind": "scheduled_job", "schema_version": 1, "identity": "line_metrics",
+                            "every_seconds": 1, "reads": ["mb/flow"]}]}
+        self.script.write_bytes(Path("crates/scripting/examples/flow_job.py").read_bytes())
+        self.script.with_name("scripts.json").write_text(json.dumps([registration]))
+        return registration
+
+    def test_job_fixture(self):
+        self.schedule()
+        release = self.prepare()
+        samples = self.store / "samples.json"
+        samples.write_text(json.dumps({"mb/flow": {"path": "mb/flow", "ts_ms": 10, "quality": "good",
+                                                 "value": {"type": "real", "value": 125.5}}}))
+        command = [sys.executable, "-I", manager.__file__, "job", release["release"], "flow", "--samples", samples]
+        result = subprocess.run(command, capture_output=True, timeout=15)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["logs"], ["Flow rate 7530 L/h"])
+        samples.write_text('{"other":null}')
+        rejected = subprocess.run(command, capture_output=True, timeout=15)
+        self.assertIn("declared", json.loads(rejected.stdout)["error"])
+
+    def test_job_plan(self):
+        job = self.schedule()
+        trigger = job["triggers"][0]
+        manager.plan(self.source, self.wheels)
+        for field, invalid in [("identity", ""), ("every_seconds", 0), ("every_seconds", True),
+                               ("schema_version", 2), ("reads", ["mb/flow"] * 2), ("writes", ["mb/flow"])]:
+            wrong = {**job, "triggers": [{**trigger, field: invalid}]}
+            self.script.with_name("scripts.json").write_text(json.dumps([wrong]))
+            with self.assertRaisesRegex(ValueError, "job"):
+                manager.plan(self.source, self.wheels)
+        for wrong in [{**job, "handler_timeout_ms": 60001},
+                      {**job, "triggers": [trigger, {"kind": "on_tag_change", "path": "mb/flow"}]}]:
+            self.script.with_name("scripts.json").write_text(json.dumps([wrong]))
+            with self.assertRaisesRegex(ValueError, "job"):
+                manager.plan(self.source, self.wheels)
+
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires gateway and sim-modbus")
+    def test_scheduled_job(self):
+        self.schedule()
+        self.script.write_text(self.script.read_text() + """
+    for denied in [lambda: system.tag.read("other"), lambda: system.tag.write("mb/flow", 2)]:
+        try:
+            denied()
+        except RuntimeError as error:
+            assert "denied" in str(error)
+        else:
+            raise AssertionError("unexpected job grant")
+    system.util.log("Checked job permissions")
+""")
+        database_enabled = os.getenv("OWHMI_TEST_DATABASE") == "1"
+        if database_enabled:
+            self.manifest.write_text(self.base + """
+[database]
+schema_version = 1
+[database.connections.metrics]
+readers = []
+writers = ["flow"]
+tables = { rates = ["id", "lph"] }
+""")
+            self.script.write_text(self.script.read_text() + """
+    system.db.insert("metrics", "rates", [{"id": str(system.util.now()), "lph": value["value"] * 60}])
+""")
+        _, gateway, _, initial = self.simulated_gateway()
+
+        def wait_log(marker, output=b""):
+            with selectors.DefaultSelector() as selector:
+                selector.register(gateway.stdout, selectors.EVENT_READ)
+                while marker not in output:
+                    self.assertTrue(selector.select(15), "missing scheduled job output " + str(marker))
+                    chunk = os.read(gateway.stdout.fileno(), 8192)
+                    self.assertTrue(chunk, "gateway exited")
+                    output += chunk
+                return output
+
+        first = wait_log(b"scheduled job completed", initial)
+        self.assertIn(b"74040 L/h", first)
+        self.assertIn(b"Checked job permissions", first)
+        self.assertIn(b"line_metrics", first)
+        wait_log(b"scheduled job completed")
+        if database_enabled:
+            database_path = self.store / "station/databases/metrics.sqlite3"
+            with contextlib.closing(sqlite3.connect(f"file:{database_path}?mode=ro", uri=True)) as database:
+                rates = database.execute("SELECT payload FROM records ORDER BY rowid LIMIT 2").fetchall()
+                self.assertEqual([json.loads(rate[0])["lph"] for rate in rates], [74040, 74040])
+        current = self.live("status")
+        invalid = self.schedule()
+        invalid["triggers"][0]["reads"] = ["mb/missing"]
+        self.script.with_name("scripts.json").write_text(json.dumps([invalid]))
+        self.live("publish", current, self.prepare(), success=False)
+        self.schedule()
+        self.script.write_text("def other(): pass")
+        self.live("publish", current, self.prepare(), success=False)
+        self.assertEqual(current, self.live("status"))
+        self.schedule(60000)
+        self.script.write_text('import system, threading\ndef job():\n    system.util.log("Waiting for cancel")\n    threading.Event().wait()\n')
+        running = self.live("publish", current, self.prepare())
+        wait_log(b"Waiting for cancel")
+        self.live("cancel-job", current, "flow", success=False)
+        self.live("cancel-job", running, "unknown", success=False)
+        self.live("cancel-job", running, "flow")
+        wait_log(b"scheduled job cancelled")
+        self.schedule(150)
+        self.script.write_text("import threading\ndef job(): threading.Event().wait()")
+        self.live("publish", running, self.prepare())
+        wait_log(b"timed out after 150 ms")
+        wait_log(b"timed out after 150 ms")
+
     def test_database_plan(self):
         declaration = Path("crates/scripting/examples/batches.toml").read_text()
         self.script.with_name("batch_report.py").write_bytes(Path("crates/scripting/examples/batch_report.py").read_bytes())
@@ -279,7 +389,7 @@ class EnvironmentTests(unittest.TestCase):
         command = [sys.executable, "-I", Path(manager.__file__), "live", self.store / "station", action]
         if current:
             command.extend(["--active", current["active"], "--generation", str(current["generation"]),
-                            "--reviewed", target["revision"]])
+                            *(["--job", target] if action == "cancel-job" else ["--reviewed", target["revision"]])])
         result = subprocess.run(command, capture_output=True, timeout=55)
         self.assertEqual(result.returncode == 0, success, result.stdout or result.stderr)
         return json.loads(result.stdout)

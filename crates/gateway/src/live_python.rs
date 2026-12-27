@@ -44,6 +44,12 @@ struct Selection {
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 enum Request {
     Status {},
+    #[serde(rename = "cancel-job")]
+    CancelJob {
+        active: String,
+        generation: u64,
+        job: String,
+    },
     Publish {
         active: String,
         generation: u64,
@@ -378,6 +384,17 @@ impl Controller {
         ensure!(line.ends_with('\n'), "incomplete release request");
         let (active, generation, reviewed) = match serde_json::from_str(&line)? {
             Request::Status {} => return Ok(()),
+            Request::CancelJob {
+                active,
+                generation,
+                job,
+            } => {
+                ensure!(
+                    active == self.selection.active && generation == self.selection.generation,
+                    "stale selection: review status again"
+                );
+                return host.handle().cancel_job(job).await;
+            }
             Request::Publish {
                 active,
                 generation,

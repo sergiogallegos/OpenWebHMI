@@ -245,10 +245,10 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 - Runs **CPython 3.11+** in a pool of managed **worker subprocesses**; the gateway does not embed the interpreter.
 - Why subprocesses, not in-process: GIL contention would bottleneck many concurrent scripts; a script that segfaults a C extension would otherwise crash the gateway. Subprocess restart is cheap and keeps the gateway alive.
 - IPC: stdin/stdout JSON-RPC between gateway and worker.
-- Current documented working trigger: `on_tag_change`. CL owns timer/alarm completion; EB owns explicit UI-invoked jobs. View-open/close Python hooks remain deferred. Unsupported triggers must be reported explicitly.
-- [Current Python API](../crates/scripting/README.md) supports tag reads and writes, logging, gateway time and tag-change callbacks. CL owns trigger and API coverage. Database and HTTP adapters are deferred.
+- Supported triggers include `on_tag_change` and [managed Linux application jobs](python-jobs.md) with `scheduled_job`. CL owns legacy timer and alarm completion. EB owns explicit UI-invoked jobs. View-open/close Python hooks remain deferred. Unsupported triggers must be reported explicitly.
+- [Current Python API](../crates/scripting/README.md) supports tag reads and writes, logging, gateway time and tag-change callbacks. CL owns trigger and API coverage. Optional [SQLite connections](python-databases.md) serve granted scripts on Linux. External database and HTTP adapters remain deferred.
 - Script source lives in the project. Target: explicit script grants; UI-triggered jobs are additionally constrained by the authenticated caller, while scheduled jobs use an explicit service identity. No client-supplied identity or implicit elevation.
-- Execution limits remain implementation work: bounded event/job queues, timeouts, cancellation and per-OS resource enforcement with documented limits. Subprocesses are not a security sandbox. EB owns jobs/report artifacts; EC owns optional reproducible environments. See the [project engineering plan](planning/project-engineering.md).
+- Scheduled jobs run serially per worker with deadlines and owner cancellation in live mode. CPU and memory limits for these workers remain open. Subprocesses are not a security sandbox. EB owns jobs/report artifacts; EC owns optional reproducible environments. See the [project engineering plan](planning/project-engineering.md).
 
 ### 4.8 Project Store (`crates/project-store`)
 

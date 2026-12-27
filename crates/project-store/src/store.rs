@@ -625,6 +625,7 @@ pub fn validate_project(project: &Project) -> anyhow::Result<()> {
             bail!("alarm '{}' priority must be between 1 and 5", alarm.id);
         }
     }
+    let mut job_count = 0;
     let mut script_ids = HashSet::new();
     for script in &project.scripts {
         if script.id.trim().is_empty() {
@@ -637,6 +638,28 @@ pub fn validate_project(project: &Project) -> anyhow::Result<()> {
             bail!("script '{}' path cannot be empty", script.id);
         }
         for trigger in &script.triggers {
+            if let ScriptTriggerConfig::ScheduledJob(job) = trigger {
+                job_count += 1;
+                if job_count > 8
+                    || script.triggers.len() != 1
+                    || job.schema_version != 1
+                    || !(1..=86400).contains(&job.every_seconds)
+                    || !matches!(script.handler_timeout_ms, Some(100..=60000))
+                    || !(1..=64).contains(&job.identity.len())
+                    || !job
+                        .identity
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+                    || job.reads.len() > 32
+                    || job.reads.iter().collect::<HashSet<_>>().len() != job.reads.len()
+                    || job
+                        .reads
+                        .iter()
+                        .any(|path| !tag_paths.contains(path.as_str()))
+                {
+                    bail!("invalid scheduled job '{}' or unknown read path", script.id);
+                }
+            }
             if let ScriptTriggerConfig::OnTagChange { path } = trigger
                 && !tag_paths.contains(path.as_str())
             {

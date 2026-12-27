@@ -506,3 +506,4 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-26 20:50  codex [GPT-6]  CODEX-ED  Verified live Python report publication and rollback with open Runtime and Designer dialogs in three Linux Chromium trials. Full project replacement remains open.
 2026-12-26 21:07  codex [GPT-6]  CODEX-EE  Verified optional SQLite batch records across live Python publication and rollback, CSV/PDF reports and Designer grants in three Linux simulation runs. Manual source round trips remain open.
 2026-12-26 21:14  codex [GPT-6]  CODEX-EE  Added offline SQLite backup, reviewed retention and restore. Verified recovery and a pinned gateway restart in three Linux simulation runs. Scheduling and schema migrations remain open.
+2026-12-26 21:26  codex [GPT-6]  CODEX-EB  Verified recurring Linux application jobs, mock CLI, tag permissions, SQLite inserts, live cancellation and timeout recovery. UI invocation and durable run history remain open.

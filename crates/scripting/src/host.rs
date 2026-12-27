@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use openwebhmi_project_store::ScriptConfig;
+use openwebhmi_project_store::{ScriptConfig, types::ScheduledJob};
 use openwebhmi_protocol::TagPath;
 use openwebhmi_tag_engine::{TagSnapshot, TagStore};
 use rand::RngExt;
@@ -137,15 +137,20 @@ impl PreparedScripts {
             );
             let paths = TriggerRegistration::tag_change_paths(script);
             anyhow::ensure!(
-                !paths.is_empty() && paths.len() == script.triggers.len(),
-                "expected only tag-change triggers for {}",
+                script.scheduled_job().is_some()
+                    || (!paths.is_empty() && paths.len() == script.triggers.len()),
+                "expected a scheduled job or tag-change triggers for {}",
                 script.id
             );
-            let worker = WorkerProc::spawn_in(&script.id, &script.path, Some(&interpreter), &paths)
-                .await
-                .map_err(|error| {
-                    anyhow::anyhow!("worker {} failed readiness: {error}", script.id)
-                })?;
+            let worker = WorkerProc::spawn_in(
+                &script.id,
+                &script.path,
+                Some(&interpreter),
+                &paths,
+                script.scheduled_job().map(|job| job.reads.as_slice()),
+            )
+            .await
+            .map_err(|error| anyhow::anyhow!("worker {} failed readiness: {error}", script.id))?;
             workers.push((script.clone(), Some(worker)));
         }
         Ok(Self {
@@ -165,6 +170,7 @@ enum ControlMessage {
     },
     Kill {
         script_id: String,
+        job_only: bool,
         response: oneshot::Sender<anyhow::Result<()>>,
     },
     Shutdown,
@@ -248,10 +254,20 @@ impl ScriptHostHandle {
 
     /// Kill one script worker. The supervisor will restart it.
     pub async fn kill_worker(&self, script_id: impl Into<String>) -> anyhow::Result<()> {
+        self.stop_worker(script_id.into(), false).await
+    }
+
+    /// Interrupt an active scheduled invocation without disabling future runs.
+    pub async fn cancel_job(&self, script_id: String) -> anyhow::Result<()> {
+        self.stop_worker(script_id, true).await
+    }
+
+    async fn stop_worker(&self, script_id: String, job_only: bool) -> anyhow::Result<()> {
         let (response, rx) = oneshot::channel();
         self.control
             .send(ControlMessage::Kill {
-                script_id: script_id.into(),
+                script_id,
+                job_only,
                 response,
             })
             .await?;
@@ -287,7 +303,7 @@ async fn run_host(
         let mut worker_controls = HashMap::new();
         for (script, worker) in next.workers {
             let (tx, rx) = mpsc::channel(8);
-            worker_controls.insert(script.id.clone(), tx);
+            worker_controls.insert(script.id.clone(), (tx, script.scheduled_job().is_some()));
             supervisors.spawn(run_script_supervisor(
                 store.clone(),
                 write_sink.clone(),
@@ -314,13 +330,16 @@ async fn run_host(
                 }
                 ControlMessage::Kill {
                     script_id,
+                    job_only,
                     response,
                 } => {
                     let result = match worker_controls.get(&script_id) {
-                        Some(tx) => {
+                        Some((_, false)) if job_only => Err(anyhow::anyhow!("not a scheduled job")),
+                        Some((tx, _)) => {
                             let (worker_response, rx) = oneshot::channel();
                             if tx
                                 .send(WorkerControl::Kill {
+                                    job_only,
                                     response: worker_response,
                                 })
                                 .await
@@ -349,6 +368,7 @@ async fn run_host(
 #[derive(Debug)]
 enum WorkerControl {
     Kill {
+        job_only: bool,
         response: oneshot::Sender<anyhow::Result<()>>,
     },
 }
@@ -363,7 +383,8 @@ async fn run_script_supervisor(
     mut control: mpsc::Receiver<WorkerControl>,
 ) {
     let tag_paths = TriggerRegistration::tag_change_paths(&script);
-    if tag_paths.is_empty() {
+    let job = script.scheduled_job();
+    if tag_paths.is_empty() && job.is_none() {
         info!(script_id = %script.id, "script has no v1 on_tag_change triggers");
         return;
     }
@@ -387,6 +408,7 @@ async fn run_script_supervisor(
                     PathBuf::from(&script.path),
                     options.interpreter.as_deref(),
                     &[],
+                    job.map(|schedule| schedule.reads.as_slice()),
                 )
                 .await
             }
@@ -414,6 +436,7 @@ async fn run_script_supervisor(
                     project_id: &project_id,
                     script_id: &script.id,
                     tag_paths: &tag_paths,
+                    job,
                     timeout,
                     events: &events,
                 };
@@ -450,6 +473,7 @@ struct ReadyWorkerRuntime<'a> {
     project_id: &'a str,
     script_id: &'a str,
     tag_paths: &'a [TagPath],
+    job: Option<&'a ScheduledJob>,
     timeout: Duration,
     events: &'a broadcast::Sender<ScriptEvent>,
 }
@@ -468,6 +492,9 @@ async fn run_ready_worker(
         runtime.project_id.to_string(),
         runtime.events.clone(),
     )?;
+    if let Some(job) = runtime.job {
+        return dispatch_job(&runtime, job, worker, control, reader).await;
+    }
     tokio::select! {
         _ = reader => anyhow::bail!("worker output closed"),
         result = dispatch(runtime,worker,control) => result,
@@ -495,7 +522,7 @@ async fn dispatch(
             biased;
             message = control.recv() => {
                 match message {
-                    Some(WorkerControl::Kill { response }) => {
+                    Some(WorkerControl::Kill { response, .. }) => {
                         let result = worker.kill().await.map_err(Into::into);
                         let _ = response.send(result);
                         return Err(anyhow::anyhow!("worker killed by control request"));
@@ -531,6 +558,72 @@ async fn dispatch(
             }
         }
     }
+}
+
+async fn dispatch_job(
+    runtime: &ReadyWorkerRuntime<'_>,
+    job: &ScheduledJob,
+    worker: &mut WorkerProc,
+    control: &mut mpsc::Receiver<WorkerControl>,
+    reader: impl Future<Output = ()>,
+) -> anyhow::Result<()> {
+    // Stop polling stdout during termination so EOF cannot discard the kill acknowledgement.
+    tokio::pin!(reader);
+    let script_id = runtime.script_id;
+    let service = job.identity.as_str();
+    loop {
+        // Waiting after completion prevents both overlap and catch-up bursts.
+        let delay = tokio::time::sleep(Duration::from_secs(job.every_seconds));
+        tokio::pin!(delay);
+        loop {
+            tokio::select! {
+                biased;
+                message = control.recv() => match message {
+                    Some(WorkerControl::Kill { job_only: true, response }) => {
+                        let _ = response.send(Err(anyhow::anyhow!("job is idle")));
+                    }
+                    other => return interrupt_job(worker,other).await,
+                },
+                _ = &mut reader => anyhow::bail!("job worker output closed"),
+                status = worker.wait() => anyhow::bail!("job worker exited with {}", status?),
+                _ = &mut delay => break,
+            }
+        }
+        info!(script_id, service, "scheduled job started");
+        tokio::select! {
+            biased;
+            message = control.recv() => {
+                let result = interrupt_job(worker,message).await;
+                info!(script_id,service,"scheduled job cancelled");
+                return result;
+            }
+            _ = &mut reader => anyhow::bail!("job worker output closed"),
+            result = worker.invoke_job(runtime.timeout) => {
+                if let Err(error) = result {
+                    let _ = runtime.events.send(ScriptEvent::Error {
+                        project_id: runtime.project_id.into(),
+                        script_id: script_id.into(),
+                        message: error.to_string(),
+                    });
+                    let _ = worker.kill().await;
+                    return Err(error);
+                }
+                info!(script_id,service,"scheduled job completed");
+            }
+        }
+    }
+}
+
+async fn interrupt_job(
+    worker: &mut WorkerProc,
+    message: Option<WorkerControl>,
+) -> anyhow::Result<()> {
+    let result = worker.kill().await;
+    if let Some(WorkerControl::Kill { response, .. }) = message {
+        let _ = response.send(result.map_err(Into::into));
+        anyhow::bail!("job worker interrupted");
+    }
+    Ok(())
 }
 
 fn warn_fan_in_lag(script_id: &str, path: &TagPath, skipped: u64) {

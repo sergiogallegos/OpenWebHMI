@@ -32,6 +32,7 @@ pub const READY_TIMEOUT: Duration = Duration::from_secs(5);
 pub struct WorkerProc {
     #[cfg(feature = "project-db")]
     pub(crate) databases: Option<crate::database::Databases>,
+    job_reads: Option<Vec<String>>,
     script_id: String,
     child: Child,
     stdin: Arc<Mutex<ChildStdin>>,
@@ -46,7 +47,7 @@ impl WorkerProc {
         script_id: impl Into<String>,
         script_path: impl AsRef<Path>,
     ) -> anyhow::Result<Self> {
-        Self::spawn_in(script_id, script_path, None, &[]).await
+        Self::spawn_in(script_id, script_path, None, &[], None).await
     }
 
     pub(crate) async fn spawn_in(
@@ -54,6 +55,7 @@ impl WorkerProc {
         script_path: impl AsRef<Path>,
         interpreter: Option<&Path>,
         required: &[TagPath],
+        job_reads: Option<&[String]>,
     ) -> anyhow::Result<Self> {
         let script_id = script_id.into();
         let mut command = match interpreter {
@@ -69,10 +71,17 @@ impl WorkerProc {
             None => Command::new(python_command()),
         };
         let runner = runner_path();
+        if job_reads.is_some() {
+            anyhow::ensure!(
+                interpreter.is_some(),
+                "scheduled jobs require a managed release"
+            );
+        }
         let mut child = command
             .kill_on_drop(true)
             .arg("-u")
             .arg(runner)
+            .args(job_reads.map(|_| "--require-job"))
             .args(
                 required
                     .iter()
@@ -114,6 +123,7 @@ impl WorkerProc {
         Ok(Self {
             #[cfg(feature = "project-db")]
             databases: None,
+            job_reads: job_reads.map(<[String]>::to_vec),
             script_id,
             child,
             stdin: Arc::new(Mutex::new(stdin)),
@@ -148,6 +158,7 @@ impl WorkerProc {
         };
         let stdin = self.stdin.clone();
         let pending = self.pending.clone();
+        let job_reads = self.job_reads.clone();
         let script_id = self.script_id.clone();
         #[cfg(feature = "project-db")]
         let databases = self.databases.clone();
@@ -163,17 +174,28 @@ impl WorkerProc {
                 match frame {
                     WorkerFrame::Ready { .. } => {}
                     WorkerFrame::Rpc { id, method, args } => {
-                        let response = handle_rpc(
-                            (&script_id, &project_id),
-                            #[cfg(feature = "project-db")]
-                            databases.as_ref(),
-                            &store,
-                            write_sink.as_ref(),
-                            &events,
-                            method,
-                            args,
-                        )
-                        .await;
+                        let denied = job_reads.as_ref().is_some_and(|reads| match method {
+                            RpcMethod::TagRead => {
+                                !reads.iter().any(|path| args["path"].as_str() == Some(path))
+                            }
+                            RpcMethod::TagWrite => true,
+                            _ => false,
+                        });
+                        let response = if denied {
+                            Err("scheduled job tag access denied".to_owned())
+                        } else {
+                            handle_rpc(
+                                (&script_id, &project_id),
+                                #[cfg(feature = "project-db")]
+                                databases.as_ref(),
+                                &store,
+                                write_sink.as_ref(),
+                                &events,
+                                method,
+                                args,
+                            )
+                            .await
+                        };
                         let frame = match response {
                             Ok(result) => HostFrame::RpcResult { id, result },
                             Err(error) => HostFrame::RpcError { id, error },
@@ -226,11 +248,8 @@ impl WorkerProc {
         snapshot: openwebhmi_tag_engine::TagSnapshot,
         timeout: Duration,
     ) -> anyhow::Result<()> {
-        let id = format!("trigger-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
-        let (tx, rx) = oneshot::channel();
-        self.pending.lock().await.insert(id.clone(), tx);
-        let frame = HostFrame::Trigger {
-            id: id.clone(),
+        self.invoke(timeout, |id| HostFrame::Trigger {
+            id,
             trigger: "on_tag_change".to_string(),
             args: TagChangeArgs {
                 tag_path: snapshot.path,
@@ -238,8 +257,23 @@ impl WorkerProc {
                 quality: snapshot.quality,
                 ts_ms: snapshot.ts,
             },
-        };
-        if let Err(err) = send_frame(&self.stdin, &frame).await {
+        })
+        .await
+    }
+
+    pub(crate) async fn invoke_job(&self, timeout: Duration) -> anyhow::Result<()> {
+        self.invoke(timeout, |id| HostFrame::Job { id }).await
+    }
+
+    async fn invoke(
+        &self,
+        timeout: Duration,
+        frame: impl FnOnce(String) -> HostFrame,
+    ) -> anyhow::Result<()> {
+        let id = format!("trigger-{}", self.next_id.fetch_add(1, Ordering::Relaxed));
+        let (tx, rx) = oneshot::channel();
+        self.pending.lock().await.insert(id.clone(), tx);
+        if let Err(err) = send_frame(&self.stdin, &frame(id.clone())).await {
             self.pending.lock().await.remove(&id);
             return Err(err);
         }

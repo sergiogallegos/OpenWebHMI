@@ -122,6 +122,30 @@ def report_config(source, files, scripts):
     return {"report": config}
 
 
+def test_job(release, identifier, samples):
+    verified = verify(release)
+    project = Path(verified["project"])
+    scripts = json.loads((project / "scripts/scripts.json").read_bytes())
+    script = next((item for item in scripts if item["id"] == identifier), None)
+    require(script and scheduled_job(script), "unknown scheduled job")
+    require(samples.stat().st_size <= 65536, "oversized job input")
+    payload = samples.read_bytes()
+    data = json.loads(payload)
+    require(isinstance(data, dict) and data.keys() == set(script["triggers"][0]["reads"]),
+            "expected exactly the declared job inputs")
+    worker = Path(__file__).resolve().parents[1] / "crates/scripting/python/_runner.py"
+    with tempfile.TemporaryFile() as result:
+        process = subprocess.run([verified["interpreter"], "-I", "-B", worker, "--script-id", identifier,
+                                  "--require-job", "--job-fixture", project / script["path"]],
+                                 input=payload, stdout=result, stderr=subprocess.DEVNULL, env={"PATH": os.defpath},
+                                 timeout=script["handler_timeout_ms"] / 1000 + 5)
+        result.seek(0)
+        response = json.loads(result.read(65537))
+    require(process.returncode == 0 and "logs" in response,
+            f"{script['path']}: {response.get('traceback', 'job fixture failed')}")
+    return {"script": identifier, "revision": verified["revision"], "logs": response["logs"]}
+
+
 def report(release, samples, output):
     verified = verify(release)
     require("report" in verified, "no configured report")
@@ -192,6 +216,28 @@ def database_config(source, scripts, report):
     return {"database": config}
 
 
+def scheduled_job(script):
+    triggers = script.get("triggers", [])
+    require(isinstance(triggers, list) and all(isinstance(item, dict) for item in triggers),
+            "invalid script triggers")
+    if not any(item.get("kind") == "scheduled_job" for item in triggers):
+        return False
+    job = triggers[0]
+    require(sys.platform == "linux" and len(triggers) == 1
+            and set(job) == {"kind", "schema_version", "identity", "every_seconds", "reads"}
+            and type(job["schema_version"]) is int and job["schema_version"] == 1,
+            "expected one Linux scheduled job schema 1")
+    reads = job["reads"]
+    timeout = script.get("handler_timeout_ms")
+    require(isinstance(job["identity"], str) and re.fullmatch("[A-Za-z0-9_-]{1,64}", job["identity"])
+            and type(job["every_seconds"]) is int and 1 <= job["every_seconds"] <= 86400
+            and type(timeout) is int and 100 <= timeout <= 60000
+            and isinstance(reads, list) and len(reads) <= 32
+            and all(isinstance(path, str) and path.strip() for path in reads)
+            and len(reads) == len(set(reads)), "invalid scheduled job identity, interval, timeout or reads")
+    return True
+
+
 def describe(source):
     require(re.fullmatch("[A-Za-z0-9_-]{1,128}", source.name), "invalid project id")
     lock = lock_for(source)
@@ -210,6 +256,7 @@ def describe(source):
         identifier = script.get("id")
         require(isinstance(identifier, str) and identifier and identifier not in ids and identifier != "@report", "missing or duplicate script id")
         ids.add(identifier)
+    require(sum(scheduled_job(script) for script in scripts) <= 8, "at most eight scheduled jobs")
     metadata = report_config(source, files, scripts)
     require(scripts or metadata, "expected script registrations or report")
     metadata.update(database_config(source, ids, metadata.get("report", {})))
@@ -356,6 +403,7 @@ def smoke(release):
             continue
         identifier = script["id"]
         result = subprocess.run([verified["interpreter"], "-I", "-B", "-u", runner,
+                                 *(["--require-job"] if scheduled_job(script) else []),
                                  "--script-id", identifier, source / script["path"]],
                                 input='{"kind":"shutdown"}\n', text=True, capture_output=True,
                                 timeout=5, env={"PATH": os.defpath})
@@ -367,10 +415,15 @@ def smoke(release):
     return {**verified, "loaded": loaded}
 
 
-def live(base, action, active, generation, reviewed):
+def live(base, action, active, generation, reviewed, job=None):
     require(sys.platform == "linux", "live changes require Linux")
     request = {"action": action}
-    if action == "status":
+    require(job is None or action == "cancel-job", "--job requires cancel-job")
+    if action == "cancel-job":
+        require(active and generation is not None and job and reviewed is None,
+                "cancel-job requires --active, --generation and --job")
+        request.update(active=active, generation=generation, job=job)
+    elif action == "status":
         require(active is generation is reviewed is None, "status takes no revision arguments")
     else:
         require(active and generation is not None and reviewed,
@@ -399,19 +452,26 @@ def main():
     command.add_argument("--capacity-bytes", type=int)
     for action in ["verify", "smoke"]:
         commands.add_parser(action).add_argument("release", type=Path)
+    command = commands.add_parser("job")
+    command.add_argument("release", type=Path)
+    command.add_argument("identifier")
+    command.add_argument("--samples", required=True, type=Path)
     command = commands.add_parser("report")
     command.add_argument("release", type=Path)
     command.add_argument("--samples", required=True, type=Path)
     command.add_argument("--out", required=True, type=Path)
     command = commands.add_parser("live")
     command.add_argument("base", type=Path)
-    command.add_argument("operation", choices=["status", "publish", "rollback"])
+    command.add_argument("operation", choices=["status", "publish", "rollback", "cancel-job"])
     command.add_argument("--generation", type=int)
     command.add_argument("--active")
+    command.add_argument("--job")
     command.add_argument("--reviewed")
     args = parser.parse_args()
     if args.action == "live":
-        return live(args.base, args.operation, args.active, args.generation, args.reviewed)
+        return live(args.base, args.operation, args.active, args.generation, args.reviewed, args.job)
+    if args.action == "job":
+        return test_job(args.release, args.identifier, args.samples)
     if args.action == "report":
         return report(args.release, args.samples, args.out)
     if args.action == "target":

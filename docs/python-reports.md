@@ -39,6 +39,7 @@ Schema 1 fixes the entry point, input shape and available capabilities. Declare 
 | Manual report | Authenticated session with a listed role. Viewer cannot run reports. | Only the caller can list, cancel or download that manual run. |
 | Scheduled report | Gateway service name from the release, 5–86,400 seconds between ticks. The first tick follows a full interval. | Listed roles can read shared results. Only a listed Administrator can cancel a scheduled run. |
 | Tag change | Separate [event worker](../crates/scripting/README.md) and registration | Existing handler API, including its write path |
+| [Application job](python-jobs.md) | Separate service with declared tag reads | Logs and optional granted database operations |
 | Alarm, view open or general timer callback | Unsupported by this report interface | No invocation |
 
 The service name identifies the trigger in gateway logs. It confers no OS credentials or user privileges. Each report worker receives only the declared samples through its input pipe. It has no gateway RPC, write sink, database or HTTP helper. The project release controls disclosure of the selected tags to the listed roles independently of which views are open.

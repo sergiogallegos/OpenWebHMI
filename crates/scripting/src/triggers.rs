@@ -36,7 +36,8 @@ impl TriggerRegistration {
             .iter()
             .filter_map(|trigger| match trigger {
                 ScriptTriggerConfig::OnTagChange { path } => Some(TagPath::from(path)),
-                ScriptTriggerConfig::OnTimer { .. }
+                ScriptTriggerConfig::ScheduledJob(_)
+                | ScriptTriggerConfig::OnTimer { .. }
                 | ScriptTriggerConfig::OnAlarm { .. }
                 | ScriptTriggerConfig::OnButtonClick { .. } => None,
             })

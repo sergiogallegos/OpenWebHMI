@@ -20,6 +20,12 @@ pub struct TagChangeArgs {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
 pub enum HostFrame {
+    /// Run the managed application entry point.
+    #[serde(rename = "job")]
+    Job {
+        /// Host-supplied invocation id.
+        id: String,
+    },
     /// Invoke a registered trigger handler.
     #[serde(rename = "trigger")]
     Trigger {

@@ -220,6 +220,30 @@ pub struct ScriptConfig {
     pub handler_timeout_ms: Option<u64>,
 }
 
+/// A managed Python service with one invocation at a time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScheduledJob {
+    /// Version of the job entry point and permissions.
+    pub schema_version: u32,
+    /// Service name for gateway diagnostics.
+    pub identity: String,
+    /// Delay before the first run and after each completion.
+    pub every_seconds: u64,
+    /// Tag paths this service may read.
+    pub reads: Vec<String>,
+}
+
+impl ScriptConfig {
+    /// A scheduled job must have a dedicated script worker.
+    pub fn scheduled_job(&self) -> Option<&ScheduledJob> {
+        match self.triggers.as_slice() {
+            [ScriptTriggerConfig::ScheduledJob(job)] => Some(job),
+            _ => None,
+        }
+    }
+}
+
 /// Script trigger configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -229,6 +253,8 @@ pub enum ScriptTriggerConfig {
         /// Subscribed tag path.
         path: String,
     },
+    /// Managed application job with explicit service and tag grants.
+    ScheduledJob(ScheduledJob),
     /// Placeholder for timer triggers.
     OnTimer {
         /// Interval in milliseconds.

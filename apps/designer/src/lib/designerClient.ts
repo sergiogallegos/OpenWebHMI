@@ -47,6 +47,7 @@ export type DesignerAlarm = {
 
 export type DesignerScriptTrigger =
   | { kind: "on_tag_change"; path: string }
+  | { kind: "scheduled_job"; schema_version: 1; identity: string; every_seconds: number; reads: string[] }
   | { kind: "on_timer"; every_ms: number }
   | { kind: "on_alarm"; alarm_id: string }
   | { kind: "on_button_click"; component_id: string };
