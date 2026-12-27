@@ -30,6 +30,7 @@ use tracing::{info, warn};
 use uuid::Uuid;
 
 use super::verify_python_release;
+use openwebhmi_scripting::schedule::SharedJournal;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -75,6 +76,7 @@ async fn candidate(
     revision: &str,
     runtime: Option<&str>,
     previous: &[Arc<Reports>],
+    journal: &mut Option<SharedJournal>,
     store: &TagStore,
 ) -> anyhow::Result<Candidate> {
     ensure!(
@@ -154,9 +156,15 @@ async fn candidate(
         shared.push(service.clone());
         reports.push(service);
     }
+    if journal.is_none() {
+        *journal = super::scheduled::open(base.to_owned(), release.scheduled_count > 0).await?;
+    }
+    let schedule = journal
+        .clone()
+        .map(|journal| pool.schedule(revision.to_string(), journal));
     let scripts = timeout(
         Duration::from_secs(15),
-        PreparedScripts::prepare(&project.scripts, release.interpreter),
+        PreparedScripts::prepare_managed(&project.scripts, release.interpreter, schedule),
     )
     .await
     .context("worker readiness timeout")??;
@@ -175,6 +183,7 @@ async fn candidate(
 }
 
 struct Controller {
+    journal: Option<SharedJournal>,
     base: PathBuf,
     selection: Selection,
     directory: File,
@@ -240,7 +249,8 @@ impl Startup {
                 generation: 0,
             }
         };
-        let initial = candidate(&base, &selection.active, None, &[], &store).await?;
+        let mut journal = None;
+        let initial = candidate(&base, &selection.active, None, &[], &mut journal, &store).await?;
         let socket = base.join("live.sock");
         if let Ok(metadata) = socket.symlink_metadata() {
             ensure!(
@@ -255,6 +265,7 @@ impl Startup {
         }
         let listener = UnixListener::bind(socket)?;
         let controller = Controller {
+            journal,
             base,
             selection,
             directory,
@@ -433,6 +444,7 @@ impl Controller {
             &reviewed,
             Some(&self.runtime),
             &previous,
+            &mut self.journal,
             &self.store,
         )
         .await?;

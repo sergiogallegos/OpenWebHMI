@@ -129,6 +129,14 @@ The new invalid-policy test failed before validation was implemented. Verified p
 
 Three consecutive Linux runs passed all 20 environment tests with simulated Modbus, Chromium and SQLite. Workspace build, Clippy, formatting, docs, Rust tests (258 passed, one Cell 1 hardware test ignored), frontend typechecks, 227 source tests, builds, scripting Pyright, strict CLI and browser fixture checks, Python compilation and clean source license validation passed. The gateway check and seven report tests passed without default features. No Windows, physical device, native shell or sustained production workload validation ran. Scheduled application budgets and durable scheduling remain open.
 
+### 2026-12-26 23:03  codex [GPT-6]
+
+Implemented [durable scheduling](../../python-jobs.md#choose-a-recovery-policy) in pinned and live Linux projects. The private SQLite journal keeps deadlines, attempt numbers and the latest 500 terminal outcomes across all enabled schedules plus active attempts. Recovery marks unfinished attempts interrupted without replay. Retries and a single catch-up run require explicit configuration. Scheduled workers now share calculation permits and have CPU timers and virtual address space limits. The project owner can inspect the journal locally. Designer displays the configured recovery policy.
+
+The new registration test failed before the validator accepted retry and missed-period fields. Three consecutive runs passed all 22 environment tests with Linux, simulated Modbus, SQLite and Chromium. Verified a failed first attempt, retry, worker limits, a blocked manual request, interruption and restart, cancellation and timeout records. A separate pinned simulation ran the documented trigger with a shortened interval. A disposable CPU-bound fixture terminated via SIGPROF. Fixed-time SQLite tests covered both recovery policies, retry exhaustion and cancellation, project identity, locking and retention.
+
+Workspace build, Clippy, formatting, docs, Rust tests (261 passed and one Cell 1 hardware test ignored), frontend typechecking, 227 source tests, builds, scripting Pyright, strict script typechecking, Python compilation and the clean source license self-test passed. Without default features the gateway check and three journal tests passed. History is local to the store owner. No Windows, physical device, native shell, power-cut or sustained mixed-load validation ran. External effects can outlive a failed invocation. Use retries only for idempotent scripts.
+
 ## Claude review
 
 ## Verdict

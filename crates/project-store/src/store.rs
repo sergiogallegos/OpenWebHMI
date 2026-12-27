@@ -644,6 +644,10 @@ pub fn validate_project(project: &Project) -> anyhow::Result<()> {
                     || script.triggers.len() != 1
                     || job.schema_version != 1
                     || !(1..=86400).contains(&job.every_seconds)
+                    || job.retry.as_ref().is_some_and(|retry| {
+                        !(1..=3).contains(&retry.max_retries)
+                            || !(1..=300).contains(&retry.delay_seconds)
+                    })
                     || !matches!(script.handler_timeout_ms, Some(100..=60000))
                     || !(1..=64).contains(&job.identity.len())
                     || !job

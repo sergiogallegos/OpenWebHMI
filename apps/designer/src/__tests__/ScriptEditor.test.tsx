@@ -23,7 +23,7 @@ describe("ScriptEditor", () => {
         projectId="phase1-demo"
         script={{ id: "derived", path: "derived.py", enabled: true, handler_timeout_ms: 5000,
           triggers: [{ kind: "scheduled_job", identity: "metrics", schema_version: 1,
-            every_seconds: 30, reads: ["mb/flow"] }] }}
+            every_seconds: 30, missed: "run_once", retry: { max_retries: 2, delay_seconds: 5 }, reads: ["mb/flow"] }] }}
         editorComponent={MockEditor}
       />,
     );
@@ -31,6 +31,7 @@ describe("ScriptEditor", () => {
     const input = await screen.findByRole("textbox");
     expect(await screen.findByText("production · read · batches (id, value)")).toBeDefined();
     expect(screen.getByText(/metrics · 30 s delay · 5000 ms timeout/)).toBeDefined();
+    expect(screen.getByText(/Missed periods: run once · 2 retries at 5 s/)).toBeDefined();
     expect(screen.getByText(/Reads mb\/flow · Tag writes disabled/)).toBeDefined();
     expect((input as HTMLTextAreaElement).value).toBe(initial);
     const edited = initial.replace('"a"', '"b"');

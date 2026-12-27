@@ -4,6 +4,7 @@ import argparse
 import inspect
 import json
 import runpy
+import signal
 import sys
 import traceback
 from pathlib import Path
@@ -31,9 +32,16 @@ def mock_bridge(samples, logs):
     return call
 
 
-def run_job(job):
-    if job() is not None:
-        raise ValueError("job() must return None")
+def run_job(job, limits):
+    # A persistent worker needs a fresh process CPU timer for each call.
+    if limits:
+        signal.setitimer(signal.ITIMER_PROF, limits[1])
+    try:
+        if job() is not None:
+            raise ValueError("job() must return None")
+    finally:
+        if limits:
+            signal.setitimer(signal.ITIMER_PROF, 0)
 
 
 def emit(frame):
@@ -48,12 +56,19 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--script-id", required=True)
+    parser.add_argument("--job-limits", type=int, nargs=2)
     parser.add_argument("--require-job", action="store_true")
     parser.add_argument("--job-fixture", action="store_true")
     parser.add_argument("--require-tag", action="append", default=[])
     parser.add_argument("script_path")
     args = parser.parse_args()
 
+    if args.job_limits:
+        import resource
+        memory = args.job_limits[0] << 20
+        resource.setrlimit(resource.RLIMIT_AS, (memory, memory))
+        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        signal.setitimer(signal.ITIMER_PROF, args.job_limits[1])
     script_path = Path(args.script_path)
     if str(script_path.parent) not in sys.path:
         sys.path.insert(0, str(script_path.parent))
@@ -63,6 +78,8 @@ def main():
         if args.job_fixture:
             _bridge.call = mock_bridge(json.load(sys.stdin), logs)
         module = runpy.run_path(str(script_path), run_name="__openwebhmi_script__")
+        if args.job_limits:
+            signal.setitimer(signal.ITIMER_PROF, 0)
         if args.require_job:
             job = module.get("job")
             if (not inspect.isfunction(job) or inspect.iscoroutinefunction(job)
@@ -70,7 +87,7 @@ def main():
                 raise ValueError("expected a synchronous job() function")
             inspect.signature(job).bind()
             if args.job_fixture:
-                run_job(job)
+                run_job(job, args.job_limits)
                 emit({"logs": logs})
                 return 0
         for path in args.require_tag:
@@ -103,7 +120,7 @@ def main():
         args_obj = frame.get("args", {})
         try:
             if kind == "job" and args.require_job:
-                run_job(job)
+                run_job(job, args.job_limits)
             elif trigger == "on_tag_change":
                 handler = system._get_tag_change_handler(args_obj.get("tag_path"))
                 if handler is not None:

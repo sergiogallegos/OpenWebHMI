@@ -55,7 +55,7 @@ impl WorkerProc {
         script_path: impl AsRef<Path>,
         interpreter: Option<&Path>,
         required: &[TagPath],
-        job_reads: Option<&[String]>,
+        job: Option<(&[String], openwebhmi_protocol::CalculationLimits)>,
     ) -> anyhow::Result<Self> {
         let script_id = script_id.into();
         let mut command = match interpreter {
@@ -71,7 +71,7 @@ impl WorkerProc {
             None => Command::new(python_command()),
         };
         let runner = runner_path();
-        if job_reads.is_some() {
+        if job.is_some() {
             anyhow::ensure!(
                 interpreter.is_some(),
                 "scheduled jobs require a managed release"
@@ -81,7 +81,14 @@ impl WorkerProc {
             .kill_on_drop(true)
             .arg("-u")
             .arg(runner)
-            .args(job_reads.map(|_| "--require-job"))
+            .args(job.into_iter().flat_map(|(_, limits)| {
+                [
+                    "--require-job".to_string(),
+                    "--job-limits".to_string(),
+                    limits.memory_mib.to_string(),
+                    limits.cpu_seconds.to_string(),
+                ]
+            }))
             .args(
                 required
                     .iter()
@@ -123,7 +130,7 @@ impl WorkerProc {
         Ok(Self {
             #[cfg(feature = "project-db")]
             databases: None,
-            job_reads: job_reads.map(<[String]>::to_vec),
+            job_reads: job.map(|(reads, _)| reads.to_vec()),
             script_id,
             child,
             stdin: Arc::new(Mutex::new(stdin)),
@@ -284,7 +291,11 @@ impl WorkerProc {
             Ok(Err(_)) => anyhow::bail!("worker reader stopped before trigger completed"),
             Err(_) => {
                 self.pending.lock().await.remove(&id);
-                anyhow::bail!("script handler timed out after {} ms", timeout.as_millis())
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    format!("script handler timed out after {} ms", timeout.as_millis()),
+                )
+                .into())
             }
         }
     }

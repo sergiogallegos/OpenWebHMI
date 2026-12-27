@@ -220,6 +220,26 @@ pub struct ScriptConfig {
     pub handler_timeout_ms: Option<u64>,
 }
 
+/// Recovery policy for a due time missed during gateway downtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MissedRun {
+    /// Wait a full interval.
+    Skip,
+    /// Coalesce overdue periods into a single invocation.
+    RunOnce,
+}
+
+/// Opt-in retries for idempotent scheduled scripts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RetryPolicy {
+    /// Additional attempts before resuming the normal interval.
+    pub max_retries: u32,
+    /// Delay between attempts.
+    pub delay_seconds: u64,
+}
+
 /// A managed Python service with one invocation at a time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -230,6 +250,12 @@ pub struct ScheduledJob {
     pub identity: String,
     /// Delay before the first run and after each completion.
     pub every_seconds: u64,
+    /// Recovery behavior, defaulting to skip.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missed: Option<MissedRun>,
+    /// Retry failed invocations only when explicitly configured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry: Option<RetryPolicy>,
     /// Tag paths this service may read.
     pub reads: Vec<String>,
 }

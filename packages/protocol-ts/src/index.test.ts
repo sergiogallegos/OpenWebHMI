@@ -540,7 +540,7 @@ it("validates report operations without client-supplied identity or file paths",
   const capacity = (fields: object) => isServerMessage({ ...result,
     report: { ...result.report, resources: { ...resources, ...fields } } });
   expect(capacity({})).toBe(true);
-  for (const invalid of [{ active: 3 }, { queued: 10 }, { rejected: -1 }, { limits: { ...limits, cpu_seconds: 0 } }])
+  for (const invalid of [{ active: 3 }, { queued: 18 }, { rejected: -1 }, { limits: { ...limits, cpu_seconds: 0 } }])
     expect(capacity(invalid)).toBe(false);
   const identified = { ...result.report, job_id: "quality", catalog: [{ id: "quality", name: "Quality" }] };
   expect(isServerMessage({ ...result, report: identified })).toBe(true);

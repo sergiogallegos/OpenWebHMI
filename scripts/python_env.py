@@ -1,5 +1,6 @@
 """Prepare and check offline CPython releases for trusted file-based projects."""
 import argparse
+import contextlib
 import hashlib
 import json
 import importlib.metadata
@@ -8,6 +9,7 @@ import platform
 import re
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -212,7 +214,7 @@ def test_job(release, identifier, samples):
     worker = Path(__file__).resolve().parents[1] / "crates/scripting/python/_runner.py"
     with tempfile.TemporaryFile() as result:
         process = subprocess.run([verified["interpreter"], "-I", "-B", worker, "--script-id", identifier,
-                                  "--require-job", "--job-fixture", project / script["path"]],
+                                  "--require-job", "--job-limits", *worker_limits(verified), "--job-fixture", project / script["path"]],
                                  input=payload, stdout=result, stderr=subprocess.DEVNULL, env={"PATH": os.defpath},
                                  timeout=script["handler_timeout_ms"] / 1000 + 5)
         result.seek(0)
@@ -300,9 +302,16 @@ def scheduled_job(script):
         return False
     job = triggers[0]
     require(sys.platform == "linux" and len(triggers) == 1
-            and set(job) == {"kind", "schema_version", "identity", "every_seconds", "reads"}
+            and set(job) - {"retry", "missed"} == {"kind", "schema_version", "identity", "every_seconds", "reads"}
             and type(job["schema_version"]) is int and job["schema_version"] == 1,
             "expected one Linux scheduled job schema 1")
+    require(job.get("missed", "skip") in ("skip", "run_once"), "invalid scheduled job missed policy")
+    if "retry" in job:
+        retry = job["retry"]
+        require(isinstance(retry, dict) and set(retry) == {"max_retries", "delay_seconds"}
+                and type(retry["max_retries"]) is int and 1 <= retry["max_retries"] <= 3
+                and type(retry["delay_seconds"]) is int and 1 <= retry["delay_seconds"] <= 300,
+                "invalid scheduled job retry policy")
     reads = job["reads"]
     timeout = script.get("handler_timeout_ms")
     require(isinstance(job["identity"], str) and re.fullmatch("[A-Za-z0-9_-]{1,64}", job["identity"])
@@ -315,13 +324,13 @@ def scheduled_job(script):
 
 
 def calculation_limits(manifest, definitions):
-    ranges = {"max_workers": (1, 9), "queue_depth": (1, 4), "memory_mib": (64, 256), "cpu_seconds": (1, 10)}
+    ranges = {"max_workers": (1, 17), "queue_depth": (1, 4), "memory_mib": (64, 256), "cpu_seconds": (1, 10)}
     limits = {key: upper for key, (_, upper) in ranges.items()}
     limits["max_workers"] = max(1, definitions)
     if "calculation_limits" in manifest:
         requested = manifest["calculation_limits"]
         require(definitions and isinstance(requested, dict) and requested and requested.keys() <= ranges.keys(),
-                "expected calculation limits for a declared application job or report")
+                "expected calculation limits for a declared job or report")
         for key, value in requested.items():
             lower, upper = ranges[key]
             require(type(value) is int and lower <= value <= upper,
@@ -348,7 +357,8 @@ def describe(source):
         identifier = script.get("id")
         require(isinstance(identifier, str) and identifier and identifier not in ids and identifier != "@report", "missing or duplicate script id")
         ids.add(identifier)
-    require(sum(scheduled_job(script) for script in scripts) <= 8, "at most eight scheduled jobs")
+    scheduled = sum(scheduled_job(script) for script in scripts)
+    require(scheduled <= 8, "at most eight scheduled jobs")
     manifest = tomllib.loads((source / "project.toml").read_text("utf-8"))
     metadata = {}
     paths = set()
@@ -372,7 +382,8 @@ def describe(source):
             named[job_id] = {**entry, "job_id": job_id}
         metadata["application_jobs"] = named
     require(scripts or metadata, "expected script registrations, a report or an application job")
-    metadata["calculation_limits"] = calculation_limits(manifest, len(paths))
+    metadata["scheduled_count"] = scheduled
+    metadata["calculation_limits"] = calculation_limits(manifest, len(paths) + scheduled)
     metadata.update(database_config(source, ids, metadata.get("report", {})))
     environment = digest({"lock": lock, "executable": file_hash(Path(sys.executable)), "abi": sys.implementation.cache_tag})
     revision = digest({"project": source.name, "files": files, "environment": environment})
@@ -517,7 +528,7 @@ def smoke(release):
             continue
         identifier = script["id"]
         result = subprocess.run([verified["interpreter"], "-I", "-B", "-u", runner,
-                                 *(["--require-job"] if scheduled_job(script) else []),
+                                 *(["--require-job", "--job-limits", *worker_limits(verified)] if scheduled_job(script) else []),
                                  "--script-id", identifier, source / script["path"]],
                                 input='{"kind":"shutdown"}\n', text=True, capture_output=True,
                                 timeout=5, env={"PATH": os.defpath})
@@ -527,6 +538,27 @@ def smoke(release):
         loaded.append(identifier)
     require(loaded, "no enabled scripts")
     return {**verified, "loaded": loaded}
+
+
+def schedules(base, job, limit):
+    require(sys.platform == "linux" and 1 <= limit <= 100, "expected Linux and a limit of 1 to 100")
+    directory = base / "schedule-history"
+    path = directory / "runs.sqlite3"
+    require(directory.is_dir() and not directory.is_symlink() and directory.stat().st_uid == os.getuid()
+            and directory.stat().st_mode & 0o077 == 0 and path.is_file() and not path.is_symlink()
+            and path.stat().st_nlink == 1 and path.stat().st_uid == os.getuid(), "expected private schedule history")
+    with contextlib.closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as database:
+        database.row_factory = sqlite3.Row
+        database.execute("PRAGMA trusted_schema=OFF")
+        database.execute("BEGIN")
+        require(database.execute("PRAGMA application_id").fetchone()[0] == 1331112001
+                and database.execute("SELECT project FROM project_identity").fetchone()[0] == base.resolve().name,
+                "unexpected schedule database")
+        current = database.execute("SELECT * FROM schedules WHERE (? IS NULL OR script=?) ORDER BY script", (job, job))
+        definitions = [dict(row) for row in current]
+        history = database.execute("SELECT * FROM runs WHERE (? IS NULL OR script=?) ORDER BY id DESC LIMIT ?",
+                                   (job, job, limit))
+        return {"schedules": definitions, "runs": [dict(row) for row in history]}
 
 
 def live(base, action, active, generation, reviewed, job=None):
@@ -579,6 +611,10 @@ def main():
     command.add_argument("release", type=Path)
     command.add_argument("--samples", required=True, type=Path)
     command.add_argument("--out", required=True, type=Path)
+    command = commands.add_parser("schedules")
+    command.add_argument("base", type=Path)
+    command.add_argument("--job")
+    command.add_argument("--limit", type=int, default=25)
     command = commands.add_parser("live")
     command.add_argument("base", type=Path)
     command.add_argument("operation", choices=["status", "publish", "rollback", "cancel-job"])
@@ -587,6 +623,8 @@ def main():
     command.add_argument("--job")
     command.add_argument("--reviewed")
     args = parser.parse_args()
+    if args.action == "schedules":
+        return schedules(args.base, args.job, args.limit)
     if args.action == "live":
         return live(args.base, args.operation, args.active, args.generation, args.reviewed, args.job)
     if args.action == "application":
@@ -611,6 +649,6 @@ def main():
 if __name__ == "__main__":
     try:
         print(json.dumps({"ok": True, **main()}))
-    except (OSError, ValueError, SyntaxError, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError, sqlite3.Error, SyntaxError, zipfile.BadZipFile, subprocess.TimeoutExpired) as error:
         print(json.dumps({"ok": False, "error": str(error)}))
         sys.exit(2)

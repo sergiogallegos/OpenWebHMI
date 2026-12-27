@@ -315,9 +315,9 @@ function calculationResources(value: unknown): value is CalculationResources {
   const limits = value.limits;
   const within = (number: unknown, min: number, max: number): number is number =>
     typeof number === "number" && Number.isSafeInteger(number) && number >= min && number <= max;
-  return within(limits.max_workers, 1, 9) && within(limits.queue_depth, 1, 4) &&
+  return within(limits.max_workers, 1, 17) && within(limits.queue_depth, 1, 4) &&
     within(limits.memory_mib, 64, 256) && within(limits.cpu_seconds, 1, 10) &&
-    within(value.active, 0, limits.max_workers) && within(value.queued, 0, 9 * limits.queue_depth) &&
+    within(value.active, 0, limits.max_workers) && within(value.queued, 0, 9 * limits.queue_depth + 8) &&
     within(value.rejected, 0, Number.MAX_SAFE_INTEGER);
 }
 function reportSnapshot(value: unknown) {

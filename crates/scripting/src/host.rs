@@ -17,6 +17,7 @@ use tokio_stream::{StreamExt, StreamMap};
 use tracing::{info, warn};
 
 use crate::TagWriteSink;
+use crate::schedule::{Change, Outcome, Schedule};
 use crate::triggers::TriggerRegistration;
 use crate::worker::WorkerProc;
 
@@ -29,6 +30,8 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Script host runtime options.
 #[derive(Debug, Clone)]
 pub struct ScriptHostOptions {
+    /// Durable scheduled worker context for verified releases.
+    pub schedule: Option<Schedule>,
     /// Optional script grants scoped to a verified release.
     #[cfg(feature = "project-db")]
     pub databases: Option<crate::database::Databases>,
@@ -41,6 +44,7 @@ pub struct ScriptHostOptions {
 impl Default for ScriptHostOptions {
     fn default() -> Self {
         Self {
+            schedule: None,
             handler_timeout: DEFAULT_TIMEOUT,
             interpreter: None,
             #[cfg(feature = "project-db")]
@@ -129,6 +133,15 @@ impl PreparedScripts {
 
     /// Start trusted managed workers and require all ready handshakes before cutover.
     pub async fn prepare(scripts: &[ScriptConfig], interpreter: PathBuf) -> anyhow::Result<Self> {
+        Self::prepare_managed(scripts, interpreter, None).await
+    }
+
+    /// Check all entry points with the selected scheduled worker limits.
+    pub async fn prepare_managed(
+        scripts: &[ScriptConfig],
+        interpreter: PathBuf,
+        schedule: Option<Schedule>,
+    ) -> anyhow::Result<Self> {
         let mut workers = Vec::new();
         for script in scripts.iter().filter(|script| script.enabled) {
             anyhow::ensure!(
@@ -142,12 +155,19 @@ impl PreparedScripts {
                 "expected a scheduled job or tag-change triggers for {}",
                 script.id
             );
+            anyhow::ensure!(
+                script.scheduled_job().is_none() || schedule.is_some(),
+                "missing schedule journal"
+            );
             let worker = WorkerProc::spawn_in(
                 &script.id,
                 &script.path,
                 Some(&interpreter),
                 &paths,
-                script.scheduled_job().map(|job| job.reads.as_slice()),
+                script
+                    .scheduled_job()
+                    .zip(schedule.as_ref())
+                    .map(|(job, context)| (job.reads.as_slice(), context.limits)),
             )
             .await
             .map_err(|error| anyhow::anyhow!("worker {} failed readiness: {error}", script.id))?;
@@ -157,6 +177,7 @@ impl PreparedScripts {
             workers,
             options: ScriptHostOptions {
                 interpreter: Some(interpreter),
+                schedule,
                 ..Default::default()
             },
         })
@@ -299,6 +320,21 @@ async fn run_host(
     };
     let mut activated: Option<oneshot::Sender<()>> = None;
     loop {
+        if let Some(schedule) = &next.options.schedule {
+            let jobs = next
+                .workers
+                .iter()
+                .filter_map(|(script, _)| {
+                    script
+                        .scheduled_job()
+                        .map(|job| (script.id.clone(), job.clone()))
+                })
+                .collect();
+            if let Err(error) = schedule.apply(Change::Activate(jobs)).await {
+                warn!(%error, "schedule journal activation failed");
+                return;
+            }
+        }
         let mut supervisors = JoinSet::new();
         let mut worker_controls = HashMap::new();
         for (script, worker) in next.workers {
@@ -324,6 +360,12 @@ async fn run_host(
             match message {
                 ControlMessage::Replace { scripts, response } => {
                     supervisors.shutdown().await;
+                    if let Some(schedule) = &next.options.schedule
+                        && let Err(error) = schedule.apply(Change::Stop).await
+                    {
+                        warn!(%error, "schedule journal interruption failed");
+                        return;
+                    }
                     next = scripts;
                     activated = Some(response);
                     break;
@@ -358,6 +400,12 @@ async fn run_host(
                 }
                 ControlMessage::Shutdown => {
                     supervisors.shutdown().await;
+                    if let Some(schedule) = &next.options.schedule
+                        && let Err(error) = schedule.apply(Change::Stop).await
+                    {
+                        warn!(%error, "schedule journal interruption failed");
+                        return;
+                    }
                     return;
                 }
             }
@@ -384,6 +432,10 @@ async fn run_script_supervisor(
 ) {
     let tag_paths = TriggerRegistration::tag_change_paths(&script);
     let job = script.scheduled_job();
+    if job.is_some() && options.schedule.is_none() {
+        warn!(script_id = %script.id, "scheduled job requires a managed journal");
+        return;
+    }
     if tag_paths.is_empty() && job.is_none() {
         info!(script_id = %script.id, "script has no v1 on_tag_change triggers");
         return;
@@ -408,7 +460,8 @@ async fn run_script_supervisor(
                     PathBuf::from(&script.path),
                     options.interpreter.as_deref(),
                     &[],
-                    job.map(|schedule| schedule.reads.as_slice()),
+                    job.zip(options.schedule.as_ref())
+                        .map(|(definition, context)| (definition.reads.as_slice(), context.limits)),
                 )
                 .await
             }
@@ -437,6 +490,7 @@ async fn run_script_supervisor(
                     script_id: &script.id,
                     tag_paths: &tag_paths,
                     job,
+                    schedule: options.schedule.as_ref(),
                     timeout,
                     events: &events,
                 };
@@ -474,6 +528,7 @@ struct ReadyWorkerRuntime<'a> {
     script_id: &'a str,
     tag_paths: &'a [TagPath],
     job: Option<&'a ScheduledJob>,
+    schedule: Option<&'a Schedule>,
     timeout: Duration,
     events: &'a broadcast::Sender<ScriptEvent>,
 }
@@ -571,11 +626,13 @@ async fn dispatch_job(
     tokio::pin!(reader);
     let script_id = runtime.script_id;
     let service = job.identity.as_str();
+    let schedule = runtime
+        .schedule
+        .ok_or_else(|| anyhow::anyhow!("missing schedule journal"))?;
     loop {
-        // Waiting after completion prevents both overlap and catch-up bursts.
-        let delay = tokio::time::sleep(Duration::from_secs(job.every_seconds));
-        tokio::pin!(delay);
-        loop {
+        let admission = schedule.admit(script_id);
+        tokio::pin!(admission);
+        let _permit = loop {
             tokio::select! {
                 biased;
                 message = control.recv() => match message {
@@ -586,31 +643,50 @@ async fn dispatch_job(
                 },
                 _ = &mut reader => anyhow::bail!("job worker output closed"),
                 status = worker.wait() => anyhow::bail!("job worker exited with {}", status?),
-                _ = &mut delay => break,
+                permit = &mut admission => break permit?,
             }
-        }
+        };
+        schedule.apply(Change::Begin(script_id.into())).await?;
         info!(script_id, service, "scheduled job started");
-        tokio::select! {
+        let result = tokio::select! {
             biased;
             message = control.recv() => {
-                let result = interrupt_job(worker,message).await;
+                let killed = worker.kill().await;
+                schedule.apply(Change::Finish(script_id.into(),Outcome::Cancelled)).await?;
                 info!(script_id,service,"scheduled job cancelled");
-                return result;
-            }
-            _ = &mut reader => anyhow::bail!("job worker output closed"),
-            result = worker.invoke_job(runtime.timeout) => {
-                if let Err(error) = result {
-                    let _ = runtime.events.send(ScriptEvent::Error {
-                        project_id: runtime.project_id.into(),
-                        script_id: script_id.into(),
-                        message: error.to_string(),
-                    });
-                    let _ = worker.kill().await;
-                    return Err(error);
+                if let Some(WorkerControl::Kill { response, .. }) = message {
+                    let _ = response.send(killed.map_err(Into::into));
+                    anyhow::bail!("job worker interrupted");
                 }
-                info!(script_id,service,"scheduled job completed");
+                return Ok(());
             }
+            _ = &mut reader => Err(anyhow::anyhow!("job worker output closed")),
+            result = worker.invoke_job(runtime.timeout) => result,
+        };
+        if let Err(error) = result {
+            let _ = runtime.events.send(ScriptEvent::Error {
+                project_id: runtime.project_id.into(),
+                script_id: script_id.into(),
+                message: error.to_string(),
+            });
+            let _ = worker.kill().await;
+            let outcome = if error
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|error| error.kind() == std::io::ErrorKind::TimedOut)
+            {
+                Outcome::Timeout
+            } else {
+                Outcome::Failed
+            };
+            schedule
+                .apply(Change::Finish(script_id.into(), outcome))
+                .await?;
+            return Err(error);
         }
+        schedule
+            .apply(Change::Finish(script_id.into(), Outcome::Complete))
+            .await?;
+        info!(script_id, service, "scheduled job completed");
     }
 }
 

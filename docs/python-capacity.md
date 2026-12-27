@@ -4,7 +4,7 @@ A tag handler kept receiving fresh samples while eight [application jobs](python
 
 ## Configure calculation limits
 
-Add this optional top-level table to `project.toml` in a managed Linux project with at least one on-demand job or report. The following example serializes calculations and allows two pending runs per definition.
+Add this optional top-level table to `project.toml` in a managed Linux project with at least one job or report. The following example serializes calculations and allows two pending runs per definition.
 
 ```toml
 [calculation_limits]
@@ -18,14 +18,14 @@ Each setting is an integer. Include only the settings you want to change. Omitti
 
 | Setting | Range | Default | Scope |
 | --- | --- | --- | --- |
-| `max_workers` | 1–9 | One slot per configured calculation | All on-demand jobs and the report, including report timer ticks |
-| `queue_depth` | 1–4 | 4 | Pending runs per job ID or report, including requests waiting for a shared slot |
+| `max_workers` | 1–17 | One slot per configured calculation | Up to eight scheduled jobs, eight on-demand jobs and one report, including report timer ticks |
+| `queue_depth` | 1–4 | 4 | Pending runs per on-demand job ID or report, including requests waiting for a shared slot |
 | `memory_mib` | 64–256 | 256 | Virtual address space per CPython calculation process |
-| `cpu_seconds` | 1–10 | 10 | CPU time per CPython calculation process |
+| `cpu_seconds` | 1–10 | 10 | CPU time per calculation process or scheduled invocation |
 
 Each definition runs at most one request at a time. Its oldest queued request competes for a shared slot. The gateway grants slots in the order that workers request them. After a run, a busy definition must wait behind other definitions already requesting a slot. The execution timeout starts when a run gets its slot. A waiting request stays queued and cancellable. A full queue rejects a new start or skips a scheduled report tick.
 
-Linux applies the memory and CPU limits before loading the project module. Offline calculation tests and live readiness checks apply the same process limits. Test imports and representative calculations at the proposed limits. A module may need substantially more virtual memory than its resident data suggests. CPU seconds bound accumulated process time, so one busy process can still use an entire core. The shared slots cover calculation runs only. Tag handlers, [scheduled application scripts](python-jobs.md), deployment checks and the gateway itself need separate capacity.
+Linux applies the memory and CPU limits before loading the project module. Offline calculation tests and live readiness checks apply the same process limits. Test imports and representative calculations at the proposed limits. A module may need substantially more virtual memory than its resident data suggests. CPU seconds bound accumulated process time, so one busy process can still use an entire core. A [scheduled application job](python-jobs.md#budget-scheduled-work) takes a slot when due. It can wait once and its interpreter remains resident between runs. Tag handlers, deployment checks and the gateway itself need separate capacity.
 
 Upgrade the gateway and release tools together. Older gateways can ignore this table. Confirm the running policy through the administrator view before relying on it.
 
@@ -40,7 +40,7 @@ node scripts/reports.ts station job-list
 node scripts/reports.ts station list
 ```
 
-The optional `resources` object contains the effective `limits`, `active` slots, `queued` requests across all definitions and `rejected` starts due to full queues since activation. This last counter includes skipped report ticks. Restarting or changing releases resets the counters. Counts can change while a snapshot is collected. Other roles retain their existing private run views and receive no project totals.
+The optional `resources` object contains the effective `limits`, `active` slots, `queued` requests across all definitions including due scheduled jobs awaiting a slot and `rejected` starts due to full queues since activation. This last counter includes skipped report ticks. Restarting or changing releases resets the counters. Counts can change while a snapshot is collected. Other roles retain their existing private run views and receive no project totals.
 
 To exercise the one-slot policy, build the gateway and simulator as shown below, then run
 

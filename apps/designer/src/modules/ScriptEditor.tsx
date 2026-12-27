@@ -104,6 +104,7 @@ export function ScriptEditor({
           {job && (
             <div style={styles.meta}>
               <div>{job.identity} · {job.every_seconds} s delay · {script.handler_timeout_ms} ms timeout</div>
+              <div>Missed periods: {job.missed === "run_once" ? "run once" : "skip"} · {job.retry ? `${job.retry.max_retries} retries at ${job.retry.delay_seconds} s` : "No retries"}</div>
               <div>Reads {job.reads.join(", ") || "no tags"} · Tag writes disabled</div>
             </div>
           )}

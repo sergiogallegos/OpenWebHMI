@@ -116,8 +116,8 @@ impl Entry {
 /// One fair permit queue per active project release, shared by all calculations.
 pub struct CalculationPool {
     limits: CalculationLimits,
-    slots: Semaphore,
-    queued: AtomicUsize,
+    slots: Arc<Semaphore>,
+    queued: Arc<AtomicUsize>,
     rejected: AtomicU64,
 }
 
@@ -126,10 +126,25 @@ impl CalculationPool {
     pub fn new(limits: CalculationLimits) -> Arc<Self> {
         Arc::new(Self {
             limits,
-            slots: Semaphore::new(limits.max_workers),
-            queued: AtomicUsize::new(0),
+            slots: Arc::new(Semaphore::new(limits.max_workers)),
+            queued: Arc::new(AtomicUsize::new(0)),
             rejected: AtomicU64::new(0),
         })
+    }
+
+    /// Share capacity and counters with periodic Python invocations.
+    pub fn schedule(
+        &self,
+        revision: String,
+        journal: openwebhmi_scripting::schedule::SharedJournal,
+    ) -> openwebhmi_scripting::schedule::Schedule {
+        openwebhmi_scripting::schedule::Schedule {
+            limits: self.limits,
+            slots: self.slots.clone(),
+            queued: self.queued.clone(),
+            revision,
+            journal,
+        }
     }
 
     fn snapshot(&self, session: &VerifiedSession) -> Option<CalculationResources> {

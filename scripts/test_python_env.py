@@ -46,6 +46,20 @@ class EnvironmentTests(unittest.TestCase):
         rejected = subprocess.run(command, capture_output=True, timeout=15)
         self.assertIn("declared", json.loads(rejected.stdout)["error"])
 
+    def test_schedule_policy(self):
+        script = self.schedule()
+        trigger = script["triggers"][0]
+        trigger.update(missed="run_once", retry={"max_retries": 2, "delay_seconds": 5})
+        registrations = self.script.with_name("scripts.json")
+        registrations.write_text(json.dumps([script]))
+        manager.plan(self.source, self.wheels)
+        for invalid in [{"missed": "all"}, {"retry": {}}, {"retry": {"max_retries": 4, "delay_seconds": 1}},
+                        {"retry": {"max_retries": True, "delay_seconds": 1}},
+                        {"retry": {"max_retries": 1, "delay_seconds": 0}}]:
+            registrations.write_text(json.dumps([{**script, "triggers": [{**trigger, **invalid}]}]))
+            with self.assertRaisesRegex(ValueError, "scheduled job"):
+                manager.plan(self.source, self.wheels)
+
     def test_job_plan(self):
         job = self.schedule()
         trigger = job["triggers"][0]
@@ -132,6 +146,65 @@ tables = { rates = ["id", "lph"] }
         self.live("publish", running, self.prepare())
         wait_log(b"timed out after 150 ms")
         wait_log(b"timed out after 150 ms")
+        history = manager.schedules(self.store / "station", "flow", 100)
+        states = [item["state"] for item in history["runs"]]
+        self.assertIn("cancelled", states)
+        self.assertIn("complete", states)
+        self.assertGreaterEqual(states.count("timeout"), 2)
+
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires Linux gateway and sim-modbus")
+    def test_schedule_recovery(self):
+        self.application_project()
+        script = self.schedule(60000)
+        script["triggers"][0].update(missed="run_once", retry={"max_retries": 1, "delay_seconds": 1})
+        self.script.with_name("scripts.json").write_text(json.dumps([script]))
+        self.manifest.write_text(self.manifest.read_text().replace('path = "scripts/flow.py"', 'path = "scripts/summary.py"')
+                                 + "\n[calculation_limits]\nmax_workers=1\nmemory_mib=128\ncpu_seconds=3\n")
+        self.script.with_name("summary.py").write_bytes(Path("crates/scripting/examples/flow_report.py").read_bytes())
+        marker = self.source.parent / "attempt"
+        self.script.write_text(f"""import resource, signal, system, threading
+from pathlib import Path
+def job():
+    assert resource.getrlimit(resource.RLIMIT_AS) == (128 << 20, 128 << 20)
+    assert 0 < signal.getitimer(signal.ITIMER_PROF)[0] <= 3.1
+    marker = Path({str(marker)!r})
+    if not marker.exists():
+        marker.touch()
+        raise ValueError("first attempt")
+    system.util.log("Retry entered")
+    threading.Event().wait()
+""")
+        release, gateway, variables, _ = self.simulated_gateway()
+        base = self.store / "station"
+
+        def status():
+            output = subprocess.check_output([sys.executable, "-I", manager.__file__, "schedules", base,
+                                              "--job", "flow", "--limit", "4"], timeout=10)
+            return json.loads(output)
+
+        with selectors.DefaultSelector() as selector:
+            selector.register(gateway.stdout, selectors.EVENT_READ)
+            output = b""
+            while b"Retry entered" not in output:
+                self.assertTrue(selector.select(15), "missing retry")
+                chunk = os.read(gateway.stdout.fileno(), 8192)
+                self.assertTrue(chunk, "gateway stopped")
+                output += chunk
+        runs = status()["runs"]
+        self.assertEqual([(run["attempt"], run["state"]) for run in runs], [(2, "running"), (1, "failed")])
+        self.assertEqual(runs[0]["due_ms"], runs[1]["finished_ms"] + 1000)
+        queued = json.loads(subprocess.check_output(["node", "--no-warnings", "scripts/reports.ts", "station",
+                                                     "job-start", release["revision"]], env=variables, timeout=35))
+        self.assertEqual(queued["resources"]["active"], 1)
+        self.assertEqual(queued["jobs"][0]["state"], "queued")
+        gateway.send_signal(signal.SIGINT)
+        self.assertEqual(gateway.wait(timeout=15), 0)
+        self.assertEqual(status()["runs"][0]["state"], "interrupted")
+        self.restart_gateway()
+        restored = status()
+        self.assertEqual(restored["schedules"][0]["attempt"], 1)
+        self.assertEqual(restored["runs"][0]["state"], "interrupted")
+        self.assertEqual(manager.schedules(base, "other", 1)["runs"], [])
 
     def test_database_plan(self):
         declaration = Path("crates/scripting/examples/batches.toml").read_text()
@@ -884,7 +957,7 @@ include_quality = { type = "boolean" }
     def test_calculation_limits(self):
         self.application_project()
         source = self.manifest.read_text() + "\n[calculation_limits]\n"
-        for invalid in ["max_workers = 0", "max_workers = 10", "queue_depth = true", "queue_depth = 5",
+        for invalid in ["max_workers = 0", "max_workers = 18", "queue_depth = true", "queue_depth = 5",
                         "memory_mib = 257", "memory_mib = 1", "cpu_seconds = 11", "unknown = 1"]:
             self.manifest.write_text(source + invalid)
             with self.assertRaisesRegex(ValueError, "calculation limits"):

@@ -28,6 +28,7 @@ use tracing_subscriber::EnvFilter;
 
 #[cfg(target_os = "linux")]
 mod live_python;
+mod scheduled;
 
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 const BUILD_COMMIT: &str = env!("OPENWEBHMI_GIT_COMMIT");
@@ -122,6 +123,7 @@ struct PythonRelease {
     database: Option<serde_json::Value>,
     #[cfg(target_os = "linux")]
     runtime: String,
+    scheduled_count: usize,
     calculation_limits: openwebhmi_protocol::CalculationLimits,
     report: Option<reports::Config>,
     application_job: Option<reports::Config>,
@@ -211,6 +213,19 @@ async fn run_gateway(
             );
         }
         let pool = reports::CalculationPool::new(release.calculation_limits);
+        let base = release
+            .project
+            .ancestors()
+            .nth(4)
+            .context("invalid schedule store")?;
+        anyhow::ensure!(
+            base.file_name() == release.project.file_name()
+                && release.project.ancestors().nth(3) == Some(base.join("releases").as_path()),
+            "invalid schedule directory"
+        );
+        options.schedule = scheduled::open(base.to_owned(), release.scheduled_count > 0)
+            .await?
+            .map(|journal| pool.schedule(release.revision.clone(), journal));
         for config in release
             .report
             .into_iter()
@@ -483,7 +498,7 @@ fn spawn_script_runtime(
         .filter(|script| script.enabled)
         .cloned()
         .collect::<Vec<_>>();
-    if scripts.is_empty() {
+    if scripts.is_empty() && options.schedule.is_none() {
         return None;
     }
 
@@ -500,7 +515,7 @@ fn spawn_script_runtime(
         options,
     );
     server::set_default_script_host(host.clone());
-    let shutdown_handle = host.handle();
+    let shutdown_handle = host.clone();
     if let Some(project_store) = project_store {
         let project_id = project.id.clone();
         let handle = host.handle();

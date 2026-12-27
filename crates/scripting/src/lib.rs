@@ -13,6 +13,7 @@ pub mod database;
 pub mod host;
 /// JSON frame types for the host/worker channel.
 pub mod rpc;
+pub mod schedule;
 /// Tag write sink abstraction.
 pub mod sink;
 /// Script trigger types.

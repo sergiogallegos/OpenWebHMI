@@ -84,6 +84,6 @@ Use [named on-demand application jobs](../../docs/python-on-demand.md#configure-
 
 ## Limits and planned work
 
-- Workers use newline-delimited JSON over stdin and stdout. A handler timeout defaults to five seconds. A timed-out worker is killed and restarted with backoff. OS CPU and memory limits are unenforced. Treat scripts and dependencies as trusted code with access to host resources.
+- Workers use newline-delimited JSON over stdin and stdout. A handler timeout defaults to five seconds. A timed-out worker is killed and restarted with backoff. Tag-change handlers have no enforced CPU or memory quota. Managed Linux [scheduled jobs](../../docs/python-jobs.md#budget-scheduled-work) have per-invocation CPU timers, address-space limits and durable attempt history. Treat scripts and dependencies as trusted code with access to host resources.
 - Legacy `on_timer`, alarm and button-click registrations remain inactive. Use `scheduled_job` for periodic work. Alarm operations, arbitrary SQL, HTTP helpers and report generation are unavailable through the worker bridge.
 - [Project engineering](../../docs/planning/project-engineering.md#optional-python-application-scripting) tracks typed API support and test fixtures (CL), reproducible environments (EC) and bounded jobs with authenticated PDF/CSV artifacts (EB). The [Station recorder](../../docs/station-production.md) is a separate application.
