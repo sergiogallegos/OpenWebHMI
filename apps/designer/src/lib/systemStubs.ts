@@ -26,6 +26,16 @@ export const systemStubs = [
       '@system.on_tag_change("${1:tag/path}")\ndef ${2:handler}(tag):\n    ${3:pass}',
     documentation: "Register a handler that runs when a tag changes.",
   },
+  {
+    label: "system.db.query",
+    insertText: 'system.db.query("${1:connection}", "${2:table}", ${3:{}}, limit=50)',
+    documentation: "Read up to 100 matching records, newest first. Requires a project database read grant.",
+  },
+  {
+    label: "system.db.insert",
+    insertText: 'system.db.insert("${1:connection}", "${2:table}", [${3:{}}])',
+    documentation: "Insert 1 to 32 complete records atomically. Requires a project database write grant.",
+  },
 ] as const;
 
 /** Starter script used when creating a new script from the designer. */

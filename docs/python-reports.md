@@ -1,6 +1,6 @@
 # Run a Python report on Linux
 
-A [managed CPython release](python-environments.md) can declare one read-only calculation. A run takes the current values of named tags and produces a CSV and a one-page PDF. An agent or a human can use the same files, mock inputs and CLI. Opening a view or checking a project never starts a calculation.
+A [managed CPython release](python-environments.md) can declare one read-only calculation. A run takes current tag values, [saved SQLite records](python-databases.md) or both and produces a CSV and a one-page PDF. An agent or a human can use the same files, mock inputs and CLI. Opening a view or checking a project never starts a calculation.
 
 ## Try it without equipment
 
@@ -32,7 +32,7 @@ identity = "flow-scheduler"
 every_seconds = 3600
 ```
 
-Schema 1 fixes the entry point, input shape and available capabilities. Declare 1–32 unique project tags, an ASCII title up to 42 characters, and a timeout of 1–60 seconds. Use a distinct Python file directly under `scripts/`. Review source and dependencies before preparation.
+Schema 1 fixes the entry point, input shape and available capabilities. Declare 1–32 unique project tags, an ASCII title up to 42 characters, and a timeout of 1–60 seconds. With a records selection, tags may be empty. Use a distinct Python file directly under `scripts/`. Review source and dependencies before preparation.
 
 | Invocation | Input and authority | Result |
 |---|---|---|
@@ -43,7 +43,7 @@ Schema 1 fixes the entry point, input shape and available capabilities. Declare 
 
 The service name identifies the trigger in gateway logs. It confers no OS credentials or user privileges. Each report worker receives only the declared samples through its input pipe. It has no gateway RPC, write sink, database or HTTP helper. The project release controls disclosure of the selected tags to the listed roles independently of which views are open.
 
-Implement `report(samples)` with a dictionary keyed by tag path. Each value is a [TagSnapshot](../crates/scripting/python/system/_types.py) or `None`. Values are read individually when work starts. Check quality and type before computing. Return a list of 1–24 triples of measurement, value and unit. Each cell accepts finite numbers or printable ASCII, with widths of 39, 27 and 14 characters respectively. Text with a leading spreadsheet formula marker is rejected. Both formats use the same rows and only the standard library. Keep sensitive details out of printed output and exceptions.
+Implement `report(samples)` with a dictionary keyed by tag path. The optional `$records` key holds a list of rows. Each tag value is a [TagSnapshot](../crates/scripting/python/system/_types.py) or `None`. Values are read individually when work starts. Check quality and type before computing. Return a list of 1–24 triples of measurement, value and unit. Each cell accepts finite numbers or printable ASCII, with widths of 39, 27 and 14 characters respectively. Text with a leading spreadsheet formula marker is rejected. Both formats use the same rows and only the standard library. Keep sensitive details out of printed output and exceptions.
 
 ## Check a release offline
 

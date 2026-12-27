@@ -8,12 +8,16 @@ repository.workspace = true
 authors.workspace = true
 description = "OpenWebHMI CPython worker-subprocess scripting host."
 
+[features]
+project-db = ["dep:rusqlite"]
+
 [dependencies]
 anyhow = { workspace = true }
 openwebhmi-project-store = { path = "../project-store" }
 openwebhmi-protocol = { path = "../protocol" }
 openwebhmi-tag-engine = { path = "../tag-engine" }
 rand = { workspace = true }
+rusqlite = { workspace = true, optional = true, features = ["hooks", "limits"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

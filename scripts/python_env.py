@@ -96,7 +96,7 @@ def report_config(source, files, scripts):
     if config is None:
         return {}
     required = {"schema_version", "path", "name", "tags", "roles", "timeout_seconds"}
-    require(sys.platform == "linux" and isinstance(config, dict) and set(config) - {"schedule"} == required
+    require(sys.platform == "linux" and isinstance(config, dict) and set(config) - {"schedule", "records"} == required
             and type(config["schema_version"]) is int and config["schema_version"] == 1, "expected Linux report schema 1")
     path = config["path"]
     require(isinstance(path, str) and re.fullmatch(r"scripts/[A-Za-z0-9_-]+\.py", path) and path in files
@@ -106,7 +106,8 @@ def report_config(source, files, scripts):
             and name.strip() and not name.lstrip().startswith(("=", "+", "-", "@")), "invalid report title")
     for key, limit in [("tags", 32), ("roles", 3)]:
         values = config[key]
-        require(isinstance(values, list) and 1 <= len(values) <= limit
+        minimum = 0 if key == "tags" and "records" in config else 1
+        require(isinstance(values, list) and minimum <= len(values) <= limit
                 and all(isinstance(value, str) and value.strip() for value in values)
                 and len(set(values)) == len(values), f"invalid report {key}")
     require(set(config["roles"]) <= {"Administrator", "Designer", "Operator"}, "invalid report role")
@@ -128,7 +129,12 @@ def report(release, samples, output):
     require(samples.stat().st_size <= 65536, "oversized report input")
     payload = samples.read_bytes()
     data = json.loads(payload)
-    require(isinstance(data, dict) and data.keys() == set(config["tags"]), "expected declared report inputs")
+    keys = set(config["tags"])
+    if "records" in config:
+        keys.add("$records")
+        require(isinstance(data, dict) and isinstance(data.get("$records"), list)
+                and len(data["$records"]) <= config["records"]["limit"], "invalid mock database rows")
+    require(isinstance(data, dict) and data.keys() == keys, "expected declared report inputs")
     worker = Path(__file__).resolve().parents[1] / "crates/scripting/python/_report.py"
     with tempfile.TemporaryFile() as result:
         process = subprocess.run([verified["interpreter"], "-I", "-B", worker,
@@ -143,6 +149,47 @@ def report(release, samples, output):
     for extension in ("csv", "pdf"):
         (output / f"report.{extension}").write_bytes(files[extension].encode("ascii"))
     return {"revision": verified["revision"], "output": str(output), "log": files["log"]}
+
+
+def database_config(source, scripts, report):
+    config = tomllib.loads((source / "project.toml").read_text("utf-8")).get("database")
+    if config is None:
+        require("records" not in report, "missing report database")
+        return {}
+    require(sys.platform == "linux" and isinstance(config, dict)
+            and set(config) == {"schema_version", "connections"}
+            and type(config["schema_version"]) is int and config["schema_version"] == 1,
+            "expected Linux database schema 1")
+    connections = config["connections"]
+    require(isinstance(connections, dict) and 1 <= len(connections) <= 8,
+            "expected 1 to 8 database connections")
+    def identifier(name):
+        return isinstance(name, str) and re.fullmatch("[a-z][a-z0-9_]{0,31}", name)
+    for name, connection in connections.items():
+        require(identifier(name) and isinstance(connection, dict)
+                and set(connection) == {"readers", "writers", "tables"},
+                "invalid database connection, expected readers, writers and tables only")
+        for key in ("readers", "writers"):
+            grants = connection[key]
+            require(isinstance(grants, list) and len(grants) <= 32
+                    and all(isinstance(item, str) and (item in scripts or (item == "@report" and key == "readers")) for item in grants)
+                    and len(grants) == len(set(grants)), f"invalid database {key}")
+        tables = connection["tables"]
+        require(isinstance(tables, dict) and 1 <= len(tables) <= 16, "expected 1 to 16 database tables")
+        for table, columns in tables.items():
+            require(identifier(table) and isinstance(columns, list) and 1 <= len(columns) <= 16
+                    and all(identifier(column) for column in columns) and len(columns) == len(set(columns)),
+                    "invalid database table or columns")
+    if "records" in report:
+        records = report["records"]
+        require(isinstance(records, dict) and set(records) == {"connection", "table", "limit"}
+                and identifier(records["connection"]) and identifier(records["table"])
+                and type(records["limit"]) is int and 1 <= records["limit"] <= 100
+                and "$records" not in report["tags"], "invalid database report selection")
+        connection = connections.get(records["connection"])
+        require(connection and "@report" in connection["readers"] and records["table"] in connection["tables"],
+                "missing database read grant or table for report")
+    return {"database": config}
 
 
 def describe(source):
@@ -161,10 +208,11 @@ def describe(source):
         require(isinstance(path, str) and path.startswith("scripts/") and path.endswith(".py") and path in files,
                 "registered script missing from snapshot")
         identifier = script.get("id")
-        require(isinstance(identifier, str) and identifier and identifier not in ids, "missing or duplicate script id")
+        require(isinstance(identifier, str) and identifier and identifier not in ids and identifier != "@report", "missing or duplicate script id")
         ids.add(identifier)
     metadata = report_config(source, files, scripts)
     require(scripts or metadata, "expected script registrations or report")
+    metadata.update(database_config(source, ids, metadata.get("report", {})))
     environment = digest({"lock": lock, "executable": file_hash(Path(sys.executable)), "abi": sys.implementation.cache_tag})
     revision = digest({"project": source.name, "files": files, "environment": environment})
     return {**metadata, "project_id": source.name, "revision": revision, "environment": environment}, files, lock

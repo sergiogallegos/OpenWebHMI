@@ -23,6 +23,7 @@ export function ScriptEditor({
   editorComponent,
 }: ScriptEditorProps) {
   const EditorComponent = (editorComponent ?? Editor) as ElementType<EditorLikeProps>;
+  const [grants, setGrants] = useState<string[]>([]);
   const [source, setSource] = useState("");
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [error, setError] = useState<string | null>(null);
@@ -31,6 +32,7 @@ export function ScriptEditor({
   useEffect(() => {
     let active = true;
     setError(null);
+    setGrants([]);
     setSaveState("saved");
     if (!script) {
       setSource("");
@@ -38,6 +40,9 @@ export function ScriptEditor({
         active = false;
       };
     }
+    client.loadDatabaseGrants(projectId, script.id)
+      .then((result) => { if (active) setGrants(result); })
+      .catch(() => { if (active) setGrants(["Cannot read database grants from project.toml"]); });
     client
       .loadScriptSource(projectId, script.id)
       .then((loaded) => {
@@ -95,6 +100,12 @@ export function ScriptEditor({
         <div>
           <h2 style={styles.heading}>{script.id}</h2>
           <div style={styles.meta}>{script.path}</div>
+          {grants.length > 0 && (
+            <details aria-label="Database grants" style={styles.meta}>
+              <summary>Database grants in project.toml</summary>
+              {grants.map((grant) => <div key={grant}>{grant}</div>)}
+            </details>
+          )}
         </div>
         <div role="status" style={saveState === "error" ? styles.errorState : styles.state}>
           {saveState}

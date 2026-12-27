@@ -4,9 +4,9 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-26 codex [GPT-6] for live Python releases on Linux. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
+Updated 2026-12-26 codex [GPT-6] for Linux SQLite batch records and reports. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**156 briefs** · 57 merged · 16 submitted · 27 in progress · 55 open · 1 rejected (AP). The open count includes superseded BB.
+**156 briefs** · 57 merged · 16 submitted · 28 in progress · 54 open · 1 rejected (AP). The open count includes superseded BB.
 
 **[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
@@ -28,7 +28,7 @@ Updated 2026-12-26 codex [GPT-6] for live Python releases on Linux. Results belo
 | P0 | Gateway hardening · BC–BH | BC–BG have implementation in `c6176c0` and need acceptance review. BH (audit tamper evidence) remains open. |
 | P1 | OPC UA kits · BP | [North Loop](../../examples/projects/cooling-plant/README.md) recorded 13 read-only measurements and a temperature excursion and recovery on CompactLogix with simulated equipment. [Orbit CNC](../../examples/projects/cnc-opcua/README.md) verified seven nodes and authenticated encrypted reads on CODESYS Control Win. Source loss was tested on a separate simulator. |
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
-| P1 | Python · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. [Live activation](../python-environments.md#publish-and-roll-back-live-on-linux) passed handler, dependency and report rollback on Linux. General application jobs, additional targets and native packages remain open. |
+| P1 | Python · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. [Live activation](../python-environments.md#publish-and-roll-back-live-on-linux) passed handler, dependency and report rollback on Linux. Experimental [SQLite batch records](../python-databases.md) (EE, Phase 5) survived live rollback and appeared in both report formats. General application jobs, additional targets and native packages remain open. |
 | P1 | Portable setup and browser inspection · EY, DQ, CN, EZ | Prove a toolchain-free start, cross-platform CLI and browser review, and read-only live bindings. |
 | P1 | Maintenance · CJ, FA | Provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
 | Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
@@ -266,7 +266,7 @@ does not pull post-1.0 implementation into the current release.
 
 | Id | Title | Owner | Status | Last update | File |
 |---|---|---|---|---|---|
-| CODEX-EE | Add named project database access for Python scripts | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EE-named-database-scripting.md`](tasks/CODEX-EE-named-database-scripting.md) |
+| CODEX-EE | Add named project database access for Python scripts | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-EE-named-database-scripting.md`](tasks/CODEX-EE-named-database-scripting.md) |
 | CODEX-DV | Package optional shared-UI desktop designer with responsiveness proof | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-DV-desktop-host-performance.md`](tasks/CODEX-DV-desktop-host-performance.md) |
 | CODEX-CM | Evidence-based manufacturing platform roadmap and task program | codex | submitted | 2026-09-29 codex [GPT-6] | [`CODEX-CM-manufacturing-platform-plan.md`](tasks/CODEX-CM-manufacturing-platform-plan.md) |
 | CODEX-CN | Linux Designer v1 parity and three-platform release proof | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-CN-linux-designer-v1-parity.md`](tasks/CODEX-CN-linux-designer-v1-parity.md) |

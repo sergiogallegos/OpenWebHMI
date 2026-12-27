@@ -12,6 +12,8 @@ use anyhow::{Context, ensure};
 use openwebhmi_auth::{Role, VerifiedSession};
 use openwebhmi_project_store::Project;
 use openwebhmi_protocol::{ReportCommand, ReportFormat, ReportJob, ReportSnapshot, ReportState};
+#[cfg(feature = "project-db")]
+use openwebhmi_scripting::database::Databases;
 use openwebhmi_tag_engine::TagStore;
 use serde::Deserialize;
 use serde_json::json;
@@ -37,6 +39,16 @@ pub struct Config {
     roles: Vec<Role>,
     timeout_seconds: u64,
     schedule: Option<Schedule>,
+    #[cfg(feature = "project-db")]
+    records: Option<Records>,
+}
+
+#[cfg(feature = "project-db")]
+#[derive(Deserialize)]
+struct Records {
+    connection: String,
+    table: String,
+    limit: u32,
 }
 
 #[derive(Deserialize)]
@@ -75,6 +87,8 @@ impl Entry {
 
 /// One FIFO worker shared by all connections to the running release.
 pub struct Reports {
+    #[cfg(feature = "project-db")]
+    databases: Option<Databases>,
     config: Config,
     interpreter: PathBuf,
     project: String,
@@ -93,6 +107,7 @@ impl Reports {
         revision: String,
         project: &Project,
         store: TagStore,
+        #[cfg(feature = "project-db")] databases: Option<Databases>,
     ) -> anyhow::Result<Arc<Self>> {
         ensure!(
             config
@@ -103,6 +118,8 @@ impl Reports {
         );
         config.path = directory.join(&config.path);
         Ok(Arc::new(Self {
+            #[cfg(feature = "project-db")]
+            databases,
             config,
             interpreter,
             project: project.id.clone(),
@@ -352,6 +369,17 @@ impl Reports {
             );
             samples.insert(path.clone(), json!(sample));
         }
+        #[cfg(feature = "project-db")]
+        if let Some(records) = &self.config.records {
+            let databases = self
+                .databases
+                .as_ref()
+                .context("missing project database")?;
+            let rows = databases
+                .report_rows(&records.connection, &records.table, records.limit)
+                .await?;
+            samples.insert("$records".into(), rows);
+        }
         let input = serde_json::to_vec(&samples)?;
         ensure!(input.len() <= LIMIT, "report inputs too large");
         let mut child = self.command().stdin(Stdio::piped()).spawn()?;
@@ -422,6 +450,8 @@ def report(samples):
 
     fn fixture() -> (Reports, VerifiedSession) {
         let config = Config {
+            #[cfg(feature = "project-db")]
+            records: None,
             name: "Flow".into(),
             path: "flow.py".into(),
             tags: vec!["flow".into()],
@@ -434,6 +464,8 @@ def report(samples):
         };
         (
             Reports {
+                #[cfg(feature = "project-db")]
+                databases: None,
                 config,
                 interpreter: "python3".into(),
                 project: "station".into(),

@@ -1,16 +1,19 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScriptEditor } from "../modules/ScriptEditor";
 import type { DesignerClient } from "../lib/designerClient";
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 describe("ScriptEditor", () => {
   it("loads source and debounces saves from a mock editor", async () => {
+    const initial = 'rows = system.db.query("production", "batches", {"id": "a"})';
     const client = {
-      loadScriptSource: vi.fn().mockResolvedValue("initial"),
+      loadDatabaseGrants: vi.fn().mockResolvedValue(["production · read · batches (id, value)"]),
+      loadScriptSource: vi.fn().mockResolvedValue(initial),
       saveScriptSource: vi.fn().mockResolvedValue(2),
     } as unknown as DesignerClient;
 
@@ -24,17 +27,15 @@ describe("ScriptEditor", () => {
     );
 
     const input = await screen.findByRole("textbox");
-    fireEvent.change(input, { target: { value: "initial changed" } });
+    expect(await screen.findByText("production · read · batches (id, value)")).toBeDefined();
+    expect((input as HTMLTextAreaElement).value).toBe(initial);
+    const edited = initial.replace('"a"', '"b"');
+    vi.useFakeTimers();
+    fireEvent.change(input, { target: { value: edited } });
 
-    await waitFor(
-      () =>
-        expect(client.saveScriptSource).toHaveBeenCalledWith(
-          "phase1-demo",
-          "derived",
-          "initial changed",
-        ),
-      { timeout: 1_000 },
-    );
+    expect(client.saveScriptSource).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+    expect(client.saveScriptSource).toHaveBeenCalledWith("phase1-demo", "derived", edited);
   });
 });
 

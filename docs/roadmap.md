@@ -99,8 +99,7 @@ Git-ready manual/terminal-agent workflows, optional bounded Python jobs and basi
 PDF/CSV artifacts (EB), reproducible Python environments (EC), and target-aware
 publish/offline transfer (ED around DR). CL retains existing scripting API/trigger
 ownership; EF owns the paired custom component authoring/package contract;
-EE named local database scripting is Phase 5. These are implementation
-gates, not shipped capabilities. Engine extraction serves internal modularity;
+EE remains Phase 5. The experimental [SQLite adapter](python-databases.md) passed Linux simulation and is disabled by default. Full platform qualification remains open. Engine extraction serves internal modularity;
 AGPL-compliant reuse is accepted. DV and native UI work are deferred.
 
 ---

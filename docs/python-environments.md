@@ -83,7 +83,7 @@ Use `--python-release` in place of `--project` and `--project-store`. A managed 
 
 ## Publish and roll back live on Linux
 
-Enable this mode to change Python modules, handler registrations, the dependency lock or [report configuration](python-reports.md). Drivers, tags, alarms, history, views and theme must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
+Enable this mode to change Python modules, handler registrations, the dependency lock or [report configuration](python-reports.md). Drivers, tags, alarms, history, views, theme and any [database declarations and grants](python-databases.md) must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
 
 ### Start once
 

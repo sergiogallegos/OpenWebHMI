@@ -116,6 +116,7 @@ the build-script change alone does not prove offline editor operation.
 67. Open New machine in OpenWebHMI, check the state, local clock, sidebar icons and compact controls in Disconnected and Simulate. Change to another palette and back. Confirm the page and simulated counts persist.
 
 68. Connect to a [managed report release](../../docs/python-reports.md) using simulated tags. Choose Reports, run the calculation and refresh. Compare CSV, PDF and the run log with the Runtime and CLI. Sign in as Viewer and check rejection.
+69. Open the [simulated batch project](../../docs/python-databases.md). Select `flow` in Scripts, expand Database grants and compare the read and insert permissions and column order with `project.toml`. Run Recent batches and compare the first batch ID in CSV and PDF.
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

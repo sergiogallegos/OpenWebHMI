@@ -32,6 +32,16 @@ describe("systemStubs", () => {
           \${3:pass}",
           "label": "system.on_tag_change",
         },
+        {
+          "documentation": "Read up to 100 matching records, newest first. Requires a project database read grant.",
+          "insertText": "system.db.query("\${1:connection}", "\${2:table}", \${3:{}}, limit=50)",
+          "label": "system.db.query",
+        },
+        {
+          "documentation": "Insert 1 to 32 complete records atomically. Requires a project database write grant.",
+          "insertText": "system.db.insert("\${1:connection}", "\${2:table}", [\${3:{}}])",
+          "label": "system.db.insert",
+        },
       ]
     `);
   });

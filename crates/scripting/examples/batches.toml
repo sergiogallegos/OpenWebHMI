@@ -1,0 +1,16 @@
+[database]
+schema_version = 1
+
+[database.connections.production]
+readers = ["flow", "@report"]
+writers = ["flow"]
+tables = { batches = ["batch_id", "flow_lpm", "sample_ms"] }
+
+[report]
+schema_version = 1
+name = "Recent batches"
+path = "scripts/batch_report.py"
+tags = []
+roles = ["Administrator", "Operator"]
+timeout_seconds = 5
+records = { connection = "production", table = "batches", limit = 20 }

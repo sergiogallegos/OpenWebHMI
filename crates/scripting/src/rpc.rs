@@ -99,6 +99,9 @@ pub enum WorkerFrame {
 /// RPC methods exposed by the Python `system.*` module.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RpcMethod {
+    /// Parameterized operations on a named project database.
+    #[serde(rename = "db.request")]
+    Database,
     /// `system.tag.read(path)`.
     #[serde(rename = "tag.read")]
     TagRead,

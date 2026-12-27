@@ -7,6 +7,8 @@
 
 #![deny(missing_docs)]
 
+#[cfg(feature = "project-db")]
+pub mod database;
 /// Script host orchestration.
 pub mod host;
 /// JSON frame types for the host/worker channel.

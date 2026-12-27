@@ -248,19 +248,45 @@ export class DesignerClient {
     return request;
   }
 
-  /** Load raw Python source for a project script. */
-  async loadScriptSource(projectId: string, scriptId: string): Promise<string> {
-    const requestId = `script-read-${scriptId}-${Date.now()}-${randomSuffix()}`;
+  /** Show only the selected script's declared grants, never other manifest settings. */
+  async loadDatabaseGrants(projectId: string, scriptId: string): Promise<string[]> {
+    const metadata = await this.readArtifact(projectId, { kind: "project_meta" });
+    if (!isObject(metadata) || !("database" in metadata)) return [];
+    const config = metadata.database;
+    const invalid = new Error("Invalid database declaration in project.toml");
+    if (!isObject(config) || config.schema_version !== 1 || !isObject(config.connections)) {
+      throw invalid;
+    }
+    const names = /^[a-z][a-z0-9_]{0,31}$/;
+    const grants: string[] = [];
+    for (const [name, connection] of Object.entries(config.connections)) {
+      if (!names.test(name) || !isObject(connection) || !isObject(connection.tables) ||
+          !Array.isArray(connection.readers) || !Array.isArray(connection.writers)) throw invalid;
+      const operations = [];
+      if (connection.readers.includes(scriptId)) operations.push("read");
+      if (connection.writers.includes(scriptId)) operations.push("insert");
+      if (operations.length === 0) continue;
+      for (const [table, columns] of Object.entries(connection.tables)) {
+        if (!names.test(table) || !Array.isArray(columns) ||
+            !columns.every(column => typeof column === "string" && names.test(column))) throw invalid;
+        grants.push(`${name} · ${operations.join(" + ")} · ${table} (${columns.join(", ")})`);
+      }
+    }
+    return grants.length ? grants : ["No database grants for this script"];
+  }
+
+  private readArtifact(projectId: string, artifact: ArtifactRef): Promise<unknown> {
+    const requestId = `artifact-read-${Date.now()}-${randomSuffix()}`;
     const request = new Promise<unknown>((resolve, reject) => {
       this.pendingArtifactReads.set(requestId, { resolve, reject });
     });
-    this.send({
-      kind: "project.read_artifact",
-      request_id: requestId,
-      project_id: projectId,
-      artifact: { kind: "script_source", id: scriptId },
-    });
-    const body = await request;
+    this.send({ kind: "project.read_artifact", request_id: requestId, project_id: projectId, artifact });
+    return request;
+  }
+
+  /** Load raw Python source for a project script. */
+  async loadScriptSource(projectId: string, scriptId: string): Promise<string> {
+    const body = await this.readArtifact(projectId, { kind: "script_source", id: scriptId });
     return isSourceBody(body) ? body.source : "";
   }
 
@@ -486,4 +512,8 @@ function withToken(url: string, token: string | null): string {
   const parsed = new URL(url);
   parsed.searchParams.set("token", token);
   return parsed.toString();
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

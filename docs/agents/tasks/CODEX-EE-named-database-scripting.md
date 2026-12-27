@@ -3,9 +3,9 @@ id: CODEX-EE
 title: Add named project database access for Python scripts
 owner: codex
 phase: 5
-status: open
+status: in-progress
 created: 2026-09-29
-last-update: 2026-09-29 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-EE — Add named project database access for Python scripts
@@ -38,10 +38,10 @@ Optional database service adapter and Python bridge; project connection/permissi
 
 ### Acceptance and validation
 
-- [ ] Parameterized read/write fixture works against a temporary project-owned database; permission and transaction/cancellation tests pass.
-- [ ] Result limits, malformed parameters, denied paths, secret redaction and internal-database access rejection are tested.
+- [x] Parameterized read/write fixture works against a temporary project-owned database; permission and transaction/cancellation tests pass.
+- [x] Result limits, malformed parameters, denied paths, secret redaction and internal-database access rejection are tested.
 - [ ] Agent-equivalent source edits survive Designer round trips; explicit tests cannot reach production data.
-- [ ] Optional feature build and required suites pass; deferred external adapters remain labelled deferred.
+- [x] Optional feature build and required suites pass; deferred external adapters remain labelled deferred.
 
 Use existing test files, deterministic synchronization and ephemeral ports. Behavior
 regressions must fail against the pre-fix code. Run checks appropriate to the change
@@ -58,6 +58,14 @@ Preserve existing formats and wire behavior or provide a paired migration. Never
 claim a preview, sandbox, offline package or rollback guarantee without its evidence.
 
 ## Codex log
+
+### 2026-12-26 21:07  codex [GPT-6]
+
+Added [optional Linux SQLite records](../../python-databases.md) for managed releases. Verified grants, parameter binding, rollback, cancellation before commit, limits, identity checks and rejected paths. Local SQLite rejects credentials and secret references. External adapters remain deferred.
+
+Three consecutive Linux runs passed all 10 Python environment tests with simulated Modbus and Chromium. The handler recorded 1,234 L/min, live replacement read prior data, rollback retained three batches and authenticated CSV and PDF downloads included the original ID. Designer displayed grants. Offline mock records produced both formats without a database. The gateway without the feature rejected the declaration.
+
+Workspace build, Clippy, formatting, docs and Rust tests passed (253 passed, one hardware test ignored). Workspace TypeScript checks, source tests (227) and builds passed. Editor source tests use mocks. Manual file round trips, full Designer diagnostic parity, Windows, native shell and hardware remain unverified. Backup, retention and schema changes require operator action.
 
 ## Claude review
 

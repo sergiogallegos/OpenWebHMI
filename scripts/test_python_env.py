@@ -1,4 +1,5 @@
 """Controlled local wheel and release lifecycle tests. No registry or public packages."""
+import contextlib
 import hashlib
 import json
 import os
@@ -6,6 +7,7 @@ import platform
 import re
 import selectors
 import signal
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -17,9 +19,82 @@ import python_env as manager
 
 
 class EnvironmentTests(unittest.TestCase):
-    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
-    def test_live_reports(self):
-        self.report_project()
+    def test_database_plan(self):
+        declaration = Path("crates/scripting/examples/batches.toml").read_text()
+        self.script.with_name("batch_report.py").write_bytes(Path("crates/scripting/examples/batch_report.py").read_bytes())
+        for wrong in ['path = "auth.sqlite"', 'password = "fixture-secret"', 'secret_ref = "production"',
+                      'sql = "select * from users"']:
+            self.manifest.write_text(self.base + declaration.replace("tables =", wrong + "\ntables ="))
+            with self.assertRaisesRegex(ValueError, "database") as denied:
+                manager.plan(self.source, self.wheels)
+            self.assertNotIn("fixture-secret", str(denied.exception))
+        for old, new in [('production', '"../auth"'), ('batch_id', 'batch id'), ('flow', 'missing'), (', "@report"', '')]:
+            self.manifest.write_text(self.base + declaration.replace(old, new, 1))
+            with self.assertRaisesRegex(ValueError, "database"):
+                manager.plan(self.source, self.wheels)
+        self.manifest.write_text(self.base + declaration)
+        plan = manager.plan(self.source, self.wheels)
+        self.assertEqual(plan["database"]["connections"]["production"]["writers"], ["flow"])
+        self.assertFalse(self.store.exists())
+        self.manifest.write_text(self.manifest.read_text().replace('writers = ["flow"]', 'writers = ["@report"]'))
+        with self.assertRaisesRegex(ValueError, "database writers"):
+            manager.plan(self.source, self.wheels)
+
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_DATABASE") == "1", "requires the project-db gateway feature")
+    def test_project_database(self):
+        self.manifest.write_text(self.base.split("requirements =")[0] + "requirements = []\nwheels = []\n"
+                                 + Path("crates/scripting/examples/batches.toml").read_text())
+        self.script.with_name("batch_report.py").write_bytes(Path("crates/scripting/examples/batch_report.py").read_bytes())
+        source = Path("crates/scripting/examples/batches.py").read_text()
+        self.script.write_text(source)
+        release, gateway, variables, initial = self.simulated_gateway()
+
+        def wait_log(marker, output=b""):
+            with selectors.DefaultSelector() as selector:
+                selector.register(gateway.stdout, selectors.EVENT_READ)
+                while marker not in output:
+                    self.assertTrue(selector.select(15), "missing database worker acknowledgement")
+                    chunk = os.read(gateway.stdout.fileno(), 8192)
+                    self.assertTrue(chunk, "gateway exited")
+                    output += chunk
+                return output
+
+        wait_log(b" L/min", initial)
+        path = self.store / "station/databases/production.sqlite3"
+        self.assertFalse(path.is_relative_to(Path(release["release"])))
+        with contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as database:
+            row = database.execute("SELECT payload FROM records").fetchone()
+            self.assertEqual(json.loads(row[0])["flow_lpm"], 1234)
+        self.script.write_text(source.replace('    batch_id = f"run-', '''    assert system.db.query("production", "batches", limit=1)
+    system.util.log("Prior batch available")
+    batch_id = f"next-'''))
+        next_release = self.prepare()
+        self.live("publish", self.live("status"), next_release)
+        updated = wait_log(b"Prior batch available")
+        wait_log(b" L/min", updated)
+        self.live("rollback", self.live("status"), release)
+        wait_log(b" L/min")
+        with contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as database:
+            self.assertEqual(database.execute("SELECT count(*) FROM records").fetchone()[0], 3)
+
+        def cli(*args):
+            return json.loads(subprocess.check_output(["node", "--no-warnings", "scripts/reports.ts",
+                                                       "station", *args], env=variables, timeout=35))
+        cli("start")
+        for _ in range(10):
+            job = cli("list")["jobs"][0]
+            if job["state"] not in ("queued", "running"):
+                break
+        self.assertEqual(job["state"], "complete", job)
+        for extension in ("csv", "pdf"):
+            destination = self.store / ("history." + extension)
+            cli("download", job["id"], extension, destination)
+            self.assertIn(json.loads(row[0])["batch_id"].encode(), destination.read_bytes())
+        if os.getenv("STATION_CHROME"):
+            subprocess.run(["node", "--no-warnings", "scripts/test_reports.ts", self.source.parent, "--database"],
+                           env=variables, timeout=60, check=True)
+
+    def simulated_gateway(self):
         binaries = Path("target/debug").resolve()
         variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}
         cwd = self.source.parent
@@ -60,6 +135,14 @@ class EnvironmentTests(unittest.TestCase):
         port, output = address(gateway, b"gateway listening")
         variables.update(OWHMI_GATEWAY="ws://127.0.0.1:" + port, OWHMI_USER="admin",
                          OWHMI_PASSWORD=re.search(rb"password=(\S+)", output)[1].decode())
+
+        return release, gateway, variables, output
+
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
+    def test_live_reports(self):
+        self.report_project()
+        release, _, variables, _ = self.simulated_gateway()
+        cwd = self.source.parent
 
         def cli(*args):
             return json.loads(subprocess.check_output(["node", "--no-warnings",

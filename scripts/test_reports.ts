@@ -10,15 +10,16 @@ import { gatewaySession } from "./gateway_session.ts";
 import { withChrome } from "./headless_chrome.ts";
 
 const work = process.argv[2];
+const database = process.argv[3] === "--database";
 assert(
   work &&
     readFileSync(join(work, "station/project.toml"), "utf8").includes(
-      "[report]",
+      database ? "[database]" : "[report]",
     ),
 );
 assert.match(process.env.OWHMI_GATEWAY ?? "", /^ws:\/\/127\.0\.0\.1:\d+$/);
 const reviewed = process.argv[3];
-assert.match(reviewed, /^[a-f0-9]{64}$/);
+if (!database) assert.match(reviewed, /^[a-f0-9]{64}$/);
 const base = join(work, "store", "station");
 function live(...args: string[]) {
   return JSON.parse(
@@ -37,41 +38,42 @@ const report = {
   project_id: "station",
   command: { action: "list" },
 };
-const id = (await request(report)).report.jobs[0].id;
-for (const role of ["Viewer", "Operator"]) {
-  const account = role.toLowerCase() + randomUUID().slice(0, 8);
-  const secret = randomUUID();
-  assert.equal(
-    (
-      await request({
-        kind: "user.upsert",
-        username: account,
-        password: secret,
-        roles: [role],
-      })
-    ).kind,
-    "user.list",
-  );
-  process.env.OWHMI_USER = account;
-  process.env.OWHMI_PASSWORD = secret;
-  const user = await gatewaySession();
-  const result = await user.request(report);
-  if (role === "Viewer") {
-    assert.equal(result.error, "Report access denied");
+if (!database) {
+  const id = (await request(report)).report.jobs[0].id;
+  for (const role of ["Viewer", "Operator"]) {
+    const account = role.toLowerCase() + randomUUID().slice(0, 8);
+    const secret = randomUUID();
     assert.equal(
-      (await user.request({ ...report, command: { action: "start" } })).error,
-      "Report access denied",
+      (
+        await request({
+          kind: "user.upsert",
+          username: account,
+          password: secret,
+          roles: [role],
+        })
+      ).kind,
+      "user.list",
     );
-  } else assert.deepEqual(result.report.jobs, []);
-  for (const command of [
-    { action: "download", id, format: "pdf" },
-    { action: "cancel", id },
-  ]) {
-    assert.equal((await user.request({ ...report, command })).report, null);
+    process.env.OWHMI_USER = account;
+    process.env.OWHMI_PASSWORD = secret;
+    const user = await gatewaySession();
+    const result = await user.request(report);
+    if (role === "Viewer") {
+      assert.equal(result.error, "Report access denied");
+      assert.equal(
+        (await user.request({ ...report, command: { action: "start" } })).error,
+        "Report access denied",
+      );
+    } else assert.deepEqual(result.report.jobs, []);
+    for (const command of [
+      { action: "download", id, format: "pdf" },
+      { action: "cancel", id },
+    ]) {
+      assert.equal((await user.request({ ...report, command })).report, null);
+    }
   }
 }
-
-for (const app of ["runtime-web", "designer"]) {
+for (const app of database ? ["designer"] : ["runtime-web", "designer"]) {
   const root = resolve("apps", app);
   const vite = createRequire(join(root, "package.json"))("vite");
   const config = {
@@ -131,6 +133,20 @@ for (const app of ["runtime-web", "designer"]) {
  })()`);
       await until("button('Reports')");
       console.log(app, "logged in");
+      if (database) {
+        await evaluate("button('Scripts').click()");
+        await until(
+          "document.querySelector('[aria-label=\"Database grants\"]')",
+        );
+        assert.equal(
+          await evaluate(
+            "document.querySelector('details[aria-label=\"Database grants\"] div').textContent",
+          ),
+          "production · read + insert · batches (batch_id, flow_lpm, sample_ms)",
+        );
+        console.log("Verified Designer grants from managed project.toml");
+        return;
+      }
       await evaluate("button('Reports').click()");
       await until(
         "button('Run report') || document.querySelector('dialog[open] [role=alert]')",

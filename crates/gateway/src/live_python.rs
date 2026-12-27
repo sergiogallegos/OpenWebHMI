@@ -113,6 +113,13 @@ async fn candidate(
         Ok::<_, anyhow::Error>((source, project))
     })
     .await??;
+    #[cfg(feature = "project-db")]
+    let databases = match release.database {
+        Some(config) => {
+            Some(openwebhmi_scripting::database::Databases::open(&directory, config).await?)
+        }
+        None => None,
+    };
     let reports = release
         .report
         .map(|config| {
@@ -123,6 +130,8 @@ async fn candidate(
                 release.revision,
                 &project,
                 store.clone(),
+                #[cfg(feature = "project-db")]
+                databases.clone(),
             )
         })
         .transpose()?;
@@ -138,6 +147,8 @@ async fn candidate(
     )
     .await
     .context("worker readiness timeout")??;
+    #[cfg(feature = "project-db")]
+    let scripts = scripts.with_databases(databases);
     Ok(Candidate {
         view: LiveProject {
             store: source,

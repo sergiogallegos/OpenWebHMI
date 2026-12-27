@@ -8,10 +8,10 @@ worker runner using newline-delimited JSON over stdin/stdout.
 from collections.abc import Callable
 from typing import TypeVar, overload
 
-from . import tag, util
+from . import db, tag, util
 from ._types import Quality, TagChange, TagSnapshot, TagValue
 
-__all__ = ["Quality", "TagChange", "TagSnapshot", "TagValue", "on_tag_change", "tag", "util"]
+__all__ = ["Quality", "TagChange", "TagSnapshot", "TagValue", "on_tag_change", "db", "tag", "util"]
 
 _Handler = Callable[[TagChange], object]
 _Callback = TypeVar("_Callback", bound=_Handler)

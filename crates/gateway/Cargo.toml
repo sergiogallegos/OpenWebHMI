@@ -11,6 +11,7 @@ description = "OpenWebHMI gateway binary."
 [features]
 default = []
 sim-tests = []
+project-db = ["openwebhmi-scripting/project-db"]
 
 [lib]
 path = "src/lib.rs"

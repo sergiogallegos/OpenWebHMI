@@ -118,6 +118,7 @@ fn print_legal_source() {
 
 #[derive(Deserialize)]
 struct PythonRelease {
+    database: Option<serde_json::Value>,
     #[cfg(target_os = "linux")]
     runtime: String,
     report: Option<reports::Config>,
@@ -155,7 +156,13 @@ async fn verify_python_release(path: &std::path::Path) -> anyhow::Result<PythonR
         String::from_utf8_lossy(&output.stdout),
         String::from_utf8_lossy(&output.stderr)
     );
-    Ok(serde_json::from_slice(&output.stdout)?)
+    let release: PythonRelease = serde_json::from_slice(&output.stdout)?;
+    #[cfg(not(feature = "project-db"))]
+    anyhow::ensure!(
+        release.database.is_none(),
+        "database requires the project-db gateway feature"
+    );
+    Ok(release)
 }
 
 /// Cancel-safe: `run_server`, Ctrl-C, and `CancellationToken::cancelled` are
@@ -192,6 +199,12 @@ async fn run_gateway(
         info!(revision=%release.revision,environment=%release.environment,"verified Python release");
         args.project = Some(release.project.join("project.toml"));
         options.interpreter = Some(release.interpreter.clone());
+        #[cfg(feature = "project-db")]
+        if let Some(config) = release.database {
+            options.databases = Some(
+                openwebhmi_scripting::database::Databases::open(&release.project, config).await?,
+            );
+        }
         reporting = release.report.map(|config| {
             (
                 config,
@@ -243,6 +256,8 @@ async fn run_gateway(
                     revision,
                     &project,
                     store.clone(),
+                    #[cfg(feature = "project-db")]
+                    options.databases.clone(),
                 )?;
                 auth = auth.with_reports(service.clone());
                 spawn_cancellable(&mut tasks, shutdown.clone(), service.run());
@@ -253,6 +268,7 @@ async fn run_gateway(
             )?)?;
             anyhow::ensure!(
                 manifest.get("report").is_none()
+                    && manifest.get("database").is_none()
                     && (manifest.get("python").is_none()
                         || !project.scripts.iter().any(|script| script.enabled)),
                 "Managed scripts require --python-release"

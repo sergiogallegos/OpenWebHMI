@@ -30,6 +30,8 @@ pub const READY_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// A running CPython script worker.
 pub struct WorkerProc {
+    #[cfg(feature = "project-db")]
+    pub(crate) databases: Option<crate::database::Databases>,
     script_id: String,
     child: Child,
     stdin: Arc<Mutex<ChildStdin>>,
@@ -110,6 +112,8 @@ impl WorkerProc {
         }
 
         Ok(Self {
+            #[cfg(feature = "project-db")]
+            databases: None,
             script_id,
             child,
             stdin: Arc::new(Mutex::new(stdin)),
@@ -145,12 +149,14 @@ impl WorkerProc {
         let stdin = self.stdin.clone();
         let pending = self.pending.clone();
         let script_id = self.script_id.clone();
+        #[cfg(feature = "project-db")]
+        let databases = self.databases.clone();
         Ok(async move {
             while let Ok(Some(line)) = reader.next_line().await {
                 let frame = match serde_json::from_str::<WorkerFrame>(&line) {
                     Ok(frame) => frame,
                     Err(err) => {
-                        warn!(%script_id, error = %err, line = %line, "invalid worker frame");
+                        warn!(%script_id, line=err.line(),column=err.column(),"invalid worker frame");
                         continue;
                     }
                 };
@@ -158,8 +164,9 @@ impl WorkerProc {
                     WorkerFrame::Ready { .. } => {}
                     WorkerFrame::Rpc { id, method, args } => {
                         let response = handle_rpc(
-                            &script_id,
-                            &project_id,
+                            (&script_id, &project_id),
+                            #[cfg(feature = "project-db")]
+                            databases.as_ref(),
                             &store,
                             write_sink.as_ref(),
                             &events,
@@ -268,8 +275,8 @@ impl WorkerProc {
 }
 
 async fn handle_rpc(
-    script_id: &str,
-    project_id: &str,
+    (script_id, project_id): (&str, &str),
+    #[cfg(feature = "project-db")] databases: Option<&crate::database::Databases>,
     store: &TagStore,
     write_sink: &dyn TagWriteSink,
     events: &broadcast::Sender<ScriptEvent>,
@@ -277,6 +284,13 @@ async fn handle_rpc(
     args: serde_json::Value,
 ) -> Result<serde_json::Value, String> {
     match method {
+        RpcMethod::Database => {
+            #[cfg(feature = "project-db")]
+            if let Some(databases) = databases {
+                return databases.call(script_id, args).await.map_err(str::to_owned);
+            }
+            Err("project database disabled".into())
+        }
         RpcMethod::TagRead => {
             let args: TagReadArgs = serde_json::from_value(args).map_err(|err| err.to_string())?;
             Ok(match store.get(&args.path) {

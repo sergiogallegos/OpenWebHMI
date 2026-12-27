@@ -29,6 +29,9 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 /// Script host runtime options.
 #[derive(Debug, Clone)]
 pub struct ScriptHostOptions {
+    /// Optional script grants scoped to a verified release.
+    #[cfg(feature = "project-db")]
+    pub databases: Option<crate::database::Databases>,
     /// Default per-handler timeout.
     pub handler_timeout: Duration,
     /// Verified project interpreter reused by every worker restart.
@@ -40,6 +43,8 @@ impl Default for ScriptHostOptions {
         Self {
             handler_timeout: DEFAULT_TIMEOUT,
             interpreter: None,
+            #[cfg(feature = "project-db")]
+            databases: None,
         }
     }
 }
@@ -115,6 +120,13 @@ pub struct PreparedScripts {
 }
 
 impl PreparedScripts {
+    /// Attach the database grants from this same verified release.
+    #[cfg(feature = "project-db")]
+    pub fn with_databases(mut self, databases: Option<crate::database::Databases>) -> Self {
+        self.options.databases = databases;
+        self
+    }
+
     /// Start trusted managed workers and require all ready handshakes before cutover.
     pub async fn prepare(scripts: &[ScriptConfig], interpreter: PathBuf) -> anyhow::Result<Self> {
         let mut workers = Vec::new();
@@ -381,6 +393,10 @@ async fn run_script_supervisor(
         };
         match spawned {
             Ok(mut worker) => {
+                #[cfg(feature = "project-db")]
+                {
+                    worker.databases = options.databases.clone();
+                }
                 info!(
                     script_id = %script.id,
                     pid = ?worker.id(),
