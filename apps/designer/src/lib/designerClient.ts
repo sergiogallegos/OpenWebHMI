@@ -1,3 +1,4 @@
+import { ReportRequests } from "@openwebhmi/component-library";
 import {
   isServerMessage,
   type RevisionAction,
@@ -88,6 +89,7 @@ type ScriptEventCallback = (event: DesignerScriptEvent) => void;
 
 /** Gateway client used by the form-based designer. */
 export class DesignerClient {
+  readonly reports = new ReportRequests((message) => this.send(message));
   private ws: WebSocket | null = null;
   private readonly projectChangeCallbacks = new Set<ProjectChangeCallback>();
   private readonly scriptEventCallbacks = new Map<string, Set<ScriptEventCallback>>();
@@ -352,6 +354,9 @@ export class DesignerClient {
     }
 
     switch (parsed.kind) {
+      case "report.result":
+        this.reports.receive(parsed);
+        break;
       case "project.snapshot": {
         const pending = this.pendingProjectLoads.shift();
         pending?.resolve(parsed.project as DesignerProject);
@@ -432,6 +437,7 @@ export class DesignerClient {
   }
 
   private rejectPending(error: Error) {
+    this.reports.close();
     for (const pending of this.revisions.values()) pending.reject(error);
     this.revisions.clear();
     for (const pending of this.pendingProjectLoads.splice(0)) {

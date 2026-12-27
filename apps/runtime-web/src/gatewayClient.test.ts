@@ -34,6 +34,33 @@ class MockWebSocket {
 }
 
 describe("GatewayClient", () => {
+  it("rejects interrupted reports and never replays a start on reconnect", async () => {
+    const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
+    client.connect();
+    const first = MockWebSocket.instances.at(-1)!;
+    first.open();
+    const pending = client.reports.request("station", { action: "start" });
+    const start = JSON.parse(first.sent.at(-1)!);
+    expect(start.command).toEqual({ action: "start" });
+    client.disconnect();
+    await expect(pending).rejects.toThrow("Disconnected");
+    client.connect();
+    const second = MockWebSocket.instances.at(-1)!;
+    second.open();
+    expect(second.sent).toEqual([]);
+    const refreshed = client.reports.request("station", { action: "list" });
+    const list = JSON.parse(second.sent.at(-1)!);
+    const report = { name: "Flow", revision: "release", jobs: [], data: null };
+    const reply = (request_id: string, name: string) => second.onmessage?.(new MessageEvent("message", {
+      data: JSON.stringify({ kind: "report.result", project_id: "station", request_id,
+        error: null, report: { ...report, name } }),
+    }));
+    reply(start.request_id, "Old response");
+    reply(list.request_id, report.name);
+    await expect(refreshed).resolves.toEqual(report);
+    client.disconnect();
+  });
+
   it("sends logout before closing the authenticated connection", () => {
     const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
     client.connect();

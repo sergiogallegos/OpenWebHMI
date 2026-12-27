@@ -1,3 +1,4 @@
+import { ReportRequests } from "@openwebhmi/component-library";
 import type { MachineAction } from "@openwebhmi/component-library";
 import {
   isServerMessage,
@@ -74,6 +75,10 @@ type Offer = Extract<ServerMessage, { kind: "command.ready" }>;
 type CommandListener = (actions: ReadonlyMap<string, MachineAction>) => void;
 
 export class GatewayClient {
+  readonly reports = new ReportRequests((message) => {
+    if (this.ws?.readyState !== OPEN) throw Error("Gateway disconnected");
+    this.send(message);
+  });
   private readonly commandListeners = new Map<string, Set<CommandListener>>();
   private offer?: Offer;
   private pendingCommand?: {
@@ -532,6 +537,9 @@ export class GatewayClient {
     }
 
     switch (parsed.kind) {
+      case "report.result":
+        this.reports.receive(parsed);
+        break;
       case "command.ready":
         if (
           !this.pendingCommand &&
@@ -727,6 +735,7 @@ export class GatewayClient {
 
   private setState(state: ConnectionState) {
     this.currentState = state;
+    if (state !== "connected") this.reports.close();
     if (state !== "connected") this.clearCommands();
     for (const callback of this.stateCallbacks) {
       callback(state);

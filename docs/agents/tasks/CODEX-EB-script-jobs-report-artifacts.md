@@ -3,9 +3,9 @@ id: CODEX-EB
 title: Implement bounded Python jobs and PDF CSV report artifacts
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-29
-last-update: 2026-09-29 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-EB — Implement bounded Python jobs and PDF CSV report artifacts
@@ -60,6 +60,16 @@ Preserve existing formats and wire behavior or provide a paired migration. Never
 claim a preview, sandbox, offline package or rollback guarantee without its evidence.
 
 ## Codex log
+
+### 2026-12-26 20:33  codex [GPT-6]
+
+Implemented one [read-only report](../../python-reports.md) per managed Linux release. Manual requests require a current user and listed role. The optional interval trigger uses a named service. A separate single-use worker reads declared snapshots and generates CSV and PDF with the standard library. The CLI and both browser clients support start, refresh, cancellation, diagnostics and authenticated downloads.
+
+Three consecutive Linux Chromium trials against disposable gateways and Modbus simulators produced identical downloads across CLI, Runtime and browser Designer. Confirmed Viewer denial, private manual results, 1234 L/min and 74040 L/h. Checked offline PDF text with pdftotext. Tests cover spoofed fields, queue capacity, paused-time scheduling and expiry, cancellation, timeout, worker exit, shutdown and reconnect without replay. The separate pump gateway publication and rollback check passed after extracting CLI authentication.
+
+Workspace build, formatting, Clippy, docs, 249 Rust tests (one hardware test ignored), frontend typecheck, 227 frontend source tests, frontend builds, strict script typechecking, Pyright and eight environment tests passed. License self-test passed on a clean source snapshot after classifying the existing product overview PDF. Local ignored station-diff images still trigger the working-tree asset check.
+
+General application jobs, live progress events beyond refreshed status, concurrent handler load testing and additional platforms remain open. No native Designer shell, manual browser smoke or physical controller test ran. The Linux process limits do not provide a sandbox.
 
 ## Claude review
 

@@ -17,6 +17,105 @@ import python_env as manager
 
 
 class EnvironmentTests(unittest.TestCase):
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
+    def test_live_reports(self):
+        self.report_project()
+        binaries = Path("target/debug").resolve()
+        variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}
+        cwd = self.source.parent
+        views = self.source / "views"
+        views.mkdir()
+        (views / "home.json").write_text(json.dumps({
+            "id": "home", "schema_version": 1, "title": "Flow",
+            "root": {"id": "root", "kind": "Container", "props": {}, "bindings": [], "children": []}
+        }))
+
+        def address(process, marker):
+            with selectors.DefaultSelector() as selector:
+                selector.register(process.stdout, selectors.EVENT_READ)
+                output = b""
+                while marker not in output:
+                    self.assertTrue(selector.select(15), "startup timed out")
+                    chunk = os.read(process.stdout.fileno(), 8192)
+                    self.assertTrue(chunk, "startup failed")
+                    output += chunk
+                return re.search(rb"127[.]0[.]0[.]1:(\d+)", output.split(marker)[1])[1].decode(), output
+
+        def start(binary, *args):
+            process = subprocess.Popen([binaries / binary, "--bind", "127.0.0.1:0", *args],
+                                       cwd=cwd, env=variables, stdout=subprocess.PIPE)
+            def stop():
+                if process.poll() is None:
+                    process.send_signal(signal.SIGINT)
+                    process.wait(timeout=15)
+                process.stdout.close()
+            self.addCleanup(stop)
+            return process
+
+        port, _ = address(start("sim-modbus"), b"listening")
+        self.manifest.write_text(self.manifest.read_text().replace("port = 0", "port = " + port)
+                                 .replace("1/input/0", "1/input/10"))
+        release = self.prepare()
+        gateway = start("openwebhmi-gateway", "--dev-insecure", "--python-release", release["release"])
+        port, output = address(gateway, b"gateway listening")
+        variables.update(OWHMI_GATEWAY="ws://127.0.0.1:" + port, OWHMI_USER="admin",
+                         OWHMI_PASSWORD=re.search(rb"password=(\S+)", output)[1].decode())
+
+        def cli(*args):
+            return json.loads(subprocess.check_output(["node", "--no-warnings",
+                               "scripts/reports.ts", "station", *args], env=variables, timeout=35))
+
+        self.assertEqual(cli("list")["jobs"], [])
+        job = cli("start")["jobs"][0]
+        for _ in range(10):
+            job = cli("list")["jobs"][0]
+            if job["state"] != "running" and job["state"] != "queued":
+                break
+        self.assertEqual(job["state"], "complete", job)
+        self.assertIn("measurement accepted", job["log"])
+        for extension in ("csv", "pdf"):
+            cli("download", job["id"], extension, cwd / ("flow." + extension))
+        self.assertIn("Hourly equivalent,74040.0,L/h", (cwd / "flow.csv").read_text())
+        self.assertIn(b"74040.0", (cwd / "flow.pdf").read_bytes())
+        if os.getenv("STATION_CHROME"):
+            subprocess.run(["node", "--no-warnings", "scripts/test_reports.ts", cwd], env=variables, timeout=60, check=True)
+
+    def report_project(self):
+        self.manifest.write_text(self.base.split("requirements =")[0] + """requirements = []
+wheels = []
+[report]
+schema_version = 1
+name = "Flow summary"
+path = "scripts/flow.py"
+tags = ["mb/flow"]
+roles = ["Administrator", "Operator"]
+timeout_seconds = 5
+""")
+        self.script.with_name("scripts.json").write_text("[]")
+        self.script.write_bytes(Path("crates/scripting/examples/flow_report.py").read_bytes())
+
+    def test_report_release(self):
+        self.report_project()
+        config = self.manifest.read_text()
+        for old, new in [('Operator', 'Viewer'), ('scripts/flow.py', '../flow.py'), ('seconds = 5', 'seconds = 0')]:
+            self.manifest.write_text(config.replace(old, new))
+            with self.assertRaisesRegex(ValueError, "report"):
+                self.prepare()
+        self.manifest.write_text(config)
+        release = Path(self.prepare()["release"])
+        samples = self.store / "samples.json"
+        samples.write_text('{"mb/flow":{"quality":"good","path":"mb/flow","ts_ms":0,"value":{"type":"real","value":12.5}}}')
+        output = self.store / "result"
+        self.assertIn("measurement accepted", manager.report(release, samples, output)["log"])
+        self.assertEqual((output / "report.csv").read_text(),
+                         "Measurement,Value,Unit\nFlow,12.5,L/min\nHourly equivalent,750.0,L/h\n")
+        document = (output / "report.pdf").read_bytes()
+        self.assertIn(b"296 590 Td (750.0)", document)
+        self.assertTrue(document[int(document.split(b"startxref\n")[1].splitlines()[0]):].startswith(b"xref"))
+        self.script.write_text('def report(samples): return [("=1", 1, "unit")]')
+        with self.assertRaisesRegex(ValueError, "flow.py: ValueError"):
+            manager.report(Path(self.prepare()["release"]), samples, self.store / "unsafe")
+
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)

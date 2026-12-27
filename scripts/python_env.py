@@ -90,6 +90,60 @@ def inventory(root, project=False):
     return files
 
 
+def report_config(source, files, scripts):
+    config = tomllib.loads((source / "project.toml").read_text("utf-8")).get("report")
+    if config is None:
+        return {}
+    required = {"schema_version", "path", "name", "tags", "roles", "timeout_seconds"}
+    require(sys.platform == "linux" and isinstance(config, dict) and set(config) - {"schedule"} == required
+            and type(config["schema_version"]) is int and config["schema_version"] == 1, "expected Linux report schema 1")
+    path = config["path"]
+    require(isinstance(path, str) and re.fullmatch(r"scripts/[A-Za-z0-9_-]+\.py", path) and path in files
+            and all(item["path"] != path for item in scripts), "invalid or shared report entry point")
+    name = config["name"]
+    require(isinstance(name, str) and name.isascii() and name.isprintable() and 1 <= len(name) <= 42
+            and name.strip() and not name.lstrip().startswith(("=", "+", "-", "@")), "invalid report title")
+    for key, limit in [("tags", 32), ("roles", 3)]:
+        values = config[key]
+        require(isinstance(values, list) and 1 <= len(values) <= limit
+                and all(isinstance(value, str) and value.strip() for value in values)
+                and len(set(values)) == len(values), f"invalid report {key}")
+    require(set(config["roles"]) <= {"Administrator", "Designer", "Operator"}, "invalid report role")
+    timeout = config["timeout_seconds"]
+    require(type(timeout) is int and 1 <= timeout <= 60, "invalid report timeout")
+    if "schedule" in config:
+        schedule = config["schedule"]
+        require(isinstance(schedule, dict) and set(schedule) == {"identity", "every_seconds"}
+                and isinstance(schedule["identity"], str) and re.fullmatch("[A-Za-z0-9_-]{1,64}", schedule["identity"])
+                and type(schedule["every_seconds"]) is int and 5 <= schedule["every_seconds"] <= 86400,
+                "invalid report schedule")
+    return {"report": config}
+
+
+def report(release, samples, output):
+    verified = verify(release)
+    require("report" in verified, "no configured report")
+    config = verified["report"]
+    require(samples.stat().st_size <= 65536, "oversized report input")
+    payload = samples.read_bytes()
+    data = json.loads(payload)
+    require(isinstance(data, dict) and data.keys() == set(config["tags"]), "expected declared report inputs")
+    worker = Path(__file__).resolve().parents[1] / "crates/scripting/python/_report.py"
+    with tempfile.TemporaryFile() as result:
+        process = subprocess.run([verified["interpreter"], "-I", "-B", worker,
+                                  Path(verified["project"]) / config["path"], config["name"]],
+                                 input=payload, stdout=result, env={"PATH": "/usr/bin:/bin"},
+                                 timeout=config["timeout_seconds"])
+        result.seek(0)
+        require(process.returncode == 0, "report worker failed")
+        files = json.loads(result.read(65537))
+    require("error" not in files, files.get("error"))
+    output.mkdir(mode=0o700)
+    for extension in ("csv", "pdf"):
+        (output / f"report.{extension}").write_bytes(files[extension].encode("ascii"))
+    return {"revision": verified["revision"], "output": str(output), "log": files["log"]}
+
+
 def describe(source):
     require(re.fullmatch("[A-Za-z0-9_-]{1,128}", source.name), "invalid project id")
     lock = lock_for(source)
@@ -97,7 +151,7 @@ def describe(source):
     registrations = source / "scripts/scripts.json"
     require("scripts/scripts.json" in files, "expected scripts/scripts.json")
     scripts = json.loads(registrations.read_bytes())
-    require(isinstance(scripts, list) and scripts, "expected script registrations")
+    require(isinstance(scripts, list), "expected script registrations")
     require(all(not name.startswith("scripts/") or not name.endswith(".json") or name == "scripts/scripts.json"
                 for name in files), "use only scripts/scripts.json for registrations")
     ids = set()
@@ -108,9 +162,11 @@ def describe(source):
         identifier = script.get("id")
         require(isinstance(identifier, str) and identifier and identifier not in ids, "missing or duplicate script id")
         ids.add(identifier)
+    metadata = report_config(source, files, scripts)
+    require(scripts or metadata, "expected script registrations or report")
     environment = digest({"lock": lock, "executable": file_hash(Path(sys.executable)), "abi": sys.implementation.cache_tag})
     revision = digest({"project": source.name, "files": files, "environment": environment})
-    return {"project_id": source.name, "revision": revision, "environment": environment}, files, lock
+    return {**metadata, "project_id": source.name, "revision": revision, "environment": environment}, files, lock
 
 
 def inspect_wheels(lock, folder):
@@ -268,7 +324,13 @@ def main():
     command.add_argument("--capacity-bytes", type=int)
     for action in ["verify", "smoke"]:
         commands.add_parser(action).add_argument("release", type=Path)
+    command = commands.add_parser("report")
+    command.add_argument("release", type=Path)
+    command.add_argument("--samples", required=True, type=Path)
+    command.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
+    if args.action == "report":
+        return report(args.release, args.samples, args.out)
     if args.action == "target":
         return target()
     if args.action == "smoke":

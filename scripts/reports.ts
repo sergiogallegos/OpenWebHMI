@@ -1,0 +1,56 @@
+import { strict as assert } from "node:assert";
+import { randomUUID } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import type { ReportCommand } from "../packages/protocol-ts/src/index.ts";
+import { gatewaySession } from "./gateway_session.ts";
+
+async function run() {
+  const [project_id, action, ...args] = process.argv.slice(2);
+  const usage =
+    "node scripts/reports.ts PROJECT list | start | cancel ID | download ID csv|pdf OUTPUT";
+  assert(project_id, usage);
+  const [id, format, output] = args;
+  let command: ReportCommand;
+  if ((action === "start" || action === "list") && !args.length)
+    command = { action };
+  else if (action === "cancel" && id && args.length === 1)
+    command = { action, id };
+  else if (
+    action === "download" &&
+    id &&
+    (format === "csv" || format === "pdf") &&
+    output &&
+    args.length === 3
+  )
+    command = { action, id, format };
+  else throw Error(usage);
+  const { request } = await gatewaySession();
+  const request_id = randomUUID();
+  const result = await request({
+    kind: "report.request",
+    request_id,
+    project_id,
+    command,
+  });
+  assert(
+    result &&
+      result.kind === "report.result" &&
+      result.project_id === project_id &&
+      result.request_id === request_id,
+    "Unmatched report response",
+  );
+  if (!result.report) throw Error(result.error ?? "Report unavailable");
+  const { data, ...state } = result.report;
+  if (command.action === "download") {
+    assert(
+      typeof data === "string" && data.length > 0 && data.length <= 65536,
+      "Invalid artifact",
+    );
+    writeFileSync(output, data, { flag: "wx", mode: 0o600 });
+  }
+  console.log(JSON.stringify({ ok: true, ...state, output }));
+}
+run().catch((error) => {
+  console.error(JSON.stringify({ ok: false, error: error.message }));
+  process.exitCode = 1;
+});

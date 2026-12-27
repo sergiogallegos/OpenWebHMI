@@ -255,11 +255,104 @@ pub enum CommandOutcome {
     Timeout,
 }
 
+/// A report operation on the active, verified release.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReportRequest {
+    /// Client correlation ID.
+    pub request_id: String,
+    /// Active project ID.
+    pub project_id: String,
+    /// Requested operation.
+    pub command: ReportCommand,
+}
+
+/// Report operations never accept source code, host paths or caller identity.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ReportCommand {
+    /// List visible jobs.
+    List {},
+    /// Invoke the configured report.
+    Start {},
+    /// Stop one outstanding run.
+    Cancel {
+        /// Gateway-issued job ID.
+        id: String,
+    },
+    /// Fetch one completed artifact.
+    Download {
+        /// Gateway-issued job ID.
+        id: String,
+        /// Requested encoding.
+        format: ReportFormat,
+    },
+}
+
+/// Available document encodings.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReportFormat {
+    /// Comma-separated text.
+    Csv,
+    /// Printable ASCII PDF.
+    Pdf,
+}
+
+/// Lifecycle of one invocation.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReportState {
+    /// Waiting for capacity.
+    Queued,
+    /// Computing a result.
+    Running,
+    /// Artifacts available.
+    Complete,
+    /// Worker failed or exceeded its deadline.
+    Failed,
+    /// Explicitly stopped.
+    Cancelled,
+}
+
+/// Visible status for a single invocation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportJob {
+    /// Gateway-issued job ID.
+    pub id: String,
+    /// Service invocation rather than a user invocation.
+    pub scheduled: bool,
+    /// UTC queue time in Unix seconds.
+    pub queued_at: u64,
+    /// Bounded diagnostic output from this run.
+    pub log: String,
+    /// Current status.
+    pub state: ReportState,
+    /// Bounded failure description.
+    pub error: Option<String>,
+}
+
+/// Current reports visible to an authenticated user.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ReportSnapshot {
+    /// Configured report name.
+    pub name: String,
+    /// Verified release revision.
+    pub revision: String,
+    /// Newest invocation first.
+    pub jobs: Vec<ReportJob>,
+    /// ASCII file contents for download requests only.
+    pub data: Option<String>,
+}
+
 /// Messages from a client to the gateway.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
 #[non_exhaustive]
 pub enum ClientMessage {
+    /// Authenticated report operation.
+    #[serde(rename = "report.request")]
+    ReportRequest(ReportRequest),
     /// Request a server-defined action without specifying a tag or value.
     #[serde(rename = "command.request")]
     CommandRequest(CommandRequest),
@@ -536,6 +629,18 @@ pub enum ClientMessage {
 #[serde(tag = "kind")]
 #[non_exhaustive]
 pub enum ServerMessage {
+    /// Correlated report result.
+    #[serde(rename = "report.result")]
+    ReportResult {
+        /// Client correlation ID.
+        request_id: String,
+        /// Requested project.
+        project_id: String,
+        /// Visible report state on success.
+        report: Option<ReportSnapshot>,
+        /// Rejection reason.
+        error: Option<String>,
+    },
     /// Actions available on the current connection and view.
     #[serde(rename = "command.ready")]
     CommandReady {
@@ -815,6 +920,21 @@ pub enum ServerMessage {
 mod tests {
     use super::*;
     use openwebhmi_project_store::{Binding, BindingSource, Component};
+
+    #[test]
+    fn report_grants_cannot_be_supplied_by_clients() {
+        let frame = serde_json::json!({"kind":"report.request","request_id":"abc","project_id":"station","command":{"action":"start"}});
+        let message: ClientMessage = serde_json::from_value(frame.clone()).unwrap();
+        assert_eq!(serde_json::to_value(message).unwrap(), frame);
+        for key in ["identity", "path", "roles", "user_id"] {
+            let mut extra = frame.clone();
+            extra[key] = serde_json::json!("admin");
+            assert!(serde_json::from_value::<ClientMessage>(extra).is_err());
+            let mut extra = frame.clone();
+            extra["command"][key] = serde_json::json!("admin");
+            assert!(serde_json::from_value::<ClientMessage>(extra).is_err());
+        }
+    }
 
     #[test]
     fn command_requests_cannot_supply_a_write_target_or_value() {

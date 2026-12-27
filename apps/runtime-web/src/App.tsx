@@ -1,3 +1,4 @@
+import { Reports } from "@openwebhmi/component-library";
 import {
   projectPalettes,
   type MachineAction,
@@ -221,6 +222,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
           </a>
         )}
         <div style={styles.account}>
+          {connectionState === "connected" && <Reports client={client.reports} project={PROJECT_ID} />}
           <ConnectionBadge state={connectionState} />
           {operatorSession && (
             <span>{operatorSession.name} · {operatorSession.roles.join(", ")}</span>

@@ -491,3 +491,36 @@ it("checks complete deployment requests and results", () => {
     }),
   ).toBe(false);
 });
+
+it("validates report operations without client-supplied identity or file paths", () => {
+  const request = {
+    kind: "report.request",
+    project_id: "demo",
+    request_id: "one",
+    command: { action: "start" },
+  };
+  expect(isClientMessage(request)).toBe(true);
+  expect(isClientMessage({ ...request, owner: "admin" })).toBe(false);
+  expect(
+    isClientMessage({
+      ...request,
+      command: { action: "download", id: "one", format: "html" },
+    }),
+  ).toBe(false);
+  const result = {
+    kind: "report.result",
+    project_id: "demo",
+    request_id: "one",
+    error: null,
+    report: {
+      name: "flow",
+      revision: "r",
+      jobs: [{ id: "one", scheduled: false, queued_at: 1, log: "", state: "running", error: null }],
+      data: null,
+    },
+  };
+  expect(isServerMessage(result)).toBe(true);
+  expect(
+    isServerMessage({ ...result, report: { ...result.report, jobs: [{}] } }),
+  ).toBe(false);
+});

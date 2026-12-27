@@ -1,6 +1,6 @@
 # Prepare a managed Python release
 
-Use this experimental **Linux** workflow for a trusted, file-based gateway project with CPython handlers. It creates a local snapshot and a separate virtual environment. The gateway selects both at startup. Projects without enabled handlers still run without Python. Existing projects without a `[python]` section retain the [unmanaged worker workflow](../crates/scripting/README.md), including explicit interpreter selection with `OPENWEBHMI_PYTHON`.
+Use this experimental **Linux** workflow for a trusted, file-based gateway project with CPython handlers. It creates a local snapshot and a separate virtual environment. The gateway selects both at startup. Use [Python reports](python-reports.md) for manual and scheduled calculations. Projects without enabled handlers or reports still run without Python. Existing projects without a `[python]` section retain the [unmanaged worker workflow](../crates/scripting/README.md), including explicit interpreter selection with `OPENWEBHMI_PYTHON`.
 
 Start with the [controlled test](#reproduce-the-linux-test) if you have no gateway project. No PLC, registry or AI account is required.
 

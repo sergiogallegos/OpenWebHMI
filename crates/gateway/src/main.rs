@@ -9,7 +9,7 @@ use openwebhmi_alarm_engine::{AlarmJournal, spawn_alarm_engine};
 use openwebhmi_audit_log::AuditLog;
 use openwebhmi_auth::{SessionManager, UserStore};
 use openwebhmi_gateway::script_writes::GatewayTagWriteSink;
-use openwebhmi_gateway::{project, server, sim_provider};
+use openwebhmi_gateway::{project, reports, server, sim_provider};
 use openwebhmi_historian::{HistorianStore, spawn_recorder};
 use openwebhmi_project_store::ProjectStore;
 use openwebhmi_protocol::ArtifactKind;
@@ -112,6 +112,7 @@ fn print_legal_source() {
 
 #[derive(Deserialize)]
 struct PythonRelease {
+    report: Option<reports::Config>,
     interpreter: PathBuf,
     project: PathBuf,
     revision: String,
@@ -159,11 +160,20 @@ async fn run_gateway(
 ) -> anyhow::Result<()> {
     init_tracing(&args.log_level)?;
     let mut options = ScriptHostOptions::default();
+    let mut reporting = None;
     if let Some(path) = args.python_release.as_ref() {
         let release = verify_python_release(path).await?;
         info!(revision=%release.revision,environment=%release.environment,"verified Python release");
         args.project = Some(release.project.join("project.toml"));
-        options.interpreter = Some(release.interpreter);
+        options.interpreter = Some(release.interpreter.clone());
+        reporting = release.report.map(|config| {
+            (
+                config,
+                release.project,
+                release.interpreter,
+                release.revision,
+            )
+        });
     }
     let mut auth = init_auth(&args)?;
     let tls = tls_config(&args)?;
@@ -200,12 +210,26 @@ async fn run_gateway(
                 project.version == 0,
                 "Prepared release has mutable revisions"
             );
-        } else if project.scripts.iter().any(|script| script.enabled) {
+            if let Some((config, directory, interpreter, revision)) = reporting {
+                let service = reports::Reports::new(
+                    config,
+                    directory,
+                    interpreter,
+                    revision,
+                    &project,
+                    store.clone(),
+                )?;
+                auth = auth.with_reports(service.clone());
+                spawn_cancellable(&mut tasks, shutdown.clone(), service.run());
+            }
+        } else {
             let manifest: toml::Value = toml::from_str(&std::fs::read_to_string(
                 path.with_file_name("project.toml"),
             )?)?;
             anyhow::ensure!(
-                manifest.get("python").is_none(),
+                manifest.get("report").is_none()
+                    && (manifest.get("python").is_none()
+                        || !project.scripts.iter().any(|script| script.enabled)),
                 "Managed scripts require --python-release"
             );
         }

@@ -4,6 +4,7 @@
 
 /// Minimal Phase 1 project-file loader and driver runner.
 pub mod project;
+pub mod reports;
 /// Script-driven tag write routing.
 pub mod script_writes;
 /// WebSocket server and connection handlers.

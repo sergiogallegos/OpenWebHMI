@@ -218,7 +218,58 @@ function revisionToken(value:Record<string,unknown>){
 function viewSet(value:unknown){
  return Array.isArray(value)&&value.length>0&&value.length<=128&&value.every(isView);
 }
+export type ReportCommand =
+  | { action: "list" | "start" }
+  | { action: "cancel"; id: string }
+  | { action: "download"; id: string; format: "csv" | "pdf" };
+export type ReportSnapshot = {
+  name: string;
+  revision: string;
+  jobs: Array<{
+    id: string;
+    scheduled: boolean;
+    queued_at: number;
+    log: string;
+    state: "queued" | "running" | "complete" | "failed" | "cancelled";
+    error: string | null;
+  }>;
+  data: string | null;
+};
+function reportCommand(value: unknown) {
+  if (!isRecord(value)) return false;
+  const count = Object.keys(value).length;
+  if (value.action === "list" || value.action === "start") return count === 1;
+  return (
+    typeof value.id === "string" &&
+    ((value.action === "cancel" && count === 2) ||
+      (value.action === "download" &&
+        count === 3 &&
+        (value.format === "csv" || value.format === "pdf")))
+  );
+}
+function reportSnapshot(value: unknown) {
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    typeof value.revision === "string" &&
+    (value.data === null || typeof value.data === "string") &&
+    Array.isArray(value.jobs) &&
+    value.jobs.every(
+      (job) =>
+        isRecord(job) &&
+        typeof job.id === "string" &&
+        typeof job.scheduled === "boolean" &&
+        typeof job.log === "string" && Number.isSafeInteger(job.queued_at) &&
+        typeof job.state === "string" &&
+        ["queued", "running", "complete", "failed", "cancelled"].includes(
+          job.state,
+        ) &&
+        (job.error === null || typeof job.error === "string"),
+    )
+  );
+}
 export type ClientMessage =
+  | { kind: "report.request"; request_id: string; project_id: string; command: ReportCommand }
  | {kind:"project.deploy";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;application:Application|null}
  | {kind:"project.revision";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;views:View[]|null}
   | { kind: "command.request"; request_id: string; action: string }
@@ -304,6 +355,7 @@ export type ClientMessage =
 
 /** Messages emitted by the gateway to runtime or designer clients. */
 export type ServerMessage =
+  | { kind: "report.result"; request_id: string; project_id: string; report: ReportSnapshot | null; error: string | null }
  | {kind:"project.deploy_result";request_id:string;project_id:string;state:RevisionState<Application>|null;error:string|null}
  | {kind:"project.revision_result";request_id:string;project_id:string;state:RevisionState|null;error:string|null}
   | { kind: "command.ready"; project_id: string; view_id: string; request_id: string; actions: string[] }
@@ -512,6 +564,13 @@ export function isClientMessage(value: unknown): value is ClientMessage {
           ? value.request_id === null || typeof value.request_id === "string"
           : true)
       );
+    case "report.request":
+      return (
+        Object.keys(value).length === 4 &&
+        typeof value.request_id === "string" &&
+        typeof value.project_id === "string" &&
+        reportCommand(value.command)
+      );
     case "project.deploy":
       return (
         typeof value.request_id === "string" &&
@@ -676,6 +735,14 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         Number.isFinite(value.version) &&
         isArtifactRef(value.artifact) &&
         isChangeAction(value.action)
+      );
+    case "report.result":
+      return (
+        typeof value.request_id === "string" &&
+        typeof value.project_id === "string" &&
+        (value.report === null
+          ? typeof value.error === "string"
+          : value.error === null && reportSnapshot(value.report))
       );
     case "project.deploy_result": {
       const state = value.state;

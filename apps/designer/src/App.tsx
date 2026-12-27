@@ -1,3 +1,4 @@
+import { Reports } from "@openwebhmi/component-library";
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { View } from "@openwebhmi/protocol";
 import { AlarmConfig } from "./modules/AlarmConfig";
@@ -266,6 +267,7 @@ export function App() {
       />
       <section style={styles.workbench}>
         <header style={styles.topBar}>
+          {clientRef.current && <Reports client={clientRef.current.reports} project={project.id} />}
           <div>
             <h1 style={styles.title}>Designer</h1>
             <div style={styles.meta}>

@@ -115,6 +115,8 @@ the build-script change alone does not prove offline editor operation.
 
 67. Open New machine in OpenWebHMI, check the state, local clock, sidebar icons and compact controls in Disconnected and Simulate. Change to another palette and back. Confirm the page and simulated counts persist.
 
+68. Connect to a [managed report release](../../docs/python-reports.md) using simulated tags. Choose Reports, run the calculation and refresh. Compare CSV, PDF and the run log with the Runtime and CLI. Sign in as Viewer and check rejection.
+
 ## Manual smoke -- Beckhoff TwinCAT 3
 
 Current scope: `backend: "auto"` prefers the Windows TwinCAT-router backend through Beckhoff `TcAdsDll.dll` when TwinCAT is installed, and falls back to the pure Rust `ads = 0.4.4` plain ADS-over-TCP backend otherwise. Direct plain TCP to an XAE-created Secure ADS target is expected to fail; use the router backend for those routes.

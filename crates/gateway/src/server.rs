@@ -94,6 +94,7 @@ pub struct AuthContext {
     sessions: SessionManager,
     write_project: Option<String>,
     deployment_project: Option<String>,
+    reports: Option<Arc<crate::reports::Reports>>,
     commands: Option<Arc<commands::Policy>>,
 }
 
@@ -115,6 +116,23 @@ pub struct WebSocketServerConfig {
 }
 
 impl AuthContext {
+    /// Attach the active release's report service.
+    pub fn with_reports(mut self, reports: Arc<crate::reports::Reports>) -> Self {
+        self.reports = Some(reports);
+        self
+    }
+
+    async fn report_session(&self, token: &str) -> Option<VerifiedSession> {
+        let session = self.sessions.verify(token).ok()?;
+        let users = self.users.clone();
+        let name = session.username.clone();
+        let user = tokio::task::spawn_blocking(move || users.find_by_username(&name))
+            .await
+            .ok()?
+            .ok()??;
+        (user.id == session.user_id && user.roles == session.roles).then_some(session)
+    }
+
     /// Create a websocket auth context.
     pub fn new(users: UserStore, sessions: SessionManager) -> Self {
         Self {
@@ -122,6 +140,7 @@ impl AuthContext {
             sessions,
             write_project: None,
             deployment_project: None,
+            reports: None,
             commands: None,
         }
     }
@@ -942,6 +961,34 @@ where
                 for path in paths {
                     subscriptions.tags.remove(&path);
                 }
+            }
+            ClientMessage::ReportRequest(request) => {
+                let result = async {
+                    let denied = "Report access denied";
+                    let context = auth.as_ref().ok_or(denied)?;
+                    let reports = context.reports.as_ref().ok_or("Reports disabled")?;
+                    let caller = context
+                        .report_session(command_token.as_deref().ok_or(denied)?)
+                        .await
+                        .ok_or(denied)?;
+                    reports
+                        .request(&caller, &request.project_id, request.command)
+                        .await
+                }
+                .await;
+                let (report, error) = match result {
+                    Ok(snapshot) => (Some(snapshot), None),
+                    Err(reason) => (None, Some(reason.to_owned())),
+                };
+                try_send_message(
+                    &out_tx,
+                    ServerMessage::ReportResult {
+                        request_id: request.request_id,
+                        project_id: request.project_id,
+                        report,
+                        error,
+                    },
+                );
             }
             ClientMessage::CommandRequest(request) => {
                 let Some(auth) = auth.as_ref().filter(|auth| auth.commands.is_some()) else {
