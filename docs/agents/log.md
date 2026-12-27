@@ -495,3 +495,4 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-26 19:36  codex [GPT-6]  CODEX-DY  Added simulation-only pump projects, automatic browser evidence and offline daily CSV. Linux Chromium passed three runs. Existing Windows station screenshot references still differ on Linux.
 2026-12-26 19:36  codex [GPT-6]  CODEX-ED  Verified two pump revisions and rollback on an offline local target with Chromium. No live gateway publication.
 2026-12-26 19:36  codex [GPT-6]  CODEX-CL  In progress. Added bridge typing and tested a CPython pressure handler. Additional RPC methods and triggers remain open.
+2026-12-26 19:47  codex [GPT-6]  CODEX-ED  Verified three local pump selections on disposable Linux gateways with Modbus TCP simulation, Chromium, pressure history, alarm recovery and authenticated screen title rollback. Full project activation remains open.

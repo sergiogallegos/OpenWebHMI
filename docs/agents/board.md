@@ -4,7 +4,7 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-26 codex [GPT-6] for the Linux pump milestone. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
+Updated 2026-12-26 codex [GPT-6] for the Linux pump gateway milestone. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
 
 **156 briefs** · 57 merged · 16 submitted · 25 in progress · 57 open · 1 rejected (AP). The open count includes superseded BB.
 
@@ -15,7 +15,7 @@ Updated 2026-12-26 codex [GPT-6] for the Linux pump milestone. Results below com
 | Priority | Work | Evidence and next action |
 |---|---|---|
 | P0 | Source and CLI · DX, DY, DZ | [Requirements and theme prompts](../requirements.md) guide [offline generation](../agent-projects.md) and [candidate edits](../agent-edits.md). Revision checks in `1895f34` validate reported simulation observations. Inspect the outcome and unmapped devices separately. Manual edit round trips and live draft conflicts remain open. |
-| P0 | Rendered acceptance · DY, CD, EF | [Transfer station](../pump-station.md) passed Linux Chromium simulation checks and offline package rollback. The [full scenario](../planning/agent-authoring.md#pump-screen-acceptance-scenario) still needs general source layouts, concurrent editing and gateway publication. |
+| P0 | Rendered acceptance · DY, CD, EF | [Transfer station](../pump-station.md) passed Linux Chromium simulation checks and offline package rollback. The [full scenario](../planning/agent-authoring.md#pump-screen-acceptance-scenario) still needs general source layouts, concurrent editing and full project publication. |
 | P0 | Operator demo · EL | [Station 01](../../examples/projects/cell1-station/README.md) adds the [Compact design system](../design/README.md) and a 67-signal EtherNet/IP kit in `cc98e2a`. The isolated CompactLogix bench confirmed all 67 signals across a client reconnect, mode changes, device commands and a single cycle with simulated equipment. Network outage testing below applies to the separate 59-signal kit. |
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. The interactive demo has 13 operator layouts. CD retains accessibility and pack coverage. |
 | P0 | Rockwell demo · DA, CR | **Demo acceptance complete** on [5069-L330ERM/A 37.11](../../examples/projects/cell1/README.md#physical-bench-results) with rust-ethernet-ip 1.2.1. Passed 59 tags, six commands, two fault scenarios and three Ethernet pulls. Allow about 10.5 s for loss detection in this setup. |
@@ -33,7 +33,7 @@ Updated 2026-12-26 codex [GPT-6] for the Linux pump milestone. Results below com
 | P1 | Maintenance · CJ, FA | Provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
 | Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
-| P1 | Deployment · DR, ED | Offline package preflight and rollback rehearsals available. [Authenticated screen text revisions](../screen-revisions.md) support conflict checks and rollback. Full project publication remains open. |
+| P1 | Deployment · DR, ED | [Linux transfer station](../pump-station.md#verify-a-selection-on-a-local-gateway) passed ten simulated Modbus inputs, pressure history, alarm recovery and [authenticated screen rollback](../screen-revisions.md) on a fresh gateway per selection. Full project publication remains open. |
 | P1 | Reusable machines · EM–EQ | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | Post-v1 | Native Siemens S7 · EX | After the five v1 targets, qualify direct S7 against a documented CPU and firmware matrix. |
 | P2 | Production · ER–ET | [Station 01](../station-production.md) records observed parts in SQLite, exports CSV and PDF and displays gateway alarm history. Gaps in observations can leave serial history incomplete. Production acceptance, physical imaging and maintenance workflows remain open. |

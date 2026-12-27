@@ -12,7 +12,7 @@ The [Automated Cell 1 walkthrough](machine-profiles.md) covers the current offli
 
 - **Available for evaluation.** The [four demo kits](../README.md#try-the-demos) illustrate EtherNet/IP assembly, OPC UA cooling, TwinCAT ADS packaging and virtual CNC milling. Each separates offline simulation from connected commissioning.
 - **Experimental authoring.** The [requirements workflow](requirements.md#generate-from-a-structured-brief) compiles a versioned station brief into an offline plan, project and Designer snapshot. Proposed addresses remain unverified. The CLI does not execute acceptance checks.
-- **Pump acceptance.** The [transfer template](pump-station.md) supports offline CLI generation, Chromium checks, a Python daily CSV and local target rollback. Live gateway activation and collaborative draft editing remain open.
+- **Pump acceptance.** The [transfer template](pump-station.md) supports offline CLI generation, Chromium checks, a Python daily CSV and local target rollback. The [Linux gateway check](pump-station.md#verify-a-selection-on-a-local-gateway) verifies Modbus inputs, alarms, history and authenticated screen rollback. Full project activation and collaborative draft editing remain open.
 - **Next priorities.** Make the same change reproducible from an editor, a coding agent and offline CI. Extend mapping, rendered acceptance checks and revision comparison.
 - **Release work.** Driver recovery, command correctness, secure publishing, workload measurements and sustained hardware validation remain open. The historical phase descriptions below do not establish production readiness.
 

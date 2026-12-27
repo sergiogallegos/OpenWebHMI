@@ -35,6 +35,7 @@ pub struct SimState {
     coils: Vec<bool>,
     discrete: Vec<bool>,
     notify: Notify,
+    pump: bool,
     assembly: Option<tokio::time::Instant>,
 }
 
@@ -62,12 +63,37 @@ impl Default for SimState {
             coils,
             discrete,
             notify: Notify::new(),
+            pump: false,
             assembly: None,
         }
     }
 }
 
 impl SimState {
+    /// Replace the read-only pump image with four big-endian floats and six flags.
+    pub fn set_pump(&mut self, frame: &str) -> Result<()> {
+        let mut fields = frame.split_ascii_whitespace();
+        let mut registers = [0; 8];
+        for pair in registers.as_chunks_mut::<2>().0 {
+            let value = fields
+                .next()
+                .context("missing measurement")?
+                .parse::<f32>()?;
+            anyhow::ensure!(value.is_finite(), "invalid measurement");
+            let bits = value.to_bits();
+            *pair = [(bits >> 16) as u16, bits as u16];
+        }
+        let mut flags = [false; 6];
+        for flag in &mut flags {
+            *flag = fields.next().context("missing flag")?.parse()?;
+        }
+        anyhow::ensure!(fields.next().is_none(), "extra pump fields");
+        self.input[..8].copy_from_slice(&registers);
+        self.discrete[..6].copy_from_slice(&flags);
+        self.pump = true;
+        Ok(())
+    }
+
     fn update_assembly(&mut self, ticks: u32) {
         let cell1::Snapshot {
             flags,
@@ -154,6 +180,7 @@ pub async fn serve(listener: TcpListener, state: SharedSimState) -> Result<()> {
 /// Bind and serve Modbus TCP until the task is cancelled.
 pub async fn bind_and_serve(bind: SocketAddr, state: SharedSimState) -> Result<()> {
     let listener = TcpListener::bind(bind).await?;
+    let bind = listener.local_addr()?;
     tracing::info!(%bind, "sim-modbus listening");
     serve(listener, state).await
 }
@@ -196,6 +223,13 @@ async fn handle_connection(mut stream: TcpStream, state: SharedSimState) -> Resu
 
 fn handle_pdu(state: &mut SimState, pdu: &[u8]) -> Result<Vec<u8>, u8> {
     let function = *pdu.first().ok_or(EX_ILLEGAL_DATA_VALUE)?;
+    if state.pump {
+        return match function {
+            FC_READ_DISCRETE_INPUTS => read_bits(function, &state.discrete[..6], pdu),
+            FC_READ_INPUT_REGISTERS => read_registers(function, &state.input[..8], pdu),
+            _ => Err(EX_ILLEGAL_FUNCTION),
+        };
+    }
     if let Some(start) = state.assembly {
         let ticks = ((start.elapsed().as_millis() / 100) % 288_000) as u32;
         state.update_assembly(ticks);
@@ -371,6 +405,41 @@ pub async fn bind_ephemeral() -> Result<(TcpListener, SocketAddr)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pump_image_is_bounded_read_only_and_atomic() {
+        let mut state = SimState::default();
+        state
+            .set_pump("70 30 260 20 true false false false false false")
+            .unwrap();
+        for function in [1, 3, 5, 6, 15, 16] {
+            assert_eq!(
+                handle_pdu(&mut state, &[function, 0, 0, 0, 1]),
+                Err(EX_ILLEGAL_FUNCTION)
+            );
+        }
+        for frame in [
+            "70 30 460 20 false true true false false",
+            "70 30 460 20 false true true false false false extra",
+            "70 30 NaN 20 false true true false false false",
+            "70 30 460 20 false true true false false 2",
+        ] {
+            assert!(state.set_pump(frame).is_err());
+        }
+        assert_eq!(
+            handle_pdu(&mut state, &[4, 0, 4, 0, 2]),
+            Ok(vec![4, 4, 0x43, 0x82, 0, 0])
+        );
+        assert_eq!(handle_pdu(&mut state, &[2, 0, 0, 0, 6]), Ok(vec![2, 1, 1]));
+        assert_eq!(
+            handle_pdu(&mut state, &[2, 0, 6, 0, 1]),
+            Err(EX_ILLEGAL_DATA_ADDRESS)
+        );
+        assert_eq!(
+            handle_pdu(&mut state, &[4, 0, 8, 0, 1]),
+            Err(EX_ILLEGAL_DATA_ADDRESS)
+        );
+    }
 
     #[test]
     fn assembly_image_is_read_only_and_recovers_from_both_faults() {

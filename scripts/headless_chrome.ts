@@ -71,7 +71,7 @@ export async function withChrome(checks: BrowserChecks) {
         result: { value: Value };
         exceptionDetails?: { exception?: { description: string } };
       }>("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-      assert(!result.exceptionDetails, result.exceptionDetails?.exception?.description);
+      assert(!result.exceptionDetails, result.exceptionDetails?.exception?.description ?? "Browser evaluation failed");
       return result.result.value;
     }
     await call("Page.enable");
