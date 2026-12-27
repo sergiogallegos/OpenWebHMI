@@ -71,7 +71,7 @@ Neither the feature selection nor these budgets are implemented/proven yet.
 - Exercise alarm evaluation on 10% of live tags, with a recorded transition workload,
   plus concurrent writes, login/reconnect, one bounded trend query and retention.
   Also run all-tag alarm evaluation as a stress case without conflating its result
-  with the baseline. Python scripts get a separate bounded mixed-load profile.
+  with the baseline. The [Linux Python capacity profile](../python-capacity.md) measures one handler under bounded calculation load separately.
 - Medium burst target: 20K tag updates/s and 5K admitted history samples/s for 60 s;
   recover the backlog within 120 s without unbounded RAM, lost acknowledged samples,
   or blocking command handling. Queue/spool capacities must be explicit and measured.

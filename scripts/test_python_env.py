@@ -2,15 +2,19 @@
 import contextlib
 import hashlib
 import json
+import math
 import os
 import platform
 import re
 import selectors
 import signal
+import socket
 import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -343,6 +347,231 @@ tables = { rates = ["id", "lph"] }
 
         self.restart_gateway = restart
         return release, gateway, variables, output
+
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires Linux gateway and sim-modbus")
+    def test_python_capacity(self):
+        self.report_project()
+        root = self.source.parent
+        stack = self.enterContext(contextlib.ExitStack())
+
+        def listener(name):
+            server = stack.enter_context(socket.socket(socket.AF_UNIX))
+            server.bind(str(root / name))
+            server.listen()
+            server.settimeout(10)
+            return server
+
+        events = listener("events")
+        workers = listener("workers")
+        self.script.with_name("scripts.json").write_text(json.dumps([{
+            "id": "watch", "path": "scripts/watch.py", "enabled": True,
+            "triggers": [{"kind": "on_tag_change", "path": "mb/flow"}]
+        }]))
+        self.script.with_name("watch.py").write_text(f"""
+import json, os, socket, system, time
+channel = None
+
+@system.on_tag_change("mb/flow")
+def watch(sample):
+    global channel
+    if sample["quality"] == "good":
+        if channel is None:
+            channel = socket.socket(socket.AF_UNIX)
+            channel.connect({str(root / 'events')!r})
+        event = [os.getpid(), time.monotonic_ns(), time.time_ns() // 1000000,
+                 sample["ts_ms"], sample["value"]["value"]]
+        channel.sendall(json.dumps(event).encode() + b"\\n")
+""")
+        # Synchronize on worker readiness and actual handler callbacks. No
+        # assumed startup delay or fixed-duration load generator.
+        self.script.with_name("load_gate.py").write_text(f"""
+import os, select, socket
+
+def hold():
+    with socket.socket(socket.AF_UNIX) as channel:
+        channel.connect({str(root / 'workers')!r})
+        channel.sendall(os.getpid().to_bytes(4))
+        if channel.recv(1) != b"B":
+            raise RuntimeError("expected burn")
+        channel.sendall(b"B")
+        while not select.select([channel], [], [], 0)[0]:
+            sum(i * i for i in range(10000))
+        if channel.recv(1) != b"P":
+            raise RuntimeError("expected pause")
+        channel.sendall(b"P")
+        if channel.recv(1) == b"X":
+            os._exit(17)
+""")
+        self.script.write_text("""from load_gate import hold
+def report(samples):
+    hold()
+    return [("Flow", samples["mb/flow"]["value"]["value"], "L/min")]
+""")
+        manifest = self.manifest.read_text().replace("port = 0", "port = 0\npoll_rate_ms = 50").replace(
+            "timeout_seconds = 5", "timeout_seconds = 60")
+        jobs = [f"load{index}" for index in range(8)]
+        for name in jobs:
+            self.script.with_name(name + ".py").write_text("""from load_gate import hold
+def run(samples, progress, parameters):
+    progress(50)
+    if parameters["slot"] == 0:
+        hold()
+    return str(parameters["slot"])
+""")
+            manifest += f"""
+[application_jobs.{name}]
+schema_version = 1
+name = "{name}"
+path = "scripts/{name}.py"
+tags = []
+roles = ["Administrator"]
+timeout_seconds = 60
+[application_jobs.{name}.parameters]
+slot = {{ type = "number", min = 0, max = 5 }}
+"""
+        self.manifest.write_text(manifest)
+        # Terminal events for forty runs exceed the captured stdout pipe.
+        # Drain it through shutdown so logging cannot block gateway tasks.
+        def drain(descriptor):
+            with os.fdopen(descriptor, "rb") as logs:
+                while logs.read(65536):
+                    pass
+
+        release, gateway, variables, _ = self.simulated_gateway()
+        reader = threading.Thread(target=drain, args=(os.dup(gateway.stdout.fileno()),), daemon=True)
+        reader.start()
+        stack.callback(reader.join, 5)
+        channel = stack.enter_context(events.accept()[0])
+        channel.settimeout(8)
+        stream = stack.enter_context(channel.makefile("rb"))
+        handler = json.loads(stream.readline())[0]
+
+        def readings():
+            threshold = time.monotonic_ns()
+            samples = []
+            while len(samples) < 30:
+                pid, observed, received, stamp, value = json.loads(stream.readline())
+                self.assertEqual((pid, value), (handler, 1234))
+                if observed >= threshold:
+                    samples.append((observed, stamp, received - stamp))
+            gaps = [(right[0] - left[0]) / 1e6 for left, right in zip(samples, samples[1:])]
+            self.assertTrue(all(right[1] > left[1] for left, right in zip(samples, samples[1:])))
+            return {"callbacks": len(samples), "max_gap_ms": round(max(gaps), 2),
+                    "p95_gap_ms": round(sorted(gaps)[math.ceil(len(gaps) * 0.95) - 1], 2),
+                    "max_sample_age_ms": max(item[2] for item in samples)}
+
+        def rss(pid):
+            return int(re.search(r"VmRSS:\s+(\d+)", Path(f"/proc/{pid}/status").read_text())[1])
+
+        def cpu(pid):
+            fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+            return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+        client = subprocess.Popen(["node", "--no-warnings", "scripts/test_reports.ts", root, "--capacity"],
+                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, env=variables, text=True)
+
+        def stop_client():
+            client.stdin.close()
+            client.wait(timeout=10)
+            client.stdout.close()
+        self.addCleanup(stop_client)
+
+        def request(name, action, error=None, **args):
+            message = {"job_id": name, "command": {"action": action, **args}}
+            print(json.dumps(message), file=client.stdin, flush=True)
+            line = client.stdout.readline()
+            self.assertTrue(line, f"capacity client stopped during {action}")
+            reply = json.loads(line)
+            self.assertEqual(reply["error"], error)
+            return reply["report"]
+
+        def start(name, slot, error=None):
+            return request(name, "job_start", error, revision=release["revision"], parameters={"slot": slot})
+
+        baseline = readings()
+        idle_rss = rss(gateway.pid) + rss(handler)
+        gates = {}
+        pids = {}
+        running = {}
+        for name in [*jobs, None]:
+            result = start(name, 0) if name else request(None, "start")
+            running[name] = result["jobs"][0]["id"]
+            gate = stack.enter_context(workers.accept()[0])
+            gate.settimeout(8)
+            gates[name] = gate
+            pids[name] = int.from_bytes(gate.recv(4, socket.MSG_WAITALL))
+        self.assertEqual(len(set(pids.values()) | {handler}), 10)
+        pending = {}
+        for name in jobs:
+            pending[name] = [start(name, slot)["jobs"][0]["id"] for slot in range(1, 5)]
+            self.assertIsNone(start(name, 5, "Job queue full"))
+            snapshot = request(name, "job_list")["jobs"]
+            self.assertEqual([item["state"] for item in snapshot], ["queued"] * 4 + ["running"])
+
+        def synchronize(command):
+            for gate in gates.values():
+                gate.sendall(command)
+            for gate in gates.values():
+                self.assertEqual(gate.recv(1), command)
+
+        synchronize(b"B")
+        begin = time.monotonic()
+        initial = {pid: cpu(pid) for pid in pids.values()}
+        loaded = readings()
+        ticks = [cpu(pid) - initial[pid] for pid in pids.values()]
+        elapsed = time.monotonic() - begin
+        memory = {"gateway": rss(gateway.pid), "handler": rss(handler), "report": rss(pids[None]),
+                  "applications": sum(rss(pids[name]) for name in jobs)}
+        self.assertGreater(min(ticks), 0)
+        for name in jobs:
+            self.assertIsNone(start(name, 5, "Job queue full"))
+        request(jobs[0], "job_cancel", id=pending[jobs[0]][0])
+        request(jobs[0], "job_cancel", id=running[jobs[0]])
+        self.assertEqual(gates[jobs[0]].recv(1), b"")
+        del gates[jobs[0]]
+        synchronize(b"P")
+        gates[jobs[1]].sendall(b"X")
+        for name in [*jobs[2:], None]:
+            gates[name].sendall(b"F")
+
+        def terminal(name):
+            while True:
+                result = request(name, "job_list" if name else "list")
+                if all(item["state"] not in ("queued", "running") for item in result["jobs"]):
+                    return {item["id"]: item for item in result["jobs"]}
+
+        for name in jobs:
+            finished = terminal(name)
+            self.assertEqual(set(finished), {running[name], *pending[name]})
+            first = finished[running[name]]
+            if name == jobs[0]:
+                self.assertEqual(first["state"], "cancelled")
+            elif name == jobs[1]:
+                self.assertEqual((first["state"], first["error"]), ("failed", "Job worker failed"))
+            else:
+                self.assertEqual(first["result"], "0")
+            for slot, identifier in enumerate(pending[name], 1):
+                item = finished[identifier]
+                if name == jobs[0] and slot == 1:
+                    self.assertEqual(item["state"], "cancelled")
+                else:
+                    self.assertEqual((item["state"], item["result"]), ("complete", str(slot)))
+        self.assertEqual(terminal(None)[running[None]]["state"], "complete")
+        self.assertIn("1234", request(None, "download", id=running[None], format="csv")["data"])
+        # A stopped gateway must close the child even while it is inside user code.
+        start(jobs[1], 0)
+        last = stack.enter_context(workers.accept()[0])
+        last.settimeout(8)
+        self.assertEqual(len(last.recv(4, socket.MSG_WAITALL)), 4)
+        gateway.send_signal(signal.SIGINT)
+        self.assertEqual(gateway.wait(timeout=15), 0)
+        self.assertEqual(last.recv(1), b"")
+        reader.join(5)
+        self.assertFalse(reader.is_alive())
+        print(json.dumps({"profile": "python-capacity-v1", "baseline": baseline, "loaded": loaded,
+                          "idle_rss_kib": idle_rss, "loaded_rss_kib": memory, "total_rss_kib": sum(memory.values()),
+                          "calculation_cpu_cores": round(sum(ticks) / elapsed, 2),
+                          "logical_cpus": len(os.sched_getaffinity(0)), "python": platform.python_version()}))
 
     @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
     def test_pinned_catalog(self):

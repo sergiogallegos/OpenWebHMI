@@ -113,6 +113,14 @@ The manifest and protocol tests rejected the new fields before implementation. A
 
 Workspace Rust build, Clippy, formatting, docs, 257 Rust tests (one additional Cell 1 test ignored), frontend typechecking, 227 source tests, builds, strict CLI and browser fixture typechecking, scripting Pyright and the clean source license self-test passed. Without default features the gateway check and six report service tests passed. No Windows, native shell, hardware or concurrent handler load qualification ran. Scheduled jobs and report downloads retain their existing interfaces.
 
+### 2026-12-26 22:33  codex [GPT-6]
+
+Added the [Linux mixed-load capacity test](../../python-capacity.md) for eight application workers, 32 waiting runs, a report worker and one Modbus handler. The handler delivered 30 fresh callbacks per loaded window. All six standalone trials passed at a 50 ms poll interval. Maximum observed callback gaps were 50.66 ms with 24 logical CPUs and 52.51 ms with two. The calculation processes used nearly both CPUs in the constrained trials. Combined gateway and Python RSS was 181–183 MiB.
+
+Verified full-queue rejection, cancellation of queued and running jobs, recovery after deliberate worker exit, per-run input integrity, report completion and shutdown with an active calculation. The first attempt blocked on undrained gateway stdout. The fixture now consumes logs through shutdown. A separate negative control failed as intended when a queued job returned the wrong slot. No production scheduler or logging behavior changed.
+
+Three consecutive Linux runs passed all 18 environment tests with simulated Modbus, SQLite and Chromium. Six gateway report tests, strict script typechecking, Python compilation, agent validation and the clean source license self-test passed. These short trials demonstrate handler progress within the tested profile. Sustained multi-driver traffic, scheduled worker contention, slow log collectors, Windows and physical hardware remain unqualified.
+
 ## Claude review
 
 ## Verdict

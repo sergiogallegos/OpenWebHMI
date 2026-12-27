@@ -2,6 +2,8 @@
 
 A [managed CPython release](python-environments.md) can declare one read-only calculation. A run takes current tag values, [saved SQLite records](python-databases.md) or both and produces a CSV and a one-page PDF. An agent or a human can use the same files, mock inputs and CLI. Opening a view or checking a project never starts a calculation.
 
+For measurements with a report running alongside eight application jobs and a tag handler, see the [Linux capacity profile](python-capacity.md).
+
 ## Try it without equipment
 
 From the repository root with the pinned toolchains, installed workspace packages, CPython 3.11+ and Chromium, run the controlled test.

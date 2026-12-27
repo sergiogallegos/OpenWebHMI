@@ -177,6 +177,7 @@ The private SQLite file is `<store>/<project-id>/job-history/runs.sqlite3`. The 
 
 ## Limits and recovery
 
+- Review the [Linux capacity measurements](python-capacity.md) before enabling several CPU-heavy jobs.
 - Each job has one active worker and four waiting slots. Different jobs can run concurrently. Budget for up to eight application workers in addition to reports and scheduled work. A full queue rejects new starts. Reports have a separate queue.
 - The gateway keeps up to 21 entries per queue in memory. Finished runs expire after 15 minutes and can be evicted sooner. Finish or cancel outstanding work before live publication or rollback. A release switch or restart clears the in-memory list. Use History to find retained on-demand results.
 - Input and total worker output are capped at 64 KiB each. Logs hold 512 characters. Linux limits the process to 256 MiB of virtual address space, 10 CPU seconds and 64 KiB per regular file. Core dumps are disabled.

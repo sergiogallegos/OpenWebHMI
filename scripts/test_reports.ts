@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { watch } from "node:fs/promises";
+import { createInterface } from "node:readline";
 import { createRequire } from "node:module";
 import { join, resolve, relative } from "node:path";
 import { gatewaySession } from "./gateway_session.ts";
@@ -18,6 +19,23 @@ assert(
     ),
 );
 assert.match(process.env.OWHMI_GATEWAY ?? "", /^ws:\/\/127\.0\.0\.1:\d+$/);
+// Keep login cost outside the worker measurements. Each command still uses
+// the same authenticated WebSocket request path as the CLI.
+if (process.argv[3] === "--capacity") {
+  const { request } = await gatewaySession();
+  for await (const line of createInterface({ input: process.stdin })) {
+    const { job_id, command } = JSON.parse(line);
+    const reply = await request({
+      kind: "report.request",
+      request_id: randomUUID(),
+      project_id: "station",
+      job_id: job_id ?? undefined,
+      command,
+    });
+    console.log(JSON.stringify(reply));
+  }
+  process.exit(0);
+}
 const reviewed = process.argv[3];
 if (!database) assert.match(reviewed, /^[a-f0-9]{64}$/);
 const base = join(work, "store", "station");
