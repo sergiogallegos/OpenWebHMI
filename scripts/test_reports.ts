@@ -1,5 +1,6 @@
 // Driven by test_python_env.py against its temporary simulator and release.
 import { strict as assert } from "node:assert";
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync } from "node:fs";
 import { watch } from "node:fs/promises";
@@ -16,6 +17,18 @@ assert(
     ),
 );
 assert.match(process.env.OWHMI_GATEWAY ?? "", /^ws:\/\/127\.0\.0\.1:\d+$/);
+const reviewed = process.argv[3];
+assert.match(reviewed, /^[a-f0-9]{64}$/);
+const base = join(work, "store", "station");
+function live(...args: string[]) {
+  return JSON.parse(
+    execFileSync(
+      process.env.OPENWEBHMI_PYTHON ?? "python3",
+      ["-I", "scripts/python_env.py", "live", base, ...args],
+      { encoding: "utf8", timeout: 55000 },
+    ),
+  );
+}
 const { gateway, username, request } = await gatewaySession();
 const password = process.env.OWHMI_PASSWORD;
 const report = {
@@ -171,6 +184,35 @@ for (const app of ["runtime-web", "designer"]) {
         await until("button('Refresh')");
       }
       console.log(app, "CSV and PDF downloads match CLI");
+      const original = live("status");
+      let selection = original;
+      for (const [operation, target, title] of [
+        ["publish", reviewed, "Flow candidate"],
+        ["rollback", original.active, "Flow summary"],
+      ]) {
+        selection = live(
+          operation,
+          "--active",
+          selection.active,
+          "--generation",
+          String(selection.generation),
+          "--reviewed",
+          target,
+        );
+        assert.equal(selection.active, target);
+        await evaluate("button('Refresh').click()");
+        await until(
+          `document.querySelector("dialog[open] h2")?.textContent===${JSON.stringify(title)}`,
+        );
+        await until("button('Refresh')");
+        assert.equal(
+          await evaluate(
+            "document.querySelectorAll('dialog[open] code').length",
+          ),
+          0,
+        );
+      }
+      console.log(app, "open dialog followed publication and rollback");
     });
   } finally {
     await server.close();

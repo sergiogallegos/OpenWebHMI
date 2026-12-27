@@ -25,6 +25,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
 
+#[cfg(target_os = "linux")]
+mod live_python;
+
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 const BUILD_COMMIT: &str = env!("OPENWEBHMI_GIT_COMMIT");
 
@@ -54,6 +57,9 @@ struct Args {
     /// Start a verified local CPython release instead of a mutable project.
     #[arg(long,conflicts_with_all=["project","project_store"])]
     python_release: Option<PathBuf>,
+    /// Allow owner-only live Python replacement in the release store on Linux.
+    #[arg(long, requires = "python_release", conflicts_with = "backup_bind")]
+    python_live: bool,
     /// Trusted deployment JSON for named Boolean commands. Disables raw WebSocket writes.
     #[arg(long, requires = "project")]
     machine_commands: Option<PathBuf>,
@@ -112,6 +118,8 @@ fn print_legal_source() {
 
 #[derive(Deserialize)]
 struct PythonRelease {
+    #[cfg(target_os = "linux")]
+    runtime: String,
     report: Option<reports::Config>,
     interpreter: PathBuf,
     project: PathBuf,
@@ -161,7 +169,25 @@ async fn run_gateway(
     init_tracing(&args.log_level)?;
     let mut options = ScriptHostOptions::default();
     let mut reporting = None;
-    if let Some(path) = args.python_release.as_ref() {
+    let store = TagStore::new();
+    #[cfg(target_os = "linux")]
+    let mut live = None;
+    if args.python_live {
+        #[cfg(not(target_os = "linux"))]
+        anyhow::bail!("live Python activation requires Linux");
+        #[cfg(target_os = "linux")]
+        {
+            let startup = live_python::Startup::open(
+                args.python_release
+                    .as_deref()
+                    .context("missing Python release")?,
+                store.clone(),
+            )
+            .await?;
+            args.project = Some(startup.manifest());
+            live = Some(startup);
+        }
+    } else if let Some(path) = args.python_release.as_ref() {
         let release = verify_python_release(path).await?;
         info!(revision=%release.revision,environment=%release.environment,"verified Python release");
         args.project = Some(release.project.join("project.toml"));
@@ -179,7 +205,6 @@ async fn run_gateway(
     let tls = tls_config(&args)?;
 
     let mut tasks = JoinSet::new();
-    let store = TagStore::new();
     spawn_cancellable(
         &mut tasks,
         shutdown.clone(),
@@ -284,19 +309,30 @@ async fn run_gateway(
             project::DriverHandles::new()
         } else {
             let driver_handles = project::spawn_project(project.clone(), store.clone())?;
-            _script_host = spawn_script_runtime(
-                &mut tasks,
-                shutdown.clone(),
+            let sink = GatewayTagWriteSink::with_audit_log(
+                driver_handles.clone(),
                 store.clone(),
-                project_store.clone(),
-                &project,
-                GatewayTagWriteSink::with_audit_log(
-                    driver_handles.clone(),
-                    store.clone(),
-                    Some(audit_log.clone()),
-                ),
-                options,
+                Some(audit_log.clone()),
             );
+            if args.python_live {
+                #[cfg(target_os = "linux")]
+                {
+                    let startup = live.context("missing live startup")?;
+                    auth = auth.with_live_project(
+                        startup.start(sink, shutdown.clone(), &mut tasks).await?,
+                    );
+                }
+            } else {
+                _script_host = spawn_script_runtime(
+                    &mut tasks,
+                    shutdown.clone(),
+                    store.clone(),
+                    project_store.clone(),
+                    &project,
+                    sink,
+                    options,
+                );
+            }
             driver_handles
         }
     } else {
@@ -793,6 +829,7 @@ mod tests {
             log_level: "off".to_string(),
             project: None,
             python_release: None,
+            python_live: false,
             machine_commands: None,
             project_store: None,
             auth_db: tempdir.path().join("auth.sqlite"),
@@ -924,6 +961,7 @@ mod tests {
             log_level: "off".to_string(),
             project: None,
             python_release: None,
+            python_live: false,
             machine_commands: None,
             project_store: None,
             auth_db: root.join("auth.sqlite"),

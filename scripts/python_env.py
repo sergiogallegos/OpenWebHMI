@@ -7,6 +7,7 @@ import os
 import platform
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -254,10 +255,17 @@ def verify(release):
     source = release / "projects" / base.name
     require(release.parent.name == "releases" and not source.is_symlink() and not source.parent.is_symlink(),
             "invalid release path")
-    identity, _, _ = describe(source)
+    identity, files, _ = describe(source)
+    manifest = tomllib.loads((source / "project.toml").read_text("utf-8"))
+    runtime = digest({
+        "project": source.name,
+        "manifest": {key: value for key, value in manifest.items() if key not in {"python", "report"}},
+        "files": {key: value for key, value in files.items()
+                  if key != "project.toml" and not key.startswith("scripts/")},
+    })
     require(identity["revision"] == release.name, "release revision mismatch")
     interpreter = environment_check(base / "environments" / identity["environment"])
-    return {**identity, "release": str(release), "project": str(source), "interpreter": str(interpreter)}
+    return {**identity, "runtime": runtime, "release": str(release), "project": str(source), "interpreter": str(interpreter)}
 
 
 def prepare(source, wheels, store, reviewed, capacity=None):
@@ -311,6 +319,25 @@ def smoke(release):
     return {**verified, "loaded": loaded}
 
 
+def live(base, action, active, generation, reviewed):
+    require(sys.platform == "linux", "live changes require Linux")
+    request = {"action": action}
+    if action == "status":
+        require(active is generation is reviewed is None, "status takes no revision arguments")
+    else:
+        require(active and generation is not None and reviewed,
+                "review status and specify --active, --generation and --reviewed")
+        request.update(active=active, generation=generation, reviewed=reviewed)
+    with socket.socket(socket.AF_UNIX) as channel:
+        channel.settimeout(55)
+        channel.connect(str(base.resolve() / "live.sock"))
+        channel.sendall(json.dumps(request).encode() + b"\n")
+        with channel.makefile("rb") as reader:
+            response = json.loads(reader.readline(8192))
+    require("error" not in response, response.get("error"))
+    return response
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
@@ -328,7 +355,15 @@ def main():
     command.add_argument("release", type=Path)
     command.add_argument("--samples", required=True, type=Path)
     command.add_argument("--out", required=True, type=Path)
+    command = commands.add_parser("live")
+    command.add_argument("base", type=Path)
+    command.add_argument("operation", choices=["status", "publish", "rollback"])
+    command.add_argument("--generation", type=int)
+    command.add_argument("--active")
+    command.add_argument("--reviewed")
     args = parser.parse_args()
+    if args.action == "live":
+        return live(args.base, args.operation, args.active, args.generation, args.reviewed)
     if args.action == "report":
         return report(args.release, args.samples, args.out)
     if args.action == "target":

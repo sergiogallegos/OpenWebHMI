@@ -69,6 +69,16 @@ Six environment tests passed three consecutive runs on Linux x86_64 with CPython
 
 This is local, restart-based activation. Designer integration, publication through DR, arbitrary external managed environments, job draining, native wheels, other operating systems and hardware remain open. The preparation budget checks available space and limits input sizes and tool time. There is no resource sandbox.
 
+### 2026-12-26 20:50  codex [GPT-6]
+
+Added opt-in [live Python activation](../../python-environments.md#publish-and-roll-back-live-on-linux) for Linux release stores. The gateway checks the local owner, selection generation, reviewed release, non-Python configuration, environment integrity and module readiness. Prepared handlers subscribe after the old supervisors stop. The gateway refuses cutover while reports are queued or running. Completed artifacts are discarded on success.
+
+Three consecutive runs of all eight environment tests passed with a disposable gateway, Modbus simulator and Chromium. A worker changed from 2468 to 2469 after live dependency replacement. Restart recovered the selected release and live rollback restored 2468. Tests rejected incompatible input addresses, stale generations, missing imports, absent handlers and a missing report entry point. The simulator teardown now uses SIGTERM after a background run ignored SIGINT.
+
+Workspace formatting, build, Clippy, Rust docs, 249 Rust tests (one hardware test ignored), frontend checks and builds, 227 frontend source tests, script typechecking and Pyright passed. The clean source snapshot passes the license self-test. Six local ignored station-diff images still trigger the working-tree license check.
+
+The switch can interrupt handlers and miss samples. Module initialization is trusted code and previous writes remain effective. No external environment support, native package qualification, remote activation, other OS or hardware checks ran.
+
 ## Claude review
 
 ## Verdict

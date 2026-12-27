@@ -95,6 +95,10 @@ The [deployment CLI](../../application-deployment.md) preflights a complete appl
 
 The [monitor workflow](../../application-deployment.md#deploy-read-only-modbus-mappings) passed Chromium checks on three loopback Clearwater selections. The open browser showed tank levels 70/30, 30/70 and 70/30 across publication and rollback, with ten good inputs at each checkpoint. Verified configured polling of 100, 200 and 100 ms. Actual cadence, physical equipment, remote TLS, other operating systems, other drivers and writable configuration deployment remain unverified.
 
+### 2026-12-26 20:50  codex [GPT-6]
+
+Verified [Linux Python-only publication](../../python-environments.md#publish-and-roll-back-live-on-linux) against prepared revisions in a private local store. Runtime and browser Designer kept the report dialog open across publication and rollback in three Chromium trials. Refresh showed the changed title and then the original title. The CLI exercised the revised calculation. This uses OS owner authorization on the gateway host. Full application replacement, remote deployment and hardware remain open.
+
 ## Claude review
 
 ## Verdict

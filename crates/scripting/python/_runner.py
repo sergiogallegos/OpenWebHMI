@@ -26,6 +26,7 @@ def main():
 
     parser = argparse.ArgumentParser()
     parser.add_argument("--script-id", required=True)
+    parser.add_argument("--require-tag", action="append", default=[])
     parser.add_argument("script_path")
     args = parser.parse_args()
 
@@ -35,6 +36,9 @@ def main():
 
     try:
         runpy.run_path(str(script_path), run_name="__openwebhmi_script__")
+        for path in args.require_tag:
+            if not callable(system._get_tag_change_handler(path)):
+                raise ValueError(f"missing on_tag_change handler for {path}")
     except Exception:
         emit(
             {

@@ -46,7 +46,7 @@ class EnvironmentTests(unittest.TestCase):
                                        cwd=cwd, env=variables, stdout=subprocess.PIPE)
             def stop():
                 if process.poll() is None:
-                    process.send_signal(signal.SIGINT)
+                    process.send_signal(signal.SIGTERM if binary == "sim-modbus" else signal.SIGINT)
                     process.wait(timeout=15)
                 process.stdout.close()
             self.addCleanup(stop)
@@ -56,7 +56,7 @@ class EnvironmentTests(unittest.TestCase):
         self.manifest.write_text(self.manifest.read_text().replace("port = 0", "port = " + port)
                                  .replace("1/input/0", "1/input/10"))
         release = self.prepare()
-        gateway = start("openwebhmi-gateway", "--dev-insecure", "--python-release", release["release"])
+        gateway = start("openwebhmi-gateway", "--dev-insecure", "--python-release", release["release"], "--python-live")
         port, output = address(gateway, b"gateway listening")
         variables.update(OWHMI_GATEWAY="ws://127.0.0.1:" + port, OWHMI_USER="admin",
                          OWHMI_PASSWORD=re.search(rb"password=(\S+)", output)[1].decode())
@@ -77,8 +77,41 @@ class EnvironmentTests(unittest.TestCase):
             cli("download", job["id"], extension, cwd / ("flow." + extension))
         self.assertIn("Hourly equivalent,74040.0,L/h", (cwd / "flow.csv").read_text())
         self.assertIn(b"74040.0", (cwd / "flow.pdf").read_bytes())
+        current = self.live("status")
+        source = self.script.read_text()
+        self.script.write_text("def other(samples): return []\n")
+        broken = self.prepare()
+        self.assertFalse(self.live("publish", current, broken, False)["ok"])
+        self.assertEqual(cli("list")["revision"], release["revision"])
+        self.script.write_text(source.replace("measurement accepted", "new release"))
+        self.manifest.write_text(self.manifest.read_text().replace("Flow summary", "Flow candidate"))
+        replacement = self.prepare()
         if os.getenv("STATION_CHROME"):
-            subprocess.run(["node", "--no-warnings", "scripts/test_reports.ts", cwd], env=variables, timeout=60, check=True)
+            subprocess.run(["node", "--no-warnings", "scripts/test_reports.ts", cwd, replacement["revision"]],
+                           env=variables, timeout=60, check=True)
+            current = self.live("status")
+            self.assertEqual(current["active"], release["revision"])
+            self.assertEqual(current["generation"], 4)
+        updated = self.live("publish", current, replacement)
+        self.assertEqual(cli("list")["revision"], replacement["revision"])
+        self.assertEqual(cli("list")["jobs"], [])
+        cli("start")
+        for _ in range(10):
+            job = cli("list")["jobs"][0]
+            if job["state"] not in ("queued", "running"):
+                break
+        self.assertIn("new release", job["log"])
+        self.live("rollback", updated, release)
+        self.assertEqual(cli("list")["revision"], release["revision"])
+
+    def live(self, action, current=None, target=None, success=True):
+        command = [sys.executable, "-I", Path(manager.__file__), "live", self.store / "station", action]
+        if current:
+            command.extend(["--active", current["active"], "--generation", str(current["generation"]),
+                            "--reviewed", target["revision"]])
+        result = subprocess.run(command, capture_output=True, timeout=55)
+        self.assertEqual(result.returncode == 0, success, result.stdout or result.stderr)
+        return json.loads(result.stdout)
 
     def report_project(self):
         self.manifest.write_text(self.base.split("requirements =")[0] + """requirements = []
@@ -310,6 +343,56 @@ def on_flow(sample):
                                          env={**variables, "OPENWEBHMI_PYTHON": str(cwd / "missing")},
                                          cwd=cwd, capture_output=True, timeout=15)
                 self.assertIn(b"cannot run CPython", missing.stderr)
+                self.script.write_text("import unavailable_upgrade_module\n")
+                invalid = self.prepare()
+                self.script.write_text("import system\n")
+                missing_handler = self.prepare()
+                self.manifest.write_text(self.manifest.read_text().replace("1/input/10", "1/input/11"))
+                incompatible = self.prepare()
+
+                def cycle(restarted):
+                    with subprocess.Popen([*arguments, "--python-release", original["release"], "--python-live"],
+                                          env=variables, cwd=cwd, stdout=subprocess.DEVNULL,
+                                          stderr=subprocess.PIPE, text=True) as process:
+                        try:
+                            def reading(expected, release):
+                                for _ in range(100):
+                                    raw = line(process, process.stderr)
+                                    if raw.startswith("[") and json.loads(raw) == [expected, release["interpreter"], True]:
+                                        return
+                                self.fail("new worker did not produce expected sample")
+
+                            reading(2469 if restarted else 2468, revised if restarted else original)
+                            current = self.live("status")
+                            if not restarted:
+                                self.assertEqual(current["active"], original["revision"])
+                                self.assertEqual(current["runtime"], original["runtime"])
+                                self.assertNotEqual(current["runtime"], incompatible["runtime"])
+                                self.assertIn("incompatible", self.live("publish", current, incompatible, False)["error"])
+                                self.assertFalse(self.live("publish", current, invalid, False)["ok"])
+                                self.assertFalse(self.live("publish", current, missing_handler, False)["ok"])
+                                self.assertEqual(self.live("status"), current)
+                                reading(2468, original)
+                                updated = self.live("publish", current, revised)
+                                self.assertEqual(updated["environment"], revised["environment"])
+                                self.assertEqual(updated["previous"], original["revision"])
+                                reading(2469, revised)
+                                self.assertFalse(self.live("publish", current, revised, False)["ok"])
+                            else:
+                                self.assertEqual(current["active"], revised["revision"])
+                                restored = self.live("rollback", current, original)
+                                self.assertEqual(restored["generation"], 2)
+                                stale = {**restored, "generation": 0}
+                                self.assertIn("stale", self.live("publish", stale, revised, False)["error"])
+                                reading(2468, original)
+                        finally:
+                            if process.poll() is None:
+                                process.send_signal(signal.SIGINT)
+                                process.wait(timeout=15)
+                        self.assertEqual(process.returncode, 0)
+
+                cycle(False)
+                cycle(True)
                 (Path(revised["project"]) / "scripts/flow.py").write_text("pass")
                 changed = subprocess.run([*arguments, "--python-release", revised["release"]],
                                          env=variables, cwd=cwd, capture_output=True, timeout=15)

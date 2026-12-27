@@ -61,7 +61,7 @@ This explicitly executes trusted code and creates a new directory with `report.c
 
 ## Operate the gateway
 
-Start the [verified release](python-environments.md) with `--python-release`. Set `OWHMI_GATEWAY` to WSS or numeric loopback WS and supply `OWHMI_USER` and `OWHMI_PASSWORD` privately to the process. Replace `station` with the active project ID.
+Start the [verified release](python-environments.md) with `--python-release`. In [live mode](python-environments.md#publish-and-roll-back-live-on-linux), finish or cancel outstanding jobs and download results before publishing. A successful switch clears the report list. Set `OWHMI_GATEWAY` to WSS or numeric loopback WS and supply `OWHMI_USER` and `OWHMI_PASSWORD` privately to the process. Replace `station` with the active project ID.
 
 ```sh
 node scripts/reports.ts station start

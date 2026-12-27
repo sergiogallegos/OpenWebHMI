@@ -83,4 +83,5 @@ Send `project.deploy` with `request_id`, `project_id`, `action`, `version`, `gen
 
 - `review` with null application returns the editor state. Read `project.load` at the same version for the active application. A review with an application validates it against both counters without staging.
 - `stage` requires the complete application. `publish`, `discard` and `rollback` take null. Every mutation checks both counters, advances generation and journals the successful action with the actor. Activation also advances the project version. The draft, previous application, active application and journal change together in SQLite.
+- For Python-only changes to a managed Linux project use the separate [local release procedure](python-environments.md#publish-and-roll-back-live-on-linux).
 - The server owns a single revision sequence shared with screen-only changes. There is no upload of a simulation package, driver or endpoint replacement, Python preparation or automatic deployment from Git.

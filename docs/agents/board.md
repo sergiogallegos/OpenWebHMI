@@ -4,7 +4,7 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-26 codex [GPT-6] for bounded Python reports on Linux. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
+Updated 2026-12-26 codex [GPT-6] for live Python releases on Linux. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
 
 **156 briefs** · 57 merged · 16 submitted · 27 in progress · 55 open · 1 rejected (AP). The open count includes superseded BB.
 
@@ -28,12 +28,12 @@ Updated 2026-12-26 codex [GPT-6] for bounded Python reports on Linux. Results be
 | P0 | Gateway hardening · BC–BH | BC–BG have implementation in `c6176c0` and need acceptance review. BH (audit tamper evidence) remains open. |
 | P1 | OPC UA kits · BP | [North Loop](../../examples/projects/cooling-plant/README.md) recorded 13 read-only measurements and a temperature excursion and recovery on CompactLogix with simulated equipment. [Orbit CNC](../../examples/projects/cnc-opcua/README.md) verified seven nodes and authenticated encrypted reads on CODESYS Control Win. Source loss was tested on a separate simulator. |
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
-| P1 | Python · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. General application jobs, additional targets, native packages and live activation remain open. |
+| P1 | Python · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. [Live activation](../python-environments.md#publish-and-roll-back-live-on-linux) passed handler, dependency and report rollback on Linux. General application jobs, additional targets and native packages remain open. |
 | P1 | Portable setup and browser inspection · EY, DQ, CN, EZ | Prove a toolchain-free start, cross-platform CLI and browser review, and read-only live bindings. |
 | P1 | Maintenance · CJ, FA | Provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
 | Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
-| P1 | Deployment · DR, ED | [Deployment CLI](../application-deployment.md) passed authenticated preflight, staging, publication and rollback on a running [Linux transfer station](../pump-station.md#verify-a-selection-on-a-local-gateway). A [read-only Modbus monitor](../application-deployment.md#deploy-read-only-modbus-mappings) can also swap compatible input mappings and change polling. Other drivers, endpoint changes, live script activation and full project replacement remain open. |
+| P1 | Deployment · DR, ED | [Deployment CLI](../application-deployment.md) passed authenticated preflight, staging, publication and rollback on a running [Linux transfer station](../pump-station.md#verify-a-selection-on-a-local-gateway). A [read-only Modbus monitor](../application-deployment.md#deploy-read-only-modbus-mappings) can also swap compatible input mappings and change polling. Python-only publication uses a local owner-only CLI. Other drivers, endpoint changes and full project replacement remain open. |
 | P1 | Reusable machines · EM–EQ | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | Post-v1 | Native Siemens S7 · EX | After the five v1 targets, qualify direct S7 against a documented CPU and firmware matrix. |
 | P2 | Production · ER–ET | [Station 01](../station-production.md) records observed parts in SQLite, exports CSV and PDF and displays gateway alarm history. Gaps in observations can leave serial history incomplete. Production acceptance, physical imaging and maintenance workflows remain open. |

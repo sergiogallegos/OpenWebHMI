@@ -1,6 +1,7 @@
 """Single-use Linux worker for trusted, read-only report calculations."""
 from contextlib import redirect_stdout
 import csv
+import inspect
 import io
 import json
 import math
@@ -61,9 +62,13 @@ class JobLog(io.StringIO):
         return len(message)
 
 
-def calculate(path, title, samples):
+def load_entry(path):
     sys.path.insert(0, str(path.parent))
-    rows = runpy.run_path(str(path))["report"](samples)
+    return runpy.run_path(str(path))["report"]
+
+
+def calculate(path, title, samples):
+    rows = load_entry(path)(samples)
     if not isinstance(rows, list) or not 1 <= len(rows) <= 24:
         raise ValueError("report must return 1 to 24 rows")
     if not all(isinstance(row, (tuple, list)) for row in rows):
@@ -83,6 +88,14 @@ if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_FSIZE, (65536, 65536))
     source = Path(sys.argv[1])
     log = JobLog()
+    if sys.argv[3:] == ["--check"]:
+        with redirect_stdout(log):
+            entry = load_entry(source)
+            inspect.signature(entry).bind({})
+            if inspect.iscoroutinefunction(entry):
+                raise ValueError("expected a synchronous report")
+        print("ready")
+        sys.exit(0)
     try:
         with redirect_stdout(log):
             result = calculate(source, sys.argv[2], json.load(sys.stdin))

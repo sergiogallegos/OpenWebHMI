@@ -79,7 +79,55 @@ target/debug/openwebhmi-gateway --bind 127.0.0.1:0 --python-release "$release"
 
 Use `--python-release` in place of `--project` and `--project-store`. A managed source project with enabled scripts refuses ordinary startup. The gateway verifies the selected release before driver startup, logs its revision and environment, and pins the project against editing. Each managed worker starts with `-I -B` and a cleared environment with a minimal PATH and unbuffered I/O. Isolation does not sandbox the worker. Scripts can use the existing gateway write sink and have host access. Confirm the worker becomes ready and observe its response to a known simulated input. Startup alone does not prove the handler works.
 
-**Rollback** requires a clean stop and restart with the previous verified release path. Retain the old snapshots, matching interpreter installations and environments while any worker or rollback candidate needs them. Shutdown requests worker termination and can interrupt an in-flight handler. There is no job migration or automatic garbage collection. Remove unused releases only after shutdown and check all retained revisions before removing a shared environment. Keep source and reviewed wheels separately for rebuilding on another machine. A project backup alone does not include the virtual environment or wheel bundle.
+**Rollback in pinned mode** requires a clean stop and restart with the previous verified release path. Retain the old snapshots, matching interpreter installations and environments while any worker or rollback candidate needs them. Shutdown requests worker termination and can interrupt an in-flight handler. There is no job migration or automatic garbage collection. Remove unused releases only after shutdown and check all retained revisions before removing a shared environment. Keep source and reviewed wheels separately for rebuilding on another machine. A project backup alone does not include the virtual environment or wheel bundle.
+
+## Publish and roll back live on Linux
+
+Enable this mode to change Python modules, handler registrations, the dependency lock or [report configuration](python-reports.md). Drivers, tags, alarms, history, views and theme must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
+
+### Start once
+
+Prepare a release as above. Save its concrete path as `bootstrap`. Use your normal authentication and listener options. For a loopback test with a configured JWT secret, start the gateway with the following command.
+
+```sh
+target/debug/openwebhmi-gateway --bind 127.0.0.1:0 --python-release "$bootstrap" --python-live
+```
+
+Use a private project directory with mode 0700 and a short path that fits the Linux Unix socket limit. The gateway locks this directory and checks the connecting process UID on `live.sock`. The gateway and CLI must run as the store owner. WebSocket users cannot publish Python. Limit access to this account, including agent access. Trusted scripts run under the same account with access to the host.
+
+### Review and publish
+
+In a second terminal set `base` to the directory containing this project's `releases` and `environments`, for example `base="$store/station"`. Prepare the candidate from reviewed source with the same store, project ID and host interpreter. Set `candidate` to the resulting release path.
+
+```sh
+python3 -I scripts/python_env.py live "$base" status
+python3 -I scripts/python_env.py verify "$candidate"
+```
+
+Compare the two `runtime` fingerprints. A mismatch requires a separate project deployment. Review dependency and source changes. Exercise handlers with `smoke` and run reports against mock samples. Retain the observed `active` and `generation` from status. Set `reviewed` to the exact candidate revision you approved.
+
+```sh
+python3 -I scripts/python_env.py live "$base" publish \
+  --active "$active" --generation "$generation" --reviewed "$reviewed"
+python3 -I scripts/python_env.py live "$base" status
+```
+
+Verify the returned revision and environment. Check the response to a representative input. Refresh Reports to see the selected report and reload project source in editors.
+
+### Restore the previous selection
+
+Review fresh status. Use its new `active` and `generation` and verify that `previous` is the revision intended for recovery. Rollback rechecks that release and advances the generation again.
+
+```sh
+python3 -I scripts/python_env.py live "$base" rollback \
+  --active "$active" --generation "$generation" --reviewed "$previous"
+```
+
+- Stale generations, incorrect rollback targets, incompatible project data and failed readiness checks leave the current selection in place. If the CLI loses its response, check status before retrying. An accepted request may have completed.
+- Activation verifies the snapshot and environment. Up to 32 enabled tag-change scripts must load and register all declared handlers. The report module must load and accept one positional argument. These checks execute module initialization. They do not invoke the calculation or guarantee correct behavior on future inputs.
+- Finish or cancel queued and running reports before switching. Download needed artifacts first. A successful switch discards the old report history and starts a fresh interval schedule. Returning to an earlier revision does not restore its in-memory jobs.
+- Cutover cancels old handlers and joins their supervisors before activating the prepared set. Samples during the handoff can be missed. Previously accepted writes, external effects and module initialization cannot be undone. Choose a maintenance window if missed events or interrupted handlers matter.
+- The gateway records its selection in `live.json` using an atomic rename. Restart using the same **original** bootstrap path and `--python-live` to recover the committed selection. Retain the bootstrap, active and previous releases and their environments.
 
 ## Reproduce the Linux test
 
@@ -88,4 +136,4 @@ cargo build --locked -p openwebhmi-gateway -p sim-modbus
 OWHMI_TEST_GATEWAY=1 python3 scripts/test_python_env.py
 ```
 
-The [fixture](../scripts/test_python_env.py) creates a small local wheel, a temporary project and a Modbus TCP simulator. A real worker transforms register value 1234 into 2468. Replacing the wheel and its hash changes the result to 2469. Selecting the original release restores 2468. The tests also check disabled scripting, incompatible targets, missing and damaged dependencies, capacity rejection, syntax and import failures, failed preparation and tampering. Windows, macOS, native wheels, live scripted publication and hardware remain unverified.
+The [fixture](../scripts/test_python_env.py) creates a small local wheel, a temporary project and a Modbus TCP simulator. A real worker transforms register value 1234 into 2468. Replacing the wheel and its hash changes the result to 2469. Selecting the original release restores 2468. The tests also check disabled scripting, incompatible targets, missing and damaged dependencies, capacity rejection, syntax and import failures, failed preparation and tampering. The live test changes the dependency on a running gateway, restarts to verify the committed choice and rolls back online. Set `STATION_CHROME=chromium` as well to test publication and rollback with the Runtime and browser Designer dialogs open. Windows, macOS, native wheels and hardware remain unverified.

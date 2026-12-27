@@ -225,6 +225,16 @@ impl Reports {
         })
     }
 
+    /// Hold off scheduled starts until an idle release has been retired.
+    pub async fn idle_guard(&self) -> anyhow::Result<impl Drop + '_> {
+        let entries = self.entries.lock().await;
+        ensure!(
+            entries.iter().all(|entry| entry.finished.is_some()),
+            "reports busy: finish or cancel before activation"
+        );
+        Ok(entries)
+    }
+
     /// Dropping this future on shutdown also drops the kill-on-drop worker.
     pub async fn run(self: Arc<Self>) {
         tokio::select! {_=self.worker(||self.calculate())=>{},_=self.schedule()=>{}}
@@ -305,17 +315,9 @@ impl Reports {
         }
     }
 
-    async fn calculate(&self) -> anyhow::Result<Output> {
-        let mut samples = serde_json::Map::new();
-        for path in &self.config.tags {
-            let sample = self.store.get(path.as_str()).map(
-                |sample| json!({"value":sample.value,"quality":sample.quality,"ts_ms":sample.ts,"path":path}),
-            );
-            samples.insert(path.clone(), json!(sample));
-        }
-        let input = serde_json::to_vec(&samples)?;
-        ensure!(input.len() <= LIMIT, "report inputs too large");
-        let mut child = Command::new(&self.interpreter)
+    fn command(&self) -> Command {
+        let mut command = Command::new(&self.interpreter);
+        command
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .args([
@@ -326,17 +328,43 @@ impl Reports {
             ])
             .arg(&self.config.path)
             .arg(&self.config.name)
-            .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .kill_on_drop(true)
-            .spawn()?;
+            .kill_on_drop(true);
+        command
+    }
+
+    /// Load the trusted module and check its signature without invoking a calculation.
+    pub async fn check_entry(&self) -> anyhow::Result<()> {
+        let child = self.command().arg("--check").stdin(Stdio::null()).spawn()?;
+        let output = time::timeout(Duration::from_secs(5), Self::response(child))
+            .await
+            .context("report readiness timeout")??;
+        ensure!(output == b"ready\n", "report entry point missing");
+        Ok(())
+    }
+
+    async fn calculate(&self) -> anyhow::Result<Output> {
+        let mut samples = serde_json::Map::new();
+        for path in &self.config.tags {
+            let sample = self.store.get(path.as_str()).map(
+                |sample| json!({"value":sample.value,"quality":sample.quality,"ts_ms":sample.ts,"path":path}),
+            );
+            samples.insert(path.clone(), json!(sample));
+        }
+        let input = serde_json::to_vec(&samples)?;
+        ensure!(input.len() <= LIMIT, "report inputs too large");
+        let mut child = self.command().stdin(Stdio::piped()).spawn()?;
         child
             .stdin
             .take()
             .context("stdin")?
             .write_all(&input)
             .await?;
+        Ok(serde_json::from_slice(&Self::response(child).await?)?)
+    }
+
+    async fn response(mut child: tokio::process::Child) -> anyhow::Result<Vec<u8>> {
         let mut bytes = Vec::new();
         child
             .stdout
@@ -349,7 +377,7 @@ impl Reports {
             bytes.len() <= LIMIT && child.wait().await?.success(),
             "report worker failed"
         );
-        Ok(serde_json::from_slice(&bytes)?)
+        Ok(bytes)
     }
 }
 
@@ -445,6 +473,7 @@ def report(samples):
                 .unwrap_err(),
             "Report queue full"
         );
+        assert!(service.idle_guard().await.is_err());
         let id = service.entries.lock().await[0].job.id.clone();
         let cancel = ReportCommand::Cancel { id: id.clone() };
         user.user_id = "other".into();
@@ -463,6 +492,7 @@ def report(samples):
             log: String::new()
         }))));
         assert!(poll!(&mut worker).is_pending());
+        assert!(service.idle_guard().await.is_ok());
         let id = service.entries.lock().await[1].job.id.clone();
         let download = ReportCommand::Download {
             id,

@@ -87,6 +87,14 @@ impl Subscriptions {
     }
 }
 
+/// Pinned source and report service selected together at Python cutover.
+pub struct LiveProject {
+    /// Active read-only release.
+    pub store: ProjectStore,
+    /// Optional calculation on the selected revision.
+    pub reports: Option<Arc<crate::reports::Reports>>,
+}
+
 /// Authentication state shared by websocket connections.
 #[derive(Clone)]
 pub struct AuthContext {
@@ -94,6 +102,7 @@ pub struct AuthContext {
     sessions: SessionManager,
     write_project: Option<String>,
     deployment_project: Option<String>,
+    live: Option<Arc<tokio::sync::RwLock<LiveProject>>>,
     reports: Option<Arc<crate::reports::Reports>>,
     commands: Option<Arc<commands::Policy>>,
 }
@@ -116,6 +125,12 @@ pub struct WebSocketServerConfig {
 }
 
 impl AuthContext {
+    /// Route project reads and report requests through the active release.
+    pub fn with_live_project(mut self, live: Arc<tokio::sync::RwLock<LiveProject>>) -> Self {
+        self.live = Some(live);
+        self
+    }
+
     /// Attach the active release's report service.
     pub fn with_reports(mut self, reports: Arc<crate::reports::Reports>) -> Self {
         self.reports = Some(reports);
@@ -140,6 +155,7 @@ impl AuthContext {
             sessions,
             write_project: None,
             deployment_project: None,
+            live: None,
             reports: None,
             commands: None,
         }
@@ -652,6 +668,11 @@ where
             }
         };
 
+        let live = auth.as_ref().and_then(|context| context.live.as_ref());
+        let project_store = match live {
+            Some(current) => Some(current.read().await.store.clone()),
+            None => project_store.clone(),
+        };
         let remaining_subscriptions =
             limits.max_subscriptions_per_connection as usize - subscriptions.len();
         match client_message {
@@ -966,11 +987,19 @@ where
                 let result = async {
                     let denied = "Report access denied";
                     let context = auth.as_ref().ok_or(denied)?;
-                    let reports = context.reports.as_ref().ok_or("Reports disabled")?;
+
                     let caller = context
                         .report_session(command_token.as_deref().ok_or(denied)?)
                         .await
                         .ok_or(denied)?;
+                    let selection;
+                    let reports = if let Some(live) = live {
+                        selection = live.read().await;
+                        selection.reports.as_ref()
+                    } else {
+                        context.reports.as_ref()
+                    }
+                    .ok_or("Reports disabled")?;
                     reports
                         .request(&caller, &request.project_id, request.command)
                         .await

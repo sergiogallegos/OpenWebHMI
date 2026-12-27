@@ -10,6 +10,7 @@ use openwebhmi_protocol::TagPath;
 use openwebhmi_tag_engine::{TagSnapshot, TagStore};
 use rand::RngExt;
 use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::task::JoinSet;
 use tokio_stream::wrappers::BroadcastStream;
 use tokio_stream::wrappers::errors::BroadcastStreamRecvError;
 use tokio_stream::{StreamExt, StreamMap};
@@ -107,8 +108,49 @@ pub struct ScriptHostHandle {
     events: broadcast::Sender<ScriptEvent>,
 }
 
-#[derive(Debug)]
+/// Workers that completed module initialization without subscribing to live tags.
+pub struct PreparedScripts {
+    workers: Vec<(ScriptConfig, Option<WorkerProc>)>,
+    options: ScriptHostOptions,
+}
+
+impl PreparedScripts {
+    /// Start trusted managed workers and require all ready handshakes before cutover.
+    pub async fn prepare(scripts: &[ScriptConfig], interpreter: PathBuf) -> anyhow::Result<Self> {
+        let mut workers = Vec::new();
+        for script in scripts.iter().filter(|script| script.enabled) {
+            anyhow::ensure!(
+                workers.len() < 32,
+                "live releases support at most 32 enabled scripts"
+            );
+            let paths = TriggerRegistration::tag_change_paths(script);
+            anyhow::ensure!(
+                !paths.is_empty() && paths.len() == script.triggers.len(),
+                "expected only tag-change triggers for {}",
+                script.id
+            );
+            let worker = WorkerProc::spawn_in(&script.id, &script.path, Some(&interpreter), &paths)
+                .await
+                .map_err(|error| {
+                    anyhow::anyhow!("worker {} failed readiness: {error}", script.id)
+                })?;
+            workers.push((script.clone(), Some(worker)));
+        }
+        Ok(Self {
+            workers,
+            options: ScriptHostOptions {
+                interpreter: Some(interpreter),
+                ..Default::default()
+            },
+        })
+    }
+}
+
 enum ControlMessage {
+    Replace {
+        scripts: PreparedScripts,
+        response: oneshot::Sender<()>,
+    },
     Kill {
         script_id: String,
         response: oneshot::Sender<anyhow::Result<()>>,
@@ -164,6 +206,18 @@ impl ScriptHost {
         self.inner.events.subscribe()
     }
 
+    /// Cancel and join the previous supervisors before starting the prepared set.
+    pub async fn replace(&self, scripts: PreparedScripts) -> anyhow::Result<()> {
+        let (response, ready) = oneshot::channel();
+        self.inner
+            .control
+            .send(ControlMessage::Replace { scripts, response })
+            .await
+            .map_err(|_| anyhow::anyhow!("script host stopped"))?;
+        ready.await?;
+        Ok(())
+    }
+
     /// Stop the host task.
     pub async fn shutdown(self) {
         let _ = self.inner.control.send(ControlMessage::Shutdown).await;
@@ -207,53 +261,74 @@ async fn run_host(
     mut control: mpsc::Receiver<ControlMessage>,
     events: broadcast::Sender<ScriptEvent>,
 ) {
-    let mut worker_controls = HashMap::new();
-    for script in scripts.into_iter().filter(|script| script.enabled) {
-        let (tx, rx) = mpsc::channel(8);
-        worker_controls.insert(script.id.clone(), tx);
-        tokio::spawn(run_script_supervisor(
-            store.clone(),
-            write_sink.clone(),
-            project_id.clone(),
-            script,
-            options.clone(),
-            events.clone(),
-            rx,
-        ));
-    }
-
-    while let Some(message) = control.recv().await {
-        match message {
-            ControlMessage::Kill {
-                script_id,
-                response,
-            } => {
-                let result = match worker_controls.get(&script_id) {
-                    Some(tx) => {
-                        let (worker_response, rx) = oneshot::channel();
-                        if tx
-                            .send(WorkerControl::Kill {
-                                response: worker_response,
-                            })
-                            .await
-                            .is_err()
-                        {
-                            Err(anyhow::anyhow!("script worker supervisor stopped"))
-                        } else {
-                            rx.await.unwrap_or_else(|_| {
-                                Err(anyhow::anyhow!("script worker response channel closed"))
-                            })
-                        }
-                    }
-                    None => Err(anyhow::anyhow!("unknown script id '{script_id}'")),
-                };
-                let _ = response.send(result);
-            }
-            ControlMessage::Shutdown => {
-                for tx in worker_controls.values() {
-                    let _ = tx.send(WorkerControl::Shutdown).await;
-                }
+    let mut next = PreparedScripts {
+        workers: scripts
+            .into_iter()
+            .filter(|script| script.enabled)
+            .map(|script| (script, None))
+            .collect(),
+        options,
+    };
+    let mut activated: Option<oneshot::Sender<()>> = None;
+    loop {
+        let mut supervisors = JoinSet::new();
+        let mut worker_controls = HashMap::new();
+        for (script, worker) in next.workers {
+            let (tx, rx) = mpsc::channel(8);
+            worker_controls.insert(script.id.clone(), tx);
+            supervisors.spawn(run_script_supervisor(
+                store.clone(),
+                write_sink.clone(),
+                project_id.clone(),
+                (script, worker),
+                next.options.clone(),
+                events.clone(),
+                rx,
+            ));
+        }
+        if let Some(response) = activated.take() {
+            let _ = response.send(());
+        }
+        loop {
+            let Some(message) = control.recv().await else {
                 return;
+            };
+            match message {
+                ControlMessage::Replace { scripts, response } => {
+                    supervisors.shutdown().await;
+                    next = scripts;
+                    activated = Some(response);
+                    break;
+                }
+                ControlMessage::Kill {
+                    script_id,
+                    response,
+                } => {
+                    let result = match worker_controls.get(&script_id) {
+                        Some(tx) => {
+                            let (worker_response, rx) = oneshot::channel();
+                            if tx
+                                .send(WorkerControl::Kill {
+                                    response: worker_response,
+                                })
+                                .await
+                                .is_err()
+                            {
+                                Err(anyhow::anyhow!("script worker supervisor stopped"))
+                            } else {
+                                rx.await.unwrap_or_else(|_| {
+                                    Err(anyhow::anyhow!("script worker response channel closed"))
+                                })
+                            }
+                        }
+                        None => Err(anyhow::anyhow!("unknown script id '{script_id}'")),
+                    };
+                    let _ = response.send(result);
+                }
+                ControlMessage::Shutdown => {
+                    supervisors.shutdown().await;
+                    return;
+                }
             }
         }
     }
@@ -264,14 +339,13 @@ enum WorkerControl {
     Kill {
         response: oneshot::Sender<anyhow::Result<()>>,
     },
-    Shutdown,
 }
 
 async fn run_script_supervisor(
     store: TagStore,
     write_sink: Arc<dyn TagWriteSink>,
     project_id: String,
-    script: ScriptConfig,
+    (script, mut prepared): (ScriptConfig, Option<WorkerProc>),
     options: ScriptHostOptions,
     events: broadcast::Sender<ScriptEvent>,
     mut control: mpsc::Receiver<WorkerControl>,
@@ -293,13 +367,19 @@ async fn run_script_supervisor(
             script_id: script.id.clone(),
             status: ScriptStatus::Starting,
         });
-        match WorkerProc::spawn_in(
-            &script.id,
-            PathBuf::from(&script.path),
-            options.interpreter.as_deref(),
-        )
-        .await
-        {
+        let spawned = match prepared.take() {
+            Some(worker) => Ok(worker),
+            None => {
+                WorkerProc::spawn_in(
+                    &script.id,
+                    PathBuf::from(&script.path),
+                    options.interpreter.as_deref(),
+                    &[],
+                )
+                .await
+            }
+        };
+        match spawned {
             Ok(mut worker) => {
                 info!(
                     script_id = %script.id,
@@ -365,12 +445,24 @@ async fn run_ready_worker(
     worker: &mut WorkerProc,
     control: &mut mpsc::Receiver<WorkerControl>,
 ) -> anyhow::Result<()> {
-    let _reader = worker.start_reader(
+    // Keep RPC dispatch inside the supervisor so shutdown also fences writes.
+    let reader = worker.reader_future(
         runtime.store.clone(),
-        runtime.write_sink,
+        runtime.write_sink.clone(),
         runtime.project_id.to_string(),
         runtime.events.clone(),
     )?;
+    tokio::select! {
+        _ = reader => anyhow::bail!("worker output closed"),
+        result = dispatch(runtime,worker,control) => result,
+    }
+}
+
+async fn dispatch(
+    runtime: ReadyWorkerRuntime<'_>,
+    worker: &mut WorkerProc,
+    control: &mut mpsc::Receiver<WorkerControl>,
+) -> anyhow::Result<()> {
     let mut snapshots = runtime
         .tag_paths
         .iter()
@@ -392,7 +484,7 @@ async fn run_ready_worker(
                         let _ = response.send(result);
                         return Err(anyhow::anyhow!("worker killed by control request"));
                     }
-                    Some(WorkerControl::Shutdown) | None => {
+                    None => {
                         let _ = worker.kill().await;
                         return Ok(());
                     }

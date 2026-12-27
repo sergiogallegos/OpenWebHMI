@@ -63,7 +63,7 @@ python3 -m venv --without-pip target/pump-venv
 OPENWEBHMI_PYTHON="$PWD/target/pump-venv/bin/python" cargo test --locked -p openwebhmi-scripting typed_pressure
 ```
 
-The host test publishes good, stale, uncertain, bad and wrong-type samples to an in-memory tag store. It verifies log events from the actual worker. Environment creation here is manual. A separate [read-only report worker](../../docs/python-reports.md) supports manual and scheduled CSV and PDF generation on managed Linux releases. The [offline pump report](../../docs/pump-station.md) runs independently.
+The host test publishes good, stale, uncertain, bad and wrong-type samples to an in-memory tag store. It verifies log events from the actual worker. Environment creation here is manual. The [live Linux release procedure](../../docs/python-environments.md#publish-and-roll-back-live-on-linux) checks handler registrations and replaces workers without restarting the gateway. A separate [read-only report worker](../../docs/python-reports.md) supports manual and scheduled CSV and PDF generation on managed Linux releases. The [offline pump report](../../docs/pump-station.md) runs independently.
 
 ## Supported API
 

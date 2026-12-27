@@ -9,6 +9,7 @@ use std::sync::{
 };
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use openwebhmi_protocol::TagPath;
 use openwebhmi_tag_engine::TagStore;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
@@ -43,13 +44,14 @@ impl WorkerProc {
         script_id: impl Into<String>,
         script_path: impl AsRef<Path>,
     ) -> anyhow::Result<Self> {
-        Self::spawn_in(script_id, script_path, None).await
+        Self::spawn_in(script_id, script_path, None, &[]).await
     }
 
     pub(crate) async fn spawn_in(
         script_id: impl Into<String>,
         script_path: impl AsRef<Path>,
         interpreter: Option<&Path>,
+        required: &[TagPath],
     ) -> anyhow::Result<Self> {
         let script_id = script_id.into();
         let mut command = match interpreter {
@@ -69,6 +71,11 @@ impl WorkerProc {
             .kill_on_drop(true)
             .arg("-u")
             .arg(runner)
+            .args(
+                required
+                    .iter()
+                    .map(|path| format!("--require-tag={}", path.as_str())),
+            )
             .arg("--script-id")
             .arg(&script_id)
             .arg(script_path.as_ref())
@@ -120,13 +127,25 @@ impl WorkerProc {
         project_id: String,
         events: broadcast::Sender<ScriptEvent>,
     ) -> anyhow::Result<tokio::task::JoinHandle<()>> {
+        Ok(tokio::spawn(
+            self.reader_future(store, write_sink, project_id, events)?,
+        ))
+    }
+
+    pub(crate) fn reader_future(
+        &mut self,
+        store: TagStore,
+        write_sink: Arc<dyn TagWriteSink>,
+        project_id: String,
+        events: broadcast::Sender<ScriptEvent>,
+    ) -> anyhow::Result<impl Future<Output = ()> + Send + 'static + use<>> {
         let Some(mut reader) = self.reader.take() else {
             anyhow::bail!("worker reader already started");
         };
         let stdin = self.stdin.clone();
         let pending = self.pending.clone();
         let script_id = self.script_id.clone();
-        Ok(tokio::spawn(async move {
+        Ok(async move {
             while let Ok(Some(line)) = reader.next_line().await {
                 let frame = match serde_json::from_str::<WorkerFrame>(&line) {
                     Ok(frame) => frame,
@@ -187,7 +206,7 @@ impl WorkerProc {
             for (_, tx) in pending.drain() {
                 let _ = tx.send(Err("worker stdout closed".to_string()));
             }
-        }))
+        })
     }
 
     /// Invoke an `on_tag_change` handler and wait for completion.
