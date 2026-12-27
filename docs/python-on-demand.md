@@ -8,7 +8,7 @@ From the repository root with the pinned toolchains, workspace dependencies, CPy
 
 ```sh
 cargo build --locked -p openwebhmi-gateway -p sim-modbus
-OWHMI_TEST_GATEWAY=1 STATION_CHROME=chromium python3 scripts/test_python_env.py EnvironmentTests.test_live_reports EnvironmentTests.test_pinned_catalog
+OWHMI_TEST_GATEWAY=1 STATION_CHROME=chromium python3 scripts/test_python_env.py EnvironmentTests.test_job_parameters EnvironmentTests.test_live_reports EnvironmentTests.test_pinned_catalog
 ```
 
 The test creates temporary accounts, a loopback gateway and a Modbus simulator. Both browser clients and the CLI calculate 74,040 L/h from a reading of 1,234 L/min. The test also holds an invocation at 42% to exercise cancellation and rollback, then restarts the gateway with an unfinished run to check recovery. Omit `STATION_CHROME` for CLI checks alone.
@@ -49,6 +49,39 @@ timeout_seconds = 5
 
 An Administrator can choose either calculation. An Operator sees only Check flow. Each definition needs a separate script file, distinct from handlers and reports. You can declare up to eight jobs in total and omit the legacy table entirely. Choose stable IDs matching `[a-z][a-z0-9_]{0,31}` and reserve `default` for the legacy table. Reusing an ID connects the calculation to earlier history under that ID.
 
+## Declare typed job parameters
+
+For a volume estimate, copy [batch.py](../crates/scripting/examples/batch.py) to `scripts/batch.py`. The example assumes the current flow in litres per minute stays constant for the requested duration. Add these tables to `project.toml` before preparing the release.
+
+```toml
+[application_jobs.batch]
+schema_version = 1
+name = "Estimate batch"
+path = "scripts/batch.py"
+tags = ["mb/flow"]
+roles = ["Administrator"]
+timeout_seconds = 5
+
+[application_jobs.batch.parameters]
+minutes = { type = "number", min = 1, max = 60 }
+batch_id = { type = "text", max_length = 16 }
+unit = { type = "choice", options = ["L", "m3"] }
+include_quality = { type = "boolean" }
+```
+
+Define 1–12 required fields with keys matching `[a-z][a-z0-9_]{0,31}`. The legacy job uses `[application_job.parameters]`. With a parameters table, implement `run(samples, progress, parameters)`. The third argument is a dictionary keyed by field name. Omit the table to keep `run(samples, progress)`.
+
+| Type | Accepted value |
+| --- | --- |
+| `number` | A finite JSON number from `min` through `max`, including decimals. Bounds must be within ±9,007,199,254,740,991. |
+| `text` | Nonblank text without control characters. Set `max_length` to 1–256 Unicode code points. |
+| `choice` | An exact match from 2–16 distinct printable strings of up to 48 characters each. |
+| `boolean` | JSON `true` or `false`. An unchecked box sends `false`. |
+
+Runtime and browser Designer generate controls from the selected catalog entry. The gateway verifies the active revision, role, field names and values before queueing. Each invocation keeps its own inputs. Tag readings are collected when the worker starts. The combined worker input must fit in 64 KiB.
+
+Keep secrets out of these fields. Command lines can appear in shell history and process listings. The gateway omits the parameter dictionary from run records, but anything a script echoes in its result, log or error can persist in history.
+
 ## Test offline
 
 Prepare a release and set `release` to the verified directory. Save the mock input as `samples.json` outside the project.
@@ -63,6 +96,17 @@ python3 -I scripts/python_env.py application "$release" --job quality --samples 
 ```
 
 The default flow check returns `Hourly equivalent 750 L/h`, progress `[10, 75, 100]` and a log. The second command requires the catalog example and returns `Flow quality good`. Replace the snapshot with `null` to test how each calculation handles missing readings.
+
+### Exercise the batch job
+
+Use the sample above with a release that includes the batch definition.
+
+```sh
+inputs='{"batch_id":"A1","minutes":2.5,"unit":"L","include_quality":true}'
+python3 -I scripts/python_env.py application "$release" --job batch --samples samples.json --parameters "$inputs"
+```
+
+Expect `A1: 31.25 L (good)`. Change `minutes` to 61 to verify rejection before execution.
 
 ## Start, monitor and cancel
 
@@ -88,6 +132,14 @@ For a named calculation, inspect `job-list` first. The response includes a role-
 node scripts/reports.ts station job-start "$revision" --job quality
 node scripts/reports.ts station job-list --job quality
 node scripts/reports.ts station job-history "Flow quality" --job quality
+```
+
+For a parameterized job, read the definition from the role-filtered catalog and pass the JSON object before the final job selector. With the `inputs` variable above, run
+
+```sh
+node scripts/reports.ts station job-list --job batch
+node scripts/reports.ts station job-start "$revision" --parameters "$inputs" --job batch
+node scripts/reports.ts station job-list --job batch
 ```
 
 To cancel a pending quality check, use its own run ID with `node scripts/reports.ts station job-cancel "$id" --job quality`.

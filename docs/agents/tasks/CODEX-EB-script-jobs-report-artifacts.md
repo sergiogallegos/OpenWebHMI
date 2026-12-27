@@ -105,6 +105,14 @@ The catalog validator and protocol request tests failed before implementation. T
 
 Workspace build, Clippy, formatting, docs, Rust tests (256 passed, one Cell 1 test ignored), frontend typechecking, 227 source tests, builds, strict fixture and CLI typechecking, scripting Pyright and the clean source license self-test passed. The gateway check and five report tests passed without default features with local sockets permitted. No Windows, native shell, physical hardware or eight-job load test ran. Concurrent handler load qualification and durable scheduled job history remain open.
 
+### 2026-12-26 22:25  codex [GPT-6]
+
+Added [typed inputs](../../python-on-demand.md#declare-typed-job-parameters) to on-demand jobs. The release verifier checks definitions for up to 12 required fields. The gateway checks values before accepting a run. Parameterized workers receive a third dictionary argument. Two-argument jobs remain supported. Both browser clients generate controls from the authorized catalog. Run records omit input dictionaries, though scripts can echo values into retained results and logs.
+
+The manifest and protocol tests rejected the new fields before implementation. All 17 Linux environment tests passed three consecutive times with simulated Modbus and Chromium. Verified batch volume calculations offline, through the live CLI and in both browser clients, rejection of malformed inputs before queueing and continued operation of existing jobs. The guide's example returned 31.25 L. The gateway test covered Unicode length and queued cancellation cleanup.
+
+Workspace Rust build, Clippy, formatting, docs, 257 Rust tests (one additional Cell 1 test ignored), frontend typechecking, 227 source tests, builds, strict CLI and browser fixture typechecking, scripting Pyright and the clean source license self-test passed. Without default features the gateway check and six report service tests passed. No Windows, native shell, hardware or concurrent handler load qualification ran. Scheduled jobs and report downloads retain their existing interfaces.
+
 ## Claude review
 
 ## Verdict

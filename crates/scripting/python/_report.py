@@ -67,7 +67,7 @@ def load_entry(path, name="report"):
     return runpy.run_path(str(path))[name]
 
 
-def application(path, samples):
+def application(path, samples, parameters=None):
     previous = 0
 
     def progress(percent):
@@ -77,7 +77,8 @@ def application(path, samples):
         previous = percent
         print(json.dumps({"progress": percent}), file=sys.__stdout__, flush=True)
 
-    value = load_entry(path, "run")(samples, progress)
+    run = load_entry(path, "run")
+    value = run(samples, progress, parameters) if parameters is not None else run(samples, progress)
     if not isinstance(value, str) or not value.strip() or len(value.encode()) > 2048:
         raise ValueError("expected a text result up to 2048 bytes")
     return {"result": value}
@@ -104,11 +105,12 @@ if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_FSIZE, (65536, 65536))
     source = Path(sys.argv[1])
     log = JobLog()
+    parameterized = "--parameters" in sys.argv[3:]
     manual = "--application" in sys.argv[3:]
     if "--check" in sys.argv[3:]:
         with redirect_stdout(log):
             entry = load_entry(source, "run" if manual else "report")
-            inspect.signature(entry).bind(*([{}, None] if manual else [{}]))
+            inspect.signature(entry).bind(*([{}, None, {}] if parameterized else [{}, None] if manual else [{}]))
             if inspect.iscoroutinefunction(entry) or inspect.isgeneratorfunction(entry) or inspect.isasyncgenfunction(entry):
                 raise ValueError("expected a synchronous calculation")
         print("ready")
@@ -116,7 +118,10 @@ if __name__ == "__main__":
     try:
         with redirect_stdout(log):
             samples = json.load(sys.stdin)
-            result = application(source, samples) if manual else calculate(source, sys.argv[2], samples)
+            if parameterized:
+                result = application(source, *samples)
+            else:
+                result = application(source, samples) if manual else calculate(source, sys.argv[2], samples)
     except Exception as error:
         detail = str(error) if isinstance(error, (KeyError, ValueError, TypeError)) else "calculation failed"
         result = {"error": f"{source.name}: {type(error).__name__}: {detail}"[:300]}

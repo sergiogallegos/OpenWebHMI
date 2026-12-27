@@ -4,7 +4,7 @@ mod history;
 use history::History;
 
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
@@ -15,13 +15,14 @@ use anyhow::{Context, ensure};
 use openwebhmi_auth::{Role, VerifiedSession};
 use openwebhmi_project_store::Project;
 use openwebhmi_protocol::{
-    JobDefinition, ReportCommand, ReportFormat, ReportJob, ReportSnapshot, ReportState,
+    JobDefinition, JobParameter, ReportCommand, ReportFormat, ReportJob, ReportSnapshot,
+    ReportState,
 };
 #[cfg(feature = "project-db")]
 use openwebhmi_scripting::database::Databases;
 use openwebhmi_tag_engine::TagStore;
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::Command,
@@ -31,6 +32,8 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
+
+type Inputs = serde_json::Map<String, Value>;
 
 fn now() -> u64 {
     SystemTime::now()
@@ -48,6 +51,8 @@ pub struct Config {
     #[serde(default)]
     application: bool,
     job_id: Option<String>,
+    #[serde(default)]
+    parameters: BTreeMap<String, JobParameter>,
     name: String,
     path: PathBuf,
     tags: Vec<String>,
@@ -91,6 +96,7 @@ enum Output {
 }
 
 struct Entry {
+    inputs: Inputs,
     job: ReportJob,
     owner: Option<String>,
     cancel: CancellationToken,
@@ -183,10 +189,34 @@ impl Reports {
         }
     }
 
+    fn valid_inputs(&self, inputs: &Inputs) -> bool {
+        inputs.len() == self.config.parameters.len()
+            && self.config.parameters.iter().all(|(key, field)| {
+                let Some(value) = inputs.get(key) else {
+                    return false;
+                };
+                match field {
+                    JobParameter::Boolean => value.is_boolean(),
+                    JobParameter::Number { min, max } => value
+                        .as_f64()
+                        .is_some_and(|number| *min <= number && number <= *max),
+                    JobParameter::Choice { options } => value
+                        .as_str()
+                        .is_some_and(|choice| options.iter().any(|item| item == choice)),
+                    JobParameter::Text { max_length } => value.as_str().is_some_and(|text| {
+                        !text.trim().is_empty()
+                            && text.chars().count() <= *max_length
+                            && !text.chars().any(char::is_control)
+                    }),
+                }
+            })
+    }
+
     async fn enqueue(
         &self,
         entries: &mut VecDeque<Entry>,
         owner: Option<String>,
+        inputs: Inputs,
     ) -> Result<(), &'static str> {
         if entries
             .iter()
@@ -227,6 +257,7 @@ impl Reports {
         }
         info!(job=%job.id, user=?owner, scheduled=job.scheduled, application=self.config.application, definition=?self.config.job_id, "calculation queued");
         entries.push_front(Entry {
+            inputs,
             job,
             owner,
             cancel: CancellationToken::new(),
@@ -289,6 +320,7 @@ impl Reports {
             .map(|service| JobDefinition {
                 id: service.job_id().to_owned(),
                 name: service.config.name.clone(),
+                parameters: service.config.parameters.clone(),
             })
             .collect();
         Ok(snapshot)
@@ -336,13 +368,23 @@ impl Reports {
             ReportCommand::JobHistory { .. }
             | ReportCommand::JobList {}
             | ReportCommand::List {} => {}
-            ReportCommand::JobStart { revision } => {
+            ReportCommand::JobStart {
+                revision,
+                parameters,
+            } => {
                 if revision != self.revision {
                     return Err("Release changed, refresh before starting");
                 }
-                self.enqueue(&mut entries, Some(user.clone())).await?;
+                if !self.valid_inputs(&parameters) {
+                    return Err("Invalid job parameters");
+                }
+                self.enqueue(&mut entries, Some(user.clone()), parameters)
+                    .await?;
             }
-            ReportCommand::Start {} => self.enqueue(&mut entries, Some(user.clone())).await?,
+            ReportCommand::Start {} => {
+                self.enqueue(&mut entries, Some(user.clone()), Inputs::new())
+                    .await?
+            }
             ReportCommand::JobCancel { id } | ReportCommand::Cancel { id } => {
                 let entry = entries
                     .iter_mut()
@@ -362,6 +404,7 @@ impl Reports {
                             .complete(cancelled, self.config.name.clone(), self.revision.clone())
                             .await?;
                     }
+                    entry.inputs.clear();
                     entry.job.state = ReportState::Cancelled;
                     entry.finished = Some(Instant::now());
                 }
@@ -408,7 +451,7 @@ impl Reports {
 
     /// Dropping this future on shutdown also drops the kill-on-drop worker.
     pub async fn run(self: Arc<Self>) {
-        tokio::select! {_=self.worker(|id|self.calculate(id))=>{},_=self.schedule()=>{}}
+        tokio::select! {_=self.worker(|id, inputs|self.calculate(id, inputs))=>{},_=self.schedule()=>{}}
     }
 
     async fn schedule(&self) {
@@ -431,7 +474,7 @@ impl Reports {
             Self::expire(&mut entries);
             if invoke && let Some(schedule) = &self.config.schedule {
                 info!(service=%schedule.identity,"report schedule tick");
-                if let Err(reason) = self.enqueue(&mut entries, None).await {
+                if let Err(reason) = self.enqueue(&mut entries, None, Inputs::new()).await {
                     warn!(reason, "scheduled report skipped");
                 }
             }
@@ -440,7 +483,7 @@ impl Reports {
 
     async fn worker<F: Future<Output = anyhow::Result<Output>>>(
         &self,
-        calculate: impl Fn(String) -> F,
+        calculate: impl Fn(String, Inputs) -> F,
     ) {
         loop {
             let next = {
@@ -451,16 +494,20 @@ impl Reports {
                     .find(|entry| entry.job.state == ReportState::Queued)
                     .map(|entry| {
                         entry.job.state = ReportState::Running;
-                        (entry.job.id.clone(), entry.cancel.clone())
+                        (
+                            entry.job.id.clone(),
+                            entry.cancel.clone(),
+                            std::mem::take(&mut entry.inputs),
+                        )
                     })
             };
-            let Some((id, cancel)) = next else {
+            let Some((id, cancel, inputs)) = next else {
                 self.ready.notified().await;
                 continue;
             };
             let result = tokio::select! {
                 _=cancel.cancelled()=>None,
-                result=time::timeout(Duration::from_secs(self.config.timeout_seconds),calculate(id.clone()))=>Some(result)
+                result=time::timeout(Duration::from_secs(self.config.timeout_seconds),calculate(id.clone(), inputs))=>Some(result)
             };
             let mut entries = self.entries.lock().await;
             if let Some(entry) = entries.iter_mut().find(|entry| entry.job.id == id) {
@@ -534,6 +581,7 @@ impl Reports {
             .arg(&self.config.path)
             .arg(&self.config.name)
             .args(self.config.application.then_some("--application"))
+            .args((!self.config.parameters.is_empty()).then_some("--parameters"))
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
@@ -550,7 +598,7 @@ impl Reports {
         Ok(())
     }
 
-    async fn calculate(&self, id: String) -> anyhow::Result<Output> {
+    async fn calculate(&self, id: String, inputs: Inputs) -> anyhow::Result<Output> {
         let mut samples = serde_json::Map::new();
         for path in &self.config.tags {
             let sample = self.store.get(path.as_str()).map(
@@ -569,7 +617,11 @@ impl Reports {
                 .await?;
             samples.insert("$records".into(), rows);
         }
-        let input = serde_json::to_vec(&samples)?;
+        let input = if self.config.parameters.is_empty() {
+            serde_json::to_vec(&samples)?
+        } else {
+            serde_json::to_vec(&(samples, inputs))?
+        };
         ensure!(input.len() <= LIMIT, "report inputs too large");
         let mut child = self.command().stdin(Stdio::piped()).spawn()?;
         child
@@ -644,7 +696,12 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         service.config.path = directory.path().join("flow.py");
         std::fs::write(&service.config.path, "import os\nos._exit(7)").unwrap();
-        assert!(service.calculate("test".into()).await.is_err());
+        assert!(
+            service
+                .calculate("test".into(), Inputs::new())
+                .await
+                .is_err()
+        );
         let socket = directory.path().join("worker.sock");
         let listener = tokio::net::UnixListener::bind(&socket).unwrap();
         std::fs::write(
@@ -673,6 +730,7 @@ def report(samples):
     fn fixture() -> (Reports, VerifiedSession) {
         let config = Config {
             application: false,
+            parameters: BTreeMap::new(),
             job_id: None,
             #[cfg(feature = "project-db")]
             records: None,
@@ -719,6 +777,7 @@ def report(samples):
         service.history = Some(History::open(base.clone()).await.unwrap());
         assert!(History::open(base.clone()).await.is_err());
         let start = ReportCommand::JobStart {
+            parameters: Inputs::new(),
             revision: "one".into(),
         };
         let mut ids = Vec::new();
@@ -775,16 +834,74 @@ def report(samples):
     }
 
     #[tokio::test(start_paused = true)]
+    async fn job_inputs_are_checked_before_queueing_and_cleared_on_cancel() {
+        let (mut service, user) = fixture();
+        service.config.application = true;
+        service.config.schedule = None;
+        service.config.parameters = serde_json::from_value(json!({
+            "minutes":{"type":"number","min":1,"max":60},
+            "label":{"type":"text","max_length":2},
+            "unit":{"type":"choice","options":["L","m3"]},
+            "show":{"type":"boolean"}
+        }))
+        .unwrap();
+        let start = |parameters: Value| ReportCommand::JobStart {
+            revision: "one".into(),
+            parameters: parameters.as_object().unwrap().clone(),
+        };
+        let valid = json!({"minutes":60,"label":"é🌊","unit":"L","show":false});
+        for (key, value) in [
+            ("label", json!("abc")),
+            ("label", json!("a\n")),
+            ("label", json!(" ")),
+            ("minutes", json!(true)),
+            ("minutes", json!(0.99)),
+            ("unit", json!("kg")),
+            ("show", json!("false")),
+            ("extra", json!(1)),
+        ] {
+            let mut invalid = valid.clone();
+            invalid[key] = value;
+            assert_eq!(
+                service.request(&user, "station", start(invalid)).await,
+                Err("Invalid job parameters")
+            );
+        }
+        assert!(service.entries.lock().await.is_empty());
+        let accepted = service
+            .request(&user, "station", start(valid.clone()))
+            .await
+            .unwrap();
+        assert_eq!(
+            &service.entries.lock().await[0].inputs,
+            valid.as_object().unwrap()
+        );
+        service
+            .request(
+                &user,
+                "station",
+                ReportCommand::JobCancel {
+                    id: accepted.jobs[0].id.clone(),
+                },
+            )
+            .await
+            .unwrap();
+        assert!(service.entries.lock().await[0].inputs.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn application_runs_require_release_role_and_ownership() {
         let (mut service, mut user) = fixture();
         service.config.application = true;
         service.config.schedule = None;
         let start = ReportCommand::JobStart {
+            parameters: Inputs::new(),
             revision: "one".into(),
         };
         for invalid in [
             ReportCommand::Start {},
             ReportCommand::JobStart {
+                parameters: Inputs::new(),
                 revision: "old".into(),
             },
         ] {
@@ -869,7 +986,7 @@ def report(samples):
         user.user_id = "one".into();
         let result = service.request(&user, "station", cancel).await.unwrap();
         assert_eq!(result.jobs[0].state, ReportState::Cancelled);
-        let mut worker = pin!(service.worker(|_| ready(Ok(Output::Files {
+        let mut worker = pin!(service.worker(|_, _| ready(Ok(Output::Files {
             csv: "flow".into(),
             pdf: "pdf".into(),
             log: String::new()
@@ -921,7 +1038,7 @@ def report(samples):
                 .is_err()
         );
         {
-            let mut worker = pin!(service.worker(|_| pending()));
+            let mut worker = pin!(service.worker(|_, _| pending()));
             assert!(poll!(&mut worker).is_pending());
             user.roles = vec![Role::Administrator];
             service.request(&user, "station", cancel).await.unwrap();
@@ -945,7 +1062,7 @@ def report(samples):
             .request(&user, "station", ReportCommand::Start {})
             .await
             .unwrap();
-        let mut worker = pin!(service.worker(|_| ready(Err(anyhow::anyhow!("crash")))));
+        let mut worker = pin!(service.worker(|_, _| ready(Err(anyhow::anyhow!("crash")))));
         assert!(poll!(&mut worker).is_pending());
         assert_eq!(
             service.entries.lock().await[0].job.state,

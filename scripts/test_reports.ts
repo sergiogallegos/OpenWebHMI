@@ -44,7 +44,34 @@ if (!database) {
   const jobs = (await request(listing)).report;
   assert.deepEqual(
     jobs.catalog.map((item: { id: string }) => item.id),
-    ["default", "quality"],
+    ["default", "batch", "quality"],
+  );
+  const valid = {
+    minutes: 2.5,
+    batch_id: "A1",
+    unit: "L",
+    include_quality: false,
+  };
+  for (const parameters of [
+    undefined,
+    {},
+    { ...valid, extra: true },
+    { ...valid, minutes: true },
+    { ...valid, minutes: 61 },
+    { ...valid, unit: "kg" },
+    { ...valid, batch_id: " " },
+    { ...valid, include_quality: 1 },
+  ]) {
+    const invalid = await request({
+      ...report,
+      job_id: "batch",
+      command: { action: "job_start", revision: jobs.revision, parameters },
+    });
+    assert.equal(invalid.error, "Invalid job parameters");
+  }
+  assert.equal(
+    (await request({ ...listing, job_id: "batch" })).report.jobs.length,
+    1,
   );
   const jobId = jobs.jobs[0].id;
   assert.equal(jobs.jobs[0].result, "Hourly equivalent 74040 L/h");
@@ -231,6 +258,26 @@ for (const app of database ? ["designer"] : ["runtime-web", "designer"]) {
         ),
         "Flow quality good",
       );
+      await selectJob("batch");
+      const batchCount = await evaluate<number>(runs);
+      assert.equal(
+        await evaluate("button('Run job').form.checkValidity()"),
+        false,
+      );
+      await evaluate(
+        "(()=>{const form=button('Run job').form;form.elements.input_minutes.value='2.5';form.elements.input_batch_id.value='UI';form.elements.input_unit.value='m3';form.elements.input_include_quality.checked=true;button('Run job').click()})()",
+      );
+      await until(runs + " > " + batchCount);
+      await until(
+        "document.querySelector('dialog[open] strong')?.textContent==='complete'",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('dialog[open] output')?.textContent",
+        ),
+        "UI: 3.085 m3 (good)",
+      );
+      console.log(app, "typed batch form verified");
       await selectJob("default");
       console.log(app, "named job selection and results verified");
       const before = await evaluate<number>(runs);

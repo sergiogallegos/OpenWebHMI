@@ -285,6 +285,9 @@ pub enum ReportCommand {
     JobStart {
         /// Expected active release.
         revision: String,
+        /// Operator inputs checked against the selected definition before acceptance.
+        #[serde(default, skip_serializing_if = "serde_json::Map::is_empty")]
+        parameters: serde_json::Map<String, serde_json::Value>,
     },
     /// Cancel a caller-owned application run.
     JobCancel {
@@ -372,6 +375,31 @@ pub struct ReportJob {
     pub error: Option<String>,
 }
 
+/// Required input declared by a reviewed application job.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum JobParameter {
+    /// Finite measurement with inclusive bounds.
+    Number {
+        /// Lowest valid value.
+        min: f64,
+        /// Highest valid value.
+        max: f64,
+    },
+    /// Nonblank single-line text.
+    Text {
+        /// Maximum Unicode scalar count.
+        max_length: usize,
+    },
+    /// Explicit true or false.
+    Boolean,
+    /// One exact member of a fixed list.
+    Choice {
+        /// Permitted values in display order.
+        options: Vec<String>,
+    },
+}
+
 /// One job the authenticated caller can invoke.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct JobDefinition {
@@ -379,6 +407,9 @@ pub struct JobDefinition {
     pub id: String,
     /// User-facing title.
     pub name: String,
+    /// Required inputs keyed by stable field name.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub parameters: std::collections::BTreeMap<String, JobParameter>,
 }
 
 /// Current reports visible to an authenticated user.
@@ -994,6 +1025,9 @@ mod tests {
         let mut invocation = frame.clone();
         invocation["command"] = serde_json::json!({"action":"job_start","revision":"one"});
         assert!(serde_json::from_value::<ClientMessage>(invocation.clone()).is_ok());
+        invocation["command"]["parameters"] = serde_json::json!({"minutes":2.5,"confirm":true});
+        let decoded: ClientMessage = serde_json::from_value(invocation.clone()).unwrap();
+        assert_eq!(serde_json::to_value(decoded).unwrap(), invocation);
         invocation["command"]["user_id"] = serde_json::json!("admin");
         assert!(serde_json::from_value::<ClientMessage>(invocation).is_err());
         for key in ["identity", "path", "roles", "user_id"] {

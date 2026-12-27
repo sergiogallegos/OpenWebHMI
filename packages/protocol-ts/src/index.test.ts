@@ -510,6 +510,10 @@ it("validates report operations without client-supplied identity or file paths",
   expect(isClientMessage({ ...request, command: { ...history, query: "é".repeat(65) } })).toBe(false);
   const job = { action: "job_start", revision: "one" };
   expect(isClientMessage({ ...request, command: job })).toBe(true);
+  const start = (parameters: unknown) => isClientMessage({ ...request, command: { ...job, parameters } });
+  expect(start({ minutes: 2.5, unit: "L", include_quality: false })).toBe(true);
+  for (const invalid of [null, [], { minutes: Infinity }, { options: [] }, { "bad key": true }])
+    expect(start(invalid)).toBe(false);
   expect(isClientMessage({ ...request, command: { ...job, owner: "admin" } })).toBe(false);
   expect(isClientMessage({ ...request, owner: "admin" })).toBe(false);
   expect(
@@ -535,6 +539,12 @@ it("validates report operations without client-supplied identity or file paths",
   expect(isServerMessage({ ...result, report: identified })).toBe(true);
   expect(isServerMessage({ ...result, report: { ...identified, job_id: "missing" } })).toBe(false);
   expect(isServerMessage({ ...result, report: { ...identified, catalog: [...identified.catalog, ...identified.catalog] } })).toBe(false);
+  const fields = (parameters: unknown) => isServerMessage({ ...result, report: {
+    ...identified, catalog: [{ ...identified.catalog[0], parameters }],
+  } });
+  expect(fields({ minutes: { type: "number", min: 1, max: 60 } })).toBe(true);
+  expect(fields({ minutes: { type: "number", min: 60, max: 1 } })).toBe(false);
+  expect(fields({ unit: { type: "choice", options: ["L", "L"] } })).toBe(false);
   const past = { ...result.report.jobs[0], state: "complete", origin: { name: "Flow", revision: "r", finished_at: 2 } };
   expect(isServerMessage({ ...result, report: { ...result.report, jobs: [past] } })).toBe(true);
   expect(isServerMessage({ ...result, report: { ...result.report, jobs: [{ ...past, origin: {} }] } })).toBe(false);

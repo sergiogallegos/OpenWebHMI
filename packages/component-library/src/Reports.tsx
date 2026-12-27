@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type {
+  JobInputs,
   ClientMessage,
   ServerMessage,
   ReportSnapshot,
@@ -125,6 +126,9 @@ export function Reports({
     dialog.current?.showModal();
     void request({ action: jobs ? "job_list" : "list" }, null);
   }
+  const fields = snapshot?.catalog?.find(
+    (item) => item.id === snapshot.job_id,
+  )?.parameters;
   const title = application ? "Jobs" : "Reports";
   return (
     <>
@@ -223,19 +227,127 @@ export function Reports({
           </form>
         ) : (
           <>
-            <button
-              disabled={busy || !snapshot}
-              onClick={() =>
-                snapshot &&
-                request(
-                  application
-                    ? { action: "job_start", revision: snapshot.revision }
-                    : { action: "start" },
-                )
-              }
+            <form
+              key={JSON.stringify([
+                project,
+                snapshot?.revision,
+                snapshot?.job_id,
+              ])}
+              onSubmit={(event) => event.preventDefault()}
+              style={{ display: "inline" }}
             >
-              {application ? "Run job" : "Run report"}
-            </button>{" "}
+              {fields && (
+                <fieldset
+                  style={{
+                    margin: "12px 0",
+                    border: "1px solid #94a3b8",
+                    borderRadius: 6,
+                  }}
+                >
+                  <legend>Job inputs</legend>
+                  {Object.entries(fields).map(([key, field]) => (
+                    <label
+                      key={key}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        alignItems: "center",
+                        gap: 8,
+                        margin: "8px 0",
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      <span>
+                        {key.replace(/_/g, " ")}
+                        {field.type === "number"
+                          ? " (" + field.min + "–" + field.max + ")"
+                          : field.type === "text"
+                            ? " (up to " + field.max_length + ")"
+                            : ""}
+                      </span>
+                      {field.type === "boolean" ? (
+                        <input
+                          name={"input_" + key}
+                          type="checkbox"
+                          style={{ justifySelf: "start" }}
+                        />
+                      ) : field.type === "choice" ? (
+                        <select
+                          name={"input_" + key}
+                          required
+                          defaultValue=""
+                          style={{ minWidth: 0 }}
+                        >
+                          <option value="" disabled>
+                            Choose…
+                          </option>
+                          {field.options.map((option) => (
+                            <option key={option} value={option}>
+                              {option}
+                            </option>
+                          ))}
+                        </select>
+                      ) : field.type === "number" ? (
+                        <input
+                          name={"input_" + key}
+                          type="number"
+                          required
+                          min={field.min}
+                          max={field.max}
+                          step="any"
+                          style={{ minWidth: 0 }}
+                        />
+                      ) : (
+                        <input
+                          name={"input_" + key}
+                          type="text"
+                          required
+                          style={{ minWidth: 0 }}
+                          onInput={(event) => {
+                            const input = event.currentTarget;
+                            input.setCustomValidity(
+                              input.value.trim() &&
+                                [...input.value].length <= field.max_length
+                                ? ""
+                                : "Enter nonblank text up to " +
+                                    field.max_length +
+                                    " characters.",
+                            );
+                          }}
+                        />
+                      )}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+              <button
+                type="button"
+                disabled={busy || !snapshot}
+                onClick={(event) => {
+                  const form = event.currentTarget.form;
+                  if (!snapshot || !form?.reportValidity()) return;
+                  if (!application) return void request({ action: "start" });
+                  const data = new FormData(form);
+                  const parameters: JobInputs = {};
+                  for (const [key, field] of Object.entries(fields ?? {})) {
+                    const value = data.get("input_" + key);
+                    parameters[key] =
+                      field.type === "boolean"
+                        ? value !== null
+                        : field.type === "number"
+                          ? Number(value)
+                          : String(value);
+                  }
+                  void request({
+                    action: "job_start",
+                    revision: snapshot.revision,
+                    ...(fields ? { parameters } : {}),
+                  });
+                }}
+              >
+                {application ? "Run job" : "Run report"}
+              </button>
+            </form>{" "}
             <button disabled={busy} onClick={refresh}>
               Refresh
             </button>

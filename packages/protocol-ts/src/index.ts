@@ -218,17 +218,23 @@ function revisionToken(value:Record<string,unknown>){
 function viewSet(value:unknown){
  return Array.isArray(value)&&value.length>0&&value.length<=128&&value.every(isView);
 }
+export type JobParameter =
+  | { type: "number"; min: number; max: number }
+  | { type: "text"; max_length: number }
+  | { type: "choice"; options: string[] }
+  | { type: "boolean" };
+export type JobInputs = Record<string, number | string | boolean>;
 export type ReportCommand =
   | { action: "job_list" }
   | { action: "job_history"; query: string }
-  | { action: "job_start"; revision: string }
+  | { action: "job_start"; revision: string; parameters?: JobInputs }
   | { action: "job_cancel"; id: string }
   | { action: "list" | "start" }
   | { action: "cancel"; id: string }
   | { action: "download"; id: string; format: "csv" | "pdf" };
 export type ReportSnapshot = {
   job_id?: string;
-  catalog?: Array<{ id: string; name: string }>;
+  catalog?: Array<{ id: string; name: string; parameters?: Record<string, JobParameter> }>;
   name: string;
   revision: string;
   jobs: Array<{
@@ -250,7 +256,8 @@ function reportCommand(value: unknown) {
   if (value.action === "job_history")
     return count === 2 && typeof value.query === "string" && new TextEncoder().encode(value.query).length <= 128;
   if (value.action === "job_start")
-    return count === 2 && typeof value.revision === "string";
+    return typeof value.revision === "string" && (count === 2 ||
+      (count === 3 && isJobInputs(value.parameters)));
   if (value.action === "list" || value.action === "start" || value.action === "job_list") return count === 1;
   return (
     typeof value.id === "string" &&
@@ -263,11 +270,36 @@ function reportCommand(value: unknown) {
 function jobIdentifier(value: unknown): value is string {
   return typeof value === "string" && /^[a-z][a-z0-9_]{0,31}$/.test(value);
 }
+function isJobInputs(value: unknown): value is JobInputs {
+  return isRecord(value) && Object.keys(value).length <= 12 &&
+    Object.entries(value).every(([key, input]) => jobIdentifier(key) &&
+      (typeof input === "boolean" || Number.isFinite(input) ||
+        (typeof input === "string" && [...input].length <= 256)));
+}
+function jobParameters(value: unknown) {
+  if (!isRecord(value) || !Object.keys(value).length || Object.keys(value).length > 12) return false;
+  return Object.entries(value).every(([key, field]) => {
+    if (!jobIdentifier(key) || !isRecord(field)) return false;
+    const count = Object.keys(field).length;
+    switch (field.type) {
+      case "boolean": return count === 1;
+      case "number": return count === 3 && typeof field.min === "number" && typeof field.max === "number" &&
+        Number.isFinite(field.min) && Number.isFinite(field.max) && field.min <= field.max;
+      case "text": return count === 2 && typeof field.max_length === "number" &&
+        Number.isInteger(field.max_length) && field.max_length >= 1 && field.max_length <= 256;
+      case "choice": return count === 2 && Array.isArray(field.options) &&
+        field.options.length >= 2 && field.options.length <= 16 && new Set(field.options).size === field.options.length &&
+        field.options.every((item) => typeof item === "string" && item.trim() && [...item].length <= 48);
+      default: return false;
+    }
+  });
+}
 function jobCatalog(value: Record<string, unknown>) {
   if (value.catalog === undefined) return value.job_id === undefined;
   const catalog = value.catalog;
   return Array.isArray(catalog) && catalog.length >= 1 && catalog.length <= 8 &&
-    catalog.every((item) => isRecord(item) && jobIdentifier(item.id) && typeof item.name === "string") &&
+    catalog.every((item) => isRecord(item) && jobIdentifier(item.id) && typeof item.name === "string" &&
+      (item.parameters === undefined || jobParameters(item.parameters))) &&
     new Set(catalog.map((item) => item.id)).size === catalog.length &&
     catalog.some((item) => item.id === value.job_id);
 }

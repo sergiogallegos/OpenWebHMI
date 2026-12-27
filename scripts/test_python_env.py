@@ -383,6 +383,7 @@ tables = { rates = ["id", "lph"] }
     @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
     def test_live_reports(self):
         self.application_project()
+        self.add_batch_job()
         self.add_quality_job()
         release, gateway, variables, _ = self.simulated_gateway()
         cwd = self.source.parent
@@ -394,7 +395,7 @@ tables = { rates = ["id", "lph"] }
         self.assertEqual(cli("list")["jobs"], [])
         catalog = cli("job-list")
         self.assertEqual(catalog["jobs"], [])
-        self.assertEqual([item["id"] for item in catalog["catalog"]], ["default", "quality"])
+        self.assertEqual([item["id"] for item in catalog["catalog"]], ["default", "batch", "quality"])
         self.assertEqual(catalog["job_id"], "default")
         started = cli("job-start", release["revision"])["jobs"][0]
         for _ in range(10):
@@ -420,6 +421,14 @@ tables = { rates = ["id", "lph"] }
                 break
         self.assertEqual(outcome["result"], "Flow quality good")
         self.assertEqual(cli("job-history", quality["id"])["jobs"], [])
+        inputs = dict(minutes=2.5, batch_id="CLI", unit="L", include_quality=False)
+        batch = cli("job-start", release["revision"], "--parameters", json.dumps(inputs), "--job", "batch")
+        self.assertNotIn("parameters", batch["jobs"][0])
+        for _ in range(10):
+            outcome = cli("job-list", "--job", "batch")["jobs"][0]
+            if outcome["state"] not in ("queued", "running"):
+                break
+        self.assertEqual(outcome["result"], "CLI: 3085 L")
         job = cli("start")["jobs"][0]
         for _ in range(10):
             job = cli("list")["jobs"][0]
@@ -554,6 +563,47 @@ roles = ["Administrator"]
 timeout_seconds = 5
 """)
         self.script.with_name("flow_quality.py").write_bytes(Path("crates/scripting/examples/flow_quality.py").read_bytes())
+
+    def add_batch_job(self):
+        self.manifest.write_text(self.manifest.read_text() + """
+[application_jobs.batch]
+schema_version = 1
+name = "Estimate batch"
+path = "scripts/batch.py"
+tags = ["mb/flow"]
+roles = ["Administrator"]
+timeout_seconds = 5
+
+[application_jobs.batch.parameters]
+minutes = { type = "number", min = 1, max = 60 }
+batch_id = { type = "text", max_length = 16 }
+unit = { type = "choice", options = ["L", "m3"] }
+include_quality = { type = "boolean" }
+""")
+        self.script.with_name("batch.py").write_bytes(Path("crates/scripting/examples/batch.py").read_bytes())
+
+    def test_job_parameters(self):
+        self.application_project()
+        self.add_batch_job()
+        source = self.manifest.read_text()
+        for invalid in [source.replace("max = 60", "max = 0"), source.replace("max_length = 16", "max_length = 0"),
+                        source.replace('"L", "m3"', '"L", "L"'), source.replace('"boolean"', '"script"')]:
+            self.manifest.write_text(invalid)
+            with self.assertRaisesRegex(ValueError, "parameter"):
+                manager.plan(self.source, self.wheels)
+        self.manifest.write_text(source)
+        release = self.prepare()["release"]
+        samples = self.store / "samples.json"
+        samples.write_text('{"mb/flow":{"quality":"good","value":{"type":"real","value":100}}}')
+        inputs = dict(minutes=2.5, batch_id="A1", unit="m3", include_quality=True)
+        for invalid in [{}, dict(inputs, extra=True), dict(inputs, minutes=True), dict(inputs, minutes=61),
+                        dict(inputs, minutes=float("nan")), dict(inputs, unit="kg"), dict(inputs, include_quality=1),
+                        dict(inputs, batch_id="x"*17), dict(inputs, batch_id=" ")]:
+            with self.assertRaisesRegex(ValueError, "parameter"):
+                manager.application_test(Path(release), samples, "batch", invalid)
+        command = [sys.executable, "-I", manager.__file__, "application", release, "--job", "batch",
+                   "--samples", samples, "--parameters", json.dumps(inputs)]
+        self.assertEqual(json.loads(subprocess.check_output(command))["result"], "A1: 0.25 m3 (good)")
 
     def test_job_catalog(self):
         self.application_project()

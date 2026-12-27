@@ -91,10 +91,48 @@ def inventory(root, project=False):
     return files
 
 
+def parameter_number(value):
+    return type(value) in (int, float) and abs(value) <= 9007199254740991
+
+
+def parameter_schema(fields):
+    require(isinstance(fields, dict) and 1 <= len(fields) <= 12, "expected 1 to 12 job parameters")
+    for key, field in fields.items():
+        require(re.fullmatch("[a-z][a-z0-9_]{0,31}", key) and isinstance(field, dict), "invalid job parameter")
+        kind = field.get("type")
+        options = field.get("options")
+        valid = (
+            (kind == "boolean" and set(field) == {"type"})
+            or (kind == "number" and set(field) == {"type", "min", "max"}
+                and parameter_number(field["min"]) and parameter_number(field["max"]) and field["min"] <= field["max"])
+            or (kind == "text" and set(field) == {"type", "max_length"}
+                and type(field["max_length"]) is int and 1 <= field["max_length"] <= 256)
+            or (kind == "choice" and set(field) == {"type", "options"} and isinstance(options, list)
+                and 2 <= len(options) <= 16 and all(isinstance(item, str) and item.isprintable()
+                and item.strip() and len(item) <= 48 for item in options) and len(set(options)) == len(options))
+        )
+        require(valid, f"invalid job parameter definition: {key}")
+
+
+def validate_parameters(fields, values):
+    require(isinstance(values, dict) and values.keys() == fields.keys(), "expected declared job parameters")
+    for key, field in fields.items():
+        value = values[key]
+        kind = field["type"]
+        valid = (
+            (kind == "boolean" and type(value) is bool)
+            or (kind == "number" and parameter_number(value) and field["min"] <= value <= field["max"])
+            or (kind == "text" and isinstance(value, str) and value.strip() and len(value) <= field["max_length"]
+                and all(ord(character) >= 32 and not 127 <= ord(character) <= 159 for character in value))
+            or (kind == "choice" and value in field["options"])
+        )
+        require(valid, f"invalid job parameter: {key}")
+
+
 def calculation_config(config, files, scripts, section):
     label = section.replace("_", " ")
     required = {"schema_version", "path", "name", "tags", "roles", "timeout_seconds"}
-    optional = {"schedule", "records"} if section == "report" else set()
+    optional = {"schedule", "records"} if section == "report" else {"parameters"}
     require(sys.platform == "linux" and isinstance(config, dict) and set(config) - optional == required
             and type(config["schema_version"]) is int and config["schema_version"] == 1, f"expected Linux {label} schema 1")
     path = config["path"]
@@ -119,11 +157,13 @@ def calculation_config(config, files, scripts, section):
                 and type(schedule["every_seconds"]) is int and 5 <= schedule["every_seconds"] <= 86400,
                 "invalid report schedule")
     if section == "application_job":
+        if "parameters" in config:
+            parameter_schema(config["parameters"])
         config["application"] = True
     return config
 
 
-def application_test(release, samples, job_id="default"):
+def application_test(release, samples, job_id="default", parameters=None):
     verified = verify(release)
     config = (verified.get("application_job") if job_id == "default"
               else verified.get("application_jobs", {}).get(job_id))
@@ -132,10 +172,16 @@ def application_test(release, samples, job_id="default"):
     payload = samples.read_bytes()
     data = json.loads(payload)
     require(isinstance(data, dict) and data.keys() == set(config["tags"]), "expected declared job inputs")
+    values = {} if parameters is None else parameters
+    validate_parameters(config.get("parameters", {}), values)
+    if values:
+        payload = json.dumps([data, values], ensure_ascii=False, separators=(",", ":")).encode()
+        require(len(payload) <= 65536, "oversized job input")
     worker = Path(__file__).resolve().parents[1] / "crates/scripting/python/_report.py"
     with tempfile.TemporaryFile() as result:
         process = subprocess.run([verified["interpreter"], "-I", "-B", worker,
-                                  Path(verified["project"]) / config["path"], config["name"], "--application"],
+                                  Path(verified["project"]) / config["path"], config["name"], "--application",
+                                  *(["--parameters"] if values else [])],
                                  input=payload, stdout=result, stderr=subprocess.DEVNULL, env={"PATH": os.defpath},
                                  timeout=config["timeout_seconds"])
         result.seek(0)
@@ -499,6 +545,7 @@ def main():
         commands.add_parser(action).add_argument("release", type=Path)
     command = commands.add_parser("application")
     command.add_argument("--job", default="default")
+    command.add_argument("--parameters", default="{}")
     command.add_argument("release", type=Path)
     command.add_argument("--samples", required=True, type=Path)
     command = commands.add_parser("job")
@@ -520,7 +567,9 @@ def main():
     if args.action == "live":
         return live(args.base, args.operation, args.active, args.generation, args.reviewed, args.job)
     if args.action == "application":
-        return application_test(args.release, args.samples, args.job)
+        values = json.loads(args.parameters)
+        require(isinstance(values, dict), "expected job parameters object")
+        return application_test(args.release, args.samples, args.job, values)
     if args.action == "job":
         return test_job(args.release, args.identifier, args.samples)
     if args.action == "report":

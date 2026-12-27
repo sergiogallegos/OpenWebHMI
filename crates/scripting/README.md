@@ -80,7 +80,7 @@ The host test publishes good, stale, uncertain, bad and wrong-type samples to an
 
 ## Operator calculations
 
-Use [named on-demand application jobs](../../docs/python-on-demand.md#configure-a-job-catalog) for a private text result with progress or [reports](../../docs/python-reports.md) for document downloads. These workers receive declared snapshots and have no gateway RPC.
+Use [named on-demand application jobs](../../docs/python-on-demand.md#configure-a-job-catalog) for a private text result with progress or [reports](../../docs/python-reports.md) for document downloads. Use `run(samples, progress)` or `run(samples, progress, parameters)` for a job with [typed inputs](../../docs/python-on-demand.md#declare-typed-job-parameters). These workers receive declared snapshots and have no gateway RPC.
 
 ## Limits and planned work
 

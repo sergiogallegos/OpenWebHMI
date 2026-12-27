@@ -1,13 +1,16 @@
 import { strict as assert } from "node:assert";
 import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
-import type { ReportCommand } from "../packages/protocol-ts/src/index.ts";
+import type {
+  JobInputs,
+  ReportCommand,
+} from "../packages/protocol-ts/src/index.ts";
 import { gatewaySession } from "./gateway_session.ts";
 
 async function run() {
   const [project_id, action, ...args] = process.argv.slice(2);
   const usage =
-    "node scripts/reports.ts PROJECT list | start | cancel ID | download ID csv|pdf OUTPUT | job-list | job-history [QUERY] | job-start REVISION | job-cancel ID  (job commands accept a final --job ID)";
+    "node scripts/reports.ts PROJECT list | start | cancel ID | download ID csv|pdf OUTPUT | job-list | job-history [QUERY] | job-start REVISION [--parameters JSON] | job-cancel ID  (job commands accept a final --job ID)";
   assert(project_id, usage);
   let job_id: string | undefined;
   if (args.at(-2) === "--job") {
@@ -25,9 +28,30 @@ async function run() {
   if (action === "job-list" && !args.length) command = { action: "job_list" };
   else if (action === "job-history" && args.length <= 1)
     command = { action: "job_history", query: id ?? "" };
-  else if (action === "job-start" && id && args.length === 1)
-    command = { action: "job_start", revision: id };
-  else if (action === "job-cancel" && id && args.length === 1)
+  else if (action === "job-start" && id) {
+    assert(
+      args.length === 1 ||
+        (args.length === 3 && format === "--parameters" && output),
+      usage,
+    );
+    const parameters: JobInputs | undefined = output
+      ? JSON.parse(output)
+      : undefined;
+    assert(
+      parameters === undefined ||
+        (parameters &&
+          typeof parameters === "object" &&
+          !Array.isArray(parameters) &&
+          Object.values(parameters).every(
+            (value) =>
+              typeof value === "boolean" ||
+              typeof value === "string" ||
+              Number.isFinite(value),
+          )),
+      "Invalid job parameters",
+    );
+    command = { action: "job_start", revision: id, parameters };
+  } else if (action === "job-cancel" && id && args.length === 1)
     command = { action: "job_cancel", id };
   else if ((action === "start" || action === "list") && !args.length)
     command = { action };
