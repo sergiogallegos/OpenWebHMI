@@ -9,7 +9,7 @@
 
 <p align="center">
   <strong>Describe your machine. Generate your HMI. Own your project.</strong><br />
-  An open-source, requirements-driven, agent-native HMI/SCADA platform for industrial systems.<br />
+  An open-source, agent-first HMI/SCADA platform for industrial systems.<br />
   Five v1 drivers: <strong>Rockwell EtherNet/IP</strong>, <strong>OPC UA</strong>, <strong>Modbus TCP/RTU</strong>, <strong>MQTT</strong> (incl. Sparkplug B), and <strong>Beckhoff TwinCAT (ADS)</strong>. AGPL core, MPL protocol packages.
 </p>
 
@@ -22,19 +22,19 @@
 
 ## Start with the operator’s requirements
 
-Describe the equipment, signals, operating limits and what a successful test looks like. Use your coding agent to turn that brief into a draft, then review the result locally. You own the files and choose when to deploy.
+Describe the equipment, signals, operating limits and what a successful test looks like. Use a coding agent or edit a structured brief by hand. [Follow the editor and CLI walkthrough](docs/engineering.md) to generate, test and maintain a candidate. You own the files and choose when to deploy.
 
 1. **Run a working example.** [Copy a starter prompt](https://openwebhmi.com/#agent-prompts) for Cell 1 (EtherNet/IP), North Loop (OPC UA), PackML Carton Cell (TwinCAT ADS) or Orbit 03 (CODESYS and OPC UA). All four previews run offline without a PLC.
-2. **Adapt it to your application.** [Copy the requirements template](docs/requirements.md), choose a [Light theme](https://openwebhmi.com/#palettes) and give the matching prompt to your agent.
+2. **Adapt it to your application.** [Copy the requirements template](docs/requirements.md), choose a [Light theme](https://openwebhmi.com/#palettes) and adapt the source in your editor or with the matching prompt.
 3. **Generate and review.** Try the [experimental station generator](docs/agent-projects.md), inspect the simulation in Designer and check the results against your brief. Follow the kit’s deployment guide only after engineering review.
 
 > Use the Sky theme in my inspection project. Show shift yield next to the last 35 inspections. Preserve tag IDs and permissions. Run locally with simulated parts and show me a screenshot and test results. Leave the PLC offline.
 
 ## What this is
 
-OpenWebHMI is an **open-source alternative to Inductive Automation Ignition** (with Rockwell FactoryTalk Optix as a secondary reference). Self-hosted, gateway-centric, web-first runtime and designer (optional desktop shell). Built for plant-floor SCADA and HMI on **small and mid-size industrial systems**.
+OpenWebHMI is an **open-source alternative to Inductive Automation Ignition** (with Rockwell FactoryTalk Optix as a secondary reference). Self-hosted, with a browser runtime and source-based engineering tools. Built for plant-floor SCADA and HMI on **small and mid-size industrial systems**.
 
-A single **Rust gateway** owns the project, the tags, the drivers, the historian, the alarm engine, the scripting host, and authentication. Any number of **HMI runtime clients** (web browsers) and **designer clients** (browser-first, with an optional Tauri shell) connect to it. Plant-floor connectivity ships **five v1 drivers** spanning the dominant protocol families: Rockwell EtherNet/IP (CompactLogix, ControlLogix) via the [`rust-ethernet-ip`](https://github.com/sergiogallegos/rust-ethernet-ip) crate, OPC UA for vendor-neutral integration (Siemens, Schneider, Yokogawa, and many others expose OPC UA endpoints natively), Modbus TCP/RTU for serial and TCP devices, MQTT with Sparkplug B for IIoT broker patterns, and **Beckhoff TwinCAT via ADS** for symbol-based PLC, NC, and I/O access.
+A single **Rust gateway** owns the project, the tags, the drivers, the historian, the alarm engine, the scripting host, and authentication. Browser clients connect for operation and inspection. Plant-floor connectivity ships **five v1 drivers** spanning the dominant protocol families: Rockwell EtherNet/IP (CompactLogix, ControlLogix) via the [`rust-ethernet-ip`](https://github.com/sergiogallegos/rust-ethernet-ip) crate, OPC UA for vendor-neutral integration (Siemens, Schneider, Yokogawa, and many others expose OPC UA endpoints natively), Modbus TCP/RTU for serial and TCP devices, MQTT with Sparkplug B for IIoT broker patterns, and **Beckhoff TwinCAT via ADS** for symbol-based PLC, NC, and I/O access.
 
 ### v1.0 target scope
 
@@ -49,7 +49,7 @@ The [authoring plan](docs/planning/agent-authoring.md) targets a shared, version
   See [gateway routing and simulator coverage](docs/gateway-drivers.md). Hardware commissioning starts with Rockwell, followed by OPC UA.
 - **13 project palettes** include [Process](docs/process-display.md) for neutral displays with labeled alarms.
 - **Web-only runtime** (browser); Tauri desktop runtime is post-1.0.
-- **Linux + macOS + Windows** for the gateway and browser Designer; Raspberry Pi 4 / 5 edge deployment is documented in [`docs/deployment/raspberry-pi.md`](docs/deployment/raspberry-pi.md).
+- **Linux + macOS + Windows** for the gateway, CLI and browser tools. Raspberry Pi 4 / 5 edge deployment is documented in [`docs/deployment/raspberry-pi.md`](docs/deployment/raspberry-pi.md).
 
 These bounds are *the* design constraint. If anything in this repo implies bigger numbers, it's wrong and should be fixed. Larger deployments are a year-2+ conversation, not a v1.0 promise.
 
@@ -140,10 +140,10 @@ OpenWebHMI's goal is a credible open-source platform a small or mid-size plant c
 
 - **Gateway**: Rust + Tokio (single binary, embedded SQLite)
 - **Drivers**: Rust, in-process plugin model. Five v1 drivers: Rockwell EtherNet/IP (via `rust-ethernet-ip`), OPC UA (via `async-opcua`), Modbus TCP/RTU (via `tokio-modbus`), MQTT incl. Sparkplug B (via `rumqttc` + `prost`), and Beckhoff TwinCAT ADS (via `ads`).
-- **Designer / IDE**: React + TypeScript in the browser; optional Tauri desktop shell
+- **Engineering** — versioned project files and the Rust CLI, with React and TypeScript for browser preview, inspection and existing form edits
 - **Open authoring target**: shared text projects for visual editing, terminal tools and external agents, with offline validation and explicit publishing. [Plan and implementation tasks](docs/planning/agent-authoring.md). The [offline prototype](docs/agent-projects.md) covers generated simulation projects.
 - **HMI runtime**: React + TypeScript in the browser
-- **Scripting**: CPython 3.11+ worker subprocesses over JSON-RPC for crash isolation
+- **[Python extensions](crates/scripting/README.md)** — optional CPython 3.11+ workers for tag-change handlers. Managed environments and general report jobs are planned.
 - **Wire protocol**: JSON over WebSocket (single duplex stream per client)
 - **Persistence**: SQLite for v1 (project store, historian, auth); pluggable backends post-1.0
 
@@ -155,7 +155,7 @@ Three languages total — Rust, TypeScript, Python. Deliberately *not* five.
 |---|---|---|---|
 | Agent-assisted engineering | [Ignition 2027 Catalyst](https://docs.inductiveautomation.com/docs/2027/ignition-modules/catalyst) integrates models and agent tools | [FactoryTalk Conductor](https://www.rockwellautomation.com/en-se/company/news/press-releases/Rockwell-Automation-Introduces-FactoryTalk-Conductor-an-AI-Native-Orchestration-Platform-for-Industrial-Automation.html) integration announced | **Bring your agent and requirements.** Generate and edit an offline station project, inspect tag proposals and review deployment separately. |
 | Core / runtime | Java 17 / JVM | C++/Qt native platform + C#/.NET NetLogic[^optix-stack] | **Rust** |
-| Designer | Java/Swing | C++/Qt + web technology; C#/.NET authoring[^optix-stack] | **Browser-first React/TypeScript; optional Tauri** |
+| Designer | Java/Swing | C++/Qt + web technology; C#/.NET authoring[^optix-stack] | **Code editor and CLI with browser inspection** |
 | Web HMI | Perspective — React/TypeScript over Java | Web Presentation Engine — HTML5/browser | **React + TypeScript** |
 | Scripting | Jython 2.7.4 — Python 2.7 language level | C#/.NET NetLogic | **CPython 3.11+** in worker subprocesses |
 | Open source? | Proprietary | Proprietary | **AGPL core / MPL protocols** |
@@ -164,7 +164,7 @@ OpenWebHMI has no per-server license fee. Your coding agent, engineering tools a
 
 [^optix-stack]: Optix is closed source. C++/Qt is supported by [Rockwell's native-runtime documentation](https://www.rockwellautomation.com/en-se/docs/factorytalk-optix/1-4-4/contents-ditamap/creating-projects/object-and-variable-reference/ftoptix-nativeui/datatypes/textrendertypeenum.html) and [current ASEM/Rockwell engineering roles](https://rockwellautomation.wd1.myworkdayjobs.com/en-US/External_Rockwell_Automation/job/Software-Engineer--C----Qt-_R26-1796); [C#/.NET NetLogic](https://www.rockwellautomation.com/en-us/docs/factorytalk-optix/1-5-7/contents-ditamap/extending-projects/netlogic.html) is publicly documented. The exact designer/runtime implementation boundary is not public.
 
-OpenWebHMI assigns one clear responsibility to each language: Rust owns the always-on gateway and protocol boundary, TypeScript owns the shared designer/runtime UI, and isolated CPython workers own plant scripting and the modern data/AI ecosystem. The AGPL product core and MPL protocol packages keep the system auditable, self-hostable, air-gap friendly, and extensible without a proprietary module or per-server licensing gate. This is not an argument that Java or C# are incapable; it is a deliberate alignment between each subsystem and the ecosystem best suited to it. Full reasoning: [`docs/stack-rationale.md`](docs/stack-rationale.md).
+OpenWebHMI assigns one clear responsibility to each language: Rust owns the always-on gateway and protocol boundary, TypeScript owns shared browser inspection and runtime rendering, and CPython workers run optional project scripts. The AGPL product core and MPL protocol packages keep the system auditable, self-hostable, air-gap friendly, and extensible without a proprietary module or per-server licensing gate. This is not an argument that Java or C# are incapable; it is a deliberate alignment between each subsystem and the ecosystem best suited to it. Full reasoning: [`docs/stack-rationale.md`](docs/stack-rationale.md).
 
 ## Quick reference
 
@@ -189,26 +189,26 @@ OpenWebHMI assigns one clear responsibility to each language: Rust owns the alwa
 
 - **Phase 0** — Foundations: gateway boots, simulated tags flow to a browser. *(~1 month)*
 - **Phase 1** — Vertical slice: Rockwell driver wired end-to-end and validated against an EtherNet/IP simulator. See the [subsequent hardware demo results](examples/projects/cell1/README.md#physical-bench-results). *(~2 months)*
-- **Phase 2** — Designer MVP: visual drag/drop authoring, 10 standard components, hot reload. *(~3 months)*
+- **Phase 2** — Shared components, browser preview and the existing form editor.
 - **Phase 3** — Core SCADA: alarms, historian + trends, auth + roles, Python scripting. *(~3 months)*
 - **Phase 4** — 1.0: four new drivers (OPC UA, Modbus TCP/RTU, MQTT/Sparkplug B, Beckhoff ADS) alongside Rockwell, plugin SDK, 25 components, real-hardware validation gate, public release. *(~3 months)*
 - **Phase 5+** — modular manufacturing foundation and optional modules, redundancy, responsive runtime, and more drivers. Manufacturing sequencing is detailed in [`docs/planning/manufacturing-platform.md`](docs/planning/manufacturing-platform.md).
 
-Full detail: [`docs/roadmap.md`](docs/roadmap.md).
+See [current engineering priorities](docs/roadmap.md#engineering-priorities) for release gates and deferred IDE work.
 
 ## Targeted parity (highlights)
 
 What OpenWebHMI 1.0 aims to ship that Ignition users would recognize:
 
 - Tag providers, OPC tags, memory tags, expression tags, UDTs
-- Drag/drop visual designer (browser-first; optional desktop shell)
+- Source-based engineering with CLI validation, browser inspection and reviewable revisions
 - Web HMI runtime with live tag binding, project themes, navigation. See [`docs/theme-editor.md`](docs/theme-editor.md).
 - Raspberry Pi 4 / 5 gateway deployment guide with systemd unit and cross-compile notes. See [`docs/deployment/raspberry-pi.md`](docs/deployment/raspberry-pi.md).
 - Single-widget export/import for moving configured components between projects. See [`docs/widget-export-import.md`](docs/widget-export-import.md).
 - Opt-in Material Design demo widget pack. See [`docs/widget-packs.md`](docs/widget-packs.md).
 - Alarm engine with state machine, journal, ack workflow
 - Tag historian with trend rendering, aggregations, and a 281 TB SQLite file-format ceiling. See [`docs/historian.md`](docs/historian.md).
-- Python scripting with `system.tag`, `system.alarm`, `system.db`, `system.http` libraries
+- CPython tag handlers, typed API guidance, reproducible environments and bounded reporting jobs
 - Role-based auth, per-view ACLs, TLS
 - Project export / import as a portable archive
 - Plugin SDK for community drivers and components

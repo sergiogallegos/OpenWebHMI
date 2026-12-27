@@ -13,7 +13,7 @@ TypeScript application rules for `apps/{designer,runtime-web,website}`. Loaded a
 ## Per-app responsibilities
 
 - **`apps/runtime-web`** — browser HMI runtime. Loads views from the gateway, renders via `packages/component-library`, holds the WebSocket connection. No designer code. No build-time view authoring.
-- **`apps/designer`** — browser-first designer with an optional Tauri shell. Holds the project explorer, view editor, script editor (Monaco), driver config UI. Talks to a local or remote gateway via the same protocol as the runtime. No runtime-only concerns leak in. Browser authoring must not import desktop APIs directly.
+- **`apps/designer`** — browser preview and inspection, with existing form and script editors and an optional Tauri shell. Prioritize verification and diagnostics. Keep project formats and validation usable from the CLI without a browser. Use the same gateway protocol as the runtime. Keep runtime-only behavior separate. Browser code must not import desktop APIs directly.
 - **`apps/website`** — public marketing + docs (`openwebhmi.com`). Astro. No runtime code. Builds independently of the rest of the workspace.
 
 ## React conventions
@@ -31,7 +31,7 @@ TypeScript application rules for `apps/{designer,runtime-web,website}`. Loaded a
 
 ## Designer-specific gotchas
 
-- **Designer changes that alter the runtime contract require a paired runtime change in the same PR.** Don't ship a new component config schema in the designer without runtime support; don't ship runtime rendering for a config the designer doesn't author yet.
+- **Designer changes that alter the runtime contract require a paired runtime change in the same PR.** Don't ship a new component config schema in the designer without runtime support; document editable source and verify CLI validation and paired preview/runtime rendering. Existing forms must preserve supported fields.
 - **Tauri shell** (`apps/designer/src-tauri/`) is the only place Rust code lives outside `crates/`. Keep the Rust there minimal — heavy logic belongs in a gateway crate.
 - **Manual smoke step**: any user-visible designer change adds a numbered step to `apps/designer/README.md`'s manual-smoke checklist. The checklist is the pre-tag gate for `v0.2.0` / `v0.3.0` / future tags.
 

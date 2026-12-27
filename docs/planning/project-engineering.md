@@ -24,7 +24,9 @@ Python and UI remain adapters with reviewed dependencies. Moving functionality
 across boundaries requires a stated responsibility and dependency-graph evidence;
 dependency counts do not justify replacing maintained security/protocol libraries.
 
-## One project in the Designer and terminal
+## One project for agents and engineers
+
+The [December 2026 decision](../roadmap.md#engineering-priorities) prioritizes a complete source workflow. A developer must be able to prepare and test a revision without an IDE. Use [the editor walkthrough](../engineering.md) for the subset available today.
 
 The source directory is the engineering artifact. All authored layouts, bindings,
 actions, themes, driver/tag/alarm configuration, script registrations and deployment
@@ -58,8 +60,7 @@ credentials, private connection settings, history, caches, .venv, generated expo
 and runtime state. Source stores named secret references and public target profiles.
 Git history is useful for collaboration; it is not publication/audit authority.
 
-An external terminal agent works in this directory while the Designer remains
-open, just as an editor and terminal can share a checkout. Valid complete changes
+An external agent or engineer edits this directory. An optional browser preview can stay open. Valid complete changes
 refresh the draft preview; invalid intermediate edits preserve the last valid
 preview with file-level diagnostics. Concurrent edits use three-way reconciliation.
 Visual saves preserve supported externally authored content and Python formatting.
@@ -142,7 +143,9 @@ disabled; it never becomes a dependency of the pure engine or offline schema che
 
 Continue CPython worker subprocesses and JSON-RPC. Scripts are normal .py files;
 registrations declare entry points, input/output schemas, capabilities and triggers.
-Provide typed API stubs and shared test fixtures to agents and the Designer. Distinguish:
+Use [the worker API](../../crates/scripting/README.md) as the current baseline. CL should publish type hints and a capability list for the supported functions. Prove the same example with synthetic good, stale and missing inputs and against the worker bridge. Keep test doubles offline and record attempted writes. EC prepares dependencies explicitly. EB owns job execution and report delivery.
+
+Distinguish these proposed workloads:
 
 - Short tag/timer/alarm handlers with bounded event queues and explicit overload behavior.
 - Explicit UI-invoked jobs with authenticated inputs, progress, cancellation and results.
@@ -203,7 +206,7 @@ scope. They are optional project services, outside the engine.
 Current implementation covers [offline simulation packages and local rollback rehearsals](../offline-packages.md). Authenticated publication and live verification remain planned. The following describes the intended contract.
 
 
-The Designer and CLI expose the same operations and versioned results:
+The CLI exposes each operation with versioned results. Browser review uses the same services and authorization checks.
 
 1. Preview locally with simulated or recorded data; explicit script tests use a test context.
 2. Publish to an installed gateway using a named target profile and authenticated session.
@@ -237,14 +240,11 @@ No AI service or provider account is required for any engineering or deployment 
 
 ## Desktop performance decision
 
-DV packages the shared interface in Tauri with small native host adapters. Measure
-macOS, Windows and Linux separately against the engine plan's client budgets,
-including startup, project opening, typing, drag/resize, large trees, memory, focus,
-shortcuts, accessibility and DPI. Record hardware and webview versions. Diagnose
-and optimize failures first. If representative workloads still fail, record a
-separate decision comparing continued shared-UI optimization with a native UI on
-an affected OS. Native rewrites remain optional and require a new scoped task;
-engine contracts, project files and browser authoring must remain compatible.
+DV is deferred. CN covers the CLI and browser inspection on Linux, macOS and Windows. Retain existing Tauri compatibility. Reconsider packaging only if measured engineering needs justify dedicated desktop work.
+
+## Maintenance from a reviewed revision
+
+CJ provides the observability inputs. DR and ED identify the active revision and target. Plan a read-only report with timestamps, driver health, quality transitions, script failures and diagnostic codes. Filter secrets and site data before export. A maintainer must be able to reproduce a failure in a simulator, review a corrective diff, and verify recovery after an authorized change. Exercise denied access, stale revisions and rollback. Collecting diagnostics must never execute a script, acknowledge an alarm or command a device.
 
 ## Delivery and acceptance
 
@@ -258,7 +258,7 @@ engine contracts, project files and browser authoring must remain compatible.
 | EB | Bounded script jobs and lightweight PDF/CSV artifacts | Authorized job lifecycle, deterministic tests and paired UI download smoke |
 | EC | Reproducible optional Python environments | Offline target preparation, failure recovery and revision rollback |
 | ED with DR | Target-aware publish and offline deployment | Target preflight, export/import and authorized atomic activation/rollback |
-| DV | Optional desktop, Phase 5 | Three-platform interaction evidence and optional native-UI decision |
+| DV | Deferred desktop packaging | Three-platform interaction evidence and optional native-UI decision |
 | EE | Named local database scripting, Phase 5 | Bounded parameterized access to a project-owned database |
 
 V1 sequence: foundation/security and DX contracts; CL/EB and EC can develop against

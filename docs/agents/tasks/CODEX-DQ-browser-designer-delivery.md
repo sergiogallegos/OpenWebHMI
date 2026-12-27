@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: open
 created: 2026-09-27
-last-update: 2026-09-27 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-DQ — Deliver offline browser designer and configured gateway routing
@@ -60,6 +60,10 @@ schemas, DY the CLI/local service, DZ reconciliation and conflicts. Coordinate
 shared format/validation with DM and browser delivery with DQ; DR remains the only
 publication authority for both CLI and Designer. Original brief/status preserved;
 no external-edit feature is implemented by this addendum.
+
+### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
+
+Prioritize offline browser delivery for simulation, inspection and diagnosis. Retain configured gateway routing, local assets and existing form compatibility. Source validation must work without launching a browser.
 
 ## Claude review
 

@@ -6,6 +6,10 @@ This document covers **what** you can contribute, **how** the contribution flows
 
 For the architectural context behind these instructions, read [`architecture.md`](architecture.md) and [`roadmap.md`](roadmap.md) first.
 
+## Engineering contributions
+
+Start with the [source workflow](engineering.md). For each new project capability document the editable representation, a valid example, how to validate it and how failures surface to an agent or human. Keep format and validation logic independent of browser controls. Exercise rendered changes through the shared preview and runtime. Preserve existing form edits and avoid requiring desktop tooling.
+
 ## Contributor License Agreement
 
 Every contribution merged on or after 2026-09-01 requires affirmative acceptance
@@ -35,8 +39,8 @@ protocol package merely to obtain the narrower MPL boundary.
 | A new PLC / device driver | **Rust** crate implementing the `Driver` trait | Own repo or `crates/driver-*/` (community-maintained drivers can live in-tree if they pass the bar) | crates.io |
 | A new HMI component (gauge, special chart, custom widget) | **TS / React** package with a component schema | Own repo or `packages/component-*/` | npm |
 | A script / utility library available to project Python scripts | **Python** package | Project-bundled or pinned PyPI dep | PyPI / project bundle |
-| A standard-library function (`system.*`) | **Rust** (host-side bridge) + **Python** stub | `crates/scripting/` + `packages/sdk/python-stubs/` | Built into core |
-| An IDE / designer enhancement | **TS / React** (or **Rust** for Tauri-native bits) | `apps/designer/` | Built into core |
+| A standard-library function (`system.*`) | **Rust** (host-side bridge) + **Python** stub | [`crates/scripting/`](../crates/scripting/README.md) | Built into core |
+| Project CLI and browser inspection | Rust and React/TypeScript | `crates/cli/`, `apps/designer/` | Shared project services and browser tools |
 | A bug fix / test / docs improvement anywhere | Whatever language that area uses | The relevant directory | PR |
 | A theme / asset library | Mostly TS + assets | Own repo or `packages/theme-*/` | npm |
 
@@ -69,7 +73,7 @@ Drivers are the *only* code path between the gateway and a PLC / device. They ru
 
 For built-in graphics, follow the [graphics catalog checklist](graphics-catalog.md#contributing-a-graphic). The following package workflow describes the planned plugin path.
 
-Components render in both the designer (with adornments — selection handles, drag affordances) and the runtime (live, bound to tags).
+Components share rendering between browser preview and the live runtime. Include source examples and binding semantics in the catalog.
 
 **To add a component:**
 
@@ -183,8 +187,8 @@ cargo run -p openwebhmi-gateway -- --dev-insecure --project examples/projects/ph
 # Terminal 3: web runtime
 pnpm --filter @openwebhmi/runtime-web dev
 
-# Terminal 4 (optional): designer
-pnpm --filter @openwebhmi/designer tauri dev
+# Terminal 4 (optional): browser inspection
+pnpm --dir apps/designer exec vite --host 127.0.0.1
 ```
 
 `--dev-insecure` generates a new signing secret for each local demo run. Set

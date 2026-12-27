@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: open
 created: 2026-09-27
-last-update: 2026-10-24 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-DZ — Synchronize Designer drafts with external project edits
@@ -81,6 +81,10 @@ clean-checkout reproduction. Preserve candidate-specific validation/preview evid
 Git operations never implicitly publish. Record actual GitHub/agent/browser smoke
 separately from deterministic fixtures. Original brief and open status are preserved;
 implementation remains pending.
+
+### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
+
+Preserve the last valid preview and both conflicting sources when a person and an agent edit concurrently. Support existing unsaved forms without requiring a graphical editor for routine source changes.
 
 ## Claude review
 

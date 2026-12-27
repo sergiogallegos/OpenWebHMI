@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-29
-last-update: 2026-12-20 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-ED — Add target-aware project publishing and offline deployment
@@ -74,6 +74,10 @@ Original brief and open status are preserved; implementation remains pending.
 ### 2026-12-20 20:44  codex [GPT-6]
 
 Implemented deterministic simulation packages, CLI import and inspection, local target preflight, reviewed install, verification and rollback, plus Designer preview. Workspace Rust tests passed (201), frontend tests passed three times (203 each). In local Chrome the added station appeared at generation 2 and disappeared after rollback at generation 3. Authenticated gateway publication through DR, real host checks and hardware validation remain pending.
+
+### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
+
+Expose planning, target checks and revision-specific authorization through shared CLI services. Preserve the same permissions in browser review. Keep local package rehearsal distinct from gateway publication.
 
 ## Claude review
 

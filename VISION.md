@@ -2,9 +2,11 @@
 
 **Describe your machine. Generate your HMI. Own your project.**
 
-OpenWebHMI is a requirements-driven, agent-native HMI/SCADA platform. Our mission is to shorten the path from an operator’s needs to a tested industrial application that the engineering team owns. The starting point is a [project brief](docs/requirements.md) with equipment, signals, permissions and acceptance checks.
+OpenWebHMI is an **agent-first, open-source HMI/SCADA platform**. Engineers own the files, choose their tools and decide what runs on site. The goal is to turn [operator requirements](docs/requirements.md) into an application that a team can design, develop, test, deploy and maintain from source.
 
-Engineers should be able to give those requirements to their preferred coding agent, generate a reviewable project from reusable templates, simulate it locally and refine the source. A lightweight Designer supports preview, inspection and manual changes. The engineer retains control over deployment. No agent or hosted AI service is required to run the system.
+The project files and command-line tools are the primary engineering interface. An engineer using a code editor and a coding agent use the same documented formats, catalogs, diagnostics and permissions. Browser tools show what operators will see and help engineers investigate faults. No AI service, proprietary editor or desktop IDE is required to operate a plant.
+
+See the [working example](docs/engineering.md) and [release priorities](docs/roadmap.md#engineering-priorities) for the boundary between the offline prototype and the complete workflow.
 
 The experimental station generator and offline demos support parts of this workflow today. Shared editing and deployment review remain v1 goals.
 
@@ -21,10 +23,11 @@ For implementation rules, see `AGENTS.md`. For the agent collaboration model, se
 - **Target: ≤ 50 concurrent runtime clients** per gateway, with bounded active subscriptions and update delivery.
 - **Five drivers**: Rockwell EtherNet/IP (CompactLogix, ControlLogix), OPC UA (vendor-neutral), Modbus TCP/RTU (serial + TCP), MQTT (generic + Sparkplug B), Beckhoff TwinCAT (ADS).
 - **Web-only runtime** (browser). Tauri desktop runtime is post-1.0.
-- **Linux + macOS + Windows** for the gateway; browser-based HMI runtime and designer on all three platforms.
+- **Linux + macOS + Windows** for the gateway, project CLI, browser runtime and inspection tools.
 - **Open, agent-ready authoring for v1.** Engineers, external editors and terminal agents author the same versioned text project. Offline schemas/CLI validation, visual preview and conflict-aware draft synchronization are required. Standalone local application repositories support optional Git/GitHub team review without forking the platform; clean-checkout and two-developer proof remain required. Publishing is an explicit authorized action; editing source or merging Git changes never implicitly deploys or writes to PLCs. See the [agent authoring plan](docs/planning/agent-authoring.md); these capabilities remain implementation work.
-- **Web-first designer for v1.** The existing Tauri shell is optional. Desktop packaging and future platform-native clients must consume the same versioned gateway/project contracts; they must not become prerequisites for browser authoring. Measure Tauri host performance on macOS, Windows and Linux before deciding whether an optional OS-native UI is justified.
-- **Project engineering and deployment.** Git-ready text source supports manual and optional terminal-agent editing of the same project. Optional CPython application scripts provide bounded jobs and basic PDF/CSV exports; managed environments, target-aware publishing and offline project packages are planned v1 gates. Database connectors and ML remain deferred. See the [project engineering plan](docs/planning/project-engineering.md).
+- **Browser verification.** Keep Designer for simulation, inspection, diagnostics and existing form edits. Prioritize the shared renderer, revision comparison, binding quality and read-only live inspection. New canvas tools, embedded editor expansion and desktop packaging are deferred. Desktop IDE parity is outside v1.
+- **Optional CPython extensions.** Ordinary Python files, a documented and typed gateway API, local fixtures, reproducible environments and bounded PDF/CSV jobs are the v1 direction. [Current workers](crates/scripting/README.md) handle tag changes. Database connectors and ML remain deferred. PLCs retain responsibility for machine sequencing and interlocks.
+- **Deployment and maintenance.** Plan and validate changes for a specific target, authorize the reviewed revision, verify readiness and support audited rollback. Provide read-only diagnostics for offline fault reproduction. See [project engineering](docs/planning/project-engineering.md). These are release goals.
 - **Pre-1.0 hardware-validation gate**: 24-hour continuous run of `driver-rockwell` against real CompactLogix/ControlLogix hardware before the 1.0 tag.
 
 The [engine and capacity plan](docs/planning/engine-and-capacity.md) defines separate Edge, Standard and Medium workloads, 30-day selected process-history retention, hardware/resource budgets and release evidence. A live-tag limit is not a historian write-rate guarantee. The 50K target replaces the earlier 10K ceiling; greater loads need a separate scope decision.
@@ -98,7 +101,7 @@ These are *contracts*, not preferences. A PR that lands code violating one of th
 - **No MES (recipes, OEE, batch, traceability) in v1.0 code.** Planning notes are allowed in `docs/roadmap.md` Phase 5+; implementation is not.
 - **No mobile-native runtime in v1.0.** Web-only.
 - **No clustering / redundancy / hot-standby in v1.0.**
-- **No designer features that change the runtime contract without a paired runtime change in the same PR.** Designer and runtime ship together.
+- **Keep source, preview and runtime compatible.** Changes to the runtime contract require paired implementation and tests in the same PR. Document the source representation and demonstrate validation without GUI automation.
 
 ## What earns a "yes, ship it"
 

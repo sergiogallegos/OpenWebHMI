@@ -1,6 +1,6 @@
 # Working on OpenWebHMI as Claude
 
-OpenWebHMI is an open-source SCADA/HMI platform — Rust gateway + Tauri designer + React/TS web runtime + Python scripting. Ignition / FactoryTalk Optix alternative. See `README.md` for the elevator pitch and `docs/architecture.md` for the v1 system design.
+OpenWebHMI is an agent-first industrial platform. Engineers and agents work from project files and CLI contracts. Rust owns the gateway and CLI, TypeScript the browser preview and runtime, and optional CPython workers the project scripts. Review against [current priorities](docs/roadmap.md#engineering-priorities) and the [source workflow](docs/engineering.md).
 
 ## Division of labor
 

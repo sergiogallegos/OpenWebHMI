@@ -4,14 +4,18 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-26 codex [GPT-6] against `main` at `09df290`. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
+Updated 2026-12-26 codex [GPT-6] against `main` at `739cbef`. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**155 briefs** · 57 merged · 16 submitted · 24 in progress · 57 open · 1 rejected (AP). The open count includes superseded BB.
+**156 briefs** · 57 merged · 16 submitted · 24 in progress · 58 open · 1 rejected (AP). The open count includes superseded BB.
+
+**[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
 **Awaiting review** · Gateway and drivers (BI, BJ, BK, BO, BP) · planning and authoring (CM, DL, DW, EA) · toolchain and dependencies (DK, DU, EG, EH) · demos and graphics (EL, EU, EV).
 
 | Priority | Work | Evidence and next action |
 |---|---|---|
+| P0 | Source and CLI · DX, DY, DZ | [Requirements and theme prompts](../requirements.md) guide [offline generation](../agent-projects.md) and [candidate edits](../agent-edits.md). Revision checks in `1895f34` validate reported simulation observations. Inspect the outcome and unmapped devices separately. Manual edit round trips and live draft conflicts remain open. |
+| P0 | Rendered acceptance · CD, EF | Prove the [pump scenario](../planning/agent-authoring.md#pump-screen-acceptance-scenario) from a clean checkout. Compare manual and agent edits, validate bindings and capture visual evidence tied to the revision. |
 | P0 | Operator demo · EL | [Station 01](../../examples/projects/cell1-station/README.md) adds the [Compact design system](../design/README.md) and a 67-signal EtherNet/IP kit in `cc98e2a`. The isolated CompactLogix bench confirmed all 67 signals across a client reconnect, mode changes, device commands and a single cycle with simulated equipment. Network outage testing below applies to the separate 59-signal kit. |
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. The interactive demo has 13 operator layouts. CD retains accessibility and pack coverage. |
 | P0 | Rockwell demo · DA, CR | **Demo acceptance complete** on [5069-L330ERM/A 37.11](../../examples/projects/cell1/README.md#physical-bench-results) with rust-ethernet-ip 1.2.1. Passed 59 tags, six commands, two fault scenarios and three Ethernet pulls. Allow about 10.5 s for loss detection in this setup. |
@@ -24,11 +28,13 @@ Updated 2026-12-26 codex [GPT-6] against `main` at `09df290`. Results below come
 | P0 | Gateway hardening · BC–BH | BC–BG have implementation in `c6176c0` and need acceptance review. BH (audit tamper evidence) remains open. |
 | P1 | OPC UA kits · BP | [North Loop](../../examples/projects/cooling-plant/README.md) recorded 13 read-only measurements and a temperature excursion and recovery on CompactLogix with simulated equipment. [Orbit CNC](../../examples/projects/cnc-opcua/README.md) verified seven nodes and authenticated encrypted reads on CODESYS Control Win. Source loss was tested on a separate simulator. |
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
-| P1 | Portable setup and read-only preview · EY, EZ | Prove a toolchain-free gateway start and a read-only live binding session. |
-| P1 | Agent authoring · DX, DY | [Requirements and theme prompts](../requirements.md) guide [offline generation](../agent-projects.md) and [candidate edits](../agent-edits.md). Revision checks in `1895f34` validate reported simulation observations. Inspect the outcome and unmapped devices separately. Designer round trips and live draft conflicts remain open. |
+| P1 | Python · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. Add typed fixtures, reproducible environments and bounded jobs. |
+| P1 | Portable setup and browser inspection · EY, DQ, CN, EZ | Prove a toolchain-free start, cross-platform CLI and browser review, and read-only live bindings. |
+| P1 | Maintenance · CJ, FA | Provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
+| Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
-| P1 | Shared edits and deployment · DZ, DR, ED | Offline package preflight and rollback rehearsals available. [Authenticated screen text revisions](../screen-revisions.md) support conflict checks and rollback. Full project publication remains open. |
-| P1 | Reusable machines · EM–EQ, EF | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
+| P1 | Deployment · DR, ED | Offline package preflight and rollback rehearsals available. [Authenticated screen text revisions](../screen-revisions.md) support conflict checks and rollback. Full project publication remains open. |
+| P1 | Reusable machines · EM–EQ | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | Post-v1 | Native Siemens S7 · EX | After the five v1 targets, qualify direct S7 against a documented CPU and firmware matrix. |
 | P2 | Production · ER–ET | [Station 01](../station-production.md) records observed parts in SQLite, exports CSV and PDF and displays gateway alarm history. Gaps in observations can leave serial history incomplete. Production acceptance, physical imaging and maintenance workflows remain open. |
 
@@ -90,20 +96,21 @@ See ED and DR for deployment progress.
 | CODEX-EJ | Build local architecture HTML handbook excluded from website publishing | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-EJ-local-architecture-html.md`](tasks/CODEX-EJ-local-architecture-html.md) |
 | CODEX-EK | Evaluate and standardize compatible frontend tooling on Bun | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-EK-bun-tooling-compatibility.md`](tasks/CODEX-EK-bun-tooling-compatibility.md) |
 | CODEX-EA | Reconcile project engineering scripting and deployment direction | codex | submitted | 2026-09-29 codex [GPT-6] | [`CODEX-EA-project-engineering-direction.md`](tasks/CODEX-EA-project-engineering-direction.md) |
+| CODEX-FA | Reproduce gateway faults from read-only diagnostic reports | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-FA-maintenance-diagnostics.md`](tasks/CODEX-FA-maintenance-diagnostics.md) |
 | CODEX-EB | Implement bounded Python jobs and PDF CSV report artifacts | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EB-script-jobs-report-artifacts.md`](tasks/CODEX-EB-script-jobs-report-artifacts.md) |
 | CODEX-EC | Prepare reproducible optional Python project environments | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EC-python-environment-preparation.md`](tasks/CODEX-EC-python-environment-preparation.md) |
-| CODEX-ED | Add target-aware project publishing and offline deployment | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ED-project-target-deployment.md`](tasks/CODEX-ED-project-target-deployment.md) |
+| CODEX-ED | Add target-aware project publishing and offline deployment | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-ED-project-target-deployment.md`](tasks/CODEX-ED-project-target-deployment.md) |
 | CODEX-EF | Prove paired custom component authoring and packaging | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EF-component-authoring-contract.md`](tasks/CODEX-EF-component-authoring-contract.md) |
 | CODEX-DW | Record open project and agent-assisted Designer architecture | codex | submitted | 2026-09-27 codex [GPT-6] | [`CODEX-DW-agent-authoring-direction.md`](tasks/CODEX-DW-agent-authoring-direction.md) |
 | CODEX-DX | Define portable project source and offline schema contract | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DX-portable-project-contract.md`](tasks/CODEX-DX-portable-project-contract.md) |
-| CODEX-DY | Add headless project CLI and local browser preview service | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DY-project-cli-authoring.md`](tasks/CODEX-DY-project-cli-authoring.md) |
-| CODEX-DZ | Synchronize Designer drafts with external project edits | codex | open | 2026-10-24 codex [GPT-6] | [`CODEX-DZ-designer-external-edits.md`](tasks/CODEX-DZ-designer-external-edits.md) |
+| CODEX-DY | Add headless project CLI and local browser preview service | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-DY-project-cli-authoring.md`](tasks/CODEX-DY-project-cli-authoring.md) |
+| CODEX-DZ | Synchronize Designer drafts with external project edits | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-DZ-designer-external-edits.md`](tasks/CODEX-DZ-designer-external-edits.md) |
 | CODEX-DL | Accepted engine foundation, capacity research and restart program | codex | submitted | 2026-09-27 codex [GPT-6] | [`CODEX-DL-accepted-engine-capacity-plan.md`](tasks/CODEX-DL-accepted-engine-capacity-plan.md) |
 | CODEX-DM | Extract pure domain and storage-independent wire schema | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-DM-domain-schema-boundaries.md`](tasks/CODEX-DM-domain-schema-boundaries.md) |
 | CODEX-DN | Expose embeddable engine and prove independent public-API consumer | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-DN-embeddable-engine-api.md`](tasks/CODEX-DN-embeddable-engine-api.md) |
 | CODEX-DO | Implement minimal engine and Edge Standard Medium feature profiles | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-DO-minimal-runtime-profiles.md`](tasks/CODEX-DO-minimal-runtime-profiles.md) |
 | CODEX-DP | Replace custom HTTP transport with Axum Hyper adapters | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DP-axum-transport.md`](tasks/CODEX-DP-axum-transport.md) |
-| CODEX-DQ | Deliver offline browser designer and configured gateway routing | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DQ-browser-designer-delivery.md`](tasks/CODEX-DQ-browser-designer-delivery.md) |
+| CODEX-DQ | Deliver offline browser designer and configured gateway routing | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-DQ-browser-designer-delivery.md`](tasks/CODEX-DQ-browser-designer-delivery.md) |
 | CODEX-DR | Add revision-checked drafts and atomic project publishing | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DR-draft-publish-integrity.md`](tasks/CODEX-DR-draft-publish-integrity.md) |
 | CODEX-DS | Implement bounded durable historian ingestion and thirty-day retention | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DS-historian-ingest-retention.md`](tasks/CODEX-DS-historian-ingest-retention.md) |
 | CODEX-DT | Establish Edge Standard Medium capacity and resource evidence | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DT-capacity-resource-harness.md`](tasks/CODEX-DT-capacity-resource-harness.md) |
@@ -145,7 +152,7 @@ See ED and DR for deployment progress.
 | CODEX-CI | Docs-vs-code reconciliation — make architecture.md / README / feature-matrix match the shipped surface | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-CI-docs-code-reconciliation.md`](tasks/CODEX-CI-docs-code-reconciliation.md) |
 | CODEX-CJ | Gateway observability — /health + /metrics endpoints and optional structured logging | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CJ-gateway-observability.md`](tasks/CODEX-CJ-gateway-observability.md) |
 | CODEX-CK | CI hardening — multi-platform matrix, --all-features alignment, supply-chain gate, release workflow | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CK-ci-hardening.md`](tasks/CODEX-CK-ci-hardening.md) |
-| CODEX-CL | Scripting system.* library gap — implement or formally defer the documented RPC surface + triggers | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-CL-scripting-system-library-gap.md`](tasks/CODEX-CL-scripting-system-library-gap.md) |
+| CODEX-CL | Scripting system.* library gap — implement or formally defer the documented RPC surface + triggers | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-CL-scripting-system-library-gap.md`](tasks/CODEX-CL-scripting-system-library-gap.md) |
 
 ### Phase 4 dependency graph
 
@@ -260,9 +267,9 @@ does not pull post-1.0 implementation into the current release.
 | Id | Title | Owner | Status | Last update | File |
 |---|---|---|---|---|---|
 | CODEX-EE | Add named project database access for Python scripts | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EE-named-database-scripting.md`](tasks/CODEX-EE-named-database-scripting.md) |
-| CODEX-DV | Package optional shared-UI desktop designer with responsiveness proof | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-DV-desktop-host-performance.md`](tasks/CODEX-DV-desktop-host-performance.md) |
+| CODEX-DV | Package optional shared-UI desktop designer with responsiveness proof | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-DV-desktop-host-performance.md`](tasks/CODEX-DV-desktop-host-performance.md) |
 | CODEX-CM | Evidence-based manufacturing platform roadmap and task program | codex | submitted | 2026-09-29 codex [GPT-6] | [`CODEX-CM-manufacturing-platform-plan.md`](tasks/CODEX-CM-manufacturing-platform-plan.md) |
-| CODEX-CN | Linux Designer v1 parity and three-platform release proof | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CN-linux-designer-v1-parity.md`](tasks/CODEX-CN-linux-designer-v1-parity.md) |
+| CODEX-CN | Linux Designer v1 parity and three-platform release proof | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-CN-linux-designer-v1-parity.md`](tasks/CODEX-CN-linux-designer-v1-parity.md) |
 | CODEX-CO | Module SDK and module-owned storage contract | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CO-module-sdk-storage-contract.md`](tasks/CODEX-CO-module-sdk-storage-contract.md) |
 | CODEX-CP | Versioned project templates and deterministic scenario engine | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CP-project-templates-scenario-engine.md`](tasks/CODEX-CP-project-templates-scenario-engine.md) |
 | CODEX-CQ | Optional equipment model and manufacturing fact/projection layer | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CQ-equipment-manufacturing-facts.md`](tasks/CODEX-CQ-equipment-manufacturing-facts.md) |
@@ -293,7 +300,7 @@ Phase 5 gates. CY retains bundled release acceptance and CZ/DE retain the wider 
 | CODEX-EN | P0 Persistent machine layout and navigation | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EN-machine-layout.md`](tasks/CODEX-EN-machine-layout.md) |
 | CODEX-EO | P1 Industrial widget pack | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EO-industrial-widgets.md`](tasks/CODEX-EO-industrial-widgets.md) |
 | CODEX-EP | P1 Equipment templates and machine profiles | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EP-machine-profiles.md`](tasks/CODEX-EP-machine-profiles.md) |
-| CODEX-EQ | P1 Designer machine wizard and disconnected preview | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EQ-machine-wizard.md`](tasks/CODEX-EQ-machine-wizard.md) |
+| CODEX-EQ | P1 Designer machine wizard and disconnected preview | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-EQ-machine-wizard.md`](tasks/CODEX-EQ-machine-wizard.md) |
 | CODEX-ER | P2 Inspection records and production reports | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ER-inspection-records.md`](tasks/CODEX-ER-inspection-records.md) |
 | CODEX-ES | P2 Industrial imaging and identification | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ES-device-viewer.md`](tasks/CODEX-ES-device-viewer.md) |
 | CODEX-ET | P2 Maintenance and I/O diagnostics | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ET-maintenance-diagnostics.md`](tasks/CODEX-ET-maintenance-diagnostics.md) |
@@ -309,13 +316,13 @@ Use the [graphics catalog](../graphics-catalog.md) and [palette guide](../theme-
 | CODEX-EW | Optional Logix project inventory for agent mapping | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EW-logix-inventory.md`](tasks/CODEX-EW-logix-inventory.md) |
 | CODEX-EX | Native Siemens S7 after the five v1 driver targets | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-EX-siemens-s7.md`](tasks/CODEX-EX-siemens-s7.md) |
 | CODEX-EY | Portable local gateway and simulated first run | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-EY-portable-first-run.md`](tasks/CODEX-EY-portable-first-run.md) |
-| CODEX-EZ | Read-only live values in the authoring canvas | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-EZ-live-authoring-preview.md`](tasks/CODEX-EZ-live-authoring-preview.md) |
+| CODEX-EZ | Read-only live values in the authoring canvas | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-EZ-live-authoring-preview.md`](tasks/CODEX-EZ-live-authoring-preview.md) |
 
 ### Phase 5 dependency graph
 
 ```text
 v1.0 hardening + plugin SDK + performance + hardware gate
-  ├── CN  three-platform Designer proof (v1.0)
+  ├── CN  three-platform CLI and browser proof (v1.0)
   └── CO  module/storage contract
         ├── CP  project templates + deterministic scenarios
         ├── CQ  equipment + semantic facts/projections

@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: open
 created: 2026-09-01
-last-update: 2026-09-01 codex [gpt-5]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-CN — Linux Designer v1 parity
@@ -55,6 +55,10 @@ gateway, open/edit/save a project, and preview the browser runtime.
 ### 2026-09-27 14:22 codex [GPT-6] — accepted scope reconciliation
 
 The accepted browser-first direction supersedes the desktop-packaging requirement as a v1 gate. CN now supplies browser authoring evidence across supported OS/browser combinations alongside DQ/CK. Optional Tauri installers and interaction budgets are owned by Phase 5 DV; browser parity cannot depend on their completion. Preserve the original brief as historical context.
+
+### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
+
+Prove clean-checkout CLI use, browser inspection and runtime review on Linux, macOS and Windows. Preserve the existing edit/save checks on test gateways. Desktop packaging belongs to deferred DV.
 
 ## Claude review
 

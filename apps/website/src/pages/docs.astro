@@ -17,9 +17,11 @@ const sections: { name: string; description: string; docs: DocLink[] }[] = [
     description: "What OpenWebHMI is, what it isn't, where it's going.",
     docs: [
       { title: "Deployment diagrams", description: "Connect a standalone PC, embedded touch panel or shared server with wired and Wi-Fi clients.", href: "/deployment/", audience: "everyone" },
+      { title: "Engineer a project from source", description: "Edit the sample by hand or with an agent, validate it, inspect results and plan a change.", href: `${BLOB}/docs/engineering.md`, audience: "everyone" },
+      { title: "Python scripting", description: "Use CPython tag-change handlers, check gateway APIs and understand worker limits.", href: `${BLOB}/crates/scripting/README.md`, audience: "everyone" },
       { title: "Start with requirements", description: "Copy a project brief, choose a kit and test an agent-generated draft locally.", href: `${BLOB}/docs/requirements.md`, audience: "everyone" },
       { title: "Rockwell agent runbook", description: "Create or map 18 Logix tags and validate, stage and verify the monitoring project.", href: `${BLOB}/docs/rockwell-cell.md`, audience: "everyone" },
-      { title: "Manual editing in Designer", description: "Browse graphics, start an offline machine and edit a test project by hand.", href: `${BLOB}/docs/graphics-catalog.md`, audience: "everyone" },
+      { title: "Browser preview and form editing", description: "Browse graphics, start an offline machine and edit a test project by hand.", href: `${BLOB}/docs/graphics-catalog.md`, audience: "everyone" },
       { title: "Automated Cell 1", description: "Interactive demo, offline ZIP, screenshots, agent setup and Rockwell limitations.", href: "/demo/#cell", audience: "everyone" },
       { title: "North Loop cooling plant", description: "Inspect process trends, test an alarm and verify the OPC UA Viewer.", href: "/demo/#cooling", audience: "everyone" },
       { title: "PackML Carton Cell", description: "Trace a carton across five stations, test a reject and review the TwinCAT ADS setup.", href: "/demo/#packml", audience: "everyone" },
@@ -83,7 +85,7 @@ const sections: { name: string; description: string; docs: DocLink[] }[] = [
     docs: [
       {
         title: "Team projects and coding-agent workflows",
-        description: "Planned local Git-ready HMI projects, optional GitHub review, shared Designer/agent source, offline validation, and explicit deployment.",
+        description: "Planned local Git-ready HMI projects, optional GitHub review, shared source for agents and editors, offline validation, and explicit deployment.",
         href: `${BLOB}/docs/planning/project-engineering.md#team-repositories-and-agent-friendly-collaboration`,
         audience: "everyone",
       },

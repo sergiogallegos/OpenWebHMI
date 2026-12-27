@@ -1,28 +1,69 @@
-# OpenWebHMI Scripting
+# Extend a gateway project with CPython
 
-`openwebhmi-scripting` runs project Python scripts in CPython worker subprocesses. The gateway starts workers with `python3` by default, or with the command in `OPENWEBHMI_PYTHON`.
+Use ordinary Python source files in a trusted gateway project. A code editor and an agent can work from the same files. The [offline station generator](../../docs/engineering.md) does not execute Python or register scripts with a gateway.
 
-## Requirements
+The gateway starts enabled scripts in worker subprocesses using `python3` by default. Select another CPython 3.11+ interpreter with `OPENWEBHMI_PYTHON`. Check the packages installed in that environment. Per-project environment preparation is planned under EC.
 
-- Python 3.11+ available on `PATH`.
-- Optional Python packages such as `numpy` and `pandas` can be installed into the active environment; v1 does not create a per-project virtualenv.
+## Try a read-only handler
 
-Workers communicate with the gateway using newline-delimited JSON over stdin/stdout. Scripts import `system` and use the v1 surface:
+Use a test project with a simulated tag named `rockwell-1/Pressure`, or substitute an existing test path in both files. The project store checks that the tag exists. In `scripts/pressure.py` keep the calculation separate from gateway calls.
 
 ```python
 import system
 
+
+def pressure_message(sample):
+    if sample["quality"] != "good":
+        return "Pressure unavailable"
+    return f"Pressure reading {sample['value']['value']}"
+
+
 @system.on_tag_change("rockwell-1/Pressure")
-def pressure_changed(tag):
-    value = tag["value"]["value"]
-    if value > 100:
-        system.tag.write("rockwell-1/Setpoint", value * 0.5)
+def pressure_changed(sample):
+    system.util.log(pressure_message(sample))
 ```
 
-`system.tag.write` writes directly through the trusted gateway `TagStore` and emits a structured INFO audit log with `script_id`, tag path, and value.
+Add this entry to the array in `scripts/scripts.json`. Keep other registrations intact. Start disabled so review can happen before any Python code runs.
 
-## Limitations
+```json
+[
+  {
+    "id": "pressure",
+    "path": "scripts/pressure.py",
+    "enabled": false,
+    "triggers": [{"kind": "on_tag_change", "path": "rockwell-1/Pressure"}]
+  }
+]
+```
 
-- Only `on_tag_change` is active in v1. Timer, alarm, and button-click triggers are schema stubs.
-- Each trigger has a timeout, defaulting to 5 seconds. A timed-out worker is killed and restarted with exponential backoff.
-- POSIX memory/CPU rlimits are not enforced yet; this crate currently relies on the subprocess crash boundary and per-trigger timeout. Windows process resource limits are also not enforced in v1.
+For this reviewed example, run the following from the repository root with the project path as the argument. It loads the source with the local Python bridge and calls only the calculation. Importing a Python file executes its top-level code. Review it before using this technique.
+
+```sh
+PYTHONPATH=crates/scripting/python python3 - /path/to/project/scripts/pressure.py <<'PY'
+import runpy
+import sys
+
+message = runpy.run_path(sys.argv[1])["pressure_message"]
+assert message({"quality": "good", "value": {"type": "real", "value": 12.5}}) == "Pressure reading 12.5"
+for quality in ("bad", "uncertain", "stale"):
+    assert message({"quality": quality}) == "Pressure unavailable"
+PY
+```
+
+To exercise dispatch separately, enable the registration in the isolated simulation project, start the gateway with that project and vary the input. Look for the script ID and message in script events. The offline calculation test alone does not exercise dispatch. The repository's worker integration tests run with `cargo test --locked -p openwebhmi-scripting`.
+
+## Supported API
+
+| Python call | Behavior |
+|---|---|
+| `@system.on_tag_change(path)` | Register a handler for a configured path. The sample has `tag_path`, typed `value`, `quality` and `ts_ms`. |
+| `system.tag.read(path)` | Return a snapshot with `path`, typed `value`, `quality` and `ts_ms`, or `None` when missing. |
+| `system.tag.write(path, value)` | Request a write through the [gateway sink](../gateway/src/script_writes.rs). Driver-backed tags use the driver queue. Memory tags use the store. A queued request does not establish physical feedback. |
+| `system.util.now()` | Return gateway Unix time in milliseconds. |
+| `system.util.log(message)` | Emit a script log event. Reserve stdout for the worker protocol. |
+
+## Limits and planned work
+
+- Workers use newline-delimited JSON over stdin and stdout. A handler timeout defaults to five seconds. A timed-out worker is killed and restarted with backoff. OS CPU and memory limits are unenforced. Treat scripts and dependencies as trusted code with access to host resources.
+- Timer, alarm and button-click registrations are inactive. Use only the calls listed above. Scheduling, alarm operations, direct database and HTTP helpers, and report generation are unavailable through the current bridge.
+- [Project engineering](../../docs/planning/project-engineering.md#optional-python-application-scripting) tracks typed API support and test fixtures (CL), reproducible environments (EC) and bounded jobs with authenticated PDF/CSV artifacts (EB). The [Station recorder](../../docs/station-production.md) is a separate application.

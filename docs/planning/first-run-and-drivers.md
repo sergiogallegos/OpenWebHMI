@@ -23,8 +23,9 @@ Treat the order below as the order for demonstrating working gateway connections
 |---|---|---|
 | P1 | Portable first run (EY) | Unpack, start locally, authenticate, open a sample and retain a project across restart without a development toolchain. Package the same build for containers after this path works. |
 | P1 | Read-only live binding preview (EZ) | Authors can see value, quality, source and freshness on a draft. Preview credentials cannot issue writes or commands. Loss of connection is explicit. |
-| P1 | Text-based agent workflow (DX, DY, DZ, DR, ED) | Preserve stable IDs and readable JSON and TOML. Review diffs in Git. Keep credentials and runtime state outside source. Verify revision, proposal and rollback before extending activation beyond screen text. |
-| P1 | Reusable graphics (EU, EV, EF) | Share versioned examples with purpose, compatible bindings, access mode, theme behavior, license and tests. Use the catalog before adding a component. |
+| P0 | Source and CLI (DX, DY, DZ) | Preserve stable IDs and readable JSON and TOML. Reproduce an agent edit in a code editor, validate offline and retain both conflicting revisions. |
+| P1 | Deployment and maintenance (DR, ED, CJ, FA) | Verify target, revision, proposal and rollback before extending activation beyond screen text. Reproduce a fault from read-only diagnostics. |
+| P0 | Reusable graphics (EU, EV, EF) | Share versioned examples with purpose, compatible bindings, access mode, theme behavior, license and tests. Use the catalog before adding a component. |
 | P2 | Broader distribution | Measure package size and runtime cost before splitting driver builds. List compiled capabilities and configured connections separately. Avoid loading arbitrary native code. |
 
 Keep SQLite as the default until workload measurements justify a historian adapter. Keep agent operations in the shared CLI and gateway contracts. A future MCP interface can delegate to these once authorization, review and failure handling have equivalent tests. Keep self-hosted operation free of per-server fees. Training, integration and commissioning assistance are possible services. This plan introduces no pricing or license change.

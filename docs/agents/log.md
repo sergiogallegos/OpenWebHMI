@@ -490,3 +490,5 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-21 16:56  codex [GPT-6]  CODEX-BO  Submitted driver fixes and Cell 1 demo for review. Read-only TCP hardware validation complete. Hardware writes, power cycle, endurance and RTU remain separate.
 2026-12-26 18:22  codex [GPT-6]  CODEX-BL  Marked in-progress to reflect MQTT recovery work in 232850f and the December 22 checks. Deterministic retry timing remains open.
 2026-12-26 18:22  codex [GPT-6]  --  Reconciled the delivery queue against 09df290, including Station 01 reporting, OPC UA kits, MQTT and ADS demos and requirements-based simulation review. No new bench runs or review verdicts.
+2026-12-26 18:43  codex [GPT-6]  --  Adopted agent-first source and CLI engineering, browser verification and optional CPython extensions. Updated scope notes for CN, DQ, DV, DY, DZ, EZ, EQ, CL and ED. Existing statuses and verdicts preserved.
+2026-12-26 18:43  codex [GPT-6]  CODEX-FA  Opened read-only maintenance diagnostics and offline fault reproduction. Implementation pending.

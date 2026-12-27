@@ -6,7 +6,7 @@ import Icon from "../components/Icon.astro";
 
 <BaseLayout
   title="About"
-  description="OpenWebHMI is a requirements-driven, agent-native HMI/SCADA platform. Learn about the mission, contribution model, current license, and pre-alpha status."
+  description="OpenWebHMI is a agent-first HMI/SCADA platform. Learn about the mission, contribution model, current license, and pre-alpha status."
 >
   <div class="container about">
     <header>
@@ -19,20 +19,19 @@ import Icon from "../components/Icon.astro";
     <section>
       <h2>Mission</h2>
       <p>
-        OpenWebHMI is an open-source, requirements-driven, agent-native HMI/SCADA platform.
+        OpenWebHMI is an open-source, agent-first HMI/SCADA platform.
         Our goal is to help automation engineers turn an operator’s needs into a working
         application faster, while keeping control of the source and deployment.
       </p>
       <p>
         Start with a brief that describes the equipment, signals and acceptance tests.
-        Give it to your preferred coding agent along with a kit or theme.
-        Review the result locally and use a lightweight Designer for inspection and manual edits.
+        Use a coding agent or edit the source by hand in your preferred editor.
+        Validate changes with the CLI, inspect the browser simulation and review each revision before deployment.
         The runtime is self-hosted and requires no AI service.
       </p>
       <p>
         Try the <a href="/#workflow">engineering workflow</a> with the offline kits
-        or experimental station generator. Shared editing of the same project files
-        by agents and Designer remains planned.
+        or experimental station generator. Shared draft synchronization and full project publication remain planned.
       </p>
     </section>
 
@@ -78,8 +77,7 @@ import Icon from "../components/Icon.astro";
         </li>
         <li>
           <strong>Components</strong> (TypeScript / React)
-          declaring a <code>propsSchema</code> that drives the designer's
-          property panel automatically.
+          with documented properties, bindings and examples for both agents and engineers.
         </li>
         <li>
           <strong>Script libraries</strong> (Python) exercising the

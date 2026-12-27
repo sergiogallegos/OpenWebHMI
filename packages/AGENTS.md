@@ -4,7 +4,7 @@ TypeScript library rules for `packages/{component-library,protocol-ts}`. Loaded 
 
 ## Per-package responsibilities
 
-- **`packages/component-library`** — HMI components used by `apps/runtime-web` and authored in `apps/designer`. Each component has bindings (read path), optional write-back, vitest coverage, and a gallery entry. The 25-component v1 target is met (per CODEX-AC).
+- **`packages/component-library`** — HMI components authored in project source and rendered by `apps/runtime-web` and `apps/designer`. Document props, bindings and examples for agents and manual editing. Each component has bindings (read path), optional write-back, vitest coverage, and a gallery entry. The 25-component v1 target is met (per CODEX-AC).
 - **`packages/protocol-ts`** — TypeScript wire types paired with `crates/protocol`. The single source of truth for the WebSocket message shapes. Apps consume; they don't extend.
 
 ## Component contract

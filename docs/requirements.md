@@ -1,6 +1,6 @@
 # From requirements to a local HMI or SCADA preview
 
-Start with one decision an operator needs to make. Give your coding agent a short brief, a reference project and a test that shows whether the result is useful. Keep the brief beside the editable source so the next engineer can reproduce the decision.
+Start with one decision an operator needs to make. Write a short brief, choose a reference project and define a test that shows whether the result is useful. [Edit the structured input by hand or with an agent](engineering.md). Keep the brief beside the editable source so the next engineer can reproduce the decision.
 
 ## Copy this project brief
 

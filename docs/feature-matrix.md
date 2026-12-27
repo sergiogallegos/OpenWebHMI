@@ -10,7 +10,7 @@
 >
 > "Ignition" / "Optix" columns: ✅ = ships in product, ➕ = ships in extension/module, ❌ = not available, ❔ = uncertain.
 >
-> The [engine and capacity plan](planning/engine-and-capacity.md) adds a reusable engine, browser-first Designer, and unproven 50K-tag/30-day-history workload targets. Green v1 marks a commitment, not implemented or certified capability.
+> The [engine and capacity plan](planning/engine-and-capacity.md) adds a reusable engine, source-based engineering with browser verification, and unproven 50K-tag/30-day-history workload targets. Green v1 marks a commitment, not implemented or certified capability.
 >
 > This matrix is the **scope contract** for 1.0. If a feature is marked v1 here and slips, it's a roadmap conversation, not a quiet drop.
 
@@ -55,7 +55,7 @@
 | Tag deadband (report-by-exception threshold) | ✅ | ✅ | 🟢 v1 |
 | Quality propagation (Good/Bad/Uncertain) | ✅ | ✅ | 🟢 v1 |
 | Tag tree / browse | ✅ | ✅ | 🟢 v1 |
-| Bulk tag editor | ✅ | ✅ | 🟢 v1 (Phase 2) |
+| Bulk tag editor | ✅ | ✅ | 🟢 v1 target through source editing and validation |
 | Tag import/export (CSV/JSON) | ✅ | ✅ | 🟢 v1 (Phase 2) |
 | Tag groups (poll rate scheduling) | ✅ | ✅ | 🟢 v1 |
 
@@ -67,7 +67,7 @@
 | Desktop runtime (native window) | ✅ Vision (Java) | ✅ | 🟡 post-1.0 (Tauri-based, reuses web runtime) |
 | Mobile-responsive layouts | ✅ | ✅ | 🟡 post-1.0 |
 | Native mobile apps (iOS/Android) | ✅ Perspective app | ❔ | 🔵 maybe (PWA likely sufficient) |
-| Drag/drop visual designer | ✅ | ✅ | 🟢 v1 (Phase 2) |
+| Drag/drop visual designer | ✅ | ✅ | 🔵 deferred |
 | Component property panel | ✅ | ✅ | 🟢 v1 |
 | Tag-to-prop binding picker | ✅ | ✅ | 🟢 v1 |
 | Expression bindings | ✅ | ✅ | 🟢 v1 (Phase 3) |
@@ -123,12 +123,12 @@
 | Gateway-scope scripts | ✅ | ✅ | 🟢 v1 |
 | Client / view-scope scripts | ✅ | ✅ | 🟡 post-1.0 Python view hooks; v1 bindings/actions and gateway jobs |
 | Tag-change event handlers | ✅ | ✅ | 🟢 v1 |
-| Timer-based scripts | ✅ | ✅ | 🟢 v1 |
-| Alarm-event scripts | ✅ | ✅ | 🟢 v1 |
-| Component-event scripts (button click etc.) | ✅ | ✅ | 🟢 v1 |
+| Timer-based scripts | ✅ | ✅ | 🟢 v1 target (CL), currently inactive |
+| Alarm-event scripts | ✅ | ✅ | 🟢 v1 target (CL), currently inactive |
+| Component-event scripts (button click etc.) | ✅ | ✅ | 🟢 v1 target for explicit authorized jobs (EB). Direct click triggers inactive. |
 | Project-shared library / functions | ✅ | ✅ | 🟢 v1 |
 | `system.*` standard library | ✅ extensive | ✅ extensive | 🟢 v1 target — supported tag/alarm/util surface (CL); DB/HTTP deferred |
-| Script editor with syntax + autocomplete | ✅ | ✅ | 🟢 v1 (Monaco) |
+| Script editor with syntax + autocomplete | ✅ | ✅ | Existing Monaco support. Prioritize typed examples for external editors. |
 | Script debugger | ✅ | ✅ | 🟡 post-1.0 |
 | Scripts in worker subprocesses (crash-isolated) | ❌ in-process Jython | ❔ | 🟢 v1 — **explicit design choice** |
 | Script package manager | ❌ | ❔ | 🟢 v1 target — explicit managed environment preparation (EC), implementation pending |
@@ -163,18 +163,20 @@ The [open authoring plan](planning/agent-authoring.md) adds v1 commitments for
 portable text projects, offline CLI/schema validation and conflict-aware external
 agent editing. These are planned capabilities, not shipped support.
 
-## 9. Designer / IDE
+## 9. Engineering workflow
+
+[Editor and CLI walkthrough](engineering.md) · [Current Python API](../crates/scripting/README.md) · [Release priorities](roadmap.md#engineering-priorities)
 
 | Feature | Ignition | Optix | OpenWebHMI |
 |---|:-:|:-:|---|
 | Cross-platform (Win + Mac + Linux) | ✅ Win/Mac/Linux | Win + Linux runtime, Win-only Studio | 🟢 v1 — Linux + macOS + Windows; release validation tracked in the hardening board |
-| Visual canvas | ✅ | ✅ | 🟢 v1 (Phase 2) |
+| Visual canvas | ✅ | ✅ | 🔵 deferred |
 | Project resources tree | ✅ | ✅ | 🟢 v1 |
 | Tag browser (live PLC browse) | ✅ | ✅ | 🟢 v1 (Phase 1) |
-| Built-in script editor | ✅ | ✅ | 🟢 v1 |
+| Built-in script editor | ✅ | ✅ | Existing editor maintained. Expansion deferred. |
 | External agent-assisted HMI/SCADA authoring | ❔ | ❔ | 🟢 v1 planned — layouts, bindings, controls, alarms, trends and scripts through shared catalogs, validation and rendered preview; [acceptance scenario](planning/agent-authoring.md#pump-screen-acceptance-scenario). Optional MCP adapter deferred. |
 | Multi-developer concurrent editing | ✅ (locking) | ❔ | 🟢 v1 conflict detection for visual/external edits; live collaborative co-editing post-1.0 |
-| Undo/redo | ✅ | ✅ | 🟢 v1 |
+| Undo/redo | ✅ | ✅ | 🔵 graphical editing enhancements deferred |
 | Project diff / version control friendly | partial | partial | 🟢 v1 planned — portable text source, stable IDs and deterministic formatting; clean-checkout proof pending |
 | Team project repositories / external Git workflow | ❔ | ❔ | 🟢 v1 planned — local application repos, optional GitHub branches/review, offline validation and two-developer conflict fixture; [team contract](planning/project-engineering.md#team-repositories-and-agent-friendly-collaboration) |
 | Built-in git integration | ❌ | ❔ | 🔵 maybe — external Git tooling supports the planned team workflow without a built-in client |
@@ -264,8 +266,8 @@ We are not trying to be a 1:1 Ignition clone. Some explicit divergences:
 |---|---|---|---|
 | Scripting language | Jython 2.7 (Ignition) / C# (Optix) | **CPython 3.11+** | Modern Python, real ecosystem (numpy, pandas), no language EOL exposure. |
 | Script isolation | In-process | **Worker subprocesses** | Survives script crashes; sidesteps GIL contention. |
-| Project file format | Proprietary blob | **Directory of canonical JSON** | Diff-friendly; works with any VCS. |
-| Designer delivery | Java desktop app | **Browser-first; optional Tauri shell** | Shared editor; desktop speed remains a benchmark gate. |
+| Project file format | Proprietary blob | **Versioned JSON, TOML, Python and assets** | Diff-friendly; works with any VCS. |
+| Engineering | Java desktop app | Source and CLI with browser preview | Desktop packaging deferred. |
 | Runtime install | JVM bundle / .NET | **Single Rust binary + SQLite** | Zero-dependency deploy. |
 | Module distribution | Custom format | **crates.io / npm / PyPI** | No custom registry to maintain. |
 | Pricing | Per-server license | **Free, open source; AGPL core / MPL protocols** | No activation or per-server fee; commercial use remains permitted under the applicable licenses. |

@@ -1,6 +1,6 @@
 # OpenWebHMI — Stack Rationale
 
-> Current direction: [web-first designer and dependency-light core](planning/2026-09-architecture-review.md). Named UI libraries below describe earlier options, not an approved dependency list or an inventory of installed packages.
+> Follow the [agent-first engineering priorities](roadmap.md#engineering-priorities). The CLI and text formats serve engineers and agents. React supplies browser inspection and runtime rendering. Desktop tooling remains optional.
 
 > Why **Rust + Python (CPython 3.11+) + TypeScript** for an Ignition-class open-source SCADA/HMI platform — and why the combination matters.
 
@@ -11,7 +11,7 @@ This document is the substantive answer to "why not Java? why not C#? why not al
 | Layer | **Inductive Automation Ignition** | **Rockwell FactoryTalk Optix** | **OpenWebHMI** |
 |---|---|---|---|
 | Core / runtime | **Java 17 / JVM** | **C++/Qt native platform + C#/.NET NetLogic**[^optix-stack] | **Rust** |
-| Designer / IDE | **Java/Swing** | **C++/Qt + web technology; C#/.NET authoring**[^optix-stack] | **Browser-first React + TypeScript; optional Tauri shell** |
+| Designer / IDE | **Java/Swing** | **C++/Qt + web technology; C#/.NET authoring**[^optix-stack] | **Source files, Rust CLI and React browser inspection** |
 | Web HMI runtime | **Perspective** — React/TypeScript over Java backend | **Web Presentation Engine** — HTML5/browser | **React + TypeScript** |
 | Desktop HMI runtime | **Vision** — Java/Swing | **Native Presentation Engine** — Qt-based | post-1.0 (Tauri reuse) |
 | Scripting | **Jython 2.7.4** — Python 2.7 language level | **C#/.NET NetLogic** | **CPython 3.11+** in worker subprocesses |
@@ -73,9 +73,9 @@ The UI is half the platform's surface. Both the designer (authoring HMIs) and th
 - **Vite dev experience** — sub-second hot reload while authoring designer features. Compare: a Java/Swing designer cycle is "edit → build → restart" in tens of seconds.
 - **Same components serve designer + runtime.** A `Gauge` component renders the same in the designer (with selection adornments) and in the runtime (live-bound to a tag). One implementation, two contexts. Java's Swing widget set in Ignition doesn't share with Perspective's React widgets — they have to maintain both.
 
-## Why Python (scripting host) — and why this is the biggest differentiator
+## Why CPython for application extensions
 
-Modern CPython package compatibility is a useful differentiation; scripting API completeness and operational behavior still require validation.
+See the [working handler and supported API](../crates/scripting/README.md) before selecting packages or generating scripts.
 
 Python is an optional application scripting layer for event handlers, transformations,
 small workflows, PDF reports and CSV exports. It is not the primary mechanism for
@@ -118,7 +118,7 @@ Honest tradeoffs:
 Tempting and considered. Why we didn't:
 
 - **Plant engineers don't write Rust.** Scripting is for plant engineers and integrators, not platform contributors. Python's audience overlap with industrial controls is enormous; Rust's is small.
-- **Hot reload.** A Python script edit takes effect on next event. A Rust "script" requires `cargo build`, an artifact, and gateway reload. Authoring loop is 100× slower.
+- **Iteration.** Test independent calculations with fixed samples before enabling a reviewed handler on a test gateway.
 - **Library reach.** Rust's data/ML ecosystem (`linfa`, `polars`, `candle`) is excellent and growing, but ~5% the breadth of Python's. For this audience, that's the wrong direction.
 
 The compromise: **system-level code (drivers, tag engine, gateway, alarm engine) is Rust; user-level scripting is Python.** Each language plays the role it's best at.
@@ -167,7 +167,7 @@ TypeScript stays where it shines: the UI surface.
 
 Rust       — systems, performance, safety, deployment      [gateway, drivers, tag engine, scripting host, designer shell]
 TypeScript — UI, type-safe protocol, ecosystem            [designer UI, runtime, components, protocol-ts]
-Python     — data, AI/ML, plant-engineer scripting        [user scripts, predictive maintenance, designer extensions, LLM bridges]
+Python     — optional application extensions             [project scripts, calculations and reporting jobs]
 ```
 
 ## Related documents

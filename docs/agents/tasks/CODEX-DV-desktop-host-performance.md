@@ -5,7 +5,7 @@ owner: codex
 phase: 5
 status: open
 created: 2026-09-27
-last-update: 2026-09-29 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-DV — Package optional shared-UI desktop designer with responsiveness proof
@@ -58,6 +58,10 @@ The [project engineering plan](../../planning/project-engineering.md) records
 maintainer-directed scope clarification. Original brief and status are preserved.
 
 Measure Tauri/shared UI independently on macOS, Windows and Linux against recorded client budgets. Diagnose and optimize missed targets first; persistent failures may justify a separate scoped OS-native UI decision. Native rewrites remain optional and must preserve browser support and engine/project contracts.
+
+### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
+
+Desktop packaging, benchmarking and native UI expansion are deferred. Keep the existing shell compatible. The open status preserves the brief for future consideration.
 
 ## Claude review
 

@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: open
 created: 2026-07-12
-last-update: 2026-09-29 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-CL — Scripting system.* library gap
@@ -127,6 +127,10 @@ The [project engineering plan](../../planning/project-engineering.md) records
 maintainer-directed scope clarification. Original brief and status are preserved.
 
 The new plan retains CL ownership of existing system.* and timer/alarm trigger completeness. EB owns UI-invoked jobs, execution budgets and report artifacts; coordinate trigger/API tables with EB/CI. Database access is explicitly deferred to EE (Phase 5), HTTP connectors and view-open/close Python hooks remain deferred. This supersedes assumptions that all candidate APIs are v1 commitments; no stub may advertise support.
+
+### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
+
+Use the [documented worker surface](../../../crates/scripting/README.md) as the baseline for typed examples and offline fixtures. Test a supported handler against the real worker as well as synthetic inputs. Coordinate with EC and EB. Additional triggers and job APIs remain pending.
 
 ## Claude review
 

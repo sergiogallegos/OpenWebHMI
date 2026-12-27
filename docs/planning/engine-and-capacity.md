@@ -12,9 +12,7 @@ this document owns the workload definitions and engine delivery sequence.
    AGPL-compliant reuse is accepted; a third-party product SDK is not a v1 goal.
 2. Make the OpenWebHMI gateway itself a consumer of that same engine. A second,
    minimal example application must prove reuse without copying internal code.
-3. Deliver browser authoring and operation first. Future installable designers use
-   the shared web interface plus narrow native host adapters, subject to measured
-   responsiveness. Three separate native UI implementations are not committed.
+3. Prioritize source files and CLI operations for engineering, browser verification and browser operation. Desktop IDE delivery is deferred.
 4. Target 50,000 live tags and 50 concurrent runtime clients on a medium deployment,
    with 30 days of selected raw process history at a defined recording rate.
 5. Preserve a separate low-resource headless profile. The 50K workload is not
@@ -176,7 +174,7 @@ Rust host application ──> openwebhmi-engine <── gateway composition / CL
   A C ABI, Python engine bindings, WASM engine and stable dynamic plugin ABI are
   deferred until a concrete consumer justifies their ownership/FFI burden.
 
-## Minimal deployment and fast desktop design
+## Minimal deployment and browser responsiveness
 
 Provide explicit build/deployment profiles, not one binary enabling every driver,
 Python and GUI dependency. A minimal engine must build independently of the Cargo
@@ -190,16 +188,7 @@ versions where compatible. Keep reviewed pins. Build/test-only tooling need not 
 installed at runtime. No new deployment profile is claimed until dependency checks
 and a real low-resource hardware run pass.
 
-Designer responsiveness is a release condition, not an assumption about webviews.
-Use the same editor in browsers and optional Tauri apps. Isolate file dialogs and
-other native capabilities behind small host adapters; preload only the active view,
-virtualize large tag trees and defer Monaco until needed. Initial benchmark targets
-on a recorded four-core/8 GB client: p95 input feedback <=100 ms, p95 drag frame
-<=16.7 ms in a representative 500-component view, warm project open <=2 s, and cold
-local application ready <=3 s. Record document/tag sizes, renderer/webview version,
-network conditions, client memory and startup definitions. Runtime and Designer
-processes are measured separately from the gateway. Revisit rendering choices if
-measurements fail before considering a separate native UI rewrite.
+Measure browser preview and runtime separately from the gateway. On a recorded four-core/8 GB client, retain targets of p95 input feedback ≤100 ms, warm project open ≤2 s and cold local readiness ≤3 s. Record document size, tag count, browser version, network conditions, memory and startup definitions. Measure the time from a validated source change to a visible preview. Keep native host capabilities behind adapters. Desktop packaging and canvas interaction benchmarks are deferred with DV.
 
 ## Open authoring extension
 
@@ -221,11 +210,11 @@ and adds no model SDK or AI service to the minimal engine.
 | Extract foundation | BX service context, BV paths | DM domain/schema; DN engine API | No storage in core/protocol graph; independent second consumer |
 | Reduce runtime footprint | CK build matrix | DO feature profiles | Independent minimal builds, dependency budget, real edge run |
 | Replace transport safely | BE/BG/BU and CJ | DP Axum/Hyper | Old wire compatibility, limits/TLS/origin/security tests |
-| Deliver browser authoring | CC integrity, CN platform proof | DQ browser deployment; DR draft/publish | Offline/browser matrix and atomic revision-checked publishing |
+| Deliver browser inspection | CC integrity, CN platform proof | DQ browser deployment; DR draft/publish | Offline/browser matrix and atomic revision-checked publishing |
 | Prove history capacity | CG SQL reads, CH audit queries | DS historian ingest/retention | Durable batches, disk-pressure/restart tests, 30-day dataset |
 | Upgrade UI toolchain | Existing widget/runtime tests | DU frontend upgrades | One compatible group per checkpoint, no peer suppression |
 | Reach target performance | BW tag scaling, CB rendering, CE/CF alarms | DT final evidence | Edge/Standard/Medium benchmarks and sustained mixed-load soak |
-| Optional desktop | CN browser gates complete | DV desktop host/performance (Phase 5) | Three-platform packages and measured interaction budgets |
+| Optional desktop | CN browser gates complete | DV deferred | Three-platform packages and measured interaction budgets |
 
 DT's harness work starts before optimizations; final certification depends on the
 other stages. Existing security fixes are not blocked on architectural cleanup.
@@ -262,9 +251,7 @@ the plan must not be described as shipping those capabilities.
 
 The [project engineering plan](project-engineering.md) refines the engine's internal
 purpose, optional application scripting, reproducible Python environments and
-Designer/CLI deployment. EB/EC/ED augment v1 delivery; EE database adapters and DV
-desktop remain Phase 5. A native UI on an affected OS is an optional decision only
-after measured Tauri/shared-UI optimization fails agreed interaction budgets.
+CLI deployment with browser verification. EB/EC/ED augment v1 delivery. EE database adapters remain Phase 5. DV and native UI work are deferred.
 The zero-third-party-dependency target applies to pure domain code; async services
 and adapters retain reviewed dependencies. The independent host remains a required
 architectural test, not a separate product-platform promise.

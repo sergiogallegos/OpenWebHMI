@@ -1,6 +1,6 @@
 # OpenWebHMI — Roadmap
 
-> September 2026 restart: browser authoring is the v1 designer target; Tauri is optional. See the [architecture review and ordered migration](planning/2026-09-architecture-review.md). Earlier phase descriptions below record the original desktop-first plan.
+> The December 26 engineering priorities supersede earlier Designer delivery assumptions. Phase history records how the current software developed. The [board](agents/board.md) tracks implementation and review.
 
 > Phased plan to **OpenWebHMI 1.0**: an Ignition-class open-source SCADA/HMI platform. Each phase has a single, testable exit criterion. **Until physical PLC hardware is available to the project, phases 1 through 3 exit on a documented EtherNet/IP simulator** (see Phase 1). Real-hardware validation is a hard gate before tagging 1.0 — see [Real-hardware validation gate](#real-hardware-validation-gate-pre-10).
 
@@ -12,8 +12,24 @@ The [Automated Cell 1 walkthrough](machine-profiles.md) covers the current offli
 
 - **Available for evaluation.** The [four demo kits](../README.md#try-the-demos) illustrate EtherNet/IP assembly, OPC UA cooling, TwinCAT ADS packaging and virtual CNC milling. Each separates offline simulation from connected commissioning.
 - **Experimental authoring.** The [requirements workflow](requirements.md#generate-from-a-structured-brief) compiles a versioned station brief into an offline plan, project and Designer snapshot. Proposed addresses remain unverified. The CLI does not execute acceptance checks.
-- **Next priorities.** Extend tag mapping, validate requirements against actual evidence, and keep agent and manual edits reviewable in a shared project. The lightweight Designer checklist remains a proposal.
+- **Next priorities.** Make the same change reproducible from an editor, a coding agent and offline CI. Extend mapping, rendered acceptance checks and revision comparison.
 - **Release work.** Driver recovery, command correctness, secure publishing, workload measurements and sustained hardware validation remain open. The historical phase descriptions below do not establish production readiness.
+
+## Engineering priorities
+
+Accepted 2026-12-26. Priority indicates where engineering effort goes. [Task status](agents/board.md) and release evidence are tracked separately.
+
+| Priority | Work | Evidence required |
+|---|---|---|
+| P0 | Gateway, commands and drivers · BC–BH, BI–BQ, DA, CR | Authorization, quality loss, reconnect, resource limits and the existing hardware gate pass independently of UI work. |
+| P0 | Source and CLI · DW–DZ | A clean checkout supports manual and agent edits, stable IDs, machine-readable catalogs, file diagnostics and reproducible drafts. Conflicting edits preserve both versions. |
+| P0 | Components and simulation · CD, EF, EL, EU, EV | Run the [pump scenario](planning/agent-authoring.md#pump-screen-acceptance-scenario) with a deliberately bad binding and clipped label. Record corrected behavior and screenshots against the reviewed revision. |
+| P1 | Optional CPython · CL, EC, EB | Test typed handler examples offline and against a worker. Rebuild a pinned environment and exercise job limits, failure and authenticated report access. |
+| P1 | Portable delivery and browser inspection · EY, DQ, CN, EZ | Start locally without a developer toolchain. Prove CLI and browser review on all three OS targets. Show loss of live quality and reject preview writes. |
+| P1 | Publication and maintenance · DR, ED, CJ, FA | Reject stale or unauthorized candidates, verify the active revision and reproduce a fault from redacted diagnostics. Rehearse rollback. |
+| P2 | Optional visual editing | Maintain existing form edits. Consider enhancements after evidence of a specific review or inspection problem. |
+
+Desktop packaging (DV), a standalone IDE, drag-and-drop authoring and expansion of embedded code editors are deferred. Preserve existing installations and file compatibility. The CLI and shared services must cover the workflow without automating Designer. Browser tests still verify what operators see.
 
 ## Gateway integration order
 
@@ -50,7 +66,7 @@ security and driver fixes; schema/domain extraction (DM) and service context (BX
 engine API (DN); minimal feature profiles (DO); Axum transport (DP); browser
 delivery (DQ) and safe publishing (DR); historian ingestion/retention (DS with CG);
 frontend upgrades (DU); final capacity and platform proof (DT/CK/CN). Desktop
-packaging/performance (DV) follows as optional Phase 5 work. Existing Phase 0–4
+packaging and performance work (DV) is deferred. Existing Phase 0–4
 sections below describe the original feature ladder, not evidence that this
 restart program is complete.
 
@@ -63,8 +79,7 @@ Agent-assisted authoring is a v1 requirement: [open authoring plan](planning/age
 DW records the decision; DX defines portable project source and offline schemas;
 DY adds terminal scaffolding/validation and the local browser preview service; DZ
 adds external-edit reconciliation and conflicts. DR owns shared publication for
-both CLI and Designer. An end-to-end terminal-to-Designer fixture is a release
-gate. The [pump-screen scenario](planning/agent-authoring.md#pump-screen-acceptance-scenario)
+the CLI and any browser client. A source-to-runtime fixture with browser verification is a release gate. The [pump-screen scenario](planning/agent-authoring.md#pump-screen-acceptance-scenario)
 proves layout/control creation, bindings, alarms, trends, validation correction,
 rendered preview inspection and engineer review before authorized publication.
 Optional MCP may expose the same authoring services to compatible clients; its
@@ -84,8 +99,7 @@ publish/offline transfer (ED around DR). CL retains existing scripting API/trigg
 ownership; EF owns the paired custom component authoring/package contract;
 EE named local database scripting is Phase 5. These are implementation
 gates, not shipped capabilities. Engine extraction serves internal modularity;
-AGPL-compliant reuse is accepted. DV measures Tauri on all three OSes before any
-optional native-UI decision.
+AGPL-compliant reuse is accepted. DV and native UI work are deferred.
 
 ---
 
@@ -128,35 +142,9 @@ Deliverables:
 
 ---
 
-## Phase 2 — Designer MVP (target: ~3 months)
+## Phase 2 — Designer MVP (historical)
 
-**Goal:** stop hand-editing project JSON. A user can build a real screen — first via a structured form-based UI, ideally with a visual canvas if scope allows.
-
-> **Phase 2 is the highest-risk phase.** A drag/drop visual designer is genuinely a small IDE. To de-risk this, deliverables are split into **Required** (must ship to exit Phase 2) and **Stretch** (desirable, but explicitly allowed to slip into Phase 4 without blocking Phase 3 from starting). If everything stretches, Phase 4's "1.0 polish" absorbs the canvas work, and Phase 2 still delivers a usable authoring experience via the form-based UI.
-
-### Required deliverables (must ship to exit Phase 2)
-
-- **Project explorer**: tree of views, tags, alarms, scripts, drivers; create/rename/delete artifacts.
-- **Tag browser** wired to live PLC tag introspection (Phase 1's `Driver::browse` if available, otherwise a manual import form).
-- **Form-based view editor**: views are authored as structured artifacts (component tree edited via property panels), not by drag/drop. Adding a component is a "+ Add" button that spawns the component with default props at a default position; positioning is via numeric x/y/width/height fields in the property panel.
-- **Property panel**: every component prop editable; tag-binding picker for bindable props.
-- **Project save/load**: authoring saves update revision-checked drafts; runtime changes only on explicit atomic publication (DR). The original save/hot-reload behavior requires migration.
-- **Component library v1, essentials only (6 components):** `Label, ValueDisplay, NumericInput, Indicator, Image, Container`.
-- **Designer preview**: browser preview of a validated draft with simulated data; explicit script testing is separate. Optional Tauri shares this renderer.
-
-### Stretch deliverables (allowed to slip into Phase 4 if time-pressured)
-
-- **Visual canvas (react-konva or equivalent)**: drag/drop, select, move, resize, delete.
-- **Snap-to-grid**, **undo/redo**, **multi-select** + **align/distribute**.
-- **Drag-from-tag-browser-onto-component** binding gesture.
-- **4 additional components**: `Button, Rectangle, Line, ToggleSwitch`.
-- **Theme editor UI** (the runtime supports themes; the designer authoring UI for them is the stretch).
-
-### Exit criterion (Phase 2)
-
-A user with no JSON editing builds a 5-screen HMI against the **simulated CompactLogix from Phase 1**, including navigation, value displays, manual write buttons, and one indicator showing simulator connection state. The whole project round-trips: save → reopen designer → render in runtime. Whether the user authored the screens via form-based UI or visual canvas does not change the criterion — both produce the same project artifacts.
-
----
+The form-based editor, tag browser and shared components remain available. The earlier canvas stretch goals have no v1 release dependency. Current acceptance starts with a versioned project, validates it offline and compares the simulated screen with operator requirements. Existing form edits must preserve the same file and runtime contracts.
 
 ## Phase 3 — Core SCADA features (target: ~3 months)
 
@@ -182,7 +170,7 @@ Deliverables:
   - Worker subprocess pool, JSON-RPC IPC.
   - Tag-change, timer and alarm handlers tracked by CL; UI-invoked job lifecycle by EB.
   - Explicit supported `system.tag`, `system.alarm`, `system.util` APIs. Named database/HTTP connectors are post-v1; unsupported APIs must not appear as working completions.
-  - Script editor in designer (Monaco + Python syntax + auto-completion stubs for `system.*`).
+  - Typed Python API examples and test fixtures for code editors and agents. Maintain the existing script editor.
   - Per-script resource limits.
 
 **Exit criterion:** the simulator-backed HMI from Phase 2 now (a) raises a high-temperature alarm, (b) trends a process variable for the last 24h, (c) requires login with an `Operator` role to write tags, and (d) runs a Python script that writes a derived setpoint based on two inputs.
@@ -191,7 +179,7 @@ Deliverables:
 
 ## Phase 4 — 1.0 release (target: ~3 months)
 
-**Goal:** a small real plant could deploy this. Plugin SDK is real. Docs cover everything a contributor needs. **Picks up any Phase 2 stretch deliverables that slipped** (visual canvas, snap/undo/redo, the remaining 4 components, theme editor) before tagging 1.0.
+**Goal:** prove a complete source-to-deployment workflow for a small plant, including the plugin SDK, documentation, browser review and release gates. Graphical editor expansion is deferred.
 
 > **Driver scope expansion (2026-04-30).** The original Phase 4 plan listed OPC UA as the only second driver. Per maintainer direction, Phase 4 now ships **four new drivers** alongside Rockwell: OPC UA, Modbus (TCP+RTU), MQTT (generic + Sparkplug B), and Beckhoff ADS. Each lands as a real driver crate + simulator harness + simulator-driven CI integration tests + wiki entry + designer manual smoke step. Real-hardware validation remains the pre-1.0 gate for `driver-rockwell` only; the simulator-validation bar is the merge gate for the others. See the gateway integration order above for commissioning priorities.
 
@@ -209,10 +197,10 @@ Deliverables:
 - **Backup / restore:** project export to `.owhmi` archive; gateway-level backup including historian + alarm history.
 - **Audit log:** every project change, alarm ack, manual tag write recorded with `(user, ts, action, target)`.
 - **Reporting (lightweight):** bounded Python PDF/CSV jobs with authenticated downloads (EB), prepared optional environments (EC), and target-aware project export/publish (ED/DR). No ML platform or unrestricted access to internal gateway databases.
-- **Docs site:** `docs.openwebhmi.org` (or repo-wiki for now) covering: install, designer tutorial, scripting tutorial, plugin authoring, deployment.
+- **Docs site:** `docs.openwebhmi.org` (or repo-wiki for now) covering: installation, source editing, simulation, Python, deployment and maintenance.
 - **Performance baseline:** documented results for 1k / 5k live tag scenarios.
 
-**Exit criterion:** tagged `1.0.0` release on GitHub. The full Ignition Edge analog: gateway, designer, runtime, alarms, history, scripting, five real drivers, plugin SDK, docs. A community contributor can submit a driver or component without core-team hand-holding.
+**Exit criterion:** tagged `1.0.0` release on GitHub. Verify the gateway, project CLI, browser preview and runtime, alarms, history, scripting, five drivers, plugin SDK and documentation. A community contributor can submit a driver or component without core-team hand-holding.
 
 ### Real-hardware validation gate (pre-1.0)
 
@@ -251,7 +239,7 @@ built-in starter project is specified in
 
 ### Optional engineering services
 
-- DV: Tauri desktop adapters with three-platform performance proof; native UI is an optional evidence-driven follow-up.
+- DV remains deferred pending a concrete desktop requirement.
 - EE: named project-owned SQLite scripting, then separately scoped external connectors.
 - ML and model-serving infrastructure remain deferred; ordinary application scripts and reports do not depend on them.
 
@@ -318,8 +306,7 @@ pilot workload and operating requirements justify it.
   Designer assistance remain independent post-1.0 tracks. Optional hosted
   management follows the edge + cloud direction above.
 
-All modules preserve Linux, macOS, and Windows support for both Gateway and
-Designer. Platform-specific integrations remain optional adapters.
+All modules preserve Linux, macOS, and Windows support for the gateway, CLI and browser tools. Platform-specific integrations remain optional adapters.
 
 ---
 

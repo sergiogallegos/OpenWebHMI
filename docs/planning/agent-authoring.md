@@ -2,17 +2,13 @@
 
 The [DX/DY offline prototype](../agent-projects.md) handles a limited simulation scaffold and local snapshot import. Shared editing, migration and publication remain planned.
 
-Accepted product direction, 2026-09-27. The Designer
-is the visual engineering environment for an OpenWebHMI application. Engineers,
-terminal tools and coding agents must be able to author the same project without
-automating clicks or editing private gateway databases. This extends the
-[engine and capacity plan](engine-and-capacity.md), not the runtime's control scope.
+Updated 2026-12-26. [Engineering priorities](../roadmap.md#engineering-priorities) make text files, catalogs and CLI operations the primary interface. Every authoring operation needs an editor-independent path with documented inputs, stable diagnostics and repeatable checks. Designer supports visual verification and existing manual edits. Keep CI independent of any model, desktop shell or GUI automation.
 
 Product positioning — **Describe your machine. Generate your HMI. Own your project.**
 
 Start with [requirements and acceptance checks](../requirements.md). Prioritize documented project inputs, reusable components, explicit tag mappings, reproducible generation, offline validation and a reviewable diff. Engineers should be able to iterate with their own coding agent and inspect the result in a lightweight Designer.
 
-A requirements checklist or file editor in Designer is an option to evaluate. Test whether it helps engineers identify missing units, unresolved tags and untested conditions before choosing a UI. Keep manual editing available and measure how quickly an engineer can review a change and reproduce the preview.
+Put missing units, unresolved tags and untested conditions in structured reports first. Measure how quickly engineers can reproduce a preview, identify an error and verify the corrected revision.
 
 Public copy must label this workflow planned until DX/DY/DZ/DR pass. Do not claim
 market-first status, universal agent compatibility or quantified time savings
@@ -30,8 +26,7 @@ Accepted clarification, 2026-10-18; implementation pending. Engineers will be ab
 to use external coding agents to create and modify HMI/SCADA interfaces through
 documented project formats, component catalogs, validation and preview tools.
 The supported workflow covers layouts, tag bindings, controls, alarms, trends,
-themes and application scripts, with the Designer open for inspection and manual
-correction. Agent use remains optional and provider-neutral.
+themes and application scripts. Engineers can inspect the result in a browser and correct the source in any editor. Agent use remains optional and provider-neutral.
 
 The authoring loop is: inspect project and component/tag catalogs, prepare source
 changes, validate, inspect the rendered preview, correct findings, and present a
@@ -205,6 +200,8 @@ preview; a concurrent dirty edit conflicts without data loss. An invalid source
 fails with file-level diagnostics. Runtime stays on the prior published revision
 until explicit authorized publish; denied/stale publish and rollback are tested.
 
+Run the fixture from a clean application checkout using documented commands. Repeat one change manually and through an agent-authored patch. Compare the resulting project IDs, bindings and validation output. Record elapsed time, interventions and failed checks. Reproduce the checks offline without an agent. CI must fail on an invalid binding even if the previous preview rendered correctly.
+
 ### Pump-screen acceptance scenario
 
 DX/DY/DZ/DR must demonstrate this concrete instance of the release fixture:
@@ -246,8 +243,7 @@ reconciliation and draft publication above remain implementation tasks.
 The [project engineering plan](project-engineering.md) specifies Git-ready scaffolding,
 optional AGENTS.md and CI examples, text-authored interface actions, paired component
 extensions, Python jobs/environments and target-aware deployment. The intended
-workflow keeps the Designer open while an external terminal agent edits the same
-checkout. GitHub is optional; no remote creation or push occurs implicitly. DX/DY/DZ
+workflow supports a browser preview alongside an external editor or agent in the same checkout. GitHub is optional; no remote creation or push occurs implicitly. DX/DY/DZ
 must expose validation, script-test results and preview diagnostics to both clients.
 EB/EC provide script testing and environments; ED wraps DR publication for deployment.
 All supported project configuration has a text representation; assets may be binary.

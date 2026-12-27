@@ -14,10 +14,15 @@ Scope:
 
 Read `VISION.md` before doing anything that might cross a "won't merge" line.
 
+## Engineering direction
+
+Follow [the release priorities](docs/roadmap.md#engineering-priorities). Application projects are editable source for engineers and agents. Document schemas, CLI examples, structured failures and offline tests before adding editor controls. Use the shared renderer for visual acceptance. Preserve existing Designer compatibility. Desktop IDE and canvas expansion are deferred. Keep passive preview separate from script execution, authorized publication and PLC writes.
+
 ## Map
 
 ```
 crates/             Rust workspace
+  cli/                offline project authoring, validation and simulation artifacts
   gateway/            single binary: tags, drivers, historian, alarms, auth, scripting
   driver-api/         Driver trait + supervisor
   driver-*            five v1 drivers (rockwell, opcua, modbus, mqtt, ads)
@@ -31,7 +36,7 @@ crates/             Rust workspace
   protocol/           wire types shared with TS via codegen
 apps/               TypeScript apps (Vite/React/Tauri)
   runtime-web/        browser HMI runtime
-  designer/           Tauri designer
+  designer/           browser preview, inspection and existing form editors (optional Tauri shell)
   website/            public marketing + docs (Astro)
 packages/           TypeScript libraries
   component-library/  HMI components (bindings, write-back tagPath pattern)

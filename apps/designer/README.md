@@ -1,6 +1,6 @@
 # OpenWebHMI Designer
 
-Form-based Phase 2 designer for authoring view JSON through the gateway. This is intentionally not a canvas editor; visual canvas authoring is deferred.
+Designer is the browser companion to [source-based engineering](../../docs/engineering.md). Use it to preview snapshots and inspect components. Existing forms and scripts remain supported. Connected edits can affect the gateway. Use a test instance. Canvas expansion and desktop packaging are deferred under the [engineering priorities](../../docs/roadmap.md#engineering-priorities).
 
 ## Prerequisites
 

@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-27
-last-update: 2026-12-20 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-DY — Add headless project CLI and local browser preview service
@@ -96,6 +96,10 @@ Verified motor, cylinder and valve controls, read-only camera and sensor cards, 
 ### 2026-12-20 20:31  codex [GPT-6]
 
 Added project edit, diff, preview --base and reviewed apply to a fresh directory. Verified eight pages and twelve signals in macOS Chrome. The Logix baseline correctly reported four missing tags. Workspace tests passed (197 Rust, 202 frontend and 11 offline inventory tests, the latter two suites three times). Frontend chunk warnings remain. No physical PLC, concurrent editing, remote publication or other browsers tested.
+
+### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
+
+Prioritize the CLI as the primary interface for editors, agents and CI. The [walkthrough](../../engineering.md) exercised a label edit, plan, generation, validation, snapshot export and evidence review. Review correctly reported incomplete observations and seven unmapped devices. No visual checks ran for this example.
 
 ## Claude review
 

@@ -1,6 +1,20 @@
 # OpenWebHMI — Architecture
 
-> Status: v1 design with implementation gaps. The [September 2026 architecture review](planning/2026-09-architecture-review.md) records verified code boundaries, the web-first designer direction, and the dependency-light core migration. Descriptions below are design targets unless confirmed there; they are not a feature-completion report.
+> This is a v1 design. See the [current workflow](engineering.md), [engineering priorities](roadmap.md#engineering-priorities) and [earlier architecture review](planning/2026-09-architecture-review.md) for implementation boundaries.
+
+## Engineering path
+
+```text
+Requirements + versioned files ← engineer in an editor or external agent
+             ↓
+Rust CLI → schemas, validation, candidate diff and simulation inputs
+             ↓
+Browser preview → rendered evidence and revision review
+             ↓ explicit authorization for the target
+Gateway → active revision, health, audit and rollback
+```
+
+The target architecture gives the CLI and browser the same project contracts. A browser or model must never be required to generate or validate source in CI. Browser rendering remains part of visual acceptance. Full-project activation and rollback are planned. Today the offline station package, connected form editor and limited screen revisions have [different effects](engineering.md#release-and-maintain-a-revision).
 
 ### Implemented machine example
 
@@ -8,7 +22,7 @@ The [machine profile generator](machine-profiles.md) runs before Designer login.
 
 ## 1. Mission
 
-Open-source, web-first **SCADA / HMI** platform for small and mid-size industrial systems, of comparable capability to Inductive Automation **Ignition**, with **FactoryTalk Optix** as a secondary reference. Browser-first designer with an optional desktop shell, gateway-centric runtime, plant-floor connectivity via five v1 drivers: Rockwell EtherNet/IP, OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), and Beckhoff TwinCAT (ADS). Designed so the community can extend drivers, components, and scripting libraries without forking.
+Open-source, web-first **SCADA / HMI** platform for small and mid-size industrial systems, of comparable capability to Inductive Automation **Ignition**, with **FactoryTalk Optix** as a secondary reference. Engineers work from source with the CLI and browser preview. The gateway hosts the running project and connects to equipment through five v1 drivers including Rockwell EtherNet/IP, OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), and Beckhoff TwinCAT (ADS). Designed so the community can extend drivers, components, and scripting libraries without forking.
 
 **Primary v1 target:** parity with a meaningful subset of Ignition Edge / Standard, bounded by the v1.0 scope envelope below.
 
@@ -23,7 +37,7 @@ Open-source, web-first **SCADA / HMI** platform for small and mid-size industria
 | Concurrent runtime clients | **≤ 50** browser sessions per gateway |
 | Drivers shipped | Rockwell EtherNet/IP, OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), Beckhoff TwinCAT (ADS); others post-1.0 |
 | Runtime surfaces | Web (browser) only; Tauri desktop runtime is post-1.0 |
-| Designer surfaces | Browser-first on Linux, macOS, and Windows; optional Tauri shell |
+| Engineering | Text source, Rust CLI and browser inspection on Linux, macOS and Windows |
 | Gateway platforms | Linux, macOS, Windows; ARM Linux / Raspberry Pi deployment is documented in [`docs/deployment/raspberry-pi.md`](deployment/raspberry-pi.md) |
 | Authentication | Local users/roles plus server-authoritative tag/action ACL target (BF); per-view ACLs alone are insufficient; SSO/AD/LDAP post-1.0 |
 
@@ -34,7 +48,7 @@ These are acceptance targets, not measured implementation capabilities. The [eng
 OpenWebHMI follows the **Ignition gateway-centric** model:
 
 - A single **Gateway** (Rust binary) is the deployment unit. It owns the project, the tags, the drivers, the historian, the alarm engine, the scripting host, and authentication.
-- Many **Designer** clients (browser-first on Linux, macOS, and Windows, with an optional Tauri shell) connect to a gateway to author projects.
+- Engineers edit local files directly or with agents. Browser clients preview offline snapshots and can connect to a gateway for authorized inspection or existing form edits.
 - Many **HMI Runtime** clients (browser) connect to the same gateway to render projects with live tag data.
 - **Local mode** = one gateway + one client co-located on a single machine. Same code path as multi-client; just one process per role.
 
@@ -97,7 +111,7 @@ browser access nor the MQTT driver alone supplies these capabilities. See the
 | Drivers | **Rust** (in-process plugins) | Tightest possible coupling to tag engine; reuse vendor crates (`rust-ethernet-ip`, `tokio-modbus`, etc.). |
 | Scripting | **CPython 3.11+** worker subprocesses over JSON-RPC | Familiar to plant engineers (Ignition uses Jython); subprocess isolation sidesteps GIL contention and survives script crashes. |
 | Wire protocol | **JSON over WebSocket** (v1) | Single duplex stream per client; debuggable; trivial TS interop. MessagePack/CBOR is a future optimization. |
-| Designer / IDE | **React + TS** in a browser; optional Tauri shell | Browser authoring is the v1 delivery target. Shared editor/project contracts preserve future desktop options. |
+| Engineering tools | Rust CLI and React + TS inspection UI | Shared project services expose schemas and structured results. Browser preview shares the runtime renderer. |
 | HMI runtime | **React + TS** in a browser | Single rendering surface for v1; web-only is dramatically simpler than Vision-style desktop client. |
 | Component library | **React** components, schema-driven | Same components used by designer (with adornments) and runtime (live). |
 | Persistence | **SQLite** for project store, historian, auth | Zero-ops, embedded, single-file backups. Pluggable backend (Postgres + Timescale) deferred to v2. |
@@ -232,16 +246,7 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 - Why subprocesses, not in-process: GIL contention would bottleneck many concurrent scripts; a script that segfaults a C extension would otherwise crash the gateway. Subprocess restart is cheap and keeps the gateway alive.
 - IPC: stdin/stdout JSON-RPC between gateway and worker.
 - Current documented working trigger: `on_tag_change`. CL owns timer/alarm completion; EB owns explicit UI-invoked jobs. View-open/close Python hooks remain deferred. Unsupported triggers must be reported explicitly.
-- Candidate API illustration, not the shipped surface. CL owns the supported/deferred table; database and HTTP adapters are post-v1:
-  ```python
-  system.tag.read(path)        # → TagValue
-  system.tag.write(path, val)
-  system.tag.subscribe(path, callback)
-  system.alarm.ack(alarm_id, note)
-  system.db.query(sql, params) # deferred: named project-owned connection, not internal DB
-  system.http.get/post(...)
-  system.util.now() / .log() / .send_message()
-  ```
+- [Current Python API](../crates/scripting/README.md) supports tag reads and writes, logging, gateway time and tag-change callbacks. CL owns trigger and API coverage. Database and HTTP adapters are deferred.
 - Script source lives in the project. Target: explicit script grants; UI-triggered jobs are additionally constrained by the authenticated caller, while scheduled jobs use an explicit service identity. No client-supplied identity or implicit elevation.
 - Execution limits remain implementation work: bounded event/job queues, timeouts, cancellation and per-OS resource enforcement with documented limits. Subprocesses are not a security sandbox. EB owns jobs/report artifacts; EC owns optional reproducible environments. See the [project engineering plan](planning/project-engineering.md).
 
@@ -270,23 +275,17 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 - The backup endpoint shares the WebSocket TLS configuration. Restore checks the Administrator bearer token from the request headers before reading the archive. `--backup-max-bytes` limits the compressed restore request and defaults to 256 MiB.
 - v2+: OIDC / SSO, AD/LDAP, audit log export.
 
-### 4.10 Designer / IDE (`apps/designer`)
+### 4.10 Browser engineering tools (`apps/designer`)
 
-React UI (TS) in the browser, with an optional Tauri shell (Rust). Browser authoring
-is the v1 delivery target across Linux, macOS, and Windows. See the restart review
-for production hosting, offline assets, and browser-security gaps.
+Designer remains the browser client for snapshot preview, catalog inspection and existing form-based configuration. Its gateway operations use the shared WebSocket protocol and the authenticated role. A connected save can affect the gateway.
 
-Modules:
-- **Connection** — pick gateway, log in.
-- **Project explorer** — tree of views, tags, alarms, scripts, drivers.
-- **Tag browser** — view + edit tag definitions; browse PLC tags via `Driver::browse()` and bulk-import.
-- **Visual canvas** — drag/drop components, property panel, tag binding picker. Current implementation is form-based; visual authoring must meet interaction budgets before selecting additional canvas dependencies.
-- **Script editor** — Monaco with Python syntax + intellisense for `system.*` exposed via TS-generated stubs.
-- **Alarm config**, **driver config**, **theme editor**.
-- **Run / preview** — shares the web renderer with synthetic/recorded data; target preview has no implicit script execution, device connection or PLC writes.
-- **External authoring** — a project explorer, visual layout, scripts and configuration over the same portable source used by terminal agents. Offline CLI validation and local development service bridge filesystem edits to the browser; dirty editor conflicts preserve both versions. This is planned in DX/DY/DZ.
+Prioritize three review paths alongside the CLI.
 
-The designer talks to the gateway over the **same WebSocket protocol** as the runtime, just with `Designer` role privileges (write-project, run-tests, etc.).
+- **Simulation** renders the candidate with synthetic inputs using the runtime component library. Passive preview must never execute scripts or issue device commands.
+- **Inspection** shows the binding, value, units, quality, source and freshness. EZ requires a distinct gateway-enforced read-only session with explicit loss of data.
+- **Review** associates the rendered result with the source revision. DZ preserves conflicting edits. DR and ED validate authorization, target and revision before publication or rollback.
+
+These are targets. Preserve form and script compatibility while deferring new graphical editing tools, a standalone IDE and desktop packaging.
 
 #### 4.10.1 View schema v1
 
@@ -394,7 +393,7 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 
 - **Gateway is the trust boundary.** All PLC writes go through gateway authorization — no client talks to a PLC directly.
 - **Drivers are trusted code** (in-process). Community drivers must be vetted before being recommended.
-- **Scripts are semi-trusted.** Run in worker subprocesses; resource limits (CPU, memory, network) enforced by the host. They have full `system.*` access — they're authored by the project owner, not arbitrary users.
+- **Scripts require trust.** Workers can use host resources and request gateway writes. Timeouts and process restart limit failures. OS resource limits and fine-grained grants remain work for the platform.
 - **Operators are untrusted.** The gateway checks the session's write permission and the stored policy for its open views before routing an operator write. Project scripts use their separate audited write path.
 - **Wire transport:** TLS via rustls in production. WSS + HTTPS only.
 
@@ -450,7 +449,7 @@ Commands, event delivery, snapshots/gaps and read models get explicit contracts;
 this does not require distributed CQRS, event sourcing or a broker. SQLite stays
 the default while its Medium history workload is benchmarked before release.
 
-Browser and optional Tauri designers share editor logic and presentation. Host
+Browser verification uses the shared renderer. Host
 capabilities sit behind adapters. Draft saves use revision checks; publishing is
 a separate atomic operation with rollback, audit and a paired runtime migration.
 Until that work lands, existing saves/hot reload must not be represented as safe
@@ -471,7 +470,7 @@ see the [authoring workflow and acceptance scenario](planning/agent-authoring.md
 ## 12. Project engineering revision (2026-09-29)
 
 The [project engineering plan](planning/project-engineering.md) owns the shared
-Designer/terminal workflow, application scripting and deployment contracts.
+source and CLI workflow, application scripting and deployment contracts.
 Engine extraction primarily supports internal modularity and replaceable adapters;
 the independent host remains proof. AGPL-compliant reuse is accepted without a
 third-party product SDK commitment. Pure domain code targets std/core only.
@@ -490,7 +489,7 @@ Git operations never implicitly publish. The
 [team workflow and two-developer fixture](planning/project-engineering.md#team-repositories-and-agent-friendly-collaboration)
 remain implementation work under DX/DY/DZ and ED/DR.
 
-Optional CPython services run bounded event handlers and longer UI-invoked jobs.
+Planned optional CPython services will run bounded event handlers and longer UI-invoked jobs.
 PDF/CSV artifacts have authenticated download/expiry; EC prepares pinned environments
 explicitly per target. Python is absent from minimal builds and never executes on
 project open or passive preview. Named local database access is Phase 5 (EE).

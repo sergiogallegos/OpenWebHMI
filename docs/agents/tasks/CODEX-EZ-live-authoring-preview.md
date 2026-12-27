@@ -5,7 +5,7 @@ owner: codex
 phase: 5
 status: open
 created: 2026-12-20
-last-update: 2026-12-20 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-EZ — Read-only live values in the authoring canvas
@@ -30,6 +30,10 @@ Test rejected writes, stale data, reconnect, denied access, cleanup and multiple
 ### 2026-12-20 21:25  codex [GPT-6]
 
 Planned at maintainer request. Implementation and validation are pending.
+
+### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
+
+Use the shared browser preview for read-only binding inspection. Canvas authoring is unnecessary. Preserve server-side denial of commands, writes and scripts and explicit stale quality.
 
 ## Claude review
 
