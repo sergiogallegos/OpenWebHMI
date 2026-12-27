@@ -67,6 +67,14 @@ Three consecutive Linux runs passed all 10 Python environment tests with simulat
 
 Workspace build, Clippy, formatting, docs and Rust tests passed (253 passed, one hardware test ignored). Workspace TypeScript checks, source tests (227) and builds passed. Editor source tests use mocks. Manual file round trips, full Designer diagnostic parity, Windows, native shell and hardware remain unverified. Backup, retention and schema changes require operator action.
 
+### 2026-12-26 21:14  codex [GPT-6]
+
+Added [offline maintenance](../../python-databases.md#offline-backup) for one managed SQLite connection on Linux. The CLI verifies the release and file identity, previews count-based pruning and restore, requires a matching review digest and saves the previous file before atomic replacement. Shared gateway locks remain held through outstanding database calls.
+
+Three consecutive runs passed all 10 environment tests with loopback Modbus and Chromium. Backed up three batches, retained the newest, restored the original bytes, restored a missing database and reopened it in a pinned gateway to add a fourth record. Verified refusal while live or pinned, on stale review, failed recovery copy, orphan journals, bad checksum, damaged SQLite and mismatched identity. The Rust lock regression and orphan-journal test failed before their fixes.
+
+Workspace build, Clippy, formatting, docs and Rust tests passed (254 passed, one Cell 1 test ignored). The scripting suite without default features passed 11 tests. Pyright passed for the CLI and scripting package. No Windows, physical hardware, manual Designer round trip or power-loss test. Maintenance requires a stopped gateway. Scheduling, schema migration and archive rotation remain separate.
+
 ## Claude review
 
 ## Verdict

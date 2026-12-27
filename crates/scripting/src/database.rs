@@ -57,9 +57,15 @@ enum Request {
     },
 }
 
+// Blocking calls can outlive a release, so the connection itself must keep the lock.
+struct LockedConnection {
+    sqlite: Connection,
+    _directory: Arc<fs::File>,
+}
+
 struct Database {
     definition: Definition,
-    connection: Arc<Mutex<Connection>>,
+    connection: Arc<Mutex<LockedConnection>>,
 }
 
 /// Release-specific grants and one serialized connection per project database.
@@ -121,6 +127,9 @@ impl Databases {
             metadata.mode() & 0o077 == 0,
             "database directory must be private"
         );
+        let lock = Arc::new(fs::File::open(&directory)?);
+        lock.try_lock_shared()
+            .context("database maintenance in progress")?;
         let mut connections = BTreeMap::new();
         for (name, definition) in config.connections {
             ensure!(
@@ -145,7 +154,10 @@ impl Databases {
                 name,
                 Database {
                     definition,
-                    connection: Arc::new(Mutex::new(connection)),
+                    connection: Arc::new(Mutex::new(LockedConnection {
+                        sqlite: connection,
+                        _directory: lock.clone(),
+                    })),
                 },
             );
         }
@@ -191,7 +203,7 @@ impl Databases {
             return Err(DENIED);
         }
         let columns = database.definition.tables.get(table).ok_or(DENIED)?.clone();
-        let mut connection = database
+        let mut locked = database
             .connection
             .clone()
             .try_lock_owned()
@@ -200,6 +212,7 @@ impl Databases {
         let cancelled = cancellation.0.clone();
         let deadline = Instant::now() + BUDGET;
         let task = tokio::task::spawn_blocking(move || {
+            let connection = &mut locked.sqlite;
             let stopped = move || cancelled.load(Ordering::Acquire) || Instant::now() >= deadline;
             if stopped() {
                 return Err(CANCELLED);
@@ -207,7 +220,7 @@ impl Databases {
             connection
                 .progress_handler(500, Some(stopped.clone()))
                 .map_err(|_| FAILED)?;
-            let result = execute(&mut connection, request, &columns, &stopped);
+            let result = execute(connection, request, &columns, &stopped);
             connection
                 .progress_handler(0, None::<fn() -> bool>)
                 .map_err(|_| FAILED)?;
@@ -447,6 +460,19 @@ mod tests {
             databases.call("reader", query()).await,
             Err("database result too large")
         );
+    }
+
+    #[test]
+    fn maintenance_excludes_open_releases() {
+        let directory = tempfile::tempdir().unwrap();
+        let first = Databases::initialize(directory.path(), config()).unwrap();
+        let second = Databases::initialize(directory.path(), config()).unwrap();
+        let lock = fs::File::open(directory.path().join("databases")).unwrap();
+        drop(first);
+        assert!(lock.try_lock().is_err());
+        drop(second);
+        lock.try_lock().unwrap();
+        assert!(Databases::initialize(directory.path(), config()).is_err());
     }
 
     #[test]

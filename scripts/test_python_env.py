@@ -94,6 +94,94 @@ class EnvironmentTests(unittest.TestCase):
             subprocess.run(["node", "--no-warnings", "scripts/test_reports.ts", self.source.parent, "--database"],
                            env=variables, timeout=60, check=True)
 
+        def maintain(*args, error=None):
+            result = subprocess.run([sys.executable, "-I", "scripts/project_db.py", release["release"],
+                                     "production", *args], capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 2 if error else 0, result.stderr + result.stdout)
+            response = json.loads(result.stdout)
+            if error:
+                self.assertIn(error, response["error"])
+            return response
+
+        backup = self.store.parent / "saved.sqlite3"
+        maintain("backup", backup, error="busy")
+        self.assertFalse(backup.exists())
+        gateway.send_signal(signal.SIGINT)
+        self.assertEqual(gateway.wait(timeout=15), 0)
+        saved = maintain("backup", backup)
+        self.assertEqual(saved["rows"], {"batches": 3})
+        self.assertEqual(backup.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(backup.read_bytes(), path.read_bytes())
+        maintain("backup", backup, error="exists")
+        prune = ["prune", "batches", "--keep", "1"]
+        plan = maintain(*prune)
+        self.assertEqual(plan["remove"], 2)
+        self.assertEqual(backup.read_bytes(), path.read_bytes())
+        maintain(*prune, "--reviewed", "stale", error="stale")
+        maintain("prune", "batches", "--keep", "0", error="positive")
+        maintain("prune", "other", "--keep", "1", error="table")
+        with contextlib.closing(sqlite3.connect(path)) as database:
+            newest = database.execute("SELECT record_key FROM records ORDER BY rowid DESC LIMIT 1").fetchone()
+        recovery = path.parent.parent / "database-recovery"
+        recovery.symlink_to(self.wheels, target_is_directory=True)
+        maintain(*prune, "--reviewed", plan["review"], error="database-recovery")
+        self.assertEqual(backup.read_bytes(), path.read_bytes())
+        self.assertFalse(any(self.wheels.glob("*/production.sqlite3")))
+        recovery.unlink()
+        applied = maintain(*prune, "--reviewed", plan["review"])
+        self.assertEqual(Path(applied["recovery"]).read_bytes(), backup.read_bytes())
+        with contextlib.closing(sqlite3.connect(path)) as database:
+            self.assertEqual(database.execute("SELECT record_key FROM records").fetchall(), [newest])
+        maintain(*prune, "--reviewed", plan["review"], error="stale")
+        remaining = path.read_bytes()
+        no_change = maintain(*prune)
+        self.assertEqual(no_change["remove"], 0)
+        self.assertFalse(maintain(*prune, "--reviewed", no_change["review"])["applied"])
+        restore = ["restore", backup, "--sha256", saved["sha256"]]
+        restore_plan = maintain(*restore)
+        self.assertEqual(restore_plan["after"], saved["rows"])
+        maintain("restore", backup, "--sha256", "wrong", error="checksum")
+        foreign = backup.with_name("foreign.sqlite3")
+        foreign.write_bytes(backup.read_bytes())
+        with contextlib.closing(sqlite3.connect(foreign)) as database:
+            database.execute("UPDATE project_identity SET definition='[]'")
+            database.commit()
+        maintain("restore", foreign, "--sha256", manager.file_hash(foreign), error="identity")
+        foreign.write_bytes(b"broken")
+        maintain("restore", foreign, "--sha256", manager.file_hash(foreign), error="SQLite")
+        journal = Path(str(path) + "-journal")
+        journal.touch()
+        maintain(*restore, "--reviewed", restore_plan["review"], error="sidecar")
+        journal.unlink()
+        self.assertEqual(remaining, path.read_bytes())
+        restored = maintain(*restore, "--reviewed", restore_plan["review"])
+        self.assertEqual(Path(restored["recovery"]).read_bytes(), remaining)
+        self.assertEqual(path.read_bytes(), backup.read_bytes())
+        path.unlink()
+        maintain(*restore, "--reviewed", restore_plan["review"], error="stale")
+        journal.touch()
+        maintain(*restore, error="sidecar")
+        journal.unlink()
+        path.parent.rmdir()
+        fresh = maintain(*restore)
+        self.assertFalse(path.parent.exists())
+        maintain(*restore, "--reviewed", fresh["review"])
+        self.assertEqual(path.read_bytes(), backup.read_bytes())
+
+        binary = Path("target/debug/openwebhmi-gateway").resolve()
+        with subprocess.Popen([binary, "--bind", "127.0.0.1:0", "--dev-insecure",
+                               "--python-release", release["release"]], cwd=self.source.parent,
+                              env=variables, stdout=subprocess.PIPE) as gateway:
+            try:
+                wait_log(b" L/min")
+                maintain("backup", backup, error="busy")
+            finally:
+                gateway.send_signal(signal.SIGINT)
+                self.assertEqual(gateway.wait(timeout=15), 0)
+        with contextlib.closing(sqlite3.connect(path)) as database:
+            self.assertEqual(database.execute("SELECT count(*) FROM records").fetchone()[0], 4)
+            self.assertEqual(database.execute("SELECT payload FROM records ORDER BY rowid LIMIT 1").fetchone(), row)
+
     def simulated_gateway(self):
         binaries = Path("target/debug").resolve()
         variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}

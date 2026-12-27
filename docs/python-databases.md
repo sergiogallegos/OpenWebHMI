@@ -11,7 +11,7 @@ cargo build --locked -p openwebhmi-gateway -p sim-modbus --features project-db
 OWHMI_TEST_DATABASE=1 STATION_CHROME=chromium python3 scripts/test_python_env.py EnvironmentTests.test_project_database
 ```
 
-This creates a temporary store, accounts and loopback Modbus simulator. A handler records 1,234 L/min. A replacement worker reads the previous batch. After rollback there are three records and the original ID appears in both CSV and PDF downloads. Chromium checks the grant display in Designer. Omit `STATION_CHROME` to skip the browser check.
+This creates a temporary store, accounts and loopback Modbus simulator. A handler records 1,234 L/min. A replacement worker reads the previous batch. After rollback there are three records and the original ID appears in both CSV and PDF downloads. Chromium checks the grant display in Designer. Omit `STATION_CHROME` to skip the browser check. The test then stops the gateway, backs up the connection, keeps one batch, restores all three and restarts a pinned gateway to write a fourth.
 
 ## Configure a test project
 
@@ -65,6 +65,39 @@ For the example's offline report test use this mock samples file. The offline ru
 
 Files live in `<store>/<project-id>/databases/<connection>.sqlite3`. Publishing or rolling back Python keeps the data. Changing grants or declarations requires a restart. The gateway checks the project, connection, table definitions and column order when reopening a file. Use a new connection for schema changes and plan a separate reviewed migration.
 
-Stop the gateway cleanly before copying or restoring the entire private `databases` directory, including journals. Keep a separate protected backup with its matching manifest. Preserve ownership and permissions. Test recovery in an isolated store with the same project ID and verify expected keys before resuming writes. Project snapshots alone cannot restore these rows.
+### Offline backup
 
-Monitor file size and plan archival and rotation before reaching the limit. There is no automatic pruning, migration or database backup. If startup rejects an existing file, preserve it and check identity, schema and file permissions before proceeding.
+Use [project_db.py](../scripts/project_db.py) with CPython 3.11+ and SQLite 3.37+ on Linux. Run it as the owner of a private managed store. Set `release` to the [verified release directory](python-environments.md) and `archive` to an existing protected directory outside the project store. Keep the matching release and environment separately. Each command operates on **one connection**, independently of the platform backup and historian retention settings.
+
+Stop the gateway cleanly and close external SQLite clients first. The CLI takes exclusive locks against current pinned and live gateways. Older binaries and external tools may ignore those locks. Use a local filesystem supporting file locks, hard links and atomic rename. Leave space for a staged database, its transaction journal and a full recovery copy.
+
+```sh
+backup="$archive/production-001.sqlite3"
+python3 -I scripts/project_db.py "$release" production backup "$backup"
+```
+
+The CLI verifies the release, SQLite integrity, schema and project identity before copying. It refuses existing destinations and returns JSON with `rows`, `bytes` and `sha256`. Record that checksum separately with the release revision and archive the file in a secure location. Only restore trusted backups. A checksum detects accidental changes but cannot authenticate the source.
+
+### Keep the newest records
+
+Preview the effect on the `batches` table. Review the current counts in `before.rows`, the projected counts in `after` and the number to `remove`. Set `review` to the returned `review` value only after approving that exact change.
+
+```sh
+python3 -I scripts/project_db.py "$release" production prune batches --keep 1000
+python3 -I scripts/project_db.py "$release" production prune batches --keep 1000 --reviewed "$review"
+```
+
+Retention uses insertion order. It keeps at least one record when data exists and leaves other tables unchanged. A plan with nothing to remove returns `applied: false`. Deleted pages can be reused by SQLite. The file can remain the same size, and old keys can be inserted again. Account for this if you use keys to detect duplicates. No scheduled deletion or secure erasure is performed.
+
+### Restore a connection
+
+Set `sha256` to the saved backup checksum. Compare all table counts and approve a fresh `review` value for the restore. This replaces **all tables** in the named connection. Test the procedure in a separate compatible store first.
+
+```sh
+python3 -I scripts/project_db.py "$release" production restore "$backup" --sha256 "$sha256"
+python3 -I scripts/project_db.py "$release" production restore "$backup" --sha256 "$sha256" --reviewed "$review"
+```
+
+Both restore and prune reject stale approvals if the current file, release revision, target store or proposed change differs. They validate a staged copy before replacing the database atomically. For an existing file the tool saves the previous version under `<store>/<project-id>/database-recovery/` first. Record the returned `recovery` path and `before.sha256` to reverse the change with another reviewed restore. A missing database can be restored without a previous copy.
+
+Check `result.rows` and `result.sha256`, restart the gateway and verify expected batch IDs. If interrupted, inspect the current state before retrying. Preserve any damaged files and SQLite journals together for recovery. The CLI refuses outstanding journals, linked files and invalid databases. Do not discard journals to bypass the check. Monitor free space and manage archives and recovery copies separately. They persist until the owner removes them.
