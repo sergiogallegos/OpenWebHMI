@@ -97,6 +97,14 @@ Three consecutive runs passed all 14 environment tests with simulated Modbus and
 
 Workspace build, Clippy, formatting, docs, Rust tests (256 passed, one Cell 1 test ignored), frontend typechecking, 227 source tests, builds, strict CLI and browser fixture typechecking and the clean source license self-test passed. Without default features the gateway check and five report service tests passed. No power-loss, Windows, native shell or physical hardware test ran. Automatic monitoring uses authenticated requests. Pushed events, concurrent handler load qualification and durable scheduled job records remain open.
 
+### 2026-12-26 21:58  codex [GPT-6]
+
+Implemented [named application jobs](../../python-on-demand.md#configure-a-job-catalog) for pinned and live Linux projects. Each of up to eight definitions has its own role grants, inputs, timeout and queue. The gateway restricts history to the job and owner. Existing runs migrate to `default`. Back up stopped project journals before upgrading because older gateways refuse the new format.
+
+The catalog validator and protocol request tests failed before implementation. Three consecutive runs passed all 16 environment tests using Chromium and simulated Modbus. Covered named-only startup, legacy history migration, CLI and browser selection, role denial, independent progress while another worker was blocked, cross-job cancellation denial and history after restart.
+
+Workspace build, Clippy, formatting, docs, Rust tests (256 passed, one Cell 1 test ignored), frontend typechecking, 227 source tests, builds, strict fixture and CLI typechecking, scripting Pyright and the clean source license self-test passed. The gateway check and five report tests passed without default features with local sockets permitted. No Windows, native shell, physical hardware or eight-job load test ran. Concurrent handler load qualification and durable scheduled job history remain open.
+
 ## Claude review
 
 ## Verdict

@@ -14,7 +14,9 @@ use std::{
 use anyhow::{Context, ensure};
 use openwebhmi_auth::{Role, VerifiedSession};
 use openwebhmi_project_store::Project;
-use openwebhmi_protocol::{ReportCommand, ReportFormat, ReportJob, ReportSnapshot, ReportState};
+use openwebhmi_protocol::{
+    JobDefinition, ReportCommand, ReportFormat, ReportJob, ReportSnapshot, ReportState,
+};
 #[cfg(feature = "project-db")]
 use openwebhmi_scripting::database::Databases;
 use openwebhmi_tag_engine::TagStore;
@@ -45,6 +47,7 @@ const TTL: Duration = Duration::from_secs(900);
 pub struct Config {
     #[serde(default)]
     application: bool,
+    job_id: Option<String>,
     name: String,
     path: PathBuf,
     tags: Vec<String>,
@@ -215,13 +218,14 @@ impl Reports {
             history
                 .start(
                     owner.clone().ok_or("Missing job owner")?,
+                    self.job_id().to_owned(),
                     self.config.name.clone(),
                     self.revision.clone(),
                     job.clone(),
                 )
                 .await?;
         }
-        info!(job=%job.id, user=?owner, scheduled=job.scheduled, application=self.config.application, "calculation queued");
+        info!(job=%job.id, user=?owner, scheduled=job.scheduled, application=self.config.application, definition=?self.config.job_id, "calculation queued");
         entries.push_front(Entry {
             job,
             owner,
@@ -237,15 +241,67 @@ impl Reports {
         entries.retain(|entry| entry.finished.is_none_or(|time| time.elapsed() < TTL));
     }
 
-    pub(crate) fn accepts(&self, command: &ReportCommand) -> bool {
-        self.config.application
-            == matches!(
-                command,
-                ReportCommand::JobList {}
-                    | ReportCommand::JobHistory { .. }
-                    | ReportCommand::JobStart { .. }
-                    | ReportCommand::JobCancel { .. }
-            )
+    fn job_id(&self) -> &str {
+        self.config.job_id.as_deref().unwrap_or("default")
+    }
+
+    fn authorized(&self, session: &VerifiedSession, project: &str) -> bool {
+        project == self.project
+            && session
+                .roles
+                .iter()
+                .any(|role| *role != Role::Viewer && self.config.roles.contains(role))
+    }
+
+    pub(crate) async fn route(
+        services: &[Arc<Self>],
+        session: &VerifiedSession,
+        project: &str,
+        job_id: Option<&str>,
+        command: ReportCommand,
+    ) -> Result<ReportSnapshot, &'static str> {
+        if !Self::application_command(&command) {
+            if job_id.is_some() {
+                return Err("Unexpected job ID");
+            }
+            let report = services
+                .iter()
+                .find(|service| !service.config.application)
+                .ok_or("Requested calculation disabled")?;
+            return report.request(session, project, command).await;
+        }
+        let visible: Vec<_> = services
+            .iter()
+            .filter(|service| service.config.application && service.authorized(session, project))
+            .collect();
+        let selected = match job_id {
+            None if matches!(command, ReportCommand::JobList {}) => visible.first().copied(),
+            _ => visible
+                .iter()
+                .copied()
+                .find(|service| service.job_id() == job_id.unwrap_or("default")),
+        }
+        .ok_or("Job access denied")?;
+        let mut snapshot = selected.request(session, project, command).await?;
+        snapshot.job_id = Some(selected.job_id().to_owned());
+        snapshot.catalog = visible
+            .iter()
+            .map(|service| JobDefinition {
+                id: service.job_id().to_owned(),
+                name: service.config.name.clone(),
+            })
+            .collect();
+        Ok(snapshot)
+    }
+
+    fn application_command(command: &ReportCommand) -> bool {
+        matches!(
+            command,
+            ReportCommand::JobList {}
+                | ReportCommand::JobHistory { .. }
+                | ReportCommand::JobStart { .. }
+                | ReportCommand::JobCancel { .. }
+        )
     }
 
     pub(crate) async fn request(
@@ -254,12 +310,8 @@ impl Reports {
         project: &str,
         command: ReportCommand,
     ) -> Result<ReportSnapshot, &'static str> {
-        if !self.accepts(&command)
-            || project != self.project
-            || !session
-                .roles
-                .iter()
-                .any(|role| *role != Role::Viewer && self.config.roles.contains(role))
+        if self.config.application != Self::application_command(&command)
+            || !self.authorized(session, project)
         {
             return Err(self.message("Report access denied", "Job access denied"));
         }
@@ -267,9 +319,13 @@ impl Reports {
         if let ReportCommand::JobHistory { query } = command {
             let history = self.history.as_ref().ok_or("Job history unavailable")?;
             return Ok(ReportSnapshot {
+                job_id: None,
+                catalog: Vec::new(),
                 name: self.config.name.clone(),
                 revision: self.revision.clone(),
-                jobs: history.search(user.clone(), query).await?,
+                jobs: history
+                    .search(user.clone(), self.job_id().to_owned(), query)
+                    .await?,
                 data: None,
             });
         }
@@ -327,6 +383,8 @@ impl Reports {
             }
         }
         Ok(ReportSnapshot {
+            job_id: None,
+            catalog: Vec::new(),
             name: self.config.name.clone(),
             revision: self.revision.clone(),
             jobs: entries
@@ -615,6 +673,7 @@ def report(samples):
     fn fixture() -> (Reports, VerifiedSession) {
         let config = Config {
             application: false,
+            job_id: None,
             #[cfg(feature = "project-db")]
             records: None,
             name: "Flow".into(),

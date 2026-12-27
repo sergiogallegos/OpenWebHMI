@@ -128,12 +128,18 @@ async fn candidate(
         None => None,
     };
     let mut reports = Vec::new();
-    for config in release.report.into_iter().chain(release.application_job) {
+    let mut shared = previous.to_vec();
+    for config in release
+        .report
+        .into_iter()
+        .chain(release.application_job)
+        .chain(release.application_jobs.into_values())
+    {
         let service = Reports::new(
             config,
             (&directory, &release.revision),
             release.interpreter.clone(),
-            previous,
+            &shared,
             &project,
             store.clone(),
             #[cfg(feature = "project-db")]
@@ -144,6 +150,7 @@ async fn candidate(
             .check_entry()
             .await
             .context("calculation entry point failed readiness")?;
+        shared.push(service.clone());
         reports.push(service);
     }
     let scripts = timeout(

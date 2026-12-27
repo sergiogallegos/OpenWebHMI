@@ -292,7 +292,7 @@ tables = { rates = ["id", "lph"] }
             self.assertEqual(database.execute("SELECT count(*) FROM records").fetchone()[0], 4)
             self.assertEqual(database.execute("SELECT payload FROM records ORDER BY rowid LIMIT 1").fetchone(), row)
 
-    def simulated_gateway(self):
+    def simulated_gateway(self, live_mode=True):
         binaries = Path("target/debug").resolve()
         variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}
         cwd = self.source.parent
@@ -329,7 +329,8 @@ tables = { rates = ["id", "lph"] }
         self.manifest.write_text(self.manifest.read_text().replace("port = 0", "port = " + port)
                                  .replace("1/input/0", "1/input/10"))
         release = self.prepare()
-        gateway = start("openwebhmi-gateway", "--dev-insecure", "--python-release", release["release"], "--python-live")
+        gateway = start("openwebhmi-gateway", "--dev-insecure", "--python-release", release["release"],
+                        *(["--python-live"] if live_mode else []))
         port, output = address(gateway, b"gateway listening")
         variables.update(OWHMI_GATEWAY="ws://127.0.0.1:" + port, OWHMI_USER="admin",
                          OWHMI_PASSWORD=re.search(rb"password=(\S+)", output)[1].decode())
@@ -344,8 +345,45 @@ tables = { rates = ["id", "lph"] }
         return release, gateway, variables, output
 
     @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
+    def test_pinned_catalog(self):
+        self.application_project()
+        self.add_quality_job()
+        self.manifest.write_text(self.manifest.read_text().replace("[application_job]", "[application_jobs.rate]"))
+        directory = self.store / "station/job-history"
+        directory.mkdir(parents=True, mode=0o700)
+        path = directory / "runs.sqlite3"
+        with contextlib.closing(sqlite3.connect(path)) as database:
+            database.executescript("""
+                PRAGMA application_id=1331111985;
+                CREATE TABLE project_identity(project TEXT NOT NULL) STRICT;
+                INSERT INTO project_identity VALUES('station');
+                CREATE TABLE runs(id TEXT UNIQUE NOT NULL, owner TEXT NOT NULL, name TEXT NOT NULL,
+                    revision TEXT NOT NULL, payload TEXT NOT NULL, finished INTEGER NOT NULL) STRICT;
+            """)
+            old = {"id": "legacy", "scheduled": False, "queued_at": 1, "log": "", "state": "queued", "error": None}
+            database.execute("INSERT INTO runs VALUES('legacy','previous','Old job','old',?,0)", [json.dumps(old)])
+            database.commit()
+        release, _, variables, _ = self.simulated_gateway(live_mode=False)
+        with contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as database:
+            key, finished, payload = database.execute("SELECT job_id,finished,payload FROM runs WHERE id='legacy'").fetchone()
+            self.assertEqual((key, finished), ("default", 1))
+            self.assertEqual(json.loads(payload)["origin"]["revision"], "old")
+        command = ["node", "--no-warnings", "scripts/reports.ts", "station"]
+        catalog = json.loads(subprocess.check_output([*command, "job-list"], env=variables, timeout=35))
+        self.assertEqual([item["id"] for item in catalog["catalog"]], ["quality", "rate"])
+        start = [*command, "job-start", release["revision"]]
+        denied = subprocess.run(start, env=variables, capture_output=True, timeout=35)
+        self.assertNotEqual(denied.returncode, 0)
+        self.assertIn("Job access denied", json.loads(denied.stderr)["error"])
+        for key in ["quality", "rate"]:
+            result = json.loads(subprocess.check_output([*start, "--job", key], env=variables, timeout=35))
+            self.assertEqual(result["job_id"], key)
+            self.assertEqual(len(result["jobs"]), 1)
+
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
     def test_live_reports(self):
         self.application_project()
+        self.add_quality_job()
         release, gateway, variables, _ = self.simulated_gateway()
         cwd = self.source.parent
 
@@ -354,7 +392,10 @@ tables = { rates = ["id", "lph"] }
                                "scripts/reports.ts", "station", *args], env=variables, timeout=35))
 
         self.assertEqual(cli("list")["jobs"], [])
-        self.assertEqual(cli("job-list")["jobs"], [])
+        catalog = cli("job-list")
+        self.assertEqual(catalog["jobs"], [])
+        self.assertEqual([item["id"] for item in catalog["catalog"]], ["default", "quality"])
+        self.assertEqual(catalog["job_id"], "default")
         started = cli("job-start", release["revision"])["jobs"][0]
         for _ in range(10):
             completed = cli("job-list")["jobs"][0]
@@ -371,6 +412,14 @@ tables = { rates = ["id", "lph"] }
         self.assertEqual(saved["origin"]["name"], "Check flow")
         self.assertGreaterEqual(saved["origin"]["finished_at"], saved["queued_at"])
         self.assertEqual(cli("job-history", "missing diagnostic")["jobs"], [])
+        self.assertEqual(cli("job-history", "--job", "quality")["jobs"], [])
+        quality = cli("job-start", release["revision"], "--job", "quality")["jobs"][0]
+        for _ in range(10):
+            outcome = cli("job-list", "--job", "quality")["jobs"][0]
+            if outcome["state"] not in ("queued", "running"):
+                break
+        self.assertEqual(outcome["result"], "Flow quality good")
+        self.assertEqual(cli("job-history", quality["id"])["jobs"], [])
         job = cli("start")["jobs"][0]
         for _ in range(10):
             job = cli("list")["jobs"][0]
@@ -419,6 +468,17 @@ tables = { rates = ["id", "lph"] }
                 break
         self.assertEqual(status["progress"], 42)
         self.assertEqual(status["state"], "running")
+        denied = subprocess.run(["node", "--no-warnings", "scripts/reports.ts", "station", "job-cancel",
+                                 pending["id"], "--job", "quality"], env=variables, capture_output=True, timeout=35)
+        self.assertNotEqual(denied.returncode, 0)
+        self.assertEqual(json.loads(denied.stderr)["error"], "Job unavailable")
+        cli("job-start", blocked["revision"], "--job", "quality")
+        for _ in range(10):
+            independent = cli("job-list", "--job", "quality")["jobs"][0]
+            if independent["state"] not in ("running", "queued"):
+                break
+        self.assertEqual(independent["result"], "Flow quality good")
+        self.assertEqual(cli("job-list")["jobs"][0]["state"], "running")
         self.live("rollback", active, release, False)
         cli("job-cancel", pending["id"])
         for _ in range(10):
@@ -443,6 +503,9 @@ tables = { rates = ["id", "lph"] }
         self.assertEqual(cli("job-list")["jobs"], [])
         self.assertEqual(cli("job-history", completed["id"])["jobs"], [saved])
         self.assertEqual(cli("job-history", pending["id"])["jobs"], [cancelled])
+        archived = cli("job-history", quality["id"], "--job", "quality")
+        self.assertEqual(archived["jobs"][0]["result"], "Flow quality good")
+        self.assertEqual(cli("job-history", completed["id"], "--job", "quality")["jobs"], [])
 
     def live(self, action, current=None, target=None, success=True):
         command = [sys.executable, "-I", Path(manager.__file__), "live", self.store / "station", action]
@@ -479,6 +542,42 @@ roles = ["Administrator", "Operator"]
 timeout_seconds = 30
 """)
         self.script.with_name("flow_check.py").write_bytes(Path("crates/scripting/examples/flow_check.py").read_bytes())
+
+    def add_quality_job(self):
+        self.manifest.write_text(self.manifest.read_text() + """
+[application_jobs.quality]
+schema_version = 1
+name = "Check quality"
+path = "scripts/flow_quality.py"
+tags = ["mb/flow"]
+roles = ["Administrator"]
+timeout_seconds = 5
+""")
+        self.script.with_name("flow_quality.py").write_bytes(Path("crates/scripting/examples/flow_quality.py").read_bytes())
+
+    def test_job_catalog(self):
+        self.application_project()
+        self.add_quality_job()
+        config = self.manifest.read_text()
+        plan = manager.plan(self.source, self.wheels)
+        self.assertIn("application_jobs", plan)
+        self.assertEqual(plan["application_jobs"]["quality"]["name"], "Check quality")
+        for invalid in [config.replace(".quality]", ".default]"), config.replace(".quality]", ".Bad-ID]"),
+                        config.replace("flow_quality.py", "flow_check.py"),
+                        config.replace('["Administrator"]', '["Viewer"]'),
+                        config + "".join(f"\n[application_jobs.extra{index}]" for index in range(7))]:
+            self.manifest.write_text(invalid)
+            with self.assertRaisesRegex(ValueError, "job"):
+                manager.plan(self.source, self.wheels)
+        self.manifest.write_text(config.replace("[application_job]", "[application_jobs.rate]"))
+        release = self.prepare()
+        samples = self.store / "quality.json"
+        samples.write_text('{"mb/flow":{"quality":"stale"}}')
+        command = [sys.executable, "-I", manager.__file__, "application", release["release"],
+                   "--job", "quality", "--samples", samples]
+        self.assertEqual(json.loads(subprocess.check_output(command))["result"], "Flow quality stale")
+        with self.assertRaisesRegex(ValueError, "job"):
+            manager.application_test(Path(release["release"]), samples)
 
     def test_application_job(self):
         self.application_project()

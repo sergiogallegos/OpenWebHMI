@@ -17,7 +17,7 @@ export class ReportRequests {
   constructor(send: (message: ClientMessage) => void) {
     this.send = send;
   }
-  request(project: string, command: ReportCommand) {
+  request(project: string, command: ReportCommand, jobId?: string) {
     return new Promise<ReportSnapshot>((resolve, reject) => {
       if (this.pending) throw Error("Another report request is pending");
       const id = crypto.randomUUID();
@@ -26,6 +26,7 @@ export class ReportRequests {
         this.send({
           kind: "report.request",
           project_id: project,
+          ...(jobId ? { job_id: jobId } : {}),
           request_id: id,
           command,
         });
@@ -67,11 +68,20 @@ export function Reports({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function request(command: ReportCommand) {
+  async function request(
+    command: ReportCommand,
+    selected: string | null = snapshot?.job_id ?? null,
+  ) {
     setBusy(true);
     setError("");
     try {
-      const result = await client.request(project, command);
+      const result = await client.request(
+        project,
+        command,
+        selected ?? undefined,
+      );
+      if (selected && result.job_id !== selected)
+        throw Error("Unexpected job response");
       if (dialog.current?.open) setSnapshot({ ...result, data: null });
       if (command.action === "download" && result.data) {
         const link = document.createElement("a");
@@ -113,7 +123,7 @@ export function Reports({
     setQuery("");
     setSnapshot(undefined);
     dialog.current?.showModal();
-    void request({ action: jobs ? "job_list" : "list" });
+    void request({ action: jobs ? "job_list" : "list" }, null);
   }
   const title = application ? "Jobs" : "Reports";
   return (
@@ -150,6 +160,29 @@ export function Reports({
         <h2 style={{ marginTop: 0 }}>
           {history ? "Job history" : (snapshot?.name ?? title)}
         </h2>
+        {application && snapshot?.catalog && (
+          <label style={{ display: "block", marginBottom: 12 }}>
+            Application job{" "}
+            <select
+              aria-label="Application job"
+              disabled={busy}
+              value={snapshot.job_id}
+              onChange={(event) => {
+                const selected = event.currentTarget.value;
+                setHistory(false);
+                setQuery("");
+                setSnapshot(undefined);
+                void request({ action: "job_list" }, selected);
+              }}
+            >
+              {snapshot.catalog.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} · {item.id}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {application && (
           <button
             type="button"

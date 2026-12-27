@@ -227,6 +227,8 @@ export type ReportCommand =
   | { action: "cancel"; id: string }
   | { action: "download"; id: string; format: "csv" | "pdf" };
 export type ReportSnapshot = {
+  job_id?: string;
+  catalog?: Array<{ id: string; name: string }>;
   name: string;
   revision: string;
   jobs: Array<{
@@ -258,11 +260,23 @@ function reportCommand(value: unknown) {
         (value.format === "csv" || value.format === "pdf")))
   );
 }
+function jobIdentifier(value: unknown): value is string {
+  return typeof value === "string" && /^[a-z][a-z0-9_]{0,31}$/.test(value);
+}
+function jobCatalog(value: Record<string, unknown>) {
+  if (value.catalog === undefined) return value.job_id === undefined;
+  const catalog = value.catalog;
+  return Array.isArray(catalog) && catalog.length >= 1 && catalog.length <= 8 &&
+    catalog.every((item) => isRecord(item) && jobIdentifier(item.id) && typeof item.name === "string") &&
+    new Set(catalog.map((item) => item.id)).size === catalog.length &&
+    catalog.some((item) => item.id === value.job_id);
+}
 function reportSnapshot(value: unknown) {
   return (
     isRecord(value) &&
     typeof value.name === "string" &&
     typeof value.revision === "string" &&
+    jobCatalog(value) &&
     (value.data === null || typeof value.data === "string") &&
     Array.isArray(value.jobs) &&
     value.jobs.every(
@@ -287,7 +301,7 @@ function reportSnapshot(value: unknown) {
   );
 }
 export type ClientMessage =
-  | { kind: "report.request"; request_id: string; project_id: string; command: ReportCommand }
+  | { kind: "report.request"; job_id?: string; request_id: string; project_id: string; command: ReportCommand }
  | {kind:"project.deploy";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;application:Application|null}
  | {kind:"project.revision";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;views:View[]|null}
   | { kind: "command.request"; request_id: string; action: string }
@@ -584,7 +598,9 @@ export function isClientMessage(value: unknown): value is ClientMessage {
       );
     case "report.request":
       return (
-        Object.keys(value).length === 4 &&
+        (value.job_id === undefined ? Object.keys(value).length === 4 :
+          Object.keys(value).length === 5 && jobIdentifier(value.job_id) &&
+          isRecord(value.command) && typeof value.command.action === "string" && value.command.action.startsWith("job_")) &&
         typeof value.request_id === "string" &&
         typeof value.project_id === "string" &&
         reportCommand(value.command)

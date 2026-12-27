@@ -259,6 +259,9 @@ pub enum CommandOutcome {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReportRequest {
+    /// Stable application job identifier. Omitted for reports and legacy jobs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
     /// Client correlation ID.
     pub request_id: String,
     /// Active project ID.
@@ -369,9 +372,24 @@ pub struct ReportJob {
     pub error: Option<String>,
 }
 
+/// One job the authenticated caller can invoke.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JobDefinition {
+    /// Stable key from the verified manifest.
+    pub id: String,
+    /// User-facing title.
+    pub name: String,
+}
+
 /// Current reports visible to an authenticated user.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReportSnapshot {
+    /// Selected job for application requests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
+    /// Job choices filtered to the current caller's roles.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub catalog: Vec<JobDefinition>,
     /// Configured report name.
     pub name: String,
     /// Verified release revision.
@@ -963,6 +981,11 @@ mod tests {
         let frame = serde_json::json!({"kind":"report.request","request_id":"abc","project_id":"station","command":{"action":"start"}});
         let message: ClientMessage = serde_json::from_value(frame.clone()).unwrap();
         assert_eq!(serde_json::to_value(message).unwrap(), frame);
+        let mut named = frame.clone();
+        named["command"] = serde_json::json!({"action":"job_list"});
+        named["job_id"] = serde_json::json!("quality");
+        let decoded: ClientMessage = serde_json::from_value(named.clone()).unwrap();
+        assert_eq!(serde_json::to_value(decoded).unwrap(), named);
         let mut history = frame.clone();
         history["command"] = serde_json::json!({"action":"job_history","query":"failed"});
         assert!(serde_json::from_value::<ClientMessage>(history.clone()).is_ok());

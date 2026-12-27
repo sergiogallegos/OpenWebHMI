@@ -91,10 +91,7 @@ def inventory(root, project=False):
     return files
 
 
-def calculation_config(source, files, scripts, section):
-    config = tomllib.loads((source / "project.toml").read_text("utf-8")).get(section)
-    if config is None:
-        return {}
+def calculation_config(config, files, scripts, section):
     label = section.replace("_", " ")
     required = {"schema_version", "path", "name", "tags", "roles", "timeout_seconds"}
     optional = {"schedule", "records"} if section == "report" else set()
@@ -123,13 +120,14 @@ def calculation_config(source, files, scripts, section):
                 "invalid report schedule")
     if section == "application_job":
         config["application"] = True
-    return {section: config}
+    return config
 
 
-def application_test(release, samples):
+def application_test(release, samples, job_id="default"):
     verified = verify(release)
-    config = verified.get("application_job")
-    require(config, "no application job configured")
+    config = (verified.get("application_job") if job_id == "default"
+              else verified.get("application_jobs", {}).get(job_id))
+    require(config, "unknown application job, use --job ID for a named job")
     require(samples.stat().st_size <= 65536, "oversized job input")
     payload = samples.read_bytes()
     data = json.loads(payload)
@@ -145,7 +143,7 @@ def application_test(release, samples):
     require(process.returncode == 0 and 0 < len(output) <= 65536, "application worker failed")
     *steps, response = [json.loads(line) for line in output.splitlines()]
     require("error" not in response, response.get("error"))
-    return {"revision": verified["revision"], **response, "progress": [step["progress"] for step in steps] + [100]}
+    return {"revision": verified["revision"], "job_id": job_id, **response, "progress": [step["progress"] for step in steps] + [100]}
 
 
 def test_job(release, identifier, samples):
@@ -283,10 +281,28 @@ def describe(source):
         require(isinstance(identifier, str) and identifier and identifier not in ids and identifier != "@report", "missing or duplicate script id")
         ids.add(identifier)
     require(sum(scheduled_job(script) for script in scripts) <= 8, "at most eight scheduled jobs")
-    metadata = calculation_config(source, files, scripts, "report")
-    metadata.update(calculation_config(source, files, scripts, "application_job"))
-    if "application_job" in metadata and "report" in metadata:
-        require(metadata["application_job"]["path"] != metadata["report"]["path"], "shared application job path")
+    manifest = tomllib.loads((source / "project.toml").read_text("utf-8"))
+    metadata = {}
+    paths = set()
+    for section in ("report", "application_job"):
+        if section in manifest:
+            entry = calculation_config(manifest[section], files, scripts, section)
+            require(entry["path"] not in paths, "shared application job path")
+            paths.add(entry["path"])
+            metadata[section] = entry
+    if "application_jobs" in manifest:
+        catalog = manifest["application_jobs"]
+        require(isinstance(catalog, dict) and catalog and len(catalog) + ("application_job" in manifest) <= 8,
+                "expected 1 to 8 application jobs including the default job")
+        named = {}
+        for job_id, config in sorted(catalog.items()):
+            require(re.fullmatch("[a-z][a-z0-9_]{0,31}", job_id) and job_id != "default",
+                    "invalid or reserved application job ID")
+            entry = calculation_config(config, files, scripts, "application_job")
+            require(entry["path"] not in paths, "shared application job path")
+            paths.add(entry["path"])
+            named[job_id] = {**entry, "job_id": job_id}
+        metadata["application_jobs"] = named
     require(scripts or metadata, "expected script registrations, a report or an application job")
     metadata.update(database_config(source, ids, metadata.get("report", {})))
     environment = digest({"lock": lock, "executable": file_hash(Path(sys.executable)), "abi": sys.implementation.cache_tag})
@@ -383,7 +399,7 @@ def verify(release):
     manifest = tomllib.loads((source / "project.toml").read_text("utf-8"))
     runtime = digest({
         "project": source.name,
-        "manifest": {key: value for key, value in manifest.items() if key not in {"python", "report", "application_job"}},
+        "manifest": {key: value for key, value in manifest.items() if key not in {"python", "report", "application_job", "application_jobs"}},
         "files": {key: value for key, value in files.items()
                   if key != "project.toml" and not key.startswith("scripts/")},
     })
@@ -482,6 +498,7 @@ def main():
     for action in ["verify", "smoke"]:
         commands.add_parser(action).add_argument("release", type=Path)
     command = commands.add_parser("application")
+    command.add_argument("--job", default="default")
     command.add_argument("release", type=Path)
     command.add_argument("--samples", required=True, type=Path)
     command = commands.add_parser("job")
@@ -503,7 +520,7 @@ def main():
     if args.action == "live":
         return live(args.base, args.operation, args.active, args.generation, args.reviewed, args.job)
     if args.action == "application":
-        return application_test(args.release, args.samples)
+        return application_test(args.release, args.samples, args.job)
     if args.action == "job":
         return test_job(args.release, args.identifier, args.samples)
     if args.action == "report":

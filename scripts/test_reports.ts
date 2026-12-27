@@ -42,6 +42,10 @@ if (!database) {
   const id = (await request(report)).report.jobs[0].id;
   const listing = { ...report, command: { action: "job_list" } };
   const jobs = (await request(listing)).report;
+  assert.deepEqual(
+    jobs.catalog.map((item: { id: string }) => item.id),
+    ["default", "quality"],
+  );
   const jobId = jobs.jobs[0].id;
   assert.equal(jobs.jobs[0].result, "Hourly equivalent 74040 L/h");
   const stale = await request({
@@ -74,6 +78,20 @@ if (!database) {
     if (role === "Viewer") assert.equal(history.error, "Job access denied");
     else assert.deepEqual(history.report.jobs, []);
     const privateRuns = await user.request(listing);
+    for (const command of [
+      { action: "job_list" },
+      { action: "job_history", query: "" },
+      { action: "job_start", revision: jobs.revision },
+      { action: "job_cancel", id: jobId },
+    ]) {
+      const denied = await user.request({
+        ...report,
+        job_id: "quality",
+        command,
+      });
+      assert.equal(denied.error, "Job access denied");
+      assert.equal(denied.report, null);
+    }
     const attempt = await user.request({
       ...report,
       command: { action: "job_start", revision: jobs.revision },
@@ -82,6 +100,9 @@ if (!database) {
       assert.equal(privateRuns.error, "Job access denied");
       assert.equal(attempt.error, "Job access denied");
     } else {
+      assert.deepEqual(privateRuns.report.catalog, [
+        { id: "default", name: "Check flow" },
+      ]);
       assert.deepEqual(privateRuns.report.jobs, []);
       assert.equal(attempt.report.jobs.length, 1);
       assert.notEqual(attempt.report.jobs[0].id, jobId);
@@ -186,7 +207,32 @@ for (const app of database ? ["designer"] : ["runtime-web", "designer"]) {
       }
       await evaluate("button('Jobs').click()");
       await until("button('Run job')");
+      const selectJob = async (id: string) => {
+        await evaluate(`(()=>{
+          const select = document.querySelector('select[aria-label="Application job"]');
+          select.value=${JSON.stringify(id)};
+          select.dispatchEvent(new Event("change",{bubbles:true}));
+        })()`);
+        await until(
+          `button('Run job') && document.querySelector('select[aria-label="Application job"]')?.value===${JSON.stringify(id)}`,
+        );
+      };
+      await selectJob("quality");
       const runs = "document.querySelectorAll('dialog[open] code').length";
+      const qualityCount = await evaluate<number>(runs);
+      await evaluate("button('Run job').click()");
+      await until(runs + " > " + qualityCount);
+      await until(
+        "document.querySelector('dialog[open] strong')?.textContent==='complete'",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('dialog[open] output')?.textContent",
+        ),
+        "Flow quality good",
+      );
+      await selectJob("default");
+      console.log(app, "named job selection and results verified");
       const before = await evaluate<number>(runs);
       await evaluate("button('Run job').click()");
       await until(runs + " > " + before);
@@ -218,8 +264,13 @@ for (const app of database ? ["designer"] : ["runtime-web", "designer"]) {
         search.dispatchEvent(new Event("input", {bubbles:true}));
       })()`);
       await evaluate("button('Search').click()");
-      await until("document.querySelector('dialog[open]').textContent.includes('No matching runs')");
-      console.log(app, "automatic progress and private history search verified");
+      await until(
+        "document.querySelector('dialog[open]').textContent.includes('No matching runs')",
+      );
+      console.log(
+        app,
+        "automatic progress and private history search verified",
+      );
       await evaluate("button('Close').click()");
       console.log(app, "application result and progress match CLI");
       await evaluate("button('Reports').click()");

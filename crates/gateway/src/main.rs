@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -123,6 +124,8 @@ struct PythonRelease {
     runtime: String,
     report: Option<reports::Config>,
     application_job: Option<reports::Config>,
+    #[serde(default)]
+    application_jobs: BTreeMap<String, reports::Config>,
     interpreter: PathBuf,
     project: PathBuf,
     revision: String,
@@ -206,7 +209,12 @@ async fn run_gateway(
                 openwebhmi_scripting::database::Databases::open(&release.project, config).await?,
             );
         }
-        for config in release.report.into_iter().chain(release.application_job) {
+        for config in release
+            .report
+            .into_iter()
+            .chain(release.application_job)
+            .chain(release.application_jobs.into_values())
+        {
             reporting.push((
                 config,
                 release.project.clone(),
@@ -249,18 +257,20 @@ async fn run_gateway(
                 project.version == 0,
                 "Prepared release has mutable revisions"
             );
+            let mut services = Vec::new();
             for (config, directory, interpreter, revision) in reporting {
                 let service = reports::Reports::new(
                     config,
                     (&directory, &revision),
                     interpreter,
-                    &[],
+                    &services,
                     &project,
                     store.clone(),
                     #[cfg(feature = "project-db")]
                     options.databases.clone(),
                 )
                 .await?;
+                services.push(service.clone());
                 auth = auth.with_reports(service.clone());
                 spawn_cancellable(&mut tasks, shutdown.clone(), service.run());
             }
@@ -275,6 +285,7 @@ async fn run_gateway(
                     .any(|script| script.scheduled_job().is_some())
                     && manifest.get("report").is_none()
                     && manifest.get("application_job").is_none()
+                    && manifest.get("application_jobs").is_none()
                     && manifest.get("database").is_none()
                     && (manifest.get("python").is_none()
                         || !project.scripts.iter().any(|script| script.enabled)),

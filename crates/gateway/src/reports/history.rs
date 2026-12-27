@@ -78,11 +78,21 @@ impl History {
                     revision TEXT NOT NULL, payload TEXT NOT NULL, finished INTEGER NOT NULL) STRICT;")?;
             transaction.execute("INSERT INTO project_identity VALUES(?)", [project])?;
         } else {
-            ensure!(version == 1331111985, "unknown job history format");
+            ensure!(
+                matches!(version, 1331111985 | 1331111986),
+                "unknown job history format"
+            );
             let stored: String =
                 transaction
                     .query_row("SELECT project FROM project_identity", [], |row| row.get(0))?;
             ensure!(stored == project, "job history belongs to another project");
+        }
+        // Older gateways filter by owner alone, so they must reject the upgraded format.
+        if version != 1331111986 {
+            transaction.execute_batch(
+                "ALTER TABLE runs ADD COLUMN job_id TEXT NOT NULL DEFAULT 'default';
+                 PRAGMA application_id=1331111986;",
+            )?;
         }
         let unfinished = transaction
             .prepare("SELECT name, revision, payload FROM runs WHERE finished=0")?
@@ -131,6 +141,7 @@ impl History {
     pub(super) async fn start(
         &self,
         owner: String,
+        job_id: String,
         name: String,
         revision: String,
         job: ReportJob,
@@ -138,8 +149,8 @@ impl History {
         self.access(move |database| {
             let transaction = database.transaction()?;
             transaction.execute(
-                "INSERT INTO runs VALUES(?,?,?,?,?,0)",
-                params![job.id, owner, name, revision, serde_json::to_string(&job)?],
+                "INSERT INTO runs(id,owner,name,revision,payload,finished,job_id) VALUES(?,?,?,?,?,0,?)",
+                params![job.id, owner, name, revision, serde_json::to_string(&job)?,job_id],
             )?;
             transaction.execute(
                 "DELETE FROM runs WHERE finished=1 AND rowid IN
@@ -176,6 +187,7 @@ impl History {
     pub(super) async fn search(
         &self,
         owner: String,
+        job_id: String,
         query: String,
     ) -> Result<Vec<ReportJob>, &'static str> {
         if query.len() > 128 {
@@ -184,9 +196,9 @@ impl History {
         let query = query.to_lowercase();
         self.access(move |database| {
             let mut statement = database.prepare(
-                "SELECT payload FROM runs WHERE owner=? AND finished=1 ORDER BY rowid DESC",
+                "SELECT payload FROM runs WHERE owner=? AND job_id=? AND finished=1 ORDER BY rowid DESC",
             )?;
-            let mut rows = statement.query([owner])?;
+            let mut rows = statement.query([owner, job_id])?;
             let mut results = Vec::new();
             while let Some(row) = rows.next()? {
                 let job: ReportJob = serde_json::from_str(&row.get::<_, String>(0)?)?;

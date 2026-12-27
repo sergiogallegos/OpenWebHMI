@@ -7,8 +7,19 @@ import { gatewaySession } from "./gateway_session.ts";
 async function run() {
   const [project_id, action, ...args] = process.argv.slice(2);
   const usage =
-    "node scripts/reports.ts PROJECT list | start | cancel ID | download ID csv|pdf OUTPUT | job-list | job-history [QUERY] | job-start REVISION | job-cancel ID";
+    "node scripts/reports.ts PROJECT list | start | cancel ID | download ID csv|pdf OUTPUT | job-list | job-history [QUERY] | job-start REVISION | job-cancel ID  (job commands accept a final --job ID)";
   assert(project_id, usage);
+  let job_id: string | undefined;
+  if (args.at(-2) === "--job") {
+    job_id = args.pop();
+    args.pop();
+    assert(
+      action?.startsWith("job-") &&
+        job_id &&
+        /^[a-z][a-z0-9_]{0,31}$/.test(job_id),
+      usage,
+    );
+  }
   const [id, format, output] = args;
   let command: ReportCommand;
   if (action === "job-list" && !args.length) command = { action: "job_list" };
@@ -35,6 +46,7 @@ async function run() {
   const request_id = randomUUID();
   const result = await request({
     kind: "report.request",
+    job_id,
     request_id,
     project_id,
     command,
@@ -47,6 +59,8 @@ async function run() {
     "Unmatched report response",
   );
   if (!result.report) throw Error(result.error ?? "Report unavailable");
+  if (job_id)
+    assert.equal(result.report.job_id, job_id, "Unexpected job response");
   const { data, ...state } = result.report;
   if (command.action === "download") {
     assert(

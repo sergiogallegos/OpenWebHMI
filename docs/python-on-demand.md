@@ -8,7 +8,7 @@ From the repository root with the pinned toolchains, workspace dependencies, CPy
 
 ```sh
 cargo build --locked -p openwebhmi-gateway -p sim-modbus
-OWHMI_TEST_GATEWAY=1 STATION_CHROME=chromium python3 scripts/test_python_env.py EnvironmentTests.test_live_reports
+OWHMI_TEST_GATEWAY=1 STATION_CHROME=chromium python3 scripts/test_python_env.py EnvironmentTests.test_live_reports EnvironmentTests.test_pinned_catalog
 ```
 
 The test creates temporary accounts, a loopback gateway and a Modbus simulator. Both browser clients and the CLI calculate 74,040 L/h from a reading of 1,234 L/min. The test also holds an invocation at 42% to exercise cancellation and rollback, then restarts the gateway with an unfinished run to check recovery. Omit `STATION_CHROME` for CLI checks alone.
@@ -33,6 +33,22 @@ Implement a synchronous `run(samples, progress)`. Call `progress(percent)` with 
 
 List one or more of `Administrator`, `Designer` and `Operator`. Review what the declared snapshots disclose independently of view permissions. The gateway checks the current account, project and roles on every command. Only the initiating user can inspect or cancel a run, including when another user has administrator privileges.
 
+## Configure a job catalog
+
+Keep `[application_job]` for the existing flow check. Its ID is `default`. Copy [flow_quality.py](../crates/scripting/examples/flow_quality.py) into `scripts/` and add a second calculation to `project.toml`.
+
+```toml
+[application_jobs.quality]
+schema_version = 1
+name = "Check quality"
+path = "scripts/flow_quality.py"
+tags = ["mb/flow"]
+roles = ["Administrator"]
+timeout_seconds = 5
+```
+
+An Administrator can choose either calculation. An Operator sees only Check flow. Each definition needs a separate script file, distinct from handlers and reports. You can declare up to eight jobs in total and omit the legacy table entirely. Choose stable IDs matching `[a-z][a-z0-9_]{0,31}` and reserve `default` for the legacy table. Reusing an ID connects the calculation to earlier history under that ID.
+
 ## Test offline
 
 Prepare a release and set `release` to the verified directory. Save the mock input as `samples.json` outside the project.
@@ -43,13 +59,14 @@ Prepare a release and set `release` to the verified directory. Save the mock inp
 
 ```sh
 python3 -I scripts/python_env.py application "$release" --samples samples.json
+python3 -I scripts/python_env.py application "$release" --job quality --samples samples.json
 ```
 
-This executes the trusted function with mock readings. Expect `Hourly equivalent 750 L/h`, progress `[10, 75, 100]` and a log. Replace the snapshot with `null` to exercise the example's error handling.
+The default flow check returns `Hourly equivalent 750 L/h`, progress `[10, 75, 100]` and a log. The second command requires the catalog example and returns `Flow quality good`. Replace the snapshot with `null` to test how each calculation handles missing readings.
 
 ## Start, monitor and cancel
 
-Start the verified release. In Runtime or Designer, open **Jobs**, check the displayed release and select **Run job**. While a visible run is queued or running, the open Jobs dialog checks the gateway every second. Updates stop when the runs finish, you switch to history or you close the dialog. Use **Refresh** to discover a job started elsewhere. **Run log** shows completed diagnostics. Select **Cancel** to interrupt queued or running work and check the final state. Opening the dialog only lists runs.
+Start the verified release. In Runtime or Designer, open **Jobs**, choose an **Application job** if several are available, check the displayed release and select **Run job**. While a visible run is queued or running, the open Jobs dialog checks the gateway every second. Updates stop when the runs finish, you switch to history or you close the dialog. Use **Refresh** to discover a job started elsewhere. **Run log** shows completed diagnostics. Select **Cancel** to interrupt queued or running work and check the final state. Opening the dialog only lists runs.
 
 For CLI access set `OWHMI_GATEWAY` to WSS or numeric loopback WS. Supply `OWHMI_USER` and `OWHMI_PASSWORD` privately. Replace `station` with the project ID. Review the first response and set `revision` to its full revision string.
 
@@ -64,6 +81,16 @@ The start response identifies the run in `jobs[0].id`. Set `id` to that value to
 ```sh
 node scripts/reports.ts station job-cancel "$id"
 ```
+
+For a named calculation, inspect `job-list` first. The response includes a role-filtered `catalog` of IDs and names. The `job_id` identifies the displayed queue. Without a selector, listing chooses the first accessible job, starting with the legacy job and then named jobs in ID order. Start, cancel and history commands without a selector always target `default` and fail if it is absent or inaccessible.
+
+```sh
+node scripts/reports.ts station job-start "$revision" --job quality
+node scripts/reports.ts station job-list --job quality
+node scripts/reports.ts station job-history "Flow quality" --job quality
+```
+
+To cancel a pending quality check, use its own run ID with `node scripts/reports.ts station job-cancel "$id" --job quality`.
 
 A stale release fails on start. Refreshes can skip intermediate percentages. After a disconnect, list runs before retrying. The client never automatically replays a start.
 
@@ -82,19 +109,23 @@ node scripts/reports.ts station job-history interrupted
 
 Search is a case-insensitive literal substring of up to 128 UTF-8 bytes. The response includes the newest 50 matching terminal records in submission order, newest first. Each entry carries its own `origin.name`, `origin.revision` and `origin.finished_at` in Unix seconds. The top-level revision identifies the active release. Use `job-list` for pending work. The CLI returns one snapshot per request.
 
-The gateway scopes each search to the project and the initiating user ID. The current release must have an application job and its role list must still authorize the caller. An administrator cannot use this interface to inspect someone else's runs. Changing a role grant can remove access to earlier records.
+The gateway scopes each search to the project, job ID and initiating user ID. The current release must include that job and its role list must still authorize the caller. An administrator cannot use this interface to inspect someone else's runs. Changing a role grant can remove access to earlier records.
 
 ### Storage and interrupted runs
 
-The gateway keeps the latest 500 accepted on-demand runs per project across all users. New runs evict the oldest finished records. History survives publication, rollback and restart in the same managed store. Scheduled workers and report files use separate lifecycles.
+The gateway keeps the latest 500 accepted on-demand runs per project across all users and job IDs. New runs evict the oldest finished records. History survives publication, rollback and restart in the same managed store. Scheduled workers and report files use separate lifecycles.
 
 The gateway records acceptance before queueing. When it reopens the journal, it marks unfinished entries as failed with an interruption diagnostic and records the recovery time. It never resumes or replays those jobs. Intermediate percentages are transient. Check actual effects before retrying an interrupted job.
 
 The private SQLite file is `<store>/<project-id>/job-history/runs.sqlite3`. The gateway manages it independently of the optional script database feature and project snapshots. Only one gateway can hold its directory lock. Preserve this directory and its permissions separately when moving a stopped project. Logs and results can contain sensitive information. Keep the gateway account and backups protected. If storage fails during completion, check the gateway logs and verify the outcome before resubmitting.
 
+### Upgrade an existing gateway
+
+**Stop the gateway and back up the entire job-history directory before upgrading.** The first time the new gateway opens an older journal, it assigns all existing runs to `default` and changes the SQLite application ID. This also happens for single-job projects. You can roll back project releases on the new gateway. Older gateway binaries refuse the upgraded journal. To downgrade, preserve the newer journal separately and restore the original backup while stopped. Runs since the backup will be absent from the restored history.
+
 ## Limits and recovery
 
-- One job definition per release has one active worker and four waiting slots. A full queue rejects new starts. Reports have a separate queue.
+- Each job has one active worker and four waiting slots. Different jobs can run concurrently. Budget for up to eight application workers in addition to reports and scheduled work. A full queue rejects new starts. Reports have a separate queue.
 - The gateway keeps up to 21 entries per queue in memory. Finished runs expire after 15 minutes and can be evicted sooner. Finish or cancel outstanding work before live publication or rollback. A release switch or restart clears the in-memory list. Use History to find retained on-demand results.
 - Input and total worker output are capped at 64 KiB each. Logs hold 512 characters. Linux limits the process to 256 MiB of virtual address space, 10 CPU seconds and 64 KiB per regular file. Core dumps are disabled.
 - The worker receives declared snapshots via stdin. It has no gateway RPC for tag writes, scheduled worker invocation or database access.

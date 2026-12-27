@@ -1,6 +1,6 @@
 # Prepare a managed Python release
 
-Use this experimental **Linux** workflow for a trusted, file-based gateway project with CPython handlers. It creates a local snapshot and a separate virtual environment. The gateway selects both at startup. Use [scheduled application jobs](python-jobs.md) for periodic background work and [Python reports](python-reports.md) for manual and scheduled calculations. Projects without enabled handlers or reports still run without Python. Existing projects without a `[python]` section retain the [unmanaged worker workflow](../crates/scripting/README.md), including explicit interpreter selection with `OPENWEBHMI_PYTHON`.
+Use this experimental **Linux** workflow for a trusted, file-based gateway project with CPython handlers. It creates a local snapshot and a separate virtual environment. The gateway selects both at startup. Use [scheduled application jobs](python-jobs.md) for periodic background work and [Python reports](python-reports.md) for manual and scheduled calculations. Projects without enabled handlers, application jobs or reports still run without Python. Existing projects without a `[python]` section retain the [unmanaged worker workflow](../crates/scripting/README.md), including explicit interpreter selection with `OPENWEBHMI_PYTHON`.
 
 Start with the [controlled test](#reproduce-the-linux-test) if you have no gateway project. No PLC, registry or AI account is required.
 
@@ -83,7 +83,9 @@ Use `--python-release` in place of `--project` and `--project-store`. A managed 
 
 ## Publish and roll back live on Linux
 
-Enable this mode to change Python modules, handler registrations, the dependency lock, [application jobs](python-on-demand.md) or [report configuration](python-reports.md). Drivers, tags, alarms, history, views, theme and any [database declarations and grants](python-databases.md) must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
+Before upgrading a gateway with existing on-demand runs, [back up the job history directory](python-on-demand.md#upgrade-an-existing-gateway).
+
+Enable this mode to change Python modules, handler registrations, the dependency lock, [named application jobs and their role grants](python-on-demand.md#configure-a-job-catalog) or [report configuration](python-reports.md). Drivers, tags, alarms, history, views, theme and any [database declarations and grants](python-databases.md) must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
 
 ### Start once
 
@@ -124,8 +126,8 @@ python3 -I scripts/python_env.py live "$base" rollback \
 ```
 
 - Stale generations, incorrect rollback targets, incompatible project data and failed readiness checks leave the current selection in place. If the CLI loses its response, check status before retrying. An accepted request may have completed.
-- Activation verifies the snapshot and environment. Up to 32 enabled scripts must load and expose their declared tag-change handlers or synchronous job entry points. The report function accepts one positional argument and the on-demand job function accepts two. These checks execute module initialization. They do not invoke the calculation or guarantee correct behavior on future inputs.
-- Finish or cancel queued and running reports and on-demand jobs before switching. Save needed results and artifacts first. A successful switch clears both in-memory lists and starts a fresh interval schedule. [Private on-demand job history](python-on-demand.md#search-private-job-history) survives in the project store. Returning to an earlier revision does not restore its in-memory jobs.
+- Activation verifies the snapshot and environment. Up to 32 enabled scripts must load and expose their declared tag-change handlers or synchronous job entry points. The report function accepts one positional argument and each on-demand job function accepts two. These checks execute module initialization. They do not invoke the calculation or guarantee correct behavior on future inputs.
+- Finish or cancel queued and running reports and on-demand jobs before switching. Save needed results and artifacts first. A successful switch clears all in-memory queues and starts a fresh interval schedule. [Private on-demand job history](python-on-demand.md#search-private-job-history) survives in the project store. Returning to an earlier revision does not restore its in-memory jobs.
 - Cutover cancels old handlers and joins their supervisors before activating the prepared set. Samples during the handoff can be missed. Previously accepted writes, external effects and module initialization cannot be undone. Choose a maintenance window if missed events or interrupted handlers matter.
 - The gateway records its selection in `live.json` using an atomic rename. Restart using the same **original** bootstrap path and `--python-live` to recover the committed selection. Retain the bootstrap, active and previous releases and their environments.
 

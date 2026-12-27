@@ -998,13 +998,15 @@ where
                         &selection.reports
                     } else {
                         &context.reports
-                    }
-                    .iter()
-                    .find(|service| service.accepts(&request.command))
-                    .ok_or("Requested calculation disabled")?;
-                    reports
-                        .request(&caller, &request.project_id, request.command)
-                        .await
+                    };
+                    crate::reports::Reports::route(
+                        reports,
+                        &caller,
+                        &request.project_id,
+                        request.job_id.as_deref(),
+                        request.command,
+                    )
+                    .await
                 }
                 .await;
                 let (report, error) = match result {
