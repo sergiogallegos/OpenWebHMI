@@ -93,6 +93,7 @@ pub struct AuthContext {
     users: UserStore,
     sessions: SessionManager,
     write_project: Option<String>,
+    deployment_project: Option<String>,
     commands: Option<Arc<commands::Policy>>,
 }
 
@@ -120,6 +121,7 @@ impl AuthContext {
             users,
             sessions,
             write_project: None,
+            deployment_project: None,
             commands: None,
         }
     }
@@ -127,6 +129,12 @@ impl AuthContext {
     /// Limit writes to views in the project that supplies the gateway's running drivers.
     pub fn with_write_project(mut self, project_id: String) -> Self {
         self.write_project = Some(project_id);
+        self
+    }
+
+    /// Enable application revisions only for the project loaded from this store.
+    pub fn with_deployment_project(mut self, project_id: String) -> Self {
+        self.deployment_project = Some(project_id);
         self
     }
 }
@@ -1125,6 +1133,45 @@ where
                     ),
                     Err(err) => send_error(&out_tx, "history.read", err.to_string()),
                 }
+            }
+            ClientMessage::ProjectDeploy {
+                request_id,
+                project_id,
+                action,
+                version,
+                generation,
+                application,
+            } => {
+                let result = match (&session, &project_store, &auth) {
+                    (Some(user), Some(store), Some(context))
+                        if context.deployment_project.as_ref() == Some(&project_id)
+                            && user.roles.contains(&Role::Administrator) =>
+                    {
+                        let store = store.clone();
+                        let actor = user.username.clone();
+                        let id = project_id.clone();
+                        tokio::task::spawn_blocking(move || {
+                            store.deploy(&id, &actor, action, version, generation, application)
+                        })
+                        .await
+                        .map_err(|_| "Deployment task failed. Review before retrying".to_string())
+                        .and_then(|result| result.map_err(|error| error.to_string()))
+                    }
+                    _ => Err("permission denied or inactive project".to_string()),
+                };
+                let (state, error) = match result {
+                    Ok(state) => (Some(Box::new(state)), None),
+                    Err(message) => (None, Some(message)),
+                };
+                try_send_message(
+                    &out_tx,
+                    ServerMessage::ProjectDeployResult {
+                        request_id,
+                        project_id,
+                        state,
+                        error,
+                    },
+                );
             }
             ClientMessage::ProjectRevision {
                 request_id,

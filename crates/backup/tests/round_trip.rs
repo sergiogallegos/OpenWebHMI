@@ -3,7 +3,7 @@ use flate2::write::GzEncoder;
 use openwebhmi_alarm_engine::{AlarmJournal, AlarmState, AlarmTransition};
 use openwebhmi_backup::{BackupManifest, BackupOptions, ImportMode, RestoreOptions};
 use openwebhmi_historian::{Aggregation, HistorianStore};
-use openwebhmi_project_store::{ArtifactKind, ProjectStore};
+use openwebhmi_project_store::{ArtifactKind, ProjectStore, RevisionAction};
 use openwebhmi_protocol::{Quality, TagValue};
 use std::io::Write;
 
@@ -506,4 +506,67 @@ fn write_octal(field: &mut [u8], value: u64) {
     field.fill(0);
     let text = format!("{value:0width$o}", width = field.len() - 1);
     field[..text.len()].copy_from_slice(text.as_bytes());
+}
+
+#[test]
+fn backup_restores_published_application_without_pending_draft_or_duplicate_inline_tags() {
+    let source_dir = tempfile::tempdir().unwrap();
+    let target_dir = tempfile::tempdir().unwrap();
+    let source = ProjectStore::open(source_dir.path()).unwrap();
+    let target = ProjectStore::open(target_dir.path()).unwrap();
+    seed_project(&source);
+    let mut meta = source
+        .read_artifact("demo", ArtifactKind::ProjectMeta)
+        .unwrap()
+        .unwrap();
+    meta["tags"] =
+        serde_json::json!([{"path":"rockwell-1/inline","driver":"rockwell-1","address":"inline"}]);
+    source
+        .save_artifact("demo", ArtifactKind::ProjectMeta, meta)
+        .unwrap();
+    let before = source.load("demo").unwrap();
+    let mut body = serde_json::json!({"project_id":"demo","schema_version":1,"tags":before.tags,"views":before.views,"alarms":before.alarms});
+    body["tags"][1]["history"] = serde_json::json!({"rate_ms":200,"deadband":null});
+    body["views"][0]["title"] = serde_json::json!("Published");
+    source
+        .deploy(
+            "demo",
+            "admin",
+            RevisionAction::Stage,
+            before.version,
+            0,
+            Some(body.clone()),
+        )
+        .unwrap();
+    source
+        .deploy(
+            "demo",
+            "admin",
+            RevisionAction::Publish,
+            before.version,
+            1,
+            None,
+        )
+        .unwrap();
+    body["views"][0]["title"] = serde_json::json!("Draft");
+    source
+        .deploy(
+            "demo",
+            "admin",
+            RevisionAction::Stage,
+            before.version + 1,
+            2,
+            Some(body),
+        )
+        .unwrap();
+    let archive =
+        openwebhmi_backup::export_project(&source, "demo", BackupOptions::default()).unwrap();
+    openwebhmi_backup::import_project(&target, &archive, RestoreOptions::default()).unwrap();
+    let restored = target.load("demo").unwrap();
+    assert_eq!(restored.views[0].title, "Published");
+    assert_eq!(restored.tags.len(), 2);
+    assert_eq!(
+        restored.tags[1].history.as_ref().unwrap().rate_ms,
+        Some(200)
+    );
 }

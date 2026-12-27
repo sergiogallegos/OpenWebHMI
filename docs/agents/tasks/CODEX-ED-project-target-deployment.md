@@ -87,6 +87,10 @@ Rehearsed [transfer station selection](../../pump-station.md#rehearse-installati
 
 [Linux gateway check](../../pump-station.md#verify-a-selection-on-a-local-gateway) passed on fresh loopback gateways for the original, revised and restored pump selections. Chromium verified ten good readings, pump failover and live title publication and rollback. A Viewer session verified pressure alarm transitions and historian samples. Viewer publication, stale publication and a mismatched selection were rejected. Modbus driver and simulator suites passed three consecutive runs. Workspace checks passed on Linux with 240 Rust tests (one Cell 1 hardware test ignored) and 224 frontend tests. The browser runner used Node 26.13.1 and Chromium 159. Full project publication, installed gateway upgrades, other operating systems and hardware remain unverified.
 
+### 2026-12-26 20:00  codex [GPT-6]
+
+The [deployment CLI](../../application-deployment.md) preflights a complete application and checks a separate review ID per mutation. Linux Chromium passed the original, edited and restored Clearwater selections. Each running gateway published a title, flow history and a numeric pressure limit together at version 3 and restored configuration at version 4. The live pressure test crossed the revised limit at 340 kPa. Viewer activation, changed routing and stale plan attempts failed. Used Node 26.13.1 and Chromium 159 on loopback. Remote TLS, hardware, other operating systems, driver changes and scripts remain unverified.
+
 ## Claude review
 
 ## Verdict

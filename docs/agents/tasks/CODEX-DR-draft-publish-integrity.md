@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-27
-last-update: 2026-12-20 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-DR — Add revision-checked drafts and atomic project publishing
@@ -71,6 +71,10 @@ Remain the sole publication authority for ED Designer/CLI workflows. Activation 
 ### 2026-12-20 21:21  codex [GPT-6]
 
 Implemented authenticated revision checks and SQLite publication for existing view titles and static Labels. Verified stale edits, permission denial, draft isolation, rollback, version-zero migration and injected journal failure. Local Chrome Designer and Runtime showed the staged, published and restored label. Three workspace runs passed (203 Rust and 205 frontend tests each). Full resource publication, script environments, rejection journaling, cross-platform, physical hardware and power-loss tests remain open.
+
+### 2026-12-26 20:00  codex [GPT-6]
+
+Extended the existing SQLite revision transaction to cover ordered views, tags and alarms on fixed device mappings. Verified recovery after journal failure, isolation from screen-only edits, rollback after reopening and a backup restore with inline tags and a pending draft. Linux workspace checks passed with 242 Rust tests (one hardware test ignored) and 225 frontend source tests. Services reload asynchronously. Power loss, rejection journaling and general project replacement remain open.
 
 ## Claude review
 

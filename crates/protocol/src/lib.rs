@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 pub mod widget_io;
 
 pub use openwebhmi_project_store::{
-    ArtifactKind, ChangeAction, RevisionAction, RevisionState, View,
+    Application, ArtifactKind, ChangeAction, RevisionAction, RevisionState, View,
 };
 pub use widget_io::{ExportedWidget, ExportedWidgetChild};
 
@@ -370,6 +370,22 @@ pub enum ClientMessage {
         /// Maximum points to return.
         max_points: u32,
     },
+    /// Review or update the running project's complete application.
+    #[serde(rename = "project.deploy")]
+    ProjectDeploy {
+        /// Client correlation id.
+        request_id: String,
+        /// Running project identifier.
+        project_id: String,
+        /// Requested transition.
+        action: RevisionAction,
+        /// Expected active version.
+        version: u64,
+        /// Expected editor generation.
+        generation: u64,
+        /// Schema 1 application on stage or optional review preflight. Parsed after authentication.
+        application: Option<serde_json::Value>,
+    },
     /// Review or update the versioned view set.
     #[serde(rename = "project.revision")]
     ProjectRevision {
@@ -636,6 +652,18 @@ pub enum ServerMessage {
         artifact: ArtifactKind,
         /// Change action.
         action: ChangeAction,
+    },
+    /// Result of an application deployment operation.
+    #[serde(rename = "project.deploy_result")]
+    ProjectDeployResult {
+        /// Client correlation id.
+        request_id: String,
+        /// Running project identifier.
+        project_id: String,
+        /// Complete deployment state on success.
+        state: Option<Box<RevisionState<Application>>>,
+        /// Reason for rejection on failure.
+        error: Option<String>,
     },
     /// Result of a versioned view operation.
     #[serde(rename = "project.revision_result")]

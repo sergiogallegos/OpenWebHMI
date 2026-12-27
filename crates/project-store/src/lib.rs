@@ -17,4 +17,4 @@ pub use types::{
 };
 pub use version::{ChangeAction, ProjectChange};
 
-pub use store::revisions::{RevisionAction, RevisionState};
+pub use store::revisions::{Application, RevisionAction, RevisionState};

@@ -142,6 +142,14 @@ async fn run_gateway(
     let driver_handles = if let Some(path) = args.project.as_ref() {
         let project = project::load(path)?;
         auth = auth.with_write_project(project.id.clone());
+        let same_store = match (&args.project_store, infer_project_store_root(path)) {
+            (None, Some(_)) => true,
+            (Some(configured), Some(root)) => root.canonicalize()? == configured.canonicalize()?,
+            _ => false,
+        };
+        if same_store {
+            auth = auth.with_deployment_project(project.id.clone());
+        }
         if let Some(policy) = args.machine_commands.as_ref() {
             let json = std::fs::read_to_string(policy).context("reading machine commands")?;
             auth = auth.with_machine_commands(&project, &json, audit_log.clone())?;
@@ -355,6 +363,15 @@ fn spawn_script_runtime(
     Some(host)
 }
 
+async fn reload_project(
+    store: &ProjectStore,
+    project_id: &str,
+) -> anyhow::Result<openwebhmi_project_store::Project> {
+    let store = store.clone();
+    let project_id = project_id.to_owned();
+    tokio::task::spawn_blocking(move || store.load(&project_id)).await?
+}
+
 /// Cancel-safe: the project-change receiver uses Tokio broadcast `recv`, and
 /// shutdown cancellation aborts owned alarm subscription tasks.
 fn spawn_alarm_runtime(
@@ -382,47 +399,36 @@ fn spawn_alarm_runtime(
     let project_id = project.id.clone();
     let engine = Arc::new(std::sync::Mutex::new(engine));
     server::set_default_alarm_engine(engine.clone());
+    let mut changes = project_store.subscribe_changes(Some(&project_id));
     tasks.spawn(async move {
-        let mut changes = project_store.subscribe_changes(Some(&project_id));
         loop {
-            tokio::select! {
+            let change = tokio::select! {
                 _ = shutdown.cancelled() => {
-                    if let Ok(mut engine) = engine.lock() {
-                        engine.abort();
-                    }
+                    if let Ok(mut engine) = engine.lock() { engine.abort(); }
                     return;
                 }
-                change = changes.recv() => match change {
+                change = changes.recv() => change,
+            };
+            match change {
                 Ok(change)
                     if change.project_id == project_id
-                        && matches!(change.artifact, ArtifactKind::Alarms) =>
-                {
-                    match project_store.load(&project_id) {
-                        Ok(project) => match project::alarm_definitions(&project) {
-                            Ok(definitions) => {
-                                if let Ok(mut engine) = engine.lock() {
-                                    engine.update_definitions(definitions);
-                                }
-                            }
-                            Err(err) => warn!(
-                                project_id = %project_id,
-                                error = %err,
-                                "failed to reload alarm definitions"
-                            ),
-                        },
-                        Err(err) => warn!(
-                            project_id = %project_id,
-                            error = %err,
-                            "failed to reload project for alarm definitions"
-                        ),
-                    }
-                }
-                Ok(_) => {}
+                        && matches!(change.artifact, ArtifactKind::Alarms) => {}
+                Ok(_) => continue,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
-                    warn!(project_id = %project_id, skipped, "alarm project change subscriber lagged");
+                    warn!(%project_id,skipped,"reloading latest alarms after missed changes");
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
             }
+            match reload_project(&project_store, &project_id)
+                .await
+                .and_then(|project| project::alarm_definitions(&project))
+            {
+                Ok(definitions) => {
+                    if let Ok(mut engine) = engine.lock() {
+                        engine.update_definitions(definitions);
+                    }
+                }
+                Err(error) => warn!(%project_id,%error,"failed to reload alarm definitions"),
             }
         }
     });
@@ -451,40 +457,29 @@ fn spawn_history_recorder(
     };
 
     let project_id = project.id.clone();
+    let mut changes = project_store.subscribe_changes(Some(&project_id));
     tasks.spawn(async move {
-        let mut changes = project_store.subscribe_changes(Some(&project_id));
         loop {
-            tokio::select! {
+            let change = tokio::select! {
                 _ = shutdown.cancelled() => {
                     recorder.abort();
                     return;
                 }
-                change = changes.recv() => match change {
+                change = changes.recv() => change,
+            };
+            match change {
                 Ok(change)
                     if change.project_id == project_id
-                        && matches!(change.artifact, ArtifactKind::Tags) =>
-                {
-                    match project_store.load(&project_id) {
-                        Ok(project) => recorder.update_configs(project::history_configs(&project)),
-                        Err(err) => {
-                            warn!(
-                                project_id = %project_id,
-                                error = %err,
-                                "failed to reload historian tag configuration"
-                            );
-                        }
-                    }
-                }
-                Ok(_) => {}
+                        && matches!(change.artifact, ArtifactKind::Tags) => {}
+                Ok(_) => continue,
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
-                    warn!(
-                        project_id = %project_id,
-                        skipped,
-                        "historian project change subscriber lagged"
-                    );
+                    warn!(%project_id,skipped,"reloading latest tags after missed changes");
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
             }
+            match reload_project(&project_store, &project_id).await {
+                Ok(project) => recorder.update_configs(project::history_configs(&project)),
+                Err(error) => warn!(%project_id,%error,"failed to reload historian configuration"),
             }
         }
     });

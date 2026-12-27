@@ -432,3 +432,57 @@ it("checks revision requests and correlated results",()=>{
  expect(isServerMessage(result)).toBe(true);
  expect(isServerMessage({...result,state:{...result.state,draft:[{}]}})).toBe(false);
 });
+
+it("checks complete deployment requests and results", () => {
+  const application = {
+    project_id: "demo",
+    schema_version: 1,
+    views: [sampleView()],
+    tags: [{ path: "line/p", driver: "line", address: "p" }],
+    alarms: [],
+  };
+  const request = {
+    kind: "project.deploy",
+    project_id: "demo",
+    request_id: "stage",
+    action: "stage",
+    version: 0,
+    generation: 0,
+    application,
+  };
+  expect(isClientMessage(request)).toBe(true);
+  expect(isClientMessage({ ...request, action: "review" })).toBe(true);
+  expect(
+    isClientMessage({
+      ...request,
+      application: { ...application, alarms: undefined },
+    }),
+  ).toBe(false);
+  expect(
+    isClientMessage({
+      ...request,
+      application: { ...application, project_id: "other" },
+    }),
+  ).toBe(false);
+  expect(isClientMessage({ ...request, action: "publish" })).toBe(false);
+  const result = {
+    kind: "project.deploy_result",
+    project_id: "demo",
+    request_id: "stage",
+    state: {
+      version: 0,
+      generation: 1,
+      draft: application,
+      previous: null,
+      managed: false,
+    },
+    error: null,
+  };
+  expect(isServerMessage(result)).toBe(true);
+  expect(
+    isServerMessage({
+      ...result,
+      state: { ...result.state, draft: { ...application, tags: [{}] } },
+    }),
+  ).toBe(false);
+});

@@ -104,7 +104,107 @@ export type AuditEntry = {
 
 /** Messages accepted by the gateway from a runtime or designer client. */
 export type RevisionAction="review"|"stage"|"discard"|"publish"|"rollback";
-export type RevisionState={version:number;generation:number;draft:View[]|null;previous:View[]|null;managed:boolean};
+export type RevisionState<T = View[]> = {
+  version: number;
+  generation: number;
+  draft: T | null;
+  previous: T | null;
+  managed: boolean;
+};
+export type Application = {
+  project_id: string;
+  schema_version: 1;
+  views: View[];
+  tags: {
+    path: string;
+    driver: string;
+    address: string;
+    history?: { rate_ms: number | null; deadband: number | null };
+  }[];
+  alarms: {
+    id: string;
+    label: string;
+    tag_path: string;
+    priority: number;
+    enabled: boolean;
+    require_ack: boolean;
+    message: string;
+    condition:
+      | { kind: "high_limit" | "low_limit"; threshold: number }
+      | { kind: "digital"; active_when: boolean }
+      | { kind: "deviation"; setpoint: number; tolerance: number }
+      | { kind: "equals"; value: unknown };
+  }[];
+};
+
+function isApplication(value: unknown, project: string) {
+  return (
+    isRecord(value) &&
+    value.project_id === project &&
+    value.schema_version === 1 &&
+    Object.keys(value).length === 5 &&
+    viewSet(value.views) &&
+    Array.isArray(value.tags) &&
+    value.tags.every((tag) => {
+      if (
+        !isRecord(tag) ||
+        typeof tag.path !== "string" ||
+        typeof tag.driver !== "string" ||
+        typeof tag.address !== "string"
+      )
+        return false;
+      const policy = tag.history;
+      return (
+        policy === undefined ||
+        (isRecord(policy) &&
+          Object.keys(policy).length === 2 &&
+          (policy.rate_ms === null ||
+            (typeof policy.rate_ms === "number" &&
+              Number.isSafeInteger(policy.rate_ms) &&
+              policy.rate_ms > 0)) &&
+          (policy.deadband === null ||
+            (typeof policy.deadband === "number" &&
+              Number.isFinite(policy.deadband) &&
+              policy.deadband >= 0)))
+      );
+    }) &&
+    Array.isArray(value.alarms) &&
+    value.alarms.every((alarm) => {
+      if (
+        !isRecord(alarm) ||
+        typeof alarm.id !== "string" ||
+        typeof alarm.label !== "string" ||
+        typeof alarm.tag_path !== "string" ||
+        typeof alarm.message !== "string" ||
+        typeof alarm.enabled !== "boolean" ||
+        typeof alarm.require_ack !== "boolean" ||
+        typeof alarm.priority !== "number" ||
+        !Number.isInteger(alarm.priority) ||
+        alarm.priority < 1 ||
+        alarm.priority > 5 ||
+        !isRecord(alarm.condition)
+      )
+        return false;
+      const condition = alarm.condition;
+      switch (condition.kind) {
+        case "high_limit":
+        case "low_limit":
+          return Number.isFinite(condition.threshold);
+        case "digital":
+          return typeof condition.active_when === "boolean";
+        case "deviation":
+          return (
+            Number.isFinite(condition.setpoint) &&
+            Number.isFinite(condition.tolerance)
+          );
+        case "equals":
+          return "value" in condition;
+        default:
+          return false;
+      }
+    })
+  );
+}
 function revisionToken(value:Record<string,unknown>){
  return typeof value.version==="number" && Number.isSafeInteger(value.version) && value.version>=0 &&
  typeof value.generation==="number" && Number.isSafeInteger(value.generation) && value.generation>=0;
@@ -113,6 +213,7 @@ function viewSet(value:unknown){
  return Array.isArray(value)&&value.length>0&&value.length<=128&&value.every(isView);
 }
 export type ClientMessage =
+ | {kind:"project.deploy";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;application:Application|null}
  | {kind:"project.revision";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;views:View[]|null}
   | { kind: "command.request"; request_id: string; action: string }
   | { kind: "auth.login"; username: string; password: string }
@@ -197,6 +298,7 @@ export type ClientMessage =
 
 /** Messages emitted by the gateway to runtime or designer clients. */
 export type ServerMessage =
+ | {kind:"project.deploy_result";request_id:string;project_id:string;state:RevisionState<Application>|null;error:string|null}
  | {kind:"project.revision_result";request_id:string;project_id:string;state:RevisionState|null;error:string|null}
   | { kind: "command.ready"; project_id: string; view_id: string; request_id: string; actions: string[] }
   | { kind: "command.result"; request_id: string; outcome: "accepted" | "rejected" | "timeout"; reason: string }
@@ -404,6 +506,20 @@ export function isClientMessage(value: unknown): value is ClientMessage {
           ? value.request_id === null || typeof value.request_id === "string"
           : true)
       );
+    case "project.deploy":
+      return (
+        typeof value.request_id === "string" &&
+        typeof value.project_id === "string" &&
+        revisionToken(value) &&
+        (value.action === "stage" ||
+        (value.action === "review" && value.application !== null)
+          ? isApplication(value.application, value.project_id)
+          : (value.action === "review" ||
+              value.action === "publish" ||
+              value.action === "rollback" ||
+              value.action === "discard") &&
+            value.application === null)
+      );
     case "project.revision":
       return typeof value.request_id==="string" && typeof value.project_id==="string" && revisionToken(value) &&
         (value.action==="stage"?viewSet(value.views):
@@ -555,6 +671,23 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         isArtifactRef(value.artifact) &&
         isChangeAction(value.action)
       );
+    case "project.deploy_result": {
+      const state = value.state;
+      return (
+        typeof value.request_id === "string" &&
+        typeof value.project_id === "string" &&
+        (state === null
+          ? typeof value.error === "string"
+          : value.error === null &&
+            isRecord(state) &&
+            revisionToken(state) &&
+            typeof state.managed === "boolean" &&
+            (state.draft === null ||
+              isApplication(state.draft, value.project_id)) &&
+            (state.previous === null ||
+              isApplication(state.previous, value.project_id)))
+      );
+    }
     case "project.revision_result":{
       const state=value.state;
       return typeof value.request_id==="string" && typeof value.project_id==="string" &&

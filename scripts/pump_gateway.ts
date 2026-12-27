@@ -322,6 +322,136 @@ async function screens(
   };
 }
 
+// Only the fresh, disposable gateway created by this test receives automatic approval.
+async function applicationCheck(
+  url: string,
+  password: string,
+  viewer: string,
+  send: (state: State) => void,
+  show: (title: string) => Promise<void>,
+) {
+  function cli(...args: string[]) {
+    return JSON.parse(
+      execFileSync(
+        process.execPath,
+        ["scripts/deploy.ts", project_id, ...args],
+        {
+          env: {
+            ...process.env,
+            OWHMI_GATEWAY: url,
+            OWHMI_USER: "admin",
+            OWHMI_PASSWORD: password,
+            NODE_NO_WARNINGS: "1",
+          },
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        },
+      ),
+    );
+  }
+  const original = cli("review");
+  const file = join(work, "application.json");
+  const candidate = structuredClone(original.active);
+  candidate.views[0].title = "Pressure inspection";
+  candidate.tags[3].history = { rate_ms: 1, deadband: 0.1 };
+  candidate.alarms[0].condition.threshold = 310;
+  const invalid = structuredClone(candidate);
+  invalid.tags[3].address = "other";
+  writeFileSync(file, JSON.stringify(invalid));
+  assert.throws(() => cli("stage", file), /Tag routing must stay unchanged/);
+  writeFileSync(file, JSON.stringify(candidate));
+  const plan = cli("stage", file);
+  assert.deepEqual(plan.active, original.active);
+  assert.deepEqual(plan.candidate, candidate);
+  assert.throws(
+    () => cli("stage", file, "--reviewed", "wrong"),
+    /Plan changed/,
+  );
+  cli("stage", file, "--reviewed", plan.review_id);
+  assert.throws(
+    () => cli("stage", file, "--reviewed", plan.review_id),
+    /Plan changed/,
+  );
+  const staged = cli("publish");
+  assert.deepEqual(staged.active, original.active);
+  assert.deepEqual(staged.state.draft, candidate);
+  await show(original.active.views[0].title);
+  const denied = await request(viewer, {
+    kind: "project.deploy",
+    action: "publish",
+    request_id: randomUUID(),
+    project_id,
+    version: staged.state.version,
+    generation: staged.state.generation,
+    application: null,
+  });
+  assert.match(denied.error, /permission denied/);
+  const published = cli("publish", "--reviewed", staged.review_id);
+  await show(candidate.views[0].title);
+  const rollback = cli("rollback");
+  assert.deepEqual(rollback.active, candidate);
+  assert.deepEqual(rollback.state.previous, original.active);
+  const socket = new WebSocket(viewer);
+  const normal = initial(snapshot.pump);
+  try {
+    await once(socket, "open", { signal });
+    const events = on(socket, "message", { signal, close: ["close"] });
+    socket.send(JSON.stringify({ kind: "alarm.subscribe", project_id }));
+    socket.send(JSON.stringify({ kind: "tag.subscribe", paths: [tags[2]] }));
+    let step = 0;
+    for await (const [event] of events) {
+      const message = JSON.parse(event.data);
+      if (message.kind === "error") throw Error(message.code);
+      if (step === 0 && message.kind === "tag.update") {
+        // 340 kPa crosses only the deployed limit, never the original 350–500 kPa limit.
+        send({
+          ...normal,
+          surge: true,
+          spec: { ...normal.spec, pressure_limit_kpa: 300 },
+        });
+        step = 1;
+      }
+      if (message.kind !== "alarm.event") continue;
+      assert.equal(message.alarm_id, "pressure-high");
+      assert.equal(message.quality, "good");
+      if (step === 1) {
+        assert.equal(message.state, "active");
+        assert.equal(message.value.value, 340);
+        send(normal);
+        step = 2;
+      } else {
+        assert.equal(step, 2);
+        assert.equal(message.state, "cleared");
+        step = 3;
+        break;
+      }
+    }
+    assert.equal(step, 3);
+  } finally {
+    socket.close();
+  }
+  const history = await request(viewer, {
+    kind: "history.read",
+    request_id: randomUUID(),
+    tag_path: tags[3],
+    t_start_ms: 0,
+    t_end_ms: Date.now(),
+    aggregation: "raw",
+    max_points: 100,
+  });
+  assert.equal(history.points.at(-1)?.value.value, flow(normal));
+  assert.equal(history.points.at(-1)?.quality, "good");
+  const restored = cli("rollback", "--reviewed", rollback.review_id);
+  await show(original.active.views[0].title);
+  assert.deepEqual(cli("review").active, original.active);
+  return {
+    published: published.version,
+    restored: restored.version,
+    alarmKpa: 340,
+    flowHistory: true,
+  };
+}
+
 async function run() {
   const state = initial(snapshot.pump);
   const simulator = await start(
@@ -427,6 +557,17 @@ async function run() {
         snapshot.pump.pressure_limit_kpa + 40,
         pressure(state),
       ]);
+      const deployment = await applicationCheck(
+        url,
+        gateway.password,
+        viewer,
+        simulator.send,
+        async (title) => {
+          await until(
+            `document.querySelector("h1")?.textContent===${JSON.stringify(title)}`,
+          );
+        },
+      );
       signal.throwIfAborted();
       console.log(
         JSON.stringify({
@@ -441,6 +582,7 @@ async function run() {
           alarms,
           pressureKpa,
           revisions,
+          deployment,
         }),
       );
     });

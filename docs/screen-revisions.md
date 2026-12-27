@@ -4,6 +4,8 @@ This experimental workflow updates view titles and static Label text across an e
 
 **Back up before staging.** The first draft blocks ordinary saves, deletes and replacement imports for the whole project. Discarding it before the first publication restores legacy editing. Once published, the project remains revision-controlled in this store. Use a gateway backup restored to a separate, empty store to resume legacy editing. Keep the original store until you have verified the restore.
 
+For a combined screen, alarm and history edit, use [application deployment](application-deployment.md). Both workflows share a version and generation. Resolve the screen draft first. The screen-only client cannot manage an application draft or a published application.
+
 ## Try it with two sessions
 
 1. Use a local authenticated gateway with an existing schema 1 project in its project store. The current Designer opens `phase1-demo`. Use a copy without scripts or real device connections. Point Runtime at the same gateway and open the home view.

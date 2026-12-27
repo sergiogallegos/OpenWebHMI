@@ -1,12 +1,13 @@
-//! Versioned presentation changes. One SQLite commit switches every view together.
+//! Versioned screens and applications share one SQLite transaction and editor token.
 use super::{
     ArtifactKind, ChangeAction, Ordering, ProjectChange, ProjectStore, View, now_epoch_seconds,
     validate_identifier,
 };
-use crate::Component;
+use crate::{AlarmConditionConfig, AlarmConfig, Component, Project, TagConfig};
 use anyhow::{Result, ensure};
 use rusqlite::{OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::HashSet;
 use std::sync::MutexGuard;
 
@@ -28,25 +29,175 @@ pub enum RevisionAction {
 
 /// The editor token consists of both version and generation.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct RevisionState {
+pub struct RevisionState<T = Vec<View>> {
     /// Active project version.
     pub version: u64,
     /// Monotonic counter including unpublished changes.
     pub generation: u64,
     /// Private to authenticated authors.
-    pub draft: Option<Vec<View>>,
+    pub draft: Option<T>,
     /// Last published set retained for rollback.
-    pub previous: Option<Vec<View>>,
-    /// SQLite owns the active views.
+    pub previous: Option<T>,
+    /// SQLite owns the active revision.
     pub managed: bool,
+}
+
+/// Complete editable application over fixed gateway connections.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Application {
+    /// Must match the selected gateway project.
+    pub project_id: String,
+    /// Application schema, currently 1.
+    pub schema_version: u32,
+    /// All configured tags in order, including historian policies.
+    pub tags: Vec<TagConfig>,
+    /// All configured alarms in order.
+    pub alarms: Vec<AlarmConfig>,
+    /// All operator views in order.
+    pub views: Vec<View>,
+}
+
+// JSON clients serialize whole-valued floating thresholds as integers. Compare
+// structure as well as values so serde defaults cannot mask a misspelled key.
+fn exact_payload(input: &Value, canonical: &Value) -> bool {
+    match (input, canonical) {
+        (Value::Object(left), Value::Object(right)) => {
+            left.len() == right.len()
+                && left.iter().all(|(key, value)| {
+                    right
+                        .get(key)
+                        .is_some_and(|other| exact_payload(value, other))
+                })
+        }
+        (Value::Array(left), Value::Array(right)) => {
+            left.len() == right.len() && left.iter().zip(right).all(|(a, b)| exact_payload(a, b))
+        }
+        (Value::Number(left), Value::Number(right)) if right.is_f64() => {
+            left.as_f64() == right.as_f64()
+        }
+        _ => input == canonical,
+    }
+}
+
+impl Application {
+    fn parse(input: Value) -> Result<Self> {
+        let candidate: Self = serde_json::from_value(input.clone())?;
+        ensure!(
+            exact_payload(&input, &serde_json::to_value(&candidate)?),
+            "Unexpected or missing application fields. Start from the current snapshot"
+        );
+        Ok(candidate)
+    }
+
+    fn current(project: &Project) -> Self {
+        Self {
+            project_id: project.id.clone(),
+            schema_version: project.schema_version,
+            tags: project.tags.clone(),
+            alarms: project.alarms.clone(),
+            views: project.views.clone(),
+        }
+    }
+
+    fn validate(&self, project: &Project) -> Result<()> {
+        ensure!(
+            self.project_id == project.id && self.schema_version == 1,
+            "Wrong project or schema"
+        );
+        ensure!(
+            serde_json::to_vec(self)?.len() <= 1024 * 1024,
+            "Application exceeds 1 MiB"
+        );
+        validate_set(&project.views, &self.views)?;
+        ensure!(
+            self.tags.len() == project.tags.len() && self.alarms.len() == project.alarms.len(),
+            "Expected complete tag and alarm sets"
+        );
+        let mut paths = HashSet::new();
+        for (before, after) in project.tags.iter().zip(&self.tags) {
+            ensure!(
+                paths.insert(&after.path)
+                    && before.path == after.path
+                    && before.driver == after.driver
+                    && before.address == after.address,
+                "Tag routing must stay unchanged"
+            );
+            if let Some(history) = &after.history {
+                ensure!(
+                    history.rate_ms != Some(0)
+                        && history
+                            .deadband
+                            .is_none_or(|value| value.is_finite() && value >= 0.0),
+                    "Invalid historian settings"
+                );
+            }
+        }
+        for (before, after) in project.alarms.iter().zip(&self.alarms) {
+            let mut expected = before.clone();
+            match (&before.condition, &after.condition) {
+                (
+                    AlarmConditionConfig::HighLimit { .. },
+                    AlarmConditionConfig::HighLimit { threshold },
+                )
+                | (
+                    AlarmConditionConfig::LowLimit { .. },
+                    AlarmConditionConfig::LowLimit { threshold },
+                ) if threshold.is_finite() => expected.condition = after.condition.clone(),
+                _ => {}
+            }
+            ensure!(
+                &expected == after,
+                "Only numeric high and low limits may change"
+            );
+        }
+        Ok(())
+    }
+}
+
+// Existing SQLite slots contain bare view arrays. An application is always an object.
+#[derive(Serialize, Deserialize)]
+#[serde(untagged)]
+pub(super) enum Revision {
+    Screens(Vec<View>),
+    Application(Application),
+}
+
+impl Revision {
+    pub(super) fn screens(self) -> Vec<View> {
+        match self {
+            Self::Screens(views) => views,
+            Self::Application(application) => application.views,
+        }
+    }
+    fn application(self) -> Option<Application> {
+        match self {
+            Self::Screens(_) => None,
+            Self::Application(application) => Some(application),
+        }
+    }
+    fn validate(&self, project: &Project) -> Result<()> {
+        match self {
+            Self::Screens(views) => validate_set(&project.views, views),
+            Self::Application(candidate) => {
+                Application::current(project).validate(project)?;
+                candidate.validate(project)
+            }
+        }
+    }
+}
+
+enum Edit {
+    Screens(Option<Vec<View>>),
+    Application(Option<Application>),
 }
 
 #[derive(Serialize, Deserialize, Default)]
 struct Slots {
     generation: u64,
-    draft: Option<Vec<View>>,
-    previous: Option<Vec<View>>,
-    published: Option<Vec<View>>,
+    draft: Option<Revision>,
+    previous: Option<Revision>,
+    published: Option<Revision>,
 }
 
 impl Slots {
@@ -83,7 +234,7 @@ impl ProjectStore {
         Ok(guard)
     }
 
-    pub(super) fn active_views(&self, id: &str) -> Result<Option<Vec<View>>> {
+    pub(super) fn active_revision(&self, id: &str) -> Result<Option<Revision>> {
         Ok(Slots::read(&*self.lock_conn()?, id)?.published)
     }
 
@@ -98,16 +249,103 @@ impl ProjectStore {
         generation: u64,
         views: Option<Vec<View>>,
     ) -> Result<RevisionState> {
+        let (version, slots) =
+            self.transition(id, actor, action, version, generation, Edit::Screens(views))?;
+        Ok(RevisionState {
+            version,
+            generation: slots.generation,
+            draft: slots.draft.map(Revision::screens),
+            previous: slots.previous.map(Revision::screens),
+            managed: slots.published.is_some(),
+        })
+    }
+
+    /// Stage or activate a complete application. The gateway must authorize the actor.
+    pub fn deploy(
+        &self,
+        id: &str,
+        actor: &str,
+        action: RevisionAction,
+        version: u64,
+        generation: u64,
+        application: Option<serde_json::Value>,
+    ) -> Result<RevisionState<Application>> {
+        let candidate = application.map(Application::parse).transpose()?;
+        let (version, slots) = self.transition(
+            id,
+            actor,
+            action,
+            version,
+            generation,
+            Edit::Application(candidate),
+        )?;
+        Ok(RevisionState {
+            version,
+            generation: slots.generation,
+            draft: slots.draft.and_then(Revision::application),
+            previous: slots.previous.and_then(Revision::application),
+            managed: matches!(slots.published, Some(Revision::Application(_))),
+        })
+    }
+
+    fn transition(
+        &self,
+        id: &str,
+        actor: &str,
+        action: RevisionAction,
+        version: u64,
+        generation: u64,
+        edit: Edit,
+    ) -> Result<(u64, Slots)> {
         let _guard = self.writer()?;
         let project = self.load_unlocked(id)?;
         let mut connection = self.lock_conn()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut slots = Slots::read(&transaction, id)?;
         let mut active = project.version;
-        ensure!(
-            (action == RevisionAction::Stage) == views.is_some(),
-            "Only stage accepts a full view set"
-        );
+        let deploying = matches!(edit, Edit::Application(_));
+        let candidate = match edit {
+            Edit::Screens(views) => {
+                ensure!(
+                    !matches!(slots.draft, Some(Revision::Application(_)))
+                        && !matches!(slots.published, Some(Revision::Application(_))),
+                    "Review the complete application with project.deploy"
+                );
+                views.map(Revision::Screens)
+            }
+            Edit::Application(application) => {
+                ensure!(
+                    !matches!(slots.draft, Some(Revision::Screens(_))),
+                    "Resolve the screen draft first"
+                );
+                if action == RevisionAction::Rollback {
+                    ensure!(
+                        matches!(slots.previous, Some(Revision::Application(_))),
+                        "No application rollback available"
+                    );
+                }
+                application.map(Revision::Application)
+            }
+        };
+        if deploying
+            && action == RevisionAction::Review
+            && let Some(value) = &candidate
+        {
+            ensure!(
+                project.scripts.is_empty(),
+                "Scripted projects require environment preparation"
+            );
+            ensure!(
+                version == active && generation == slots.generation,
+                "Revision conflict. Review again"
+            );
+            value.validate(&project)?;
+        } else {
+            ensure!(
+                (action == RevisionAction::Stage) == candidate.is_some(),
+                "Expected a complete candidate only for stage or application preflight"
+            );
+        }
         let activate = matches!(action, RevisionAction::Publish | RevisionAction::Rollback);
         if action != RevisionAction::Review {
             // File-only projects have no index entry until the first successful mutation.
@@ -132,10 +370,10 @@ impl ProjectStore {
             );
             match action {
                 RevisionAction::Stage => {
-                    if let Some(candidate) = &views {
-                        validate_set(&project.views, candidate)?;
+                    if let Some(value) = &candidate {
+                        value.validate(&project)?;
                     }
-                    slots.draft = views;
+                    slots.draft = candidate;
                 }
                 RevisionAction::Discard => ensure!(slots.draft.take().is_some(), "No draft"),
                 RevisionAction::Publish | RevisionAction::Rollback => {
@@ -149,8 +387,12 @@ impl ProjectStore {
                         slots.previous.take()
                     }
                     .ok_or_else(|| anyhow::anyhow!("No revision available for this operation"))?;
-                    validate_set(&project.views, &next)?;
-                    slots.previous = Some(project.views.clone());
+                    next.validate(&project)?;
+                    slots.previous = Some(if deploying {
+                        Revision::Application(Application::current(&project))
+                    } else {
+                        Revision::Screens(project.views.clone())
+                    });
                     slots.published = Some(next);
                     active = active
                         .checked_add(1)
@@ -170,12 +412,43 @@ impl ProjectStore {
                 "INSERT OR REPLACE INTO view_revisions_v1(project_id,slots) VALUES(?1,?2)",
                 params![id, serde_json::to_string(&slots)?],
             )?;
-            transaction.execute("INSERT INTO view_journal_v1(project_id,generation,version,actor,action,created) VALUES(?1,?2,?3,?4,?5,?6)",params![id,i64::try_from(slots.generation)?,i64::try_from(active)?,actor,format!("{action:?}"),now_epoch_seconds()])?;
+            let operation = if deploying {
+                format!("Application{action:?}")
+            } else {
+                format!("{action:?}")
+            };
+            transaction.execute(
+                "INSERT INTO view_journal_v1(project_id,generation,version,actor,action,created)
+                    VALUES(?1,?2,?3,?4,?5,?6)",
+                params![
+                    id,
+                    i64::try_from(slots.generation)?,
+                    i64::try_from(active)?,
+                    actor,
+                    operation,
+                    now_epoch_seconds()
+                ],
+            )?;
         }
         transaction.commit()?;
         drop(connection);
         if activate {
             self.inner.artifact_revision.fetch_add(1, Ordering::Release);
+            if let Some(Revision::Application(application)) = &slots.published {
+                for (artifact, changed) in [
+                    (ArtifactKind::Alarms, application.alarms != project.alarms),
+                    (ArtifactKind::Tags, application.tags != project.tags),
+                ] {
+                    if changed {
+                        self.broadcast(ProjectChange {
+                            project_id: id.to_owned(),
+                            version: active,
+                            artifact,
+                            action: ChangeAction::Updated,
+                        });
+                    }
+                }
+            }
             for view in &project.views {
                 self.broadcast(ProjectChange {
                     project_id: id.to_owned(),
@@ -187,13 +460,7 @@ impl ProjectStore {
                 });
             }
         }
-        Ok(RevisionState {
-            version: active,
-            generation: slots.generation,
-            draft: slots.draft,
-            previous: slots.previous,
-            managed: slots.published.is_some(),
-        })
+        Ok((active, slots))
     }
 }
 

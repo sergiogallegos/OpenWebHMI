@@ -15,6 +15,7 @@ use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use tokio::sync::broadcast;
 
+use self::revisions::Revision;
 use crate::types::{
     AlarmConfig, Project, ProjectMetaFile, ProjectSummary, ScriptConfig, ScriptTriggerConfig,
     TagConfig, Theme, View,
@@ -158,14 +159,22 @@ impl ProjectStore {
 
         let mut tags = read_tags_file(self.checked_path(project_dir.join("tags/tags.json"))?)?;
         tags.extend(meta.tags);
-        let alarms = read_alarms_file(self.checked_path(project_dir.join("alarms/alarms.json"))?)?;
+        let mut alarms =
+            read_alarms_file(self.checked_path(project_dir.join("alarms/alarms.json"))?)?;
         let theme = read_theme_file(self.checked_path(project_dir.join("theme/theme.json"))?)?;
         let scripts = self.read_scripts(&project_dir)?;
 
         let mut views = Vec::new();
         let views_dir = self.checked_path(project_dir.join("views"))?;
-        if let Some(active) = self.active_views(project_id)? {
-            views = active;
+        if let Some(active) = self.active_revision(project_id)? {
+            match active {
+                Revision::Screens(current) => views = current,
+                Revision::Application(application) => {
+                    tags = application.tags;
+                    alarms = application.alarms;
+                    views = application.views;
+                }
+            }
         } else if views_dir.exists() {
             for entry in fs::read_dir(&views_dir)? {
                 let path = entry?.path();
@@ -273,8 +282,19 @@ impl ProjectStore {
     ) -> anyhow::Result<Option<serde_json::Value>> {
         let _guard = self.writer()?;
         let path = self.artifact_path(project_id, &kind)?;
+        let revision = self.active_revision(project_id)?;
+        if let Some(Revision::Application(application)) = &revision {
+            match kind {
+                ArtifactKind::Tags => return Ok(Some(serde_json::to_value(&application.tags)?)),
+                ArtifactKind::Alarms => {
+                    return Ok(Some(serde_json::to_value(&application.alarms)?));
+                }
+                _ => {}
+            }
+        }
+        let deployed = matches!(revision, Some(Revision::Application(_)));
         if let ArtifactKind::View { id } = &kind
-            && let Some(views) = self.active_views(project_id)?
+            && let Some(views) = revision.map(Revision::screens)
         {
             return views
                 .into_iter()
@@ -289,7 +309,11 @@ impl ProjectStore {
         let text = fs::read_to_string(&path)?;
         match kind {
             ArtifactKind::ProjectMeta => {
-                let value: toml::Value = toml::from_str(&text)?;
+                let mut value: toml::Value = toml::from_str(&text)?;
+                // Managed tags export together in tags.json, including formerly inline entries.
+                if deployed && let Some(table) = value.as_table_mut() {
+                    table.remove("tags");
+                }
                 Ok(Some(serde_json::to_value(value)?))
             }
             ArtifactKind::ScriptSource { .. } => Ok(Some(serde_json::json!({ "source": text }))),

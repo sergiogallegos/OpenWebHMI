@@ -399,3 +399,168 @@ fn unindexed_project_migrates_and_failed_journal_commit_preserves_draft() {
         .unwrap();
     assert_eq!(reopened.load("legacy").unwrap().views, [candidate]);
 }
+
+#[test]
+fn deployment_isolated_atomic_and_recoverable() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    store.save_artifact("demo", ArtifactKind::ProjectMeta, json!({
+        "schema_version":1,"name":"Demo","drivers":[{"id":"rockwell-1","type":"rockwell","config":{"slot":0}}],
+        "tags":[{"path":"rockwell-1/Pressure","driver":"rockwell-1","address":"Pressure"}]
+    })).unwrap();
+    store
+        .save_artifact(
+            "demo",
+            ArtifactKind::View { id: "home".into() },
+            json!(sample_view()),
+        )
+        .unwrap();
+    store.save_artifact("demo", ArtifactKind::Alarms,json!([{
+        "id":"high","label":"High","tag_path":"rockwell-1/Pressure","priority":2,
+        "condition":{"kind":"high_limit","threshold":420},"message":"High","enabled":true,"require_ack":false
+    }])).unwrap();
+    let before = store.load("demo").unwrap();
+    let version = before.version;
+    let mut candidate = json!({"schema_version":1,"project_id":"demo","tags":before.tags,"alarms":before.alarms,"views":before.views});
+    candidate["views"][0]["title"] = json!("Inspection");
+    candidate["tags"][0]["history"] = json!({"rate_ms":250,"deadband":null});
+    candidate["alarms"][0]["condition"]["threshold"] = json!(380);
+    for (pointer, value) in [
+        ("/project_id", json!("other")),
+        ("/tags/0/address", json!("Other")),
+        ("/tags", json!([])),
+        ("/tags/0/history/rate_ms", json!(0)),
+        ("/tags/0/history", json!({"rate_mss":500})),
+        ("/alarms", json!([])),
+        ("/alarms/0/enabled", json!(false)),
+        ("/views/0/root/props", json!({})),
+        ("/schema_version", json!(2)),
+    ] {
+        let mut invalid = candidate.clone();
+        *invalid.pointer_mut(pointer).unwrap() = value;
+        assert!(
+            store
+                .deploy(
+                    "demo",
+                    "admin",
+                    RevisionAction::Stage,
+                    version,
+                    0,
+                    Some(invalid)
+                )
+                .is_err(),
+            "{pointer}"
+        );
+    }
+    let preview = store
+        .deploy(
+            "demo",
+            "admin",
+            RevisionAction::Review,
+            version,
+            0,
+            Some(candidate.clone()),
+        )
+        .unwrap();
+    assert_eq!(preview.generation, 0);
+    assert!(preview.draft.is_none());
+    assert!(
+        store
+            .deploy(
+                "demo",
+                "admin",
+                RevisionAction::Review,
+                version,
+                1,
+                Some(candidate.clone())
+            )
+            .is_err()
+    );
+    let staged = store
+        .deploy(
+            "demo",
+            "admin",
+            RevisionAction::Stage,
+            version,
+            0,
+            Some(candidate),
+        )
+        .unwrap();
+    assert_eq!(store.load("demo").unwrap(), before);
+    assert!(
+        store
+            .revise("demo", "admin", RevisionAction::Publish, version, 1, None)
+            .is_err()
+    );
+    assert!(
+        store
+            .deploy("demo", "admin", RevisionAction::Publish, version, 0, None)
+            .is_err()
+    );
+    let index = rusqlite::Connection::open(dir.path().join("_index.sqlite")).unwrap();
+    index.execute_batch("CREATE TRIGGER fail_publish BEFORE INSERT ON view_journal_v1 BEGIN SELECT RAISE(ABORT,'failed'); END;").unwrap();
+    assert!(
+        store
+            .deploy("demo", "admin", RevisionAction::Publish, version, 1, None)
+            .is_err()
+    );
+    assert_eq!(store.load("demo").unwrap(), before);
+    index.execute_batch("DROP TRIGGER fail_publish").unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    assert_eq!(
+        store
+            .deploy("demo", "admin", RevisionAction::Review, 0, 0, None)
+            .unwrap(),
+        staged
+    );
+    store
+        .deploy("demo", "admin", RevisionAction::Publish, version, 1, None)
+        .unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    let live = store.load("demo").unwrap();
+    let draft = staged.draft.unwrap();
+    assert_eq!(live.views, draft.views);
+    assert_eq!(live.tags, draft.tags);
+    assert_eq!(live.alarms, draft.alarms);
+    assert_eq!(
+        store
+            .read_artifact("demo", ArtifactKind::Tags)
+            .unwrap()
+            .unwrap(),
+        json!(live.tags)
+    );
+    assert_eq!(
+        store
+            .read_artifact("demo", ArtifactKind::Alarms)
+            .unwrap()
+            .unwrap(),
+        json!(live.alarms)
+    );
+    assert!(
+        store
+            .read_artifact("demo", ArtifactKind::ProjectMeta)
+            .unwrap()
+            .unwrap()
+            .get("tags")
+            .is_none()
+    );
+    assert!(
+        store
+            .save_artifact("demo", ArtifactKind::Tags, json!([]))
+            .is_err()
+    );
+    store
+        .deploy(
+            "demo",
+            "admin",
+            RevisionAction::Rollback,
+            version + 1,
+            2,
+            None,
+        )
+        .unwrap();
+    let mut restored = store.load("demo").unwrap();
+    assert_eq!(restored.version, version + 2);
+    restored.version = version;
+    assert_eq!(restored, before);
+}
