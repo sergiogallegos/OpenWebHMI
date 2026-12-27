@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use anyhow::{Context, ensure};
 use openwebhmi_gateway::{
-    reports::Reports,
+    reports::{CalculationPool, Reports},
     script_writes::GatewayTagWriteSink,
     server::{self, LiveProject},
 };
@@ -129,6 +129,7 @@ async fn candidate(
     };
     let mut reports = Vec::new();
     let mut shared = previous.to_vec();
+    let pool = CalculationPool::new(release.calculation_limits);
     for config in release
         .report
         .into_iter()
@@ -136,7 +137,7 @@ async fn candidate(
         .chain(release.application_jobs.into_values())
     {
         let service = Reports::new(
-            config,
+            (config, pool.clone()),
             (&directory, &release.revision),
             release.interpreter.clone(),
             &shared,

@@ -122,6 +122,7 @@ the build-script change alone does not prove offline editor operation.
 72. Run the [flow check](../../docs/python-on-demand.md#search-private-job-history) and wait for completion without pressing Refresh. Open History, search for the run ID and compare the original revision, result and log with the CLI after a gateway restart.
 73. Add the [quality check](../../docs/python-on-demand.md#configure-a-job-catalog). As Administrator, switch between both jobs and verify separate results and history. As Operator, confirm only Check flow is available.
 74. Add [Estimate batch](../../docs/python-on-demand.md#declare-typed-job-parameters) and open it as Administrator. Verify that 61 minutes prevents submission. Enter 2.5 minutes and batch ID UI, select m3 and check include quality. At 1,234 L/min expect `UI: 3.085 m3 (good)`. Switch jobs and confirm the fields disappear.
+75. Publish [calculation limits](../../docs/python-capacity.md#configure-calculation-limits) with one worker. As Administrator, refresh Jobs and Reports to compare busy slots, queued runs and rejected starts with the CLI. Confirm an Operator with job access sees no Project capacity section.
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

@@ -126,6 +126,7 @@ export function Reports({
     dialog.current?.showModal();
     void request({ action: jobs ? "job_list" : "list" }, null);
   }
+  const resources = snapshot?.resources;
   const fields = snapshot?.catalog?.find(
     (item) => item.id === snapshot.job_id,
   )?.parameters;
@@ -365,6 +366,24 @@ export function Reports({
                   ? "Updating automatically"
                   : "Refresh to check progress"}
               </p>
+            )}
+            {resources && (
+              <section
+                aria-label="Project calculation capacity"
+                style={{ background: "#e2e8f0", borderRadius: 6, padding: 12 }}
+              >
+                <b>Project capacity</b>
+                <div>
+                  {resources.active}/{resources.limits.max_workers} workers busy
+                  · {resources.queued} queued · {resources.rejected} rejected
+                  since activation
+                </div>
+                <small>
+                  Per queue: {resources.limits.queue_depth} waiting · Per
+                  worker: {resources.limits.memory_mib} MiB virtual memory,{" "}
+                  {resources.limits.cpu_seconds} CPU seconds
+                </small>
+              </section>
             )}
             {!snapshot.jobs.length && (
               <p>{history ? "No matching runs" : "No recent runs"}</p>

@@ -7,7 +7,10 @@ use std::{
     collections::{BTreeMap, VecDeque},
     path::{Path, PathBuf},
     process::Stdio,
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, AtomicUsize, Ordering},
+    },
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 
@@ -15,8 +18,8 @@ use anyhow::{Context, ensure};
 use openwebhmi_auth::{Role, VerifiedSession};
 use openwebhmi_project_store::Project;
 use openwebhmi_protocol::{
-    JobDefinition, JobParameter, ReportCommand, ReportFormat, ReportJob, ReportSnapshot,
-    ReportState,
+    CalculationLimits, CalculationResources, JobDefinition, JobParameter, ReportCommand,
+    ReportFormat, ReportJob, ReportSnapshot, ReportState,
 };
 #[cfg(feature = "project-db")]
 use openwebhmi_scripting::database::Databases;
@@ -26,7 +29,7 @@ use serde_json::{Value, json};
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::Command,
-    sync::{Mutex, Notify},
+    sync::{Mutex, Notify, Semaphore},
     time::{self, Instant, MissedTickBehavior},
 };
 use tokio_util::sync::CancellationToken;
@@ -110,8 +113,41 @@ impl Entry {
     }
 }
 
+/// One fair permit queue per active project release, shared by all calculations.
+pub struct CalculationPool {
+    limits: CalculationLimits,
+    slots: Semaphore,
+    queued: AtomicUsize,
+    rejected: AtomicU64,
+}
+
+impl CalculationPool {
+    /// Create a project pool from the verified release settings.
+    pub fn new(limits: CalculationLimits) -> Arc<Self> {
+        Arc::new(Self {
+            limits,
+            slots: Semaphore::new(limits.max_workers),
+            queued: AtomicUsize::new(0),
+            rejected: AtomicU64::new(0),
+        })
+    }
+
+    fn snapshot(&self, session: &VerifiedSession) -> Option<CalculationResources> {
+        session
+            .roles
+            .contains(&Role::Administrator)
+            .then(|| CalculationResources {
+                limits: self.limits,
+                active: self.limits.max_workers - self.slots.available_permits(),
+                queued: self.queued.load(Ordering::Relaxed),
+                rejected: self.rejected.load(Ordering::Relaxed),
+            })
+    }
+}
+
 /// One FIFO worker shared by all connections to the running release.
 pub struct Reports {
+    pool: Arc<CalculationPool>,
     history: Option<History>,
     #[cfg(feature = "project-db")]
     databases: Option<Databases>,
@@ -127,7 +163,7 @@ pub struct Reports {
 impl Reports {
     /// Resolve the verifier's relative entry point and check live project inputs.
     pub async fn new(
-        mut config: Config,
+        (mut config, pool): (Config, Arc<CalculationPool>),
         (directory, revision): (&Path, &str),
         interpreter: PathBuf,
         previous: &[Arc<Self>],
@@ -171,6 +207,7 @@ impl Reports {
             #[cfg(feature = "project-db")]
             databases,
             config,
+            pool,
             interpreter,
             project: project.id.clone(),
             revision: revision.to_owned(),
@@ -222,8 +259,9 @@ impl Reports {
             .iter()
             .filter(|entry| entry.job.state == ReportState::Queued)
             .count()
-            >= 4
+            >= self.pool.limits.queue_depth
         {
+            self.pool.rejected.fetch_add(1, Ordering::Relaxed);
             return Err(self.message("Report queue full", "Job queue full"));
         }
         if entries.len() >= 21 {
@@ -264,6 +302,7 @@ impl Reports {
             finished: None,
             files: None,
         });
+        self.pool.queued.fetch_add(1, Ordering::Relaxed);
         self.ready.notify_one();
         Ok(())
     }
@@ -351,6 +390,7 @@ impl Reports {
         if let ReportCommand::JobHistory { query } = command {
             let history = self.history.as_ref().ok_or("Job history unavailable")?;
             return Ok(ReportSnapshot {
+                resources: self.pool.snapshot(session),
                 job_id: None,
                 catalog: Vec::new(),
                 name: self.config.name.clone(),
@@ -404,6 +444,7 @@ impl Reports {
                             .complete(cancelled, self.config.name.clone(), self.revision.clone())
                             .await?;
                     }
+                    self.pool.queued.fetch_sub(1, Ordering::Relaxed);
                     entry.inputs.clear();
                     entry.job.state = ReportState::Cancelled;
                     entry.finished = Some(Instant::now());
@@ -426,6 +467,7 @@ impl Reports {
             }
         }
         Ok(ReportSnapshot {
+            resources: self.pool.snapshot(session),
             job_id: None,
             catalog: Vec::new(),
             name: self.config.name.clone(),
@@ -486,24 +528,38 @@ impl Reports {
         calculate: impl Fn(String, Inputs) -> F,
     ) {
         loop {
-            let next = {
-                let mut entries = self.entries.lock().await;
-                entries
-                    .iter_mut()
-                    .rev()
-                    .find(|entry| entry.job.state == ReportState::Queued)
-                    .map(|entry| {
-                        entry.job.state = ReportState::Running;
-                        (
-                            entry.job.id.clone(),
-                            entry.cancel.clone(),
-                            std::mem::take(&mut entry.inputs),
-                        )
-                    })
-            };
-            let Some((id, cancel, inputs)) = next else {
+            let next = self
+                .entries
+                .lock()
+                .await
+                .iter()
+                .rev()
+                .find(|entry| entry.job.state == ReportState::Queued)
+                .map(|entry| (entry.job.id.clone(), entry.cancel.clone()));
+            let Some((id, cancel)) = next else {
                 self.ready.notified().await;
                 continue;
+            };
+            // Only the head of each definition competes for a FIFO permit. Waiting
+            // must leave the entry cancellable and its execution deadline untouched.
+            let _permit = tokio::select! {
+                _ = cancel.cancelled() => continue,
+                permit = self.pool.slots.acquire() => match permit {
+                    Ok(permit) => permit,
+                    Err(_) => return,
+                },
+            };
+            let inputs = {
+                let mut entries = self.entries.lock().await;
+                let Some(entry) = entries
+                    .iter_mut()
+                    .find(|entry| entry.job.id == id && entry.job.state == ReportState::Queued)
+                else {
+                    continue;
+                };
+                self.pool.queued.fetch_sub(1, Ordering::Relaxed);
+                entry.job.state = ReportState::Running;
+                std::mem::take(&mut entry.inputs)
             };
             let result = tokio::select! {
                 _=cancel.cancelled()=>None,
@@ -580,6 +636,8 @@ impl Reports {
             ])
             .arg(&self.config.path)
             .arg(&self.config.name)
+            .arg(self.pool.limits.memory_mib.to_string())
+            .arg(self.pool.limits.cpu_seconds.to_string())
             .args(self.config.application.then_some("--application"))
             .args((!self.config.parameters.is_empty()).then_some("--parameters"))
             .stdout(Stdio::piped())
@@ -746,6 +804,12 @@ def report(samples):
         };
         (
             Reports {
+                pool: CalculationPool::new(CalculationLimits {
+                    max_workers: 1,
+                    queue_depth: 4,
+                    memory_mib: 256,
+                    cpu_seconds: 10,
+                }),
                 history: None,
                 #[cfg(feature = "project-db")]
                 databases: None,
@@ -1018,6 +1082,68 @@ def report(samples):
         time::advance(TTL).await;
         assert!(service.request(&user, "station", download).await.is_err());
         assert!(service.entries.lock().await.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn waiting_definitions_take_turns_without_spending_execution_time() {
+        let (first, mut user) = fixture();
+        let (mut second, _) = fixture();
+        second.pool = first.pool.clone();
+        user.roles = vec![Role::Administrator];
+        let submit = ReportCommand::Start {};
+        first
+            .request(&user, "station", submit.clone())
+            .await
+            .unwrap();
+        first
+            .request(&user, "station", submit.clone())
+            .await
+            .unwrap();
+        let mut first_worker = pin!(first.worker(|_, _| pending()));
+        assert!(poll!(&mut first_worker).is_pending());
+
+        let waiting = second
+            .request(&user, "station", submit.clone())
+            .await
+            .unwrap();
+        let mut second_worker = pin!(second.worker(|_, _| pending()));
+        assert!(poll!(&mut second_worker).is_pending());
+        let cancel = ReportCommand::Cancel {
+            id: waiting.jobs[0].id.clone(),
+        };
+        second.request(&user, "station", cancel).await.unwrap();
+        let pending_run = second.request(&user, "station", submit).await.unwrap();
+        assert!(poll!(&mut second_worker).is_pending());
+        assert_eq!(pending_run.resources.unwrap().queued, 2);
+
+        time::advance(Duration::from_secs(3)).await;
+        assert!(poll!(&mut second_worker).is_pending());
+        assert_eq!(
+            second.entries.lock().await[0].job.state,
+            ReportState::Queued
+        );
+        assert!(poll!(&mut first_worker).is_pending());
+        assert!(poll!(&mut second_worker).is_pending());
+        assert_eq!(
+            first.entries.lock().await[1].job.error.as_deref(),
+            Some("Report timed out")
+        );
+        assert_eq!(first.entries.lock().await[0].job.state, ReportState::Queued);
+        assert_eq!(
+            second.entries.lock().await[0].job.state,
+            ReportState::Running
+        );
+        let cancel = ReportCommand::Cancel {
+            id: pending_run.jobs[0].id.clone(),
+        };
+        second.request(&user, "station", cancel).await.unwrap();
+        assert!(poll!(&mut second_worker).is_pending());
+        assert!(poll!(&mut first_worker).is_pending());
+        assert_eq!(
+            first.entries.lock().await[0].job.state,
+            ReportState::Running
+        );
+        assert_eq!(first.pool.snapshot(&user).unwrap().queued, 0);
     }
 
     #[tokio::test(start_paused = true)]

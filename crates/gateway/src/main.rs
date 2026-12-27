@@ -122,6 +122,7 @@ struct PythonRelease {
     database: Option<serde_json::Value>,
     #[cfg(target_os = "linux")]
     runtime: String,
+    calculation_limits: openwebhmi_protocol::CalculationLimits,
     report: Option<reports::Config>,
     application_job: Option<reports::Config>,
     #[serde(default)]
@@ -209,6 +210,7 @@ async fn run_gateway(
                 openwebhmi_scripting::database::Databases::open(&release.project, config).await?,
             );
         }
+        let pool = reports::CalculationPool::new(release.calculation_limits);
         for config in release
             .report
             .into_iter()
@@ -216,7 +218,7 @@ async fn run_gateway(
             .chain(release.application_jobs.into_values())
         {
             reporting.push((
-                config,
+                (config, pool.clone()),
                 release.project.clone(),
                 release.interpreter.clone(),
                 release.revision.clone(),
@@ -286,6 +288,7 @@ async fn run_gateway(
                     && manifest.get("report").is_none()
                     && manifest.get("application_job").is_none()
                     && manifest.get("application_jobs").is_none()
+                    && manifest.get("calculation_limits").is_none()
                     && manifest.get("database").is_none()
                     && (manifest.get("python").is_none()
                         || !project.scripts.iter().any(|script| script.enabled)),

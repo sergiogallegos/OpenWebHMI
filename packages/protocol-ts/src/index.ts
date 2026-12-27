@@ -232,7 +232,14 @@ export type ReportCommand =
   | { action: "list" | "start" }
   | { action: "cancel"; id: string }
   | { action: "download"; id: string; format: "csv" | "pdf" };
+export type CalculationResources = {
+  limits: { max_workers: number; queue_depth: number; memory_mib: number; cpu_seconds: number };
+  active: number;
+  queued: number;
+  rejected: number;
+};
 export type ReportSnapshot = {
+  resources?: CalculationResources;
   job_id?: string;
   catalog?: Array<{ id: string; name: string; parameters?: Record<string, JobParameter> }>;
   name: string;
@@ -303,12 +310,23 @@ function jobCatalog(value: Record<string, unknown>) {
     new Set(catalog.map((item) => item.id)).size === catalog.length &&
     catalog.some((item) => item.id === value.job_id);
 }
+function calculationResources(value: unknown): value is CalculationResources {
+  if (!isRecord(value) || !isRecord(value.limits)) return false;
+  const limits = value.limits;
+  const within = (number: unknown, min: number, max: number): number is number =>
+    typeof number === "number" && Number.isSafeInteger(number) && number >= min && number <= max;
+  return within(limits.max_workers, 1, 9) && within(limits.queue_depth, 1, 4) &&
+    within(limits.memory_mib, 64, 256) && within(limits.cpu_seconds, 1, 10) &&
+    within(value.active, 0, limits.max_workers) && within(value.queued, 0, 9 * limits.queue_depth) &&
+    within(value.rejected, 0, Number.MAX_SAFE_INTEGER);
+}
 function reportSnapshot(value: unknown) {
   return (
     isRecord(value) &&
     typeof value.name === "string" &&
     typeof value.revision === "string" &&
     jobCatalog(value) &&
+    (value.resources === undefined || calculationResources(value.resources)) &&
     (value.data === null || typeof value.data === "string") &&
     Array.isArray(value.jobs) &&
     value.jobs.every(

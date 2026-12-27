@@ -81,7 +81,7 @@ The gateway accepts job IDs and format names. Only the local CLI takes a destina
 
 ## Limits and recovery
 
-- One worker runs at a time with four FIFO waiting slots. A full queue rejects manual starts and logs skipped scheduled ticks. Missed periods do not generate a backlog.
+- One report worker runs at a time with four FIFO waiting slots by default. Manual and scheduled reports share [project calculation limits](python-capacity.md#configure-calculation-limits) with on-demand jobs. A full queue rejects manual starts and logs skipped scheduled ticks. Missed periods do not generate a backlog.
 - Inputs and worker responses each have a 64 KiB limit. Printed diagnostics are capped at 512 characters. Jobs, logs and files share a 21-entry memory store. Finished entries expire after 15 minutes and may be evicted earlier under load. Restart clears everything.
-- A crash or deadline fails the individual run. Cancellation and gateway shutdown drop the child process. Linux limits the worker to 256 MiB of virtual address space, 10 CPU seconds and 64 KiB per regular file. Core dumps are disabled. Other OS targets are unverified and release planning rejects reports there.
+- A crash or deadline fails the individual run. Cancellation and gateway shutdown drop the child process. By default Linux limits the worker to 256 MiB of virtual address space, 10 CPU seconds and 64 KiB per regular file. Core dumps are disabled. Other OS targets are unverified and release planning rejects reports there.
 - **Run only trusted code.** The subprocess is not a sandbox. Python can still access host files and networks or create descendants under the gateway account. Use a restricted OS account and separate network controls. There is no durable scheduling, automatic retry, arbitrary user code submission or general-purpose job API.

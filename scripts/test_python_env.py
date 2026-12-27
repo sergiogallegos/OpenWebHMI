@@ -349,6 +349,67 @@ tables = { rates = ["id", "lph"] }
         return release, gateway, variables, output
 
     @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires Linux gateway and sim-modbus")
+    def test_shared_worker_limit(self):
+        self.application_project()
+        self.add_quality_job()
+        self.script.with_name("flow_check.py").write_text("""
+import resource, threading
+def run(samples, progress):
+    assert resource.getrlimit(resource.RLIMIT_CPU) == (3, 3)
+    assert resource.getrlimit(resource.RLIMIT_AS) == (128 << 20, 128 << 20)
+    progress(42)
+    threading.Event().wait()
+""")
+        original, _, variables, _ = self.simulated_gateway()
+        self.manifest.write_text(self.manifest.read_text() + """
+[calculation_limits]
+max_workers = 1
+queue_depth = 1
+cpu_seconds = 3
+memory_mib = 128
+""")
+        limited = self.prepare()
+        active = self.live("publish", self.live("status"), limited)
+        command = ["node", "--no-warnings", "scripts/reports.ts", "station"]
+
+        def cli(*args):
+            return json.loads(subprocess.check_output([*command, *args], env=variables, timeout=35))
+
+        def until_state(action, state):
+            for _ in range(10):
+                job = cli(action)["jobs"][0]
+                if job["state"] == state:
+                    return job
+            self.fail(f"expected {state}, got {job}")
+
+        running = cli("job-start", limited["revision"])["jobs"][0]
+        for _ in range(10):
+            if cli("job-list")["jobs"][0]["progress"] == 42:
+                break
+        else:
+            self.fail("worker did not confirm resource limits")
+        workload = ["job-start", limited["revision"], "--job", "quality"]
+        waiting = cli(*workload)["jobs"][0]
+        self.assertEqual(waiting["state"], "queued")
+        denied = subprocess.run([*command, *workload], env=variables, capture_output=True, timeout=35)
+        self.assertNotEqual(denied.returncode, 0)
+        self.assertEqual(json.loads(denied.stderr)["error"], "Job queue full")
+        report = cli("start")
+        self.assertEqual(report["resources"], {"limits": {"max_workers": 1, "queue_depth": 1,
+                         "cpu_seconds": 3, "memory_mib": 128}, "active": 1, "queued": 2, "rejected": 1})
+        self.assertEqual(report["jobs"][0]["state"], "queued")
+        cli("job-cancel", waiting["id"], "--job", "quality")
+        self.assertEqual(cli("list")["resources"]["queued"], 1)
+        cli("job-cancel", running["id"])
+        until_state("job-list", "cancelled")
+        until_state("list", "complete")
+        self.assertEqual(cli("job-history", "--job", "quality")["jobs"][0]["state"], "cancelled")
+        self.live("rollback", active, original)
+        restored = cli("list")["resources"]
+        self.assertEqual(restored["limits"]["max_workers"], 3)
+        self.assertEqual(restored["rejected"], 0)
+
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires Linux gateway and sim-modbus")
     def test_python_capacity(self):
         self.report_project()
         root = self.source.parent
@@ -508,6 +569,10 @@ slot = {{ type = "number", min = 0, max = 5 }}
             snapshot = request(name, "job_list")["jobs"]
             self.assertEqual([item["state"] for item in snapshot], ["queued"] * 4 + ["running"])
 
+        resources = request(jobs[0], "job_list")["resources"]
+        self.assertEqual((resources["active"], resources["queued"], resources["rejected"]), (9, 32, 8))
+        self.assertEqual(resources["limits"]["max_workers"], 9)
+
         def synchronize(command):
             for gate in gates.values():
                 gate.sendall(command)
@@ -557,6 +622,8 @@ slot = {{ type = "number", min = 0, max = 5 }}
                 else:
                     self.assertEqual((item["state"], item["result"]), ("complete", str(slot)))
         self.assertEqual(terminal(None)[running[None]]["state"], "complete")
+        resources = request(None, "list")["resources"]
+        self.assertEqual((resources["active"], resources["queued"], resources["rejected"]), (0, 0, 16))
         self.assertIn("1234", request(None, "download", id=running[None], format="csv")["data"])
         # A stopped gateway must close the child even while it is inside user code.
         start(jobs[1], 0)
@@ -578,6 +645,7 @@ slot = {{ type = "number", min = 0, max = 5 }}
         self.application_project()
         self.add_quality_job()
         self.manifest.write_text(self.manifest.read_text().replace("[application_job]", "[application_jobs.rate]"))
+        self.manifest.write_text(self.manifest.read_text() + "\n[calculation_limits]\nmax_workers = 1\nqueue_depth = 2\n")
         directory = self.store / "station/job-history"
         directory.mkdir(parents=True, mode=0o700)
         path = directory / "runs.sqlite3"
@@ -599,6 +667,8 @@ slot = {{ type = "number", min = 0, max = 5 }}
             self.assertEqual(json.loads(payload)["origin"]["revision"], "old")
         command = ["node", "--no-warnings", "scripts/reports.ts", "station"]
         catalog = json.loads(subprocess.check_output([*command, "job-list"], env=variables, timeout=35))
+        self.assertEqual(catalog["resources"]["limits"]["max_workers"], 1)
+        self.assertEqual(catalog["resources"]["limits"]["queue_depth"], 2)
         self.assertEqual([item["id"] for item in catalog["catalog"]], ["quality", "rate"])
         start = [*command, "job-start", release["revision"]]
         denied = subprocess.run(start, env=variables, capture_output=True, timeout=35)
@@ -810,6 +880,28 @@ unit = { type = "choice", options = ["L", "m3"] }
 include_quality = { type = "boolean" }
 """)
         self.script.with_name("batch.py").write_bytes(Path("crates/scripting/examples/batch.py").read_bytes())
+
+    def test_calculation_limits(self):
+        self.application_project()
+        source = self.manifest.read_text() + "\n[calculation_limits]\n"
+        for invalid in ["max_workers = 0", "max_workers = 10", "queue_depth = true", "queue_depth = 5",
+                        "memory_mib = 257", "memory_mib = 1", "cpu_seconds = 11", "unknown = 1"]:
+            self.manifest.write_text(source + invalid)
+            with self.assertRaisesRegex(ValueError, "calculation limits"):
+                manager.plan(self.source, self.wheels)
+        self.manifest.write_text(source + "max_workers = 1\nqueue_depth = 2\nmemory_mib = 128\ncpu_seconds = 3\n")
+        probe = """import resource
+def limits():
+    assert resource.getrlimit(resource.RLIMIT_CPU) == (3, 3)
+    assert resource.getrlimit(resource.RLIMIT_AS) == (128 << 20, 128 << 20)
+"""
+        self.script.write_text(probe + 'def report(samples):\n    limits()\n    return [("Flow", 1, "L")]\n')
+        self.script.with_name("flow_check.py").write_text(probe + 'def run(samples, progress):\n    limits()\n    return "ok"\n')
+        release = Path(self.prepare()["release"])
+        samples = self.store / "inputs.json"
+        samples.write_text('{"mb/flow":null}')
+        self.assertEqual(manager.application_test(release, samples)["result"], "ok")
+        manager.report(release, samples, self.store / "files")
 
     def test_job_parameters(self):
         self.application_project()

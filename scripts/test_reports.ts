@@ -148,6 +148,7 @@ if (!database) {
       assert.deepEqual(privateRuns.report.catalog, [
         { id: "default", name: "Check flow" },
       ]);
+      assert.equal(privateRuns.report.resources, undefined);
       assert.deepEqual(privateRuns.report.jobs, []);
       assert.equal(attempt.report.jobs.length, 1);
       assert.notEqual(attempt.report.jobs[0].id, jobId);
@@ -252,6 +253,12 @@ for (const app of database ? ["designer"] : ["runtime-web", "designer"]) {
       }
       await evaluate("button('Jobs').click()");
       await until("button('Run job')");
+      assert.match(
+        await evaluate<string>(
+          "document.querySelector('dialog[open] section[aria-label]')?.textContent",
+        ),
+        /0\/4 workers busy · 0 queued · 0 rejected/,
+      );
       const selectJob = async (id: string) => {
         await evaluate(`(()=>{
           const select = document.querySelector('select[aria-label="Application job"]');

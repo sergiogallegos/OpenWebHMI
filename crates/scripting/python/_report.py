@@ -99,15 +99,17 @@ def calculate(path, title, samples):
 
 
 if __name__ == "__main__":
-    resource.setrlimit(resource.RLIMIT_AS, (256 << 20, 256 << 20))
-    resource.setrlimit(resource.RLIMIT_CPU, (10, 10))
+    address_space = int(sys.argv[3]) << 20
+    cpu_seconds = int(sys.argv[4])
+    resource.setrlimit(resource.RLIMIT_AS, (address_space, address_space))
+    resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     resource.setrlimit(resource.RLIMIT_FSIZE, (65536, 65536))
     source = Path(sys.argv[1])
     log = JobLog()
-    parameterized = "--parameters" in sys.argv[3:]
-    manual = "--application" in sys.argv[3:]
-    if "--check" in sys.argv[3:]:
+    parameterized = "--parameters" in sys.argv[5:]
+    manual = "--application" in sys.argv[5:]
+    if "--check" in sys.argv[5:]:
         with redirect_stdout(log):
             entry = load_entry(source, "run" if manual else "report")
             inspect.signature(entry).bind(*([{}, None, {}] if parameterized else [{}, None] if manual else [{}]))

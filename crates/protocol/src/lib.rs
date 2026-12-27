@@ -412,9 +412,38 @@ pub struct JobDefinition {
     pub parameters: std::collections::BTreeMap<String, JobParameter>,
 }
 
+/// Reviewed project policy for application and report workers.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CalculationLimits {
+    /// Concurrent calculations across the project.
+    pub max_workers: usize,
+    /// Pending requests allowed per definition.
+    pub queue_depth: usize,
+    /// Maximum virtual address space per worker in MiB.
+    pub memory_mib: u32,
+    /// CPU time allowance per worker process.
+    pub cpu_seconds: u32,
+}
+
+/// Administrator view of calculation capacity for the active release.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CalculationResources {
+    /// Configured budgets.
+    pub limits: CalculationLimits,
+    /// Slots currently occupied.
+    pub active: usize,
+    /// Pending requests across all calculation queues.
+    pub queued: usize,
+    /// Requests rejected due to a full queue since activation.
+    pub rejected: u64,
+}
+
 /// Current reports visible to an authenticated user.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReportSnapshot {
+    /// Aggregate capacity, omitted for non-administrators.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resources: Option<CalculationResources>,
     /// Selected job for application requests.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub job_id: Option<String>,

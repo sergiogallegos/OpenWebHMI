@@ -121,6 +121,14 @@ Verified full-queue rejection, cancellation of queued and running jobs, recovery
 
 Three consecutive Linux runs passed all 18 environment tests with simulated Modbus, SQLite and Chromium. Six gateway report tests, strict script typechecking, Python compilation, agent validation and the clean source license self-test passed. These short trials demonstrate handler progress within the tested profile. Sustained multi-driver traffic, scheduled worker contention, slow log collectors, Windows and physical hardware remain unqualified.
 
+### 2026-12-26 22:48  codex [GPT-6]
+
+Added [calculation limits](../../python-capacity.md#configure-calculation-limits) for managed Linux projects. On-demand jobs and manual or scheduled reports share a fair worker pool per active release. Only each definition's oldest request competes for a slot. Waiting remains cancellable and excluded from the execution deadline. The verifier bounds queue depth and per-worker CPU and address space. Authorized administrators see occupied slots, pending work, rejection counts and limits in the CLI and both browser clients. Tag handlers and scheduled application workers remain separate.
+
+The new invalid-policy test failed before validation was implemented. Verified process limits through offline Python calls and a live worker, pinned configuration, single-slot contention, queued cancellation, overload, rollback, default nine-worker operation, administrator visibility and turn taking after timeout. Three additional disposable trials restricted the fixture to two logical CPUs with one calculation slot, seven other application jobs and one report waiting. Combined gateway and worker RSS was 64.6–64.7 MiB and the calculation used 0.99–1.00 CPU cores during 30 callbacks per trial. These short probes were separate from the published capacity profile.
+
+Three consecutive Linux runs passed all 20 environment tests with simulated Modbus, Chromium and SQLite. Workspace build, Clippy, formatting, docs, Rust tests (258 passed, one Cell 1 hardware test ignored), frontend typechecks, 227 source tests, builds, scripting Pyright, strict CLI and browser fixture checks, Python compilation and clean source license validation passed. The gateway check and seven report tests passed without default features. No Windows, physical device, native shell or sustained production workload validation ran. Scheduled application budgets and durable scheduling remain open.
+
 ## Claude review
 
 ## Verdict

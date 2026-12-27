@@ -85,7 +85,7 @@ Use `--python-release` in place of `--project` and `--project-store`. A managed 
 
 Before upgrading a gateway with existing on-demand runs, [back up the job history directory](python-on-demand.md#upgrade-an-existing-gateway).
 
-Enable this mode to change Python modules, handler registrations, the dependency lock, [named application jobs and their role grants](python-on-demand.md#configure-a-job-catalog) or [report configuration](python-reports.md). Drivers, tags, alarms, history, views, theme and any [database declarations and grants](python-databases.md) must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
+Enable this mode to change Python modules, handler registrations, the dependency lock, [named application jobs and their role grants](python-on-demand.md#configure-a-job-catalog), [report configuration](python-reports.md) or [calculation limits](python-capacity.md#configure-calculation-limits). Drivers, tags, alarms, history, views, theme and any [database declarations and grants](python-databases.md) must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
 
 ### Start once
 

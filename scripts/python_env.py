@@ -163,6 +163,11 @@ def calculation_config(config, files, scripts, section):
     return config
 
 
+def worker_limits(verified):
+    limits = verified["calculation_limits"]
+    return [str(limits["memory_mib"]), str(limits["cpu_seconds"])]
+
+
 def application_test(release, samples, job_id="default", parameters=None):
     verified = verify(release)
     config = (verified.get("application_job") if job_id == "default"
@@ -180,7 +185,8 @@ def application_test(release, samples, job_id="default", parameters=None):
     worker = Path(__file__).resolve().parents[1] / "crates/scripting/python/_report.py"
     with tempfile.TemporaryFile() as result:
         process = subprocess.run([verified["interpreter"], "-I", "-B", worker,
-                                  Path(verified["project"]) / config["path"], config["name"], "--application",
+                                  Path(verified["project"]) / config["path"], config["name"], *worker_limits(verified),
+                                  "--application",
                                   *(["--parameters"] if values else [])],
                                  input=payload, stdout=result, stderr=subprocess.DEVNULL, env={"PATH": os.defpath},
                                  timeout=config["timeout_seconds"])
@@ -232,7 +238,7 @@ def report(release, samples, output):
     worker = Path(__file__).resolve().parents[1] / "crates/scripting/python/_report.py"
     with tempfile.TemporaryFile() as result:
         process = subprocess.run([verified["interpreter"], "-I", "-B", worker,
-                                  Path(verified["project"]) / config["path"], config["name"]],
+                                  Path(verified["project"]) / config["path"], config["name"], *worker_limits(verified)],
                                  input=payload, stdout=result, env={"PATH": "/usr/bin:/bin"},
                                  timeout=config["timeout_seconds"])
         result.seek(0)
@@ -308,6 +314,22 @@ def scheduled_job(script):
     return True
 
 
+def calculation_limits(manifest, definitions):
+    ranges = {"max_workers": (1, 9), "queue_depth": (1, 4), "memory_mib": (64, 256), "cpu_seconds": (1, 10)}
+    limits = {key: upper for key, (_, upper) in ranges.items()}
+    limits["max_workers"] = max(1, definitions)
+    if "calculation_limits" in manifest:
+        requested = manifest["calculation_limits"]
+        require(definitions and isinstance(requested, dict) and requested and requested.keys() <= ranges.keys(),
+                "expected calculation limits for a declared application job or report")
+        for key, value in requested.items():
+            lower, upper = ranges[key]
+            require(type(value) is int and lower <= value <= upper,
+                    f"invalid calculation limits: {key} must be {lower} to {upper}")
+        limits.update(requested)
+    return limits
+
+
 def describe(source):
     require(re.fullmatch("[A-Za-z0-9_-]{1,128}", source.name), "invalid project id")
     lock = lock_for(source)
@@ -350,6 +372,7 @@ def describe(source):
             named[job_id] = {**entry, "job_id": job_id}
         metadata["application_jobs"] = named
     require(scripts or metadata, "expected script registrations, a report or an application job")
+    metadata["calculation_limits"] = calculation_limits(manifest, len(paths))
     metadata.update(database_config(source, ids, metadata.get("report", {})))
     environment = digest({"lock": lock, "executable": file_hash(Path(sys.executable)), "abi": sys.implementation.cache_tag})
     revision = digest({"project": source.name, "files": files, "environment": environment})
@@ -445,7 +468,7 @@ def verify(release):
     manifest = tomllib.loads((source / "project.toml").read_text("utf-8"))
     runtime = digest({
         "project": source.name,
-        "manifest": {key: value for key, value in manifest.items() if key not in {"python", "report", "application_job", "application_jobs"}},
+        "manifest": {key: value for key, value in manifest.items() if key not in {"python", "report", "application_job", "application_jobs", "calculation_limits"}},
         "files": {key: value for key, value in files.items()
                   if key != "project.toml" and not key.startswith("scripts/")},
     })
