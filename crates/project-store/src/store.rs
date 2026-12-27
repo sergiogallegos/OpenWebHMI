@@ -2,7 +2,7 @@
 
 pub mod revisions;
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Component, Path, PathBuf};
@@ -69,6 +69,12 @@ impl ArtifactKind {
 #[derive(Clone)]
 pub struct ProjectStore {
     inner: Arc<StoreInner>,
+    monitor: Option<Arc<InputMonitor>>,
+}
+
+struct InputMonitor {
+    project_id: String,
+    groups: HashMap<String, usize>,
 }
 
 struct StoreInner {
@@ -101,6 +107,7 @@ impl ProjectStore {
         )?;
         let (changes, _) = broadcast::channel(CHANGE_CAPACITY);
         Ok(Self {
+            monitor: None,
             inner: Arc::new(StoreInner {
                 root,
                 conn: Mutex::new(conn),
@@ -109,6 +116,17 @@ impl ProjectStore {
                 artifact_revision: AtomicU64::new(0),
             }),
         })
+    }
+
+    /// Bind this gateway store to the read-only input groups validated at startup.
+    /// Only addresses within one group can exchange destinations.
+    pub fn with_input_monitor(
+        mut self,
+        project_id: String,
+        groups: HashMap<String, usize>,
+    ) -> Self {
+        self.monitor = Some(Arc::new(InputMonitor { project_id, groups }));
+        self
     }
 
     /// List projects known to the SQLite metadata index.
@@ -151,7 +169,7 @@ impl ProjectStore {
         let meta: ProjectMetaFile = toml::from_str(&meta_text)
             .with_context(|| format!("failed to parse {:?}", meta_path))?;
 
-        let drivers = meta
+        let mut drivers = meta
             .drivers
             .into_iter()
             .map(|driver| driver.into_driver_config())
@@ -170,6 +188,16 @@ impl ProjectStore {
             match active {
                 Revision::Screens(current) => views = current,
                 Revision::Application(application) => {
+                    if let Some(rate) = application.modbus_poll_ms {
+                        let [driver] = drivers.as_mut_slice() else {
+                            bail!("Expected one deployed monitor")
+                        };
+                        anyhow::ensure!(
+                            driver.driver_type == "modbus" && driver.config["monitor_only"] == true,
+                            "Deployed input monitor requires monitor_only"
+                        );
+                        driver.config["poll_rate_ms"] = rate.into();
+                    }
                     tags = application.tags;
                     alarms = application.alarms;
                     views = application.views;
@@ -292,6 +320,10 @@ impl ProjectStore {
                 _ => {}
             }
         }
+        let poll_rate = match &revision {
+            Some(Revision::Application(application)) => application.modbus_poll_ms,
+            _ => None,
+        };
         let deployed = matches!(revision, Some(Revision::Application(_)));
         if let ArtifactKind::View { id } = &kind
             && let Some(views) = revision.map(Revision::screens)
@@ -313,6 +345,18 @@ impl ProjectStore {
                 // Managed tags export together in tags.json, including formerly inline entries.
                 if deployed && let Some(table) = value.as_table_mut() {
                     table.remove("tags");
+                    if let Some(rate) = poll_rate {
+                        let config = table
+                            .get_mut("drivers")
+                            .and_then(|drivers| drivers.get_mut(0))
+                            .and_then(|driver| driver.get_mut("config"))
+                            .and_then(toml::Value::as_table_mut)
+                            .context("Missing monitor configuration")?;
+                        config.insert(
+                            "poll_rate_ms".into(),
+                            toml::Value::Integer(i64::try_from(rate)?),
+                        );
+                    }
                 }
                 Ok(Some(serde_json::to_value(value)?))
             }

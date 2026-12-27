@@ -42,7 +42,7 @@ Use ordinary Python files and [the current CPython API](../crates/scripting/READ
 
 ## Release and maintain a revision
 
-- **Today** you can [rehearse package selection and rollback](offline-packages.md) in a local directory. Use [gateway screen revisions](screen-revisions.md) for presentation changes or the [deployment CLI](application-deployment.md) to review screen text, alarm limits and tag history together. Connected Designer saves can affect the selected gateway. Keep experiments on a test instance.
+- **Today** you can [rehearse package selection and rollback](offline-packages.md) in a local directory. Use [gateway screen revisions](screen-revisions.md) for presentation changes or the [deployment CLI](application-deployment.md) to review screen text, alarm limits and tag history together. The [Modbus monitor](application-deployment.md#deploy-read-only-modbus-mappings) also allows compatible input swaps and polling changes. Connected Designer saves can affect the selected gateway. Keep experiments on a test instance.
 - **For a fault** record the project revision, observed time, affected screen, signal quality and last known good value. Remove credentials and private site details before sharing evidence. Reproduce the symptom in a local fixture, add a failing check, correct the source and rerun it. Preserve the original evidence.
 - **Planned** full project publication will require a reviewed revision, an authorized target, readiness checks and rollback. A Git merge, a successful simulation or an agent response grants no deployment or controller authority.
 

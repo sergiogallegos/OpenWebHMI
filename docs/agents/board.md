@@ -4,7 +4,7 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-26 codex [GPT-6] for application deployment on Linux. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
+Updated 2026-12-26 codex [GPT-6] for read-only Modbus deployment on Linux. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
 
 **156 briefs** · 57 merged · 16 submitted · 25 in progress · 57 open · 1 rejected (AP). The open count includes superseded BB.
 
@@ -33,7 +33,7 @@ Updated 2026-12-26 codex [GPT-6] for application deployment on Linux. Results be
 | P1 | Maintenance · CJ, FA | Provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
 | Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
-| P1 | Deployment · DR, ED | [Deployment CLI](../application-deployment.md) passed authenticated preflight, staging, publication and rollback on a running [Linux transfer station](../pump-station.md#verify-a-selection-on-a-local-gateway). Screen text, alarm limits and recording policies share one revision. Driver changes, script environments and full project replacement remain open. |
+| P1 | Deployment · DR, ED | [Deployment CLI](../application-deployment.md) passed authenticated preflight, staging, publication and rollback on a running [Linux transfer station](../pump-station.md#verify-a-selection-on-a-local-gateway). A [read-only Modbus monitor](../application-deployment.md#deploy-read-only-modbus-mappings) can also swap compatible input mappings and change polling. Other drivers, endpoint changes, script environments and full project replacement remain open. |
 | P1 | Reusable machines · EM–EQ | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | Post-v1 | Native Siemens S7 · EX | After the five v1 targets, qualify direct S7 against a documented CPU and firmware matrix. |
 | P2 | Production · ER–ET | [Station 01](../station-production.md) records observed parts in SQLite, exports CSV and PDF and displays gateway alarm history. Gaps in observations can leave serial history incomplete. Production acceptance, physical imaging and maintenance workflows remain open. |

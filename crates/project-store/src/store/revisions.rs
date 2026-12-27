@@ -50,6 +50,9 @@ pub struct Application {
     pub project_id: String,
     /// Application schema, currently 1.
     pub schema_version: u32,
+    /// Polling period for an opted-in, read-only Modbus TCP monitor.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modbus_poll_ms: Option<u64>,
     /// All configured tags in order, including historian policies.
     pub tags: Vec<TagConfig>,
     /// All configured alarms in order.
@@ -94,13 +97,21 @@ impl Application {
         Self {
             project_id: project.id.clone(),
             schema_version: project.schema_version,
+            modbus_poll_ms: match project.drivers.as_slice() {
+                [driver]
+                    if driver.driver_type == "modbus" && driver.config["monitor_only"] == true =>
+                {
+                    driver.config["poll_rate_ms"].as_u64()
+                }
+                _ => None,
+            },
             tags: project.tags.clone(),
             alarms: project.alarms.clone(),
             views: project.views.clone(),
         }
     }
 
-    fn validate(&self, project: &Project) -> Result<()> {
+    fn validate(&self, project: &Project, store: &ProjectStore) -> Result<()> {
         ensure!(
             self.project_id == project.id && self.schema_version == 1,
             "Wrong project or schema"
@@ -114,15 +125,40 @@ impl Application {
             self.tags.len() == project.tags.len() && self.alarms.len() == project.alarms.len(),
             "Expected complete tag and alarm sets"
         );
+        let monitor = store
+            .monitor
+            .as_ref()
+            .filter(|policy| policy.project_id == project.id);
+        match (monitor, self.modbus_poll_ms) {
+            (Some(_), Some(50..=60000)) | (None, None) => {}
+            _ => anyhow::bail!(
+                "Only configured Modbus input monitors accept polling periods of 50–60000 ms"
+            ),
+        }
+        let mut addresses = HashSet::new();
         let mut paths = HashSet::new();
         for (before, after) in project.tags.iter().zip(&self.tags) {
             ensure!(
                 paths.insert(&after.path)
                     && before.path == after.path
-                    && before.driver == after.driver
-                    && before.address == after.address,
+                    && before.driver == after.driver,
                 "Tag routing must stay unchanged"
             );
+            if let Some(policy) = monitor {
+                ensure!(
+                    addresses.insert(&after.address)
+                        && policy
+                            .groups
+                            .get(&before.address)
+                            .is_some_and(|group| Some(group) == policy.groups.get(&after.address)),
+                    "Modbus input must be unique and match the original unit, area, width and type"
+                );
+            } else {
+                ensure!(
+                    before.address == after.address,
+                    "Tag routing must stay unchanged"
+                );
+            }
             if let Some(history) = &after.history {
                 ensure!(
                     history.rate_ms != Some(0)
@@ -176,12 +212,12 @@ impl Revision {
             Self::Application(application) => Some(application),
         }
     }
-    fn validate(&self, project: &Project) -> Result<()> {
+    fn validate(&self, project: &Project, store: &ProjectStore) -> Result<()> {
         match self {
             Self::Screens(views) => validate_set(&project.views, views),
             Self::Application(candidate) => {
-                Application::current(project).validate(project)?;
-                candidate.validate(project)
+                Application::current(project).validate(project, store)?;
+                candidate.validate(project, store)
             }
         }
     }
@@ -226,6 +262,13 @@ impl ProjectStore {
 
     pub(super) fn legacy_writer(&self, id: &str) -> Result<MutexGuard<'_, ()>> {
         let guard = self.writer()?;
+        ensure!(
+            !self
+                .monitor
+                .as_ref()
+                .is_some_and(|policy| policy.project_id == id),
+            "Use application revisions for a running input monitor"
+        );
         let slots = Slots::read(&*self.lock_conn()?, id)?;
         ensure!(
             slots.published.is_none() && slots.draft.is_none(),
@@ -339,7 +382,7 @@ impl ProjectStore {
                 version == active && generation == slots.generation,
                 "Revision conflict. Review again"
             );
-            value.validate(&project)?;
+            value.validate(&project, self)?;
         } else {
             ensure!(
                 (action == RevisionAction::Stage) == candidate.is_some(),
@@ -371,7 +414,7 @@ impl ProjectStore {
             match action {
                 RevisionAction::Stage => {
                     if let Some(value) = &candidate {
-                        value.validate(&project)?;
+                        value.validate(&project, self)?;
                     }
                     slots.draft = candidate;
                 }
@@ -387,7 +430,7 @@ impl ProjectStore {
                         slots.previous.take()
                     }
                     .ok_or_else(|| anyhow::anyhow!("No revision available for this operation"))?;
-                    next.validate(&project)?;
+                    next.validate(&project, self)?;
                     slots.previous = Some(if deploying {
                         Revision::Application(Application::current(&project))
                     } else {
@@ -437,7 +480,16 @@ impl ProjectStore {
             if let Some(Revision::Application(application)) = &slots.published {
                 for (artifact, changed) in [
                     (ArtifactKind::Alarms, application.alarms != project.alarms),
-                    (ArtifactKind::Tags, application.tags != project.tags),
+                    (
+                        ArtifactKind::Tags,
+                        application.tags != project.tags
+                            || application.modbus_poll_ms.is_some_and(|rate| {
+                                project
+                                    .drivers
+                                    .first()
+                                    .is_none_or(|driver| driver.config["poll_rate_ms"] != rate)
+                            }),
+                    ),
                 ] {
                     if changed {
                         self.broadcast(ProjectChange {

@@ -451,6 +451,11 @@ it("checks complete deployment requests and results", () => {
     application,
   };
   expect(isClientMessage(request)).toBe(true);
+  const monitor = { ...application, modbus_poll_ms: 200 };
+  expect(isClientMessage({ ...request, application: monitor })).toBe(true);
+  for (const modbus_poll_ms of [0, 49, 60001, 50.5, "100", null]) {
+    expect(isClientMessage({ ...request, application: { ...application, modbus_poll_ms } })).toBe(false);
+  }
   expect(isClientMessage({ ...request, action: "review" })).toBe(true);
   expect(
     isClientMessage({

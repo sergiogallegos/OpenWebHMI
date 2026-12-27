@@ -133,7 +133,7 @@ async fn run_gateway(
             .and_then(|path| infer_project_store_root(path))
     });
 
-    let project_store = match project_store_root {
+    let mut project_store = match project_store_root {
         Some(root) => Some(ProjectStore::open(root)?),
         None => None,
     };
@@ -150,6 +150,21 @@ async fn run_gateway(
         if same_store {
             auth = auth.with_deployment_project(project.id.clone());
         }
+        let inputs = project::monitor_inputs(&project)?;
+        let monitor = if let Some(groups) = inputs {
+            anyhow::ensure!(
+                same_store && args.machine_commands.is_none(),
+                "A read-only monitor requires the active store and no machine commands"
+            );
+            let source = project_store
+                .take()
+                .context("Missing monitor project store")?
+                .with_input_monitor(project.id.clone(), groups);
+            project_store = Some(source.clone());
+            Some(source)
+        } else {
+            None
+        };
         if let Some(policy) = args.machine_commands.as_ref() {
             let json = std::fs::read_to_string(policy).context("reading machine commands")?;
             auth = auth.with_machine_commands(&project, &json, audit_log.clone())?;
@@ -168,17 +183,26 @@ async fn run_gateway(
             project_store.clone(),
             &project,
         )?;
-        let driver_handles = project::spawn_project(project.clone(), store.clone())?;
-        _script_host = spawn_script_runtime(
-            &mut tasks,
-            shutdown.clone(),
-            store.clone(),
-            project_store.clone(),
-            &project,
-            driver_handles.clone(),
-            Some(audit_log.clone()),
-        );
-        driver_handles
+        if let Some(source) = monitor {
+            spawn_cancellable(
+                &mut tasks,
+                shutdown.clone(),
+                project::input_monitor(project, store.clone(), source),
+            );
+            project::DriverHandles::new()
+        } else {
+            let driver_handles = project::spawn_project(project.clone(), store.clone())?;
+            _script_host = spawn_script_runtime(
+                &mut tasks,
+                shutdown.clone(),
+                store.clone(),
+                project_store.clone(),
+                &project,
+                driver_handles.clone(),
+                Some(audit_log.clone()),
+            );
+            driver_handles
+        }
     } else {
         project::DriverHandles::new()
     };

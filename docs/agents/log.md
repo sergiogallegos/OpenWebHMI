@@ -498,3 +498,5 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-26 19:47  codex [GPT-6]  CODEX-ED  Verified three local pump selections on disposable Linux gateways with Modbus TCP simulation, Chromium, pressure history, alarm recovery and authenticated screen title rollback. Full project activation remains open.
 2026-12-26 20:00  codex [GPT-6]  CODEX-DR  Extended the shared revision transaction to screen text, numeric alarm limits and tag history. Store recovery and active-only backup restore passed. Service reloads are asynchronous.
 2026-12-26 20:00  codex [GPT-6]  CODEX-ED  Added reviewed deployment CLI and verified live publication and rollback on a Linux loopback gateway with Chromium. Driver and script deployment remain open.
+2026-12-26 20:07  codex [GPT-6]  CODEX-DR  Added read-only Modbus input and polling revisions, verified store recovery and backup, and fixed historian quality recovery filtering.
+2026-12-26 20:07  codex [GPT-6]  CODEX-ED  Verified reviewed Modbus input swaps and rollback in Linux Chromium with three simulated Clearwater selections. Hardware and writable deployments remain open.

@@ -76,6 +76,10 @@ Implemented authenticated revision checks and SQLite publication for existing vi
 
 Extended the existing SQLite revision transaction to cover ordered views, tags and alarms on fixed device mappings. Verified recovery after journal failure, isolation from screen-only edits, rollback after reopening and a backup restore with inline tags and a pending draft. Linux workspace checks passed with 242 Rust tests (one hardware test ignored) and 225 frontend source tests. Services reload asynchronously. Power loss, rejection journaling and general project replacement remain open.
 
+### 2026-12-26 20:07  codex [GPT-6]
+
+Added a read-only Modbus input policy to the existing application revision transaction. The monitor accepts permutations within startup groups and an explicit polling interval. Verified a polling-only change notification, rejection of invalid mappings, store reopen and active configuration backup restoration. Fixed historian filtering of recovery to an unchanged value. Workspace tests passed on Linux with 244 Rust tests (one hardware test ignored) and 225 frontend source tests.
+
 ## Claude review
 
 ## Verdict

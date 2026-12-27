@@ -107,7 +107,18 @@ async function run() {
       schema_version === 1 && scripts.length === 0,
       "Expected a script-free schema 1 project",
     );
-    return { project_id, schema_version, tags, alarms, views };
+    const application: Application = {
+      project_id,
+      schema_version,
+      tags,
+      alarms,
+      views,
+    };
+    const [driver] = result.project.drivers;
+    if (driver?.type === "modbus" && driver.config.monitor_only === true) {
+      application.modbus_poll_ms = driver.config.poll_rate_ms;
+    }
+    return application;
   }
   const state = await deploy("review");
   const active = await load(state.version);

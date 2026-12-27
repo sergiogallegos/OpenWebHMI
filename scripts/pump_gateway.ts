@@ -156,6 +156,7 @@ id = "transfer"
 type = "modbus"
 [drivers.config]
 transport = "tcp"
+monitor_only = true
 host = "127.0.0.1"
 port = ${address.split(":")[1]}
 poll_rate_ms = 100
@@ -328,7 +329,7 @@ async function applicationCheck(
   password: string,
   viewer: string,
   send: (state: State) => void,
-  show: (title: string) => Promise<void>,
+  show: (title: string, levels: number[]) => Promise<void>,
 ) {
   function cli(...args: string[]) {
     return JSON.parse(
@@ -352,13 +353,19 @@ async function applicationCheck(
   const original = cli("review");
   const file = join(work, "application.json");
   const candidate = structuredClone(original.active);
+  assert.equal(candidate.modbus_poll_ms, 100);
+  candidate.modbus_poll_ms = 200;
+  [candidate.tags[0].address, candidate.tags[1].address] = [
+    candidate.tags[1].address,
+    candidate.tags[0].address,
+  ];
   candidate.views[0].title = "Pressure inspection";
   candidate.tags[3].history = { rate_ms: 1, deadband: 0.1 };
   candidate.alarms[0].condition.threshold = 310;
   const invalid = structuredClone(candidate);
-  invalid.tags[3].address = "other";
+  invalid.tags[3].address = "1/holding/6:2:f32";
   writeFileSync(file, JSON.stringify(invalid));
-  assert.throws(() => cli("stage", file), /Tag routing must stay unchanged/);
+  assert.throws(() => cli("stage", file), /Modbus input/);
   writeFileSync(file, JSON.stringify(candidate));
   const plan = cli("stage", file);
   assert.deepEqual(plan.active, original.active);
@@ -375,7 +382,7 @@ async function applicationCheck(
   const staged = cli("publish");
   assert.deepEqual(staged.active, original.active);
   assert.deepEqual(staged.state.draft, candidate);
-  await show(original.active.views[0].title);
+  await show(original.active.views[0].title, [70, 30]);
   const denied = await request(viewer, {
     kind: "project.deploy",
     action: "publish",
@@ -387,7 +394,7 @@ async function applicationCheck(
   });
   assert.match(denied.error, /permission denied/);
   const published = cli("publish", "--reviewed", staged.review_id);
-  await show(candidate.views[0].title);
+  await show(candidate.views[0].title, [30, 70]);
   const rollback = cli("rollback");
   assert.deepEqual(rollback.active, candidate);
   assert.deepEqual(rollback.state.previous, original.active);
@@ -442,11 +449,17 @@ async function applicationCheck(
   assert.equal(history.points.at(-1)?.value.value, flow(normal));
   assert.equal(history.points.at(-1)?.quality, "good");
   const restored = cli("rollback", "--reviewed", rollback.review_id);
-  await show(original.active.views[0].title);
-  assert.deepEqual(cli("review").active, original.active);
+  await show(original.active.views[0].title, [70, 30]);
+  const recovered = cli("review").active;
+  assert.deepEqual(recovered, original.active);
   return {
     published: published.version,
     restored: restored.version,
+    pollMs: [
+      original.active.modbus_poll_ms,
+      rollback.active.modbus_poll_ms,
+      recovered.modbus_poll_ms,
+    ],
     alarmKpa: 340,
     flowHistory: true,
   };
@@ -562,7 +575,10 @@ async function run() {
         gateway.password,
         viewer,
         simulator.send,
-        async (title) => {
+        async (title, levels) => {
+          await until(
+            `document.querySelectorAll('.ow-monitor td[data-quality="good"]').length === 10 && [...document.querySelectorAll(".ow-monitor tbody tr")].slice(0,2).map(row=>row.cells[1].textContent).join(",")==="${levels.join(",")}"`,
+          );
           await until(
             `document.querySelector("h1")?.textContent===${JSON.stringify(title)}`,
           );

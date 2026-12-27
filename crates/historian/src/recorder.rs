@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use openwebhmi_protocol::{TagPath, TagValue};
+use openwebhmi_protocol::{Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::{TagSnapshot, TagStore};
 use tokio::task::AbortHandle;
 use tracing::warn;
@@ -14,7 +14,7 @@ use crate::store::HistorianStore;
 pub struct HistoryTagConfig {
     /// Tag path to record.
     pub path: TagPath,
-    /// Minimum interval between recorded samples.
+    /// Minimum interval while quality remains unchanged.
     pub rate_ms: u64,
     /// Numeric deadband. Non-numeric values ignore it.
     pub deadband: f64,
@@ -133,6 +133,7 @@ async fn run_one(tag_store: TagStore, historian: HistorianStore, config: History
 struct FilterState {
     last_logged_ts: Option<u64>,
     last_numeric: Option<f64>,
+    last_quality: Option<Quality>,
 }
 
 async fn maybe_write(
@@ -141,18 +142,19 @@ async fn maybe_write(
     state: &mut FilterState,
     snapshot: TagSnapshot,
 ) {
-    if let Some(last_ts) = state.last_logged_ts
-        && snapshot.ts.saturating_sub(last_ts) < config.rate_ms
-    {
-        return;
-    }
-    if let Some(value) = numeric_value(&snapshot.value) {
-        if let Some(last) = state.last_numeric
+    // A quality transition remains significant even when the reading recovers at the same value.
+    let numeric = numeric_value(&snapshot.value);
+    if state.last_quality == Some(snapshot.quality) {
+        if let Some(last_ts) = state.last_logged_ts
+            && snapshot.ts.saturating_sub(last_ts) < config.rate_ms
+        {
+            return;
+        }
+        if let (Some(value), Some(last)) = (numeric, state.last_numeric)
             && (value - last).abs() < config.deadband
         {
             return;
         }
-        state.last_numeric = Some(value);
     }
     let path = snapshot.path;
     let ts = snapshot.ts;
@@ -174,6 +176,8 @@ async fn maybe_write(
         return;
     }
     state.last_logged_ts = Some(ts);
+    state.last_quality = Some(quality);
+    state.last_numeric = numeric;
 }
 
 fn numeric_value(value: &TagValue) -> Option<f64> {
@@ -190,4 +194,54 @@ pub fn configs_by_path(configs: Vec<HistoryTagConfig>) -> HashMap<TagPath, Histo
         .into_iter()
         .map(|config| (config.path.clone(), config))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Aggregation;
+
+    #[tokio::test]
+    async fn recovery_at_unchanged_value_survives_deadband_and_rate_limits() {
+        let historian = HistorianStore::memory().unwrap();
+        let config = HistoryTagConfig {
+            path: "flow".into(),
+            rate_ms: 100,
+            deadband: 0.1,
+        };
+        let mut state = FilterState::default();
+        for (ts, quality, value) in [
+            (1, Quality::Good, TagValue::Real(20.0)),
+            (101, Quality::Bad, TagValue::String("reconfiguring".into())),
+            (102, Quality::Good, TagValue::Real(20.0)),
+            (300, Quality::Good, TagValue::Real(20.0)),
+        ] {
+            maybe_write(
+                &historian,
+                &config,
+                &mut state,
+                TagSnapshot {
+                    ts,
+                    quality,
+                    value,
+                    path: config.path.clone(),
+                },
+            )
+            .await;
+        }
+        let samples = historian
+            .read("flow", 0, 300, Aggregation::Raw, 10)
+            .unwrap();
+        assert_eq!(
+            samples
+                .iter()
+                .map(|point| (point.ts_ms, point.quality))
+                .collect::<Vec<_>>(),
+            [
+                (1, Quality::Good),
+                (101, Quality::Bad),
+                (102, Quality::Good)
+            ]
+        );
+    }
 }

@@ -1,6 +1,6 @@
 //! Project loading, driver selection and supervised tag publishing.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
 
@@ -11,18 +11,18 @@ use openwebhmi_driver_api::{
     Driver, DriverEvent, TagAddress,
     supervisor::{INITIAL_BACKOFF, sleep_backoff},
 };
-use openwebhmi_driver_modbus::ModbusDriver;
+use openwebhmi_driver_modbus::{ModbusAddress, ModbusConfig, ModbusDriver};
 use openwebhmi_driver_mqtt::MqttDriver;
 use openwebhmi_driver_opcua::OpcUaDriver;
 use openwebhmi_driver_rockwell::RockwellDriver;
 use openwebhmi_historian::HistoryTagConfig;
 use openwebhmi_project_store::{
-    AlarmConditionConfig, DriverConfig, Project, ProjectStore, TagConfig,
+    AlarmConditionConfig, ArtifactKind, DriverConfig, Project, ProjectStore, TagConfig,
 };
 use openwebhmi_protocol::{DriverId, Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::TagStore;
 use std::panic::AssertUnwindSafe;
-use tokio::sync::{mpsc, oneshot, watch};
+use tokio::sync::{broadcast::error::RecvError, mpsc, oneshot, watch};
 use tokio::time;
 use tracing::{info, warn};
 
@@ -168,8 +168,145 @@ pub fn load(path: impl AsRef<Path>) -> anyhow::Result<Project> {
     ProjectStore::open(root)?.load(project_id)
 }
 
+/// Build the startup allowlist with the same parser used by the Modbus driver.
+/// Group numbers are local to this process and never supplied by a client.
+pub fn monitor_inputs(project: &Project) -> anyhow::Result<Option<HashMap<String, usize>>> {
+    if !project.drivers.iter().any(|driver| {
+        driver
+            .config
+            .get("monitor_only")
+            .is_some_and(|value| value != false)
+    }) {
+        return Ok(None);
+    }
+    let [driver] = project.drivers.as_slice() else {
+        anyhow::bail!("An input monitor requires a single driver")
+    };
+    anyhow::ensure!(
+        driver.driver_type == "modbus"
+            && driver.config["monitor_only"] == true
+            && driver.config["transport"] == "tcp"
+            && driver.config["poll_rate_ms"]
+                .as_u64()
+                .is_some_and(|rate| (50..=60000).contains(&rate))
+            && project.scripts.is_empty()
+            && !project.tags.is_empty(),
+        "Expected a script-free Modbus TCP input monitor with explicit polling"
+    );
+    ModbusConfig::from_value(driver.config.clone())?;
+    let mut groups = HashMap::new();
+    let mut inputs = HashMap::new();
+    let mut parsed = HashSet::new();
+    let mut paths = HashSet::new();
+    for tag in &project.tags {
+        let address = ModbusAddress::parse(&tag.address)?;
+        anyhow::ensure!(
+            !address.area.is_writable()
+                && parsed.insert(address.clone())
+                && paths.insert(&tag.path),
+            "Expected unique read-only Modbus inputs"
+        );
+        let index = groups.len();
+        let group = groups
+            .entry((
+                address.unit_id,
+                address.area,
+                address.count,
+                address.data_type,
+            ))
+            .or_insert(index);
+        inputs.insert(tag.address.clone(), *group);
+    }
+    Ok(Some(inputs))
+}
+
+// Never adopt a file-side endpoint edit during an application refresh.
+fn same_monitor(current: &Project, next: &Project) -> bool {
+    let ([driver], [replacement]) = (current.drivers.as_slice(), next.drivers.as_slice()) else {
+        return false;
+    };
+    let mut expected = driver.clone();
+    expected.config["poll_rate_ms"] = replacement.config["poll_rate_ms"].clone();
+    expected == *replacement && matches!(monitor_inputs(next), Ok(Some(_)))
+}
+
+/// Construct the read-only service before accepting clients so no activation is missed.
+/// Cancel-safe: the service owns the driver future and exposes neither write sender.
+pub fn input_monitor(
+    mut project: Project,
+    store: TagStore,
+    projects: ProjectStore,
+) -> impl Future<Output = ()> {
+    let mut changes = projects.subscribe_changes(Some(&project.id));
+    async move {
+        loop {
+            let [driver] = project.drivers.as_slice() else {
+                return;
+            };
+            let (_writes, receiver) = mpsc::channel(1);
+            let (connection, _online) = watch::channel(None);
+            let running = run_driver(
+                driver.clone(),
+                project.tags.clone(),
+                store.clone(),
+                receiver,
+                connection,
+            );
+            tokio::pin!(running);
+            loop {
+                let change = tokio::select! {
+                    _ = &mut running => return,
+                    change = changes.recv() => change,
+                };
+                match change {
+                    Ok(event)
+                        if event.project_id == project.id
+                            && event.artifact == ArtifactKind::Tags => {}
+                    Ok(_) => continue,
+                    Err(RecvError::Lagged(_)) => {}
+                    Err(RecvError::Closed) => return,
+                }
+                let source = projects.clone();
+                let id = project.id.clone();
+                let loaded = tokio::task::spawn_blocking(move || source.load(&id)).await;
+                let Ok(Ok(next)) = loaded else {
+                    publish_bad_for_tags(&project.tags, &store, "monitor reload failed".into());
+                    warn!(project_id=%project.id,"monitor reload failed; restart required");
+                    return;
+                };
+                if !same_monitor(&project, &next) {
+                    publish_bad_for_tags(
+                        &project.tags,
+                        &store,
+                        "monitor configuration changed outside deployment".into(),
+                    );
+                    warn!(project_id=%project.id,"unexpected monitor configuration; restart required");
+                    return;
+                }
+                if next.drivers == project.drivers
+                    && next
+                        .tags
+                        .iter()
+                        .map(|tag| &tag.address)
+                        .eq(project.tags.iter().map(|tag| &tag.address))
+                {
+                    continue;
+                }
+                // Stop polling the old future before invalidating cached Good readings.
+                publish_bad_for_tags(&project.tags, &store, "monitor reconfigured".into());
+                project = next;
+                break;
+            }
+        }
+    }
+}
+
 /// Start all project drivers and tag publishers.
 pub fn spawn_project(project: Project, store: TagStore) -> anyhow::Result<DriverHandles> {
+    anyhow::ensure!(
+        monitor_inputs(&project)?.is_none(),
+        "Use the input monitor service for a read-only project"
+    );
     let tags_by_driver = group_tags_by_driver(&project);
     let mut handles = DriverHandles::new();
 
@@ -420,8 +557,9 @@ mod tests {
     use futures_util::SinkExt;
     use openwebhmi_audit_log::{AuditEvent, AuditLog};
     use openwebhmi_auth::{Role, SessionManager, UserStore};
+    use openwebhmi_backup::{BackupOptions, RestoreOptions, export_project, import_project};
     use openwebhmi_driver_api::MockDriver;
-    use openwebhmi_project_store::ArtifactKind;
+    use openwebhmi_project_store::RevisionAction;
     use openwebhmi_protocol::{CommandOutcome, ServerMessage};
     use serde_json::json;
     use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -453,6 +591,132 @@ mod tests {
         };
 
         assert!(validate_project(&project).is_err());
+    }
+
+    #[tokio::test]
+    async fn monitor_configuration_is_bounded_and_survives_reopen_and_backup() {
+        let (_listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let source = ProjectStore::open(directory.path()).unwrap();
+        let meta = json!({"name":"Inputs","schema_version":1,"drivers":[{"id":"mb","type":"modbus",
+            "config":{"monitor_only":true,"transport":"tcp","host":endpoint.ip().to_string(),
+                "port":endpoint.port(),"poll_rate_ms":100}}],
+            "tags":[{"path":"mb/a","driver":"mb","address":"1/input/0"},
+                    {"path":"mb/b","driver":"mb","address":"1/input/1"},
+                    {"path":"mb/c","driver":"mb","address":"1/discrete/0"}]});
+        source
+            .save_artifact("demo", ArtifactKind::ProjectMeta, meta)
+            .unwrap();
+        source.save_artifact("demo",ArtifactKind::View{id:"home".into()},json!({
+            "id":"home","title":"Inputs","schema_version":1,"root":{"id":"monitor","kind":"IoMonitor","props":{}}
+        })).unwrap();
+        let project = source.load("demo").unwrap();
+        assert!(spawn_project(project.clone(), TagStore::new()).is_err());
+        for address in ["1/holding/0", "1/coils/0", "1/input/1", "broken"] {
+            let mut invalid = project.clone();
+            invalid.tags[0].address = address.into();
+            assert!(monitor_inputs(&invalid).is_err());
+        }
+        let mut redirected = project.clone();
+        redirected.drivers[0].config["host"] = json!("other");
+        assert!(!same_monitor(&project, &redirected));
+        let groups = monitor_inputs(&project).unwrap().unwrap();
+        let source = source.with_input_monitor(project.id.clone(), groups);
+        assert!(
+            source
+                .save_artifact("demo", ArtifactKind::Tags, json!([]))
+                .is_err()
+        );
+        let mut candidate = json!({"schema_version":1,"project_id":"demo","modbus_poll_ms":200,
+            "tags":project.tags,"views":project.views,"alarms":[]});
+        let version = project.version;
+        for rate in [json!(0), json!(49), json!(60001), json!(null)] {
+            let mut invalid = candidate.clone();
+            invalid["modbus_poll_ms"] = rate;
+            assert!(
+                source
+                    .deploy(
+                        "demo",
+                        "admin",
+                        RevisionAction::Review,
+                        version,
+                        0,
+                        Some(invalid)
+                    )
+                    .is_err()
+            );
+        }
+        for (first, second) in [
+            ("1/input/1", "1/input/1"),
+            ("1/input/2", "1/input/1"),
+            ("1/discrete/0", "1/input/0"),
+        ] {
+            let mut invalid = candidate.clone();
+            invalid["tags"][0]["address"] = json!(first);
+            invalid["tags"][if first == "1/discrete/0" { 2 } else { 1 }]["address"] = json!(second);
+            assert!(
+                source
+                    .deploy(
+                        "demo",
+                        "admin",
+                        RevisionAction::Review,
+                        version,
+                        0,
+                        Some(invalid)
+                    )
+                    .is_err()
+            );
+        }
+        let mut events = source.subscribe_changes(Some("demo"));
+        source
+            .deploy(
+                "demo",
+                "admin",
+                RevisionAction::Stage,
+                version,
+                0,
+                Some(candidate.clone()),
+            )
+            .unwrap();
+        assert!(events.try_recv().is_err());
+        source
+            .deploy("demo", "admin", RevisionAction::Publish, version, 1, None)
+            .unwrap();
+        assert_eq!(events.try_recv().unwrap().artifact, ArtifactKind::Tags);
+        candidate["tags"][0]["address"] = json!("1/input/1");
+        candidate["tags"][1]["address"] = json!("1/input/0");
+        source
+            .deploy(
+                "demo",
+                "admin",
+                RevisionAction::Stage,
+                version + 1,
+                2,
+                Some(candidate),
+            )
+            .unwrap();
+        source
+            .deploy(
+                "demo",
+                "admin",
+                RevisionAction::Publish,
+                version + 1,
+                3,
+                None,
+            )
+            .unwrap();
+        let reopened = ProjectStore::open(directory.path()).unwrap();
+        let active = reopened.load("demo").unwrap();
+        assert_eq!(active.drivers[0].config["poll_rate_ms"], 200);
+        assert_eq!(active.tags[0].address, "1/input/1");
+        let archive = export_project(&reopened, "demo", BackupOptions::default()).unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let restored = ProjectStore::open(target.path()).unwrap();
+        import_project(&restored, &archive, RestoreOptions::default()).unwrap();
+        let recovered = restored.load("demo").unwrap();
+        assert_eq!(recovered.drivers, active.drivers);
+        assert_eq!(recovered.tags, active.tags);
+        assert!(monitor_inputs(&recovered).unwrap().is_some());
     }
 
     #[test]

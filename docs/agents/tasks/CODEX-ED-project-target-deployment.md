@@ -91,6 +91,10 @@ Rehearsed [transfer station selection](../../pump-station.md#rehearse-installati
 
 The [deployment CLI](../../application-deployment.md) preflights a complete application and checks a separate review ID per mutation. Linux Chromium passed the original, edited and restored Clearwater selections. Each running gateway published a title, flow history and a numeric pressure limit together at version 3 and restored configuration at version 4. The live pressure test crossed the revised limit at 340 kPa. Viewer activation, changed routing and stale plan attempts failed. Used Node 26.13.1 and Chromium 159 on loopback. Remote TLS, hardware, other operating systems, driver changes and scripts remain unverified.
 
+### 2026-12-26 20:07  codex [GPT-6]
+
+The [monitor workflow](../../application-deployment.md#deploy-read-only-modbus-mappings) passed Chromium checks on three loopback Clearwater selections. The open browser showed tank levels 70/30, 30/70 and 70/30 across publication and rollback, with ten good inputs at each checkpoint. Verified configured polling of 100, 200 and 100 ms. Actual cadence, physical equipment, remote TLS, other operating systems, other drivers and writable configuration deployment remain unverified.
+
 ## Claude review
 
 ## Verdict

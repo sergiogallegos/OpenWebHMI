@@ -112,6 +112,7 @@ export type RevisionState<T = View[]> = {
   managed: boolean;
 };
 export type Application = {
+  modbus_poll_ms?: number;
   project_id: string;
   schema_version: 1;
   views: View[];
@@ -142,7 +143,12 @@ function isApplication(value: unknown, project: string) {
     isRecord(value) &&
     value.project_id === project &&
     value.schema_version === 1 &&
-    Object.keys(value).length === 5 &&
+    ("modbus_poll_ms" in value
+      ? Object.keys(value).length === 6 &&
+        typeof value.modbus_poll_ms === "number" &&
+        Number.isInteger(value.modbus_poll_ms) &&
+        value.modbus_poll_ms >= 50 && value.modbus_poll_ms <= 60000
+      : Object.keys(value).length === 5) &&
     viewSet(value.views) &&
     Array.isArray(value.tags) &&
     value.tags.every((tag) => {
