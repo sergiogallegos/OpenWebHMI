@@ -4,30 +4,41 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-21. Task files record review status. A public preview can be available while broader acceptance tests remain open.
+Updated 2026-12-26 codex [GPT-6] against `main` at `09df290`. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
+
+**155 briefs** · 57 merged · 16 submitted · 24 in progress · 57 open · 1 rejected (AP). The open count includes superseded BB.
+
+**Awaiting review** · Gateway and drivers (BI, BJ, BK, BO, BP) · planning and authoring (CM, DL, DW, EA) · toolchain and dependencies (DK, DU, EG, EH) · demos and graphics (EL, EU, EV).
 
 | Priority | Work | Evidence and next action |
 |---|---|---|
-| P0 | Operator demo · EL | [Browser simulation](https://openwebhmi.com/play/) and [guide](https://openwebhmi.com/demo/) shipped in 3136cbc and eb7e86a. The updated default station layout, gallery, PDFs and ZIP with [EtherNet/IP](../../examples/projects/cell1/AGENTS.md) and [OPC UA](../../examples/projects/cell1-opcua/AGENTS.md) kits shipped in d33fec6. The public ZIP and /play/ were checked. |
+| P0 | Operator demo · EL | [Station 01](../../examples/projects/cell1-station/README.md) adds the [Compact design system](../design/README.md) and a 67-signal EtherNet/IP kit in `cc98e2a`. The isolated CompactLogix bench confirmed all 67 signals across a client reconnect, mode changes, device commands and a single cycle with simulated equipment. Network outage testing below applies to the separate 59-signal kit. |
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. The interactive demo has 13 operator layouts. CD retains accessibility and pack coverage. |
 | P0 | Rockwell demo · DA, CR | **Demo acceptance complete** on [5069-L330ERM/A 37.11](../../examples/projects/cell1/README.md#physical-bench-results) with rust-ethernet-ip 1.2.1. Passed 59 tags, six commands, two fault scenarios and three Ethernet pulls. Allow about 10.5 s for loss detection in this setup. |
 | P0 | OPC UA bench · BP | **Read-only demo passed** on the [same physical controller](../../examples/projects/cell1-opcua/README.md). All 53 signals were good over SignAndEncrypt. Both faults recovered automatically. Clock corrected and verified against laptop UTC. All 53 recovered automatically on three cable pulls. Loss detection took 24–30 s. Certificate replacement tested on simulator only. |
 | Deferred | EtherNet/IP qualification · DA, CR | Controller power cycle, interrupted request recovery and the [24-hour continuous hardware run](../../VISION.md#v10-commitments--implementation-and-validation-required) remain pending by maintainer choice. Keep the release gate and distribution review open. |
 | P0 | Modbus TCP · BO | **Read-only hardware validation complete.** [Loopback checks](../gateway-drivers.md#reproduce-modbus-tcp-recovery) passed hostname resolution, short responses and recovery after a silent socket. [Cell 1](../../examples/projects/cell1-modbus/README.md) passed 53 signals, word-order checks and three simulator recoveries. The private 5069-L330ERM/A project passed the same 53 read-only mappings and both word orders over TCP. After a listener failure the revised bench project recovered on three A1 cable pulls. |
 | Deferred | Modbus qualification | Hardware writes, power cycle, 24-hour endurance and serial RTU remain untested. |
-| P0 | Gateway hardening · BC–BG | c6176c0 contains implementation. Review the remaining acceptance evidence before closing. |
-| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities and long-duration recovery. Next driver demos are MQTT and ADS. OPC UA physical certificate renewal and endurance remain open. |
+| P0 | MQTT · BL | [Cell 1](../../examples/projects/cell1-mqtt/README.md) recovered all 53 signals from Good through Bad to Good in three plaintext loopback broker swaps. Retry and cache fixes landed in `232850f`. Remove the recovery test’s dependence on real retry time before submission. TLS, hardware and endurance remain unverified for this demo. |
+| P0 | ADS · BM, BN | TwinCAT simulation passed [Cell 1](../../examples/projects/cell1-ads/README.md) monitoring (53 tags) and Stop, Start and Reset alarm. [PackML](../../examples/projects/packml-ads/README.md) showed 21 good signals and four accepted cartons in five cycles. Both briefs remain open. The [ADS client](../../crates/driver-ads/src/driver.rs) still gets a receiver per subscription and [integer conversions](../../crates/driver-ads/src/symbols.rs) still use unchecked casts. |
+| P0 | Gateway hardening · BC–BH | BC–BG have implementation in `c6176c0` and need acceptance review. BH (audit tamper evidence) remains open. |
+| P1 | OPC UA kits · BP | [North Loop](../../examples/projects/cooling-plant/README.md) recorded 13 read-only measurements and a temperature excursion and recovery on CompactLogix with simulated equipment. [Orbit CNC](../../examples/projects/cnc-opcua/README.md) verified seven nodes and authenticated encrypted reads on CODESYS Control Win. Source loss was tested on a separate simulator. |
+| P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
 | P1 | Portable setup and read-only preview · EY, EZ | Prove a toolchain-free gateway start and a read-only live binding session. |
-| P1 | Agent authoring · DX, DY | [Offline generator](../agent-projects.md) supports a seven-page assembly simulation with manual and automatic modes and [optional simulation faceplates](../agent-projects.md#check-a-device-faceplate). [Offline edits and revision comparison](../agent-edits.md) now support separate reviewed candidates. Designer round trips and live draft conflicts remain open. |
+| P1 | Agent authoring · DX, DY | [Requirements and theme prompts](../requirements.md) guide [offline generation](../agent-projects.md) and [candidate edits](../agent-edits.md). Revision checks in `1895f34` validate reported simulation observations. Inspect the outcome and unmapped devices separately. Designer round trips and live draft conflicts remain open. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
 | P1 | Shared edits and deployment · DZ, DR, ED | Offline package preflight and rollback rehearsals available. [Authenticated screen text revisions](../screen-revisions.md) support conflict checks and rollback. Full project publication remains open. |
 | P1 | Reusable machines · EM–EQ, EF | Initial runtime, profiles and wizard shipped in 3136cbc. Full template parity, command coverage, component packaging and managed rollout remain open. |
 | Post-v1 | Native Siemens S7 · EX | After the five v1 targets, qualify direct S7 against a documented CPU and firmware matrix. |
-| P2 | Production · ER–ET | Preview features are partial. Durable records, physical imaging and maintenance workflows remain open. |
+| P2 | Production · ER–ET | [Station 01](../station-production.md) records observed parts in SQLite, exports CSV and PDF and displays gateway alarm history. Gaps in observations can leave serial history incomplete. Production acceptance, physical imaging and maintenance workflows remain open. |
+
+[Deployment guides](https://openwebhmi.com/demo/) and the [product overview](../../output/pdf/OpenWebHMI-Product-Overview.pdf) summarize the demos. Use the linked project reports for test conditions and limits.
 
 **Historical toolchain tasks.** BB is superseded. The repository pins Rust 1.100.0 in 34b8cb9. Earlier upgrade briefs are historical review items. Do not downgrade.
 
 ## Phase 4 — 1.0 release (in progress)
+
+The dated planning notes below describe scope at the time of each decision. See the [delivery queue](#delivery-and-review-queue) for current evidence and the task tables for review status.
 
 **Team application repositories and external agents (2026-10-24):** the
 [team workflow](../planning/project-engineering.md#team-repositories-and-agent-friendly-collaboration)
@@ -35,7 +46,7 @@ clarifies standalone local HMI project repositories, optional GitHub branches an
 pull-request review, shared visual/agent source, offline CI and two-developer
 conflict/clean-checkout proof under DX/DY/DZ. ED/DR preserve candidate identity and
 explicit authorized deployment; Git push/merge never publishes implicitly.
-DX and DY have a local scaffold prototype. Team editing and deployment remain pending.
+DX and DY support offline generation and candidate edits. Team editing and full project publication remain pending.
 
 **Beta horizon and future edge + cloud direction (2026-10-24):** the
 [roadmap](../roadmap.md#beta-planning-horizon--updated-2026-10-24) records at least
@@ -51,14 +62,14 @@ and does not expand v1.0 or the initial beta. Existing task statuses are unchang
 
 **Restart baseline (2026-09-27):** CODEX-DK adopts Rust 1.98.1 and supersedes CODEX-BB’s old 1.96 version direction. Do not downgrade to execute BB; its historical brief awaits disposition. DL records the accepted [engine and capacity plan](../planning/engine-and-capacity.md): 50K-tag Medium target, 30-day selected history, low-resource Edge and reusable engine. DM–DU implement the foundation; DV is optional desktop work. DT baselining starts before optimization; security fixes do not wait for extraction. All capacity budgets are unproven.
 
-**Open authoring (2026-09-27):** [DW–DZ](../planning/agent-authoring.md) add portable project source, offline schemas/CLI and conflict-aware external-agent editing. DR remains the shared publish authority; no source edit implicitly changes production. Implementation is pending.
+**Open authoring (2026-09-27):** [DW–DZ](../planning/agent-authoring.md) add portable project source, offline schemas/CLI and conflict-aware external-agent editing. DR remains the shared publish authority; no source edit implicitly changes production. The delivery queue tracks implementation.
 
 **Agent-assisted HMI/SCADA engineering (2026-10-18):** DY/DZ prove the
 [pump-screen workflow](../planning/agent-authoring.md#pump-screen-acceptance-scenario):
 create status/controls, bindings, alarm and trend; correct validation and rendered
 layout findings; preserve concurrent edits; present revision-specific preview evidence
 for engineer review before authorized publication under DR. Optional MCP integration
-remains deferred. Existing task statuses are unchanged; implementation is pending.
+remains deferred. The end-to-end acceptance scenario remains open.
 
 **Project engineering (2026-09-29):** [EA plan](../planning/project-engineering.md)
 clarifies internal engine modularity with AGPL-compliant reuse, Git-ready external
@@ -67,7 +78,7 @@ and PDF/CSV artifacts; EC manages optional Python environments; ED adds target-a
 publish/offline transfer around DR. CL/CI retain existing API/docs ownership;
 DX/DY/DZ and EF integrate source/SDK contracts. EE local database scripting is
 Phase 5; ML, native UI rewrites and remote OS provisioning remain deferred.
-All implementation tasks remain open.
+See ED and DR for deployment progress.
 
 **Driver scope expansion (2026-04-30).** Phase 4 now ships **four new drivers** (in addition to Rockwell from Phase 1): OPC UA, Modbus TCP/RTU, MQTT (incl. Sparkplug B), and Beckhoff ADS. Each lands as a real driver crate + simulator harness + simulator-driven CI integration tests + wiki entry + designer manual smoke step. Real-hardware validation remains the pre-1.0 gate. Driver work can proceed independently. Follow the [gateway integration sequence](../planning/first-run-and-drivers.md) for commissioning.
 
@@ -108,7 +119,7 @@ All implementation tasks remain open.
 | CODEX-BI | Gateway driver dispatch — route driver_type to the correct driver and adopt DriverSupervisor | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BI-gateway-driver-dispatch.md`](tasks/CODEX-BI-gateway-driver-dispatch.md) |
 | CODEX-BJ | DriverUpdate connection-state signal — distinguish one bad tag from a lost connection | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BJ-driverupdate-connection-state.md`](tasks/CODEX-BJ-driverupdate-connection-state.md) |
 | CODEX-BK | Rockwell rust-ethernet-ip 0.7 → 1.2 upgrade + target-type-aware writes | codex | submitted | 2026-08-25 codex [gpt-5] | [`CODEX-BK-rockwell-ethernet-ip-1.2-typed-writes.md`](tasks/CODEX-BK-rockwell-ethernet-ip-1.2-typed-writes.md) |
-| CODEX-BL | MQTT driver event-loop resilience — survive broker hiccups, propagate Bad on loss | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BL-mqtt-eventloop-resilience.md`](tasks/CODEX-BL-mqtt-eventloop-resilience.md) |
+| CODEX-BL | MQTT driver event-loop resilience — survive broker hiccups, propagate Bad on loss | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-BL-mqtt-eventloop-resilience.md`](tasks/CODEX-BL-mqtt-eventloop-resilience.md) |
 | CODEX-BM | ADS notification fan-out fix — stop MPMC sample theft across subscriptions | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BM-ads-notification-fanout.md`](tasks/CODEX-BM-ads-notification-fanout.md) |
 | CODEX-BN | ADS write range-checking — reject out-of-range integers instead of silent truncation | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BN-ads-write-range-checking.md`](tasks/CODEX-BN-ads-write-range-checking.md) |
 | CODEX-BO | Modbus robustness — hostname/DNS, per-request timeouts, bounds-checked decode | codex | submitted | 2026-12-21 codex [GPT-6] | [`CODEX-BO-modbus-hostname-timeout-bounds.md`](tasks/CODEX-BO-modbus-hostname-timeout-bounds.md) |
@@ -189,11 +200,11 @@ Tier 1 — Security (v1.0 blockers; small contained fixes; ship first)
 Tier 2 — Drivers (unblock the Phase-4 driver investment + the pre-1.0 hardware-soak gate)
         ├── CODEX-BJ  Subscription health and individual tag quality — submitted
         ├── CODEX-BI  Five-driver project routing and shared backoff — submitted
-        ├── CODEX-BK  Rockwell rust-ethernet-ip 0.7 → 1.2 upgrade + typed writes (DINT/INT/SINT/LINT/REAL/LREAL)  ← HIGH (hardware-gate)
-        ├── CODEX-BL  MQTT event-loop resilience (one poll error permanently freezes tags as healthy)   ← CRITICAL
+        ├── CODEX-BK  Rockwell rust-ethernet-ip 0.7 → 1.2 upgrade + typed writes (DINT/INT/SINT/LINT/REAL/LREAL) — submitted
+        ├── CODEX-BL  MQTT broker recovery and cache quality — in progress, deterministic retry test pending
         ├── CODEX-BM  ADS notification fan-out (MPMC channel steals ~50% of concurrent-sub samples)      ← CRITICAL
         ├── CODEX-BN  ADS write range-checking (silent integer truncation on write)                     ← HIGH
-        ├── CODEX-BO  Modbus hostname/DNS + per-request timeout + bounds-checked decode                 ← HIGH
+        ├── CODEX-BO  Modbus hostname/DNS + per-request timeout + bounds-checked decode — submitted
         ├── CODEX-BP  OPC UA security, subscription cleanup and addressing — submitted
         └── CODEX-BQ  Sparkplug B conformance (signed-int decode, DEATH stale-marking, command writes)  ← MEDIUM
 

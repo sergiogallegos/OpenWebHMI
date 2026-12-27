@@ -3,9 +3,9 @@ id: CODEX-BL
 title: MQTT driver event-loop resilience — survive broker hiccups, propagate Bad on loss
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-BL — MQTT driver event-loop resilience
@@ -94,6 +94,10 @@ The original worker stopped on injected NetworkTimeout. The original driver also
 ### 2026-12-22 10:17  codex [gpt-6]
 
 Three consecutive [Chrome Viewer checks](../../../examples/projects/cell1-mqtt/README.md#local-browser-results--2026-12-22) passed with the debug gateway. Replacing rumqttd with aMQTT on loopback took all 53 tags through Good, Bad and Good. Two Paho snapshots matched all gateway values and the same Overview session showed both new part IDs. TLS, hardware and endurance remain open.
+
+### 2026-12-26 18:22  codex [GPT-6]
+
+Reconciled the December 22 implementation in `232850f` with the brief. The [broker recovery test](../../../crates/driver-mqtt/tests/integration.rs) runs on an unpaused Tokio clock and waits through the [worker](../../../crates/driver-mqtt/src/driver.rs) retry delay. Deterministic retry timing remains outstanding before submission. The earlier results stand as recorded. No broker or browser tests were rerun during reconciliation.
 
 ## Claude review
 
