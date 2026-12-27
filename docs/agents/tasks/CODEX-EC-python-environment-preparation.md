@@ -3,9 +3,9 @@ id: CODEX-EC
 title: Prepare reproducible optional Python project environments
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-29
-last-update: 2026-09-29 codex [GPT-6]
+last-update: 2026-12-26 codex [GPT-6]
 ---
 
 # CODEX-EC — Prepare reproducible optional Python project environments
@@ -60,6 +60,14 @@ Preserve existing formats and wire behavior or provide a paired migration. Never
 claim a preview, sandbox, offline package or rollback guarantee without its evidence.
 
 ## Codex log
+
+### 2026-12-26 20:16  codex [GPT-6]
+
+Implemented [managed Linux releases](../../python-environments.md) for file-based projects. A reviewed source snapshot selects an environment keyed by the pinned target, interpreter binary and wheel lock. The gateway verifies it before opening drivers, blocks edits and passes the prepared interpreter to isolated workers. A separate smoke operation loads trusted modules explicitly.
+
+Six environment tests passed three consecutive runs on Linux x86_64 with CPython 3.14.10 and pip 26.2.2. A local pure Python fixture wheel transformed Modbus simulator input 1234 into 2468, then 2469 after upgrade and 2468 after restart with the prior release. Confirmed disabled startup without an available interpreter and rejection of missing or altered inputs. The CLI plan, prepare, verify and smoke sequence passed. Workspace checks passed with 245 Rust tests (one hardware test ignored) and 225 frontend source tests.
+
+This is local, restart-based activation. Designer integration, publication through DR, arbitrary external managed environments, job draining, native wheels, other operating systems and hardware remain open. The preparation budget checks available space and limits input sizes and tool time. There is no resource sandbox.
 
 ## Claude review
 

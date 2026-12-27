@@ -43,10 +43,30 @@ impl WorkerProc {
         script_id: impl Into<String>,
         script_path: impl AsRef<Path>,
     ) -> anyhow::Result<Self> {
+        Self::spawn_in(script_id, script_path, None).await
+    }
+
+    pub(crate) async fn spawn_in(
+        script_id: impl Into<String>,
+        script_path: impl AsRef<Path>,
+        interpreter: Option<&Path>,
+    ) -> anyhow::Result<Self> {
         let script_id = script_id.into();
-        let python = python_command();
+        let mut command = match interpreter {
+            Some(python) => {
+                let mut isolated = Command::new(python);
+                // Do not pass gateway credentials or Python overrides to managed workers.
+                isolated
+                    .env_clear()
+                    .env("PATH", "/bin:/usr/bin")
+                    .args(["-I", "-B"]);
+                isolated
+            }
+            None => Command::new(python_command()),
+        };
         let runner = runner_path();
-        let mut child = Command::new(python)
+        let mut child = command
+            .kill_on_drop(true)
             .arg("-u")
             .arg(runner)
             .arg("--script-id")

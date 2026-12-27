@@ -16,6 +16,8 @@ use openwebhmi_protocol::ArtifactKind;
 use openwebhmi_scripting::{ScriptHost, ScriptHostOptions};
 use openwebhmi_tag_engine::TagStore;
 use rand::{TryRng, rngs::SysRng};
+use serde::Deserialize;
+use tokio::process::Command;
 use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
@@ -49,6 +51,9 @@ struct Args {
     /// Optional Phase 1 project file.
     #[arg(long)]
     project: Option<PathBuf>,
+    /// Start a verified local CPython release instead of a mutable project.
+    #[arg(long,conflicts_with_all=["project","project_store"])]
+    python_release: Option<PathBuf>,
     /// Trusted deployment JSON for named Boolean commands. Disables raw WebSocket writes.
     #[arg(long, requires = "project")]
     machine_commands: Option<PathBuf>,
@@ -105,15 +110,61 @@ fn print_legal_source() {
     println!("Official builds include LICENSE, LICENSE-POLICY.md, and THIRD_PARTY_NOTICES.md.");
 }
 
+#[derive(Deserialize)]
+struct PythonRelease {
+    interpreter: PathBuf,
+    project: PathBuf,
+    revision: String,
+    environment: String,
+}
+
+// Run only the embedded verifier with the host interpreter. Preparation and pip
+// are deliberately unavailable through a gateway request.
+async fn verify_python_release(path: &std::path::Path) -> anyhow::Result<PythonRelease> {
+    let python = std::env::var_os("OPENWEBHMI_PYTHON").unwrap_or_else(|| "python3".into());
+    let output = tokio::time::timeout(
+        Duration::from_secs(30),
+        Command::new(python)
+            .kill_on_drop(true)
+            .args([
+                "-I",
+                "-B",
+                "-S",
+                "-c",
+                include_str!("../../../scripts/python_env.py"),
+                "verify",
+            ])
+            .arg(path)
+            .output(),
+    )
+    .await
+    .context("Python release verification timed out")?
+    .context("cannot run CPython release verifier; check OPENWEBHMI_PYTHON")?;
+    anyhow::ensure!(
+        output.status.success(),
+        "Python release verification failed: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Ok(serde_json::from_slice(&output.stdout)?)
+}
+
 /// Cancel-safe: `run_server`, Ctrl-C, and `CancellationToken::cancelled` are
 /// selected so dropping this future just stops waiting; owned service tasks
 /// remain in the JoinSet passed to the drain path.
 async fn run_gateway(
-    args: Args,
+    mut args: Args,
     shutdown: CancellationToken,
     signal: impl std::future::Future<Output = std::io::Result<()>>,
 ) -> anyhow::Result<()> {
     init_tracing(&args.log_level)?;
+    let mut options = ScriptHostOptions::default();
+    if let Some(path) = args.python_release.as_ref() {
+        let release = verify_python_release(path).await?;
+        info!(revision=%release.revision,environment=%release.environment,"verified Python release");
+        args.project = Some(release.project.join("project.toml"));
+        options.interpreter = Some(release.interpreter);
+    }
     let mut auth = init_auth(&args)?;
     let tls = tls_config(&args)?;
 
@@ -138,9 +189,26 @@ async fn run_gateway(
         None => None,
     };
 
+    if args.python_release.is_some() {
+        project_store = project_store.map(ProjectStore::pin_release);
+    }
     let mut _script_host = None;
     let driver_handles = if let Some(path) = args.project.as_ref() {
         let project = project::load(path)?;
+        if args.python_release.is_some() {
+            anyhow::ensure!(
+                project.version == 0,
+                "Prepared release has mutable revisions"
+            );
+        } else if project.scripts.iter().any(|script| script.enabled) {
+            let manifest: toml::Value = toml::from_str(&std::fs::read_to_string(
+                path.with_file_name("project.toml"),
+            )?)?;
+            anyhow::ensure!(
+                manifest.get("python").is_none(),
+                "Managed scripts require --python-release"
+            );
+        }
         auth = auth.with_write_project(project.id.clone());
         let same_store = match (&args.project_store, infer_project_store_root(path)) {
             (None, Some(_)) => true,
@@ -198,8 +266,12 @@ async fn run_gateway(
                 store.clone(),
                 project_store.clone(),
                 &project,
-                driver_handles.clone(),
-                Some(audit_log.clone()),
+                GatewayTagWriteSink::with_audit_log(
+                    driver_handles.clone(),
+                    store.clone(),
+                    Some(audit_log.clone()),
+                ),
+                options,
             );
             driver_handles
         }
@@ -305,8 +377,8 @@ fn spawn_script_runtime(
     store: TagStore,
     project_store: Option<ProjectStore>,
     project: &openwebhmi_project_store::Project,
-    driver_handles: project::DriverHandles,
-    audit_log: Option<AuditLog>,
+    write_sink: GatewayTagWriteSink,
+    options: ScriptHostOptions,
 ) -> Option<ScriptHost> {
     let scripts = project
         .scripts
@@ -323,17 +395,12 @@ fn spawn_script_runtime(
         count = scripts.len(),
         "starting project scripts"
     );
-    let write_sink = std::sync::Arc::new(GatewayTagWriteSink::with_audit_log(
-        driver_handles,
-        store.clone(),
-        audit_log,
-    ));
     let host = ScriptHost::spawn(
         project.id.clone(),
         store,
-        write_sink,
+        Arc::new(write_sink),
         scripts,
-        ScriptHostOptions::default(),
+        options,
     );
     server::set_default_script_host(host.clone());
     let shutdown_handle = host.handle();
@@ -701,6 +768,7 @@ mod tests {
             backup_max_bytes: server::DEFAULT_BACKUP_MAX_BYTES,
             log_level: "off".to_string(),
             project: None,
+            python_release: None,
             machine_commands: None,
             project_store: None,
             auth_db: tempdir.path().join("auth.sqlite"),
@@ -831,6 +899,7 @@ mod tests {
             backup_max_bytes: server::DEFAULT_BACKUP_MAX_BYTES,
             log_level: "off".to_string(),
             project: None,
+            python_release: None,
             machine_commands: None,
             project_store: None,
             auth_db: root.join("auth.sqlite"),

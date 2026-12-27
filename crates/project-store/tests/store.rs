@@ -564,3 +564,43 @@ fn deployment_isolated_atomic_and_recoverable() {
     restored.version = version;
     assert_eq!(restored, before);
 }
+
+#[test]
+fn prepared_release_rejects_legacy_and_revision_edits() {
+    let root = tempdir().unwrap();
+    let store = ProjectStore::open(root.path()).unwrap();
+    store
+        .save_artifact(
+            "demo",
+            ArtifactKind::ProjectMeta,
+            json!({"schema_version":1,"name":"Demo"}),
+        )
+        .unwrap();
+    let pinned = store.pin_release();
+    assert!(
+        pinned
+            .save_artifact(
+                "demo",
+                ArtifactKind::ScriptSource { id: "flow".into() },
+                json!({"source":"pass"})
+            )
+            .is_err()
+    );
+    assert!(
+        pinned
+            .save_artifact("demo", ArtifactKind::Tags, json!([]))
+            .is_err()
+    );
+    assert!(pinned.delete_project("demo").is_err());
+    assert!(
+        pinned
+            .revise("demo", "admin", RevisionAction::Review, 0, 0, None)
+            .is_err()
+    );
+    assert!(
+        pinned
+            .deploy("demo", "admin", RevisionAction::Review, 0, 0, None)
+            .is_err()
+    );
+    assert_eq!(pinned.load("demo").unwrap().version, 1);
+}

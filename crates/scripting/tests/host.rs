@@ -160,6 +160,7 @@ def pressure_changed(tag):
         vec![script_config(script, Some(100))],
         ScriptHostOptions {
             handler_timeout: Duration::from_millis(100),
+            ..ScriptHostOptions::default()
         },
     );
     let mut events = host.subscribe_events();

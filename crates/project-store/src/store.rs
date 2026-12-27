@@ -70,6 +70,7 @@ impl ArtifactKind {
 pub struct ProjectStore {
     inner: Arc<StoreInner>,
     monitor: Option<Arc<InputMonitor>>,
+    pinned: bool,
 }
 
 struct InputMonitor {
@@ -108,6 +109,7 @@ impl ProjectStore {
         let (changes, _) = broadcast::channel(CHANGE_CAPACITY);
         Ok(Self {
             monitor: None,
+            pinned: false,
             inner: Arc::new(StoreInner {
                 root,
                 conn: Mutex::new(conn),
@@ -116,6 +118,12 @@ impl ProjectStore {
                 artifact_revision: AtomicU64::new(0),
             }),
         })
+    }
+
+    /// Freeze the gateway's view of a verified release before sharing it with clients.
+    pub fn pin_release(mut self) -> Self {
+        self.pinned = true;
+        self
     }
 
     /// Bind this gateway store to the read-only input groups validated at startup.

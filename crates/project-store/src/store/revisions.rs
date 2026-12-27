@@ -261,6 +261,7 @@ impl ProjectStore {
     }
 
     pub(super) fn legacy_writer(&self, id: &str) -> Result<MutexGuard<'_, ()>> {
+        ensure!(!self.pinned, "Prepared releases are read-only");
         let guard = self.writer()?;
         ensure!(
             !self
@@ -340,6 +341,7 @@ impl ProjectStore {
         generation: u64,
         edit: Edit,
     ) -> Result<(u64, Slots)> {
+        ensure!(!self.pinned, "Prepared releases are read-only");
         let _guard = self.writer()?;
         let project = self.load_unlocked(id)?;
         let mut connection = self.lock_conn()?;

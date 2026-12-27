@@ -38,7 +38,7 @@ Check each exit code. Inspect the catalog for allowed device kinds and compare t
 
 ## Extend a gateway project with Python
 
-Use ordinary Python files and [the current CPython API](../crates/scripting/README.md). Register handlers in a separate trusted gateway project. Generated station previews do not exercise gateway scripts. Keep calculations independent of the gateway so they can be tested with fixed inputs. Review dependencies and any requested writes before enabling a worker.
+Use ordinary Python files and [the current CPython API](../crates/scripting/README.md). Register handlers in a separate trusted gateway project. Use the [managed Python release workflow](python-environments.md) to check scripts, prepare local wheels and pin the worker environment to a source revision on Linux. Generated station previews do not exercise gateway scripts. Keep calculations independent of the gateway so they can be tested with fixed inputs. Review dependencies and any requested writes before enabling a worker.
 
 ## Release and maintain a revision
 

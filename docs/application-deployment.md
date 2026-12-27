@@ -2,6 +2,8 @@
 
 Use [the deployment CLI](../scripts/deploy.ts) with a disposable, authenticated gateway running an existing script-free schema 1 project. This experimental Linux workflow changes a screen, alarm limits and recording policies in one saved revision. The optional [Modbus input monitor](#deploy-read-only-modbus-mappings) also accepts input swaps and a polling interval.
 
+For scripted projects, use the separate [managed Python release](python-environments.md) workflow with restart-based activation.
+
 To see it without supplying credentials, run the [Clearwater gateway check](pump-station.md#verify-a-selection-on-a-local-gateway). It creates a private store, starts a loopback Modbus simulator and gateway, and exercises the CLI and browser. Only that disposable test automatically approves its own changes.
 
 ## Check compatibility first

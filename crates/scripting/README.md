@@ -2,7 +2,7 @@
 
 Use ordinary Python source files in a trusted gateway project. A code editor and an agent can work from the same files. The [offline station generator](../../docs/engineering.md) does not execute Python or register scripts with a gateway.
 
-The gateway starts enabled scripts in worker subprocesses using `python3` by default. Select another CPython 3.11+ interpreter with `OPENWEBHMI_PYTHON`. Check the packages installed in that environment. Per-project environment preparation is planned under EC.
+The gateway starts enabled scripts in worker subprocesses using `python3` by default. Select another CPython 3.11+ interpreter with `OPENWEBHMI_PYTHON`. Check the packages installed in that environment. For a locked Linux project use [managed Python releases](../../docs/python-environments.md). Preparation, verification and trusted module loading are separate operations. The selected release supplies its own worker interpreter.
 
 ## Try a read-only handler
 

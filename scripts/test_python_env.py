@@ -1,0 +1,233 @@
+"""Controlled local wheel and release lifecycle tests. No registry or public packages."""
+import hashlib
+import json
+import os
+import platform
+import re
+import selectors
+import signal
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+import python_env as manager
+
+
+class EnvironmentTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name)
+        self.store = root / "store"
+        self.source = root / "station"
+        self.wheels = root / "wheels"
+        self.wheels.mkdir()
+        scripts = self.source / "scripts"
+        scripts.mkdir(parents=True)
+        self.script = scripts / "flow.py"
+        self.script.write_text("import benchmath\nassert benchmath.double(4) == 8\n")
+        (scripts / "scripts.json").write_text(json.dumps([
+            {"id": "flow", "path": "scripts/flow.py", "enabled": True,
+             "triggers": [{"kind": "on_tag_change", "path": "mb/flow"}]}
+        ]))
+        self.wheel = self.wheels / "benchmath-1.0-py3-none-any.whl"
+        with zipfile.ZipFile(self.wheel, "w") as archive:
+            prefix = "benchmath-1.0.dist-info/"
+            archive.writestr("benchmath.py", "def double(value): return value * 2\n")
+            archive.writestr(prefix + "METADATA", "Metadata-Version: 2.1\nName: benchmath\nVersion: 1.0\n")
+            archive.writestr(prefix + "WHEEL", "Wheel-Version: 1.0\nGenerator: fixture\nRoot-Is-Purelib: true\nTag: py3-none-any\n")
+            archive.writestr(prefix + "RECORD", "".join(name + ",,\n" for name in archive.namelist() + [prefix + "RECORD"]))
+        self.manifest = self.source / "project.toml"
+        self.base = f'''schema_version = 1
+name = "station"
+[[drivers]]
+id = "mb"
+type = "modbus"
+[drivers.config]
+transport = "tcp"
+host = "127.0.0.1"
+port = 0
+[[tags]]
+driver = "mb"
+path = "mb/flow"
+address = "1/input/0"
+[python]
+schema_version = 1
+version = "{platform.python_version()}"
+platform = "{sys.platform}"
+machine = "{platform.machine()}"
+requirements = ["benchmath"]
+wheels = [{{name="benchmath",version="1.0",file="{self.wheel.name}",sha256="{hashlib.sha256(self.wheel.read_bytes()).hexdigest()}"}}]
+'''
+        self.manifest.write_text(self.base)
+
+    def prepare(self):
+        plan = manager.plan(self.source, self.wheels)
+        return manager.prepare(self.source, self.wheels, self.store, plan["revision"])
+
+    def test_offline_release_reuse_and_rollback(self):
+        first = self.prepare()
+        self.assertEqual(first, self.prepare())
+        self.assertEqual(first, manager.verify(Path(first["release"])))
+        subprocess.run([first["interpreter"], "-I", "-B", first["project"] + "/scripts/flow.py"], check=True)
+        self.script.write_text("raise RuntimeError('never run while preparing')\n")
+        second = self.prepare()
+        self.assertNotEqual(first["revision"], second["revision"])
+        self.assertEqual(first["interpreter"], second["interpreter"])
+        self.assertEqual(first, manager.verify(Path(first["release"])))
+        (Path(second["project"]) / "scripts/flow.py").write_text("pass")
+        with self.assertRaisesRegex(ValueError, "revision"):
+            manager.verify(Path(second["release"]))
+        self.assertEqual(first, manager.verify(Path(first["release"])))
+        package = next(Path(first["interpreter"]).parents[1].rglob("benchmath.py"))
+        package.write_text("pass")
+        with self.assertRaisesRegex(ValueError, "environment"):
+            manager.verify(Path(first["release"]))
+
+    def test_smoke_is_explicit_and_catches_missing_imports(self):
+        self.script.write_text("import missing_bench_dependency\n")
+        pending = self.prepare()
+        with self.assertRaisesRegex(ValueError, "missing_bench_dependency"):
+            manager.smoke(Path(pending["release"]))
+        self.script.write_text("import benchmath, system\n")
+        ready = self.prepare()
+        self.assertEqual(manager.smoke(Path(ready["release"]))["loaded"], ["flow"])
+
+    def test_no_packages_requires_no_installer(self):
+        self.manifest.write_text(self.base.split("requirements =")[0] + "requirements = []\nwheels = []\n")
+        self.script.write_text("import system\n")
+        ready = self.prepare()
+        self.assertEqual(manager.verify(Path(ready["release"])), ready)
+        self.assertFalse(any(Path(ready["interpreter"]).parents[1].rglob("pip")))
+
+    def test_preflight_failures_do_not_install(self):
+        for current, replacement in [(platform.python_version(), "0.0.0"), (platform.machine(), "other"),
+                                     ('sha256="', 'sha256="0'), ('file="', 'file="../')]:
+            self.manifest.write_text(self.base.replace(current, replacement))
+            with self.assertRaises(ValueError):
+                self.prepare()
+        self.manifest.write_text(self.base)
+        reviewed = manager.plan(self.source, self.wheels)["revision"]
+        with self.assertRaisesRegex(ValueError, "capacity"):
+            manager.prepare(self.source, self.wheels, self.store, reviewed, capacity=1)
+        self.script.write_text("if\n")
+        with self.assertRaises(SyntaxError):
+            self.prepare()
+        self.script.write_text("pass\n")
+        with self.assertRaisesRegex(ValueError, "review"):
+            manager.prepare(self.source, self.wheels, self.store, reviewed)
+        self.wheel.write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "hash"):
+            self.prepare()
+        self.wheel.unlink()
+        with self.assertRaisesRegex(ValueError, "missing"):
+            self.prepare()
+        self.assertFalse(self.store.exists())
+
+    @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "set OWHMI_TEST_GATEWAY=1 after building the gateway and sim-modbus")
+    def test_live_worker_upgrade_and_rollback(self):
+        binaries = Path(__file__).resolve().parents[1] / "target/debug"
+        gateway = binaries / "openwebhmi-gateway"
+        variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}
+        arguments = [gateway, "--bind", "127.0.0.1:0", "--dev-insecure"]
+        cwd = self.source.parent
+
+        def line(process, stream):
+            with selectors.DefaultSelector() as selector:
+                selector.register(stream, selectors.EVENT_READ)
+                self.assertTrue(selector.select(15), "no worker or simulator response")
+            response = stream.readline()
+            self.assertTrue(response, f"unexpected exit {process.poll()}")
+            return response
+
+        def exercise(release, expected):
+            with subprocess.Popen([*arguments, "--python-release", release["release"]],
+                                  env=variables, cwd=cwd, stdout=subprocess.DEVNULL,
+                                  stderr=subprocess.PIPE, text=True) as process:
+                try:
+                    self.assertEqual(json.loads(line(process, process.stderr)),
+                                     [expected, release["interpreter"], True])
+                finally:
+                    if process.poll() is None:
+                        process.send_signal(signal.SIGINT)
+                        process.wait(timeout=15)
+                self.assertEqual(process.returncode, 0)
+
+        with subprocess.Popen([binaries / "sim-modbus", "--bind", "127.0.0.1:0"],
+                              cwd=cwd, env=variables, stdout=subprocess.PIPE, text=True) as simulator:
+            try:
+                port = re.search(r"127[.]0[.]0[.]1:(\d+)", line(simulator, simulator.stdout))[1]
+                manifest = self.base.replace("port = 0", "port = " + port).replace("1/input/0", "1/input/10")
+                self.manifest.write_text(manifest)
+                self.script.write_text("""import json, sys, system, benchmath
+@system.on_tag_change("mb/flow")
+def on_flow(sample):
+    if sample["quality"] == "good":
+        value = benchmath.double(sample["value"]["value"])
+        print(json.dumps([value, sys.executable, bool(sys.flags.isolated)]), file=sys.stderr, flush=True)
+""")
+                registrations = self.script.parent / "scripts.json"
+                enabled = registrations.read_text()
+                registrations.write_text(enabled.replace("true", "false"))
+                with subprocess.Popen([*arguments, "--project", self.manifest], cwd=cwd,
+                                      env={**variables, "OPENWEBHMI_PYTHON": str(cwd / "missing")},
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as disabled:
+                    try:
+                        with selectors.DefaultSelector() as selector:
+                            selector.register(disabled.stdout, selectors.EVENT_READ)
+                            output = b""
+                            while b"gateway listening" not in output:
+                                self.assertTrue(selector.select(15), "disabled project did not start")
+                                data = os.read(disabled.stdout.fileno(), 8192)
+                                self.assertTrue(data, "disabled project failed to start")
+                                output += data
+                    finally:
+                        if disabled.poll() is None:
+                            disabled.send_signal(signal.SIGINT)
+                            disabled.wait(timeout=15)
+                registrations.write_text(enabled)
+                direct = subprocess.run([*arguments, "--project", self.manifest], env=variables,
+                                        cwd=cwd, capture_output=True, timeout=15)
+                self.assertNotEqual(direct.returncode, 0)
+                self.assertIn(b"--python-release", direct.stderr)
+                original = self.prepare()
+                exercise(original, 2468)
+                old_hash = hashlib.sha256(self.wheel.read_bytes()).hexdigest()
+                with zipfile.ZipFile(self.wheel) as archive:
+                    contents = {name: archive.read(name) for name in archive.namelist()}
+                contents["benchmath.py"] = b"def double(value): return value * 2 + 1\n"
+                with zipfile.ZipFile(self.wheel, "w") as archive:
+                    for name, body in contents.items():
+                        archive.writestr(name, body)
+                self.manifest.write_text(manifest.replace(old_hash, hashlib.sha256(self.wheel.read_bytes()).hexdigest()))
+                revised = self.prepare()
+                self.assertNotEqual(revised["environment"], original["environment"])
+                exercise(revised, 2469)
+                exercise(original, 2468)
+                missing = subprocess.run([*arguments, "--python-release", original["release"]],
+                                         env={**variables, "OPENWEBHMI_PYTHON": str(cwd / "missing")},
+                                         cwd=cwd, capture_output=True, timeout=15)
+                self.assertIn(b"cannot run CPython", missing.stderr)
+                (Path(revised["project"]) / "scripts/flow.py").write_text("pass")
+                changed = subprocess.run([*arguments, "--python-release", revised["release"]],
+                                         env=variables, cwd=cwd, capture_output=True, timeout=15)
+                self.assertNotEqual(changed.returncode, 0)
+                self.assertIn(b"revision mismatch", changed.stderr)
+            finally:
+                simulator.terminate()
+
+    def test_install_failure_keeps_previous_release(self):
+        first = self.prepare()
+        self.manifest.write_text(self.base.replace("benchmath", "wrongname"))
+        self.wheel.rename(self.wheels / self.wheel.name.replace("benchmath", "wrongname"))
+        with self.assertRaises(ValueError):
+            self.prepare()
+        self.assertEqual(first, manager.verify(Path(first["release"])))
+        self.assertEqual(len(list(Path(first["release"]).parent.iterdir())), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

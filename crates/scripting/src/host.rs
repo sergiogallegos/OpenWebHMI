@@ -30,12 +30,15 @@ pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(5);
 pub struct ScriptHostOptions {
     /// Default per-handler timeout.
     pub handler_timeout: Duration,
+    /// Verified project interpreter reused by every worker restart.
+    pub interpreter: Option<PathBuf>,
 }
 
 impl Default for ScriptHostOptions {
     fn default() -> Self {
         Self {
             handler_timeout: DEFAULT_TIMEOUT,
+            interpreter: None,
         }
     }
 }
@@ -290,7 +293,13 @@ async fn run_script_supervisor(
             script_id: script.id.clone(),
             status: ScriptStatus::Starting,
         });
-        match WorkerProc::spawn(&script.id, PathBuf::from(&script.path)).await {
+        match WorkerProc::spawn_in(
+            &script.id,
+            PathBuf::from(&script.path),
+            options.interpreter.as_deref(),
+        )
+        .await
+        {
             Ok(mut worker) => {
                 info!(
                     script_id = %script.id,

@@ -500,3 +500,4 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-26 20:00  codex [GPT-6]  CODEX-ED  Added reviewed deployment CLI and verified live publication and rollback on a Linux loopback gateway with Chromium. Driver and script deployment remain open.
 2026-12-26 20:07  codex [GPT-6]  CODEX-DR  Added read-only Modbus input and polling revisions, verified store recovery and backup, and fixed historian quality recovery filtering.
 2026-12-26 20:07  codex [GPT-6]  CODEX-ED  Verified reviewed Modbus input swaps and rollback in Linux Chromium with three simulated Clearwater selections. Hardware and writable deployments remain open.
+2026-12-26 20:16  codex [GPT-6]  CODEX-EC  In progress. Added offline Linux CPython release preparation and verified worker upgrade and rollback with a local wheel and simulated Modbus input. Activation requires a restart. Live scripted publication and native packages remain open.
