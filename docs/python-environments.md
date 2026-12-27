@@ -83,7 +83,7 @@ Use `--python-release` in place of `--project` and `--project-store`. A managed 
 
 ## Publish and roll back live on Linux
 
-Enable this mode to change Python modules, handler registrations, the dependency lock or [report configuration](python-reports.md). Drivers, tags, alarms, history, views, theme and any [database declarations and grants](python-databases.md) must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
+Enable this mode to change Python modules, handler registrations, the dependency lock, [application jobs](python-on-demand.md) or [report configuration](python-reports.md). Drivers, tags, alarms, history, views, theme and any [database declarations and grants](python-databases.md) must stay unchanged. Live mode excludes the HTTP backup listener and monitor-only projects.
 
 ### Start once
 
@@ -124,8 +124,8 @@ python3 -I scripts/python_env.py live "$base" rollback \
 ```
 
 - Stale generations, incorrect rollback targets, incompatible project data and failed readiness checks leave the current selection in place. If the CLI loses its response, check status before retrying. An accepted request may have completed.
-- Activation verifies the snapshot and environment. Up to 32 enabled scripts must load and expose their declared tag-change handlers or synchronous job entry points. The report module must load and accept one positional argument. These checks execute module initialization. They do not invoke the calculation or guarantee correct behavior on future inputs.
-- Finish or cancel queued and running reports before switching. Download needed artifacts first. A successful switch discards the old report history and starts a fresh interval schedule. Returning to an earlier revision does not restore its in-memory jobs.
+- Activation verifies the snapshot and environment. Up to 32 enabled scripts must load and expose their declared tag-change handlers or synchronous job entry points. The report function accepts one positional argument and the on-demand job function accepts two. These checks execute module initialization. They do not invoke the calculation or guarantee correct behavior on future inputs.
+- Finish or cancel queued and running reports and on-demand jobs before switching. Save needed results and artifacts first. A successful switch discards both run histories and starts a fresh interval schedule. Returning to an earlier revision does not restore its in-memory jobs.
 - Cutover cancels old handlers and joins their supervisors before activating the prepared set. Samples during the handoff can be missed. Previously accepted writes, external effects and module initialization cannot be undone. Choose a maintenance window if missed events or interrupted handlers matter.
 - The gateway records its selection in `live.json` using an atomic rename. Restart using the same **original** bootstrap path and `--python-live` to recover the committed selection. Retain the bootstrap, active and previous releases and their environments.
 

@@ -122,6 +122,7 @@ struct PythonRelease {
     #[cfg(target_os = "linux")]
     runtime: String,
     report: Option<reports::Config>,
+    application_job: Option<reports::Config>,
     interpreter: PathBuf,
     project: PathBuf,
     revision: String,
@@ -175,7 +176,7 @@ async fn run_gateway(
 ) -> anyhow::Result<()> {
     init_tracing(&args.log_level)?;
     let mut options = ScriptHostOptions::default();
-    let mut reporting = None;
+    let mut reporting = Vec::new();
     let store = TagStore::new();
     #[cfg(target_os = "linux")]
     let mut live = None;
@@ -205,14 +206,14 @@ async fn run_gateway(
                 openwebhmi_scripting::database::Databases::open(&release.project, config).await?,
             );
         }
-        reporting = release.report.map(|config| {
-            (
+        for config in release.report.into_iter().chain(release.application_job) {
+            reporting.push((
                 config,
-                release.project,
-                release.interpreter,
-                release.revision,
-            )
-        });
+                release.project.clone(),
+                release.interpreter.clone(),
+                release.revision.clone(),
+            ));
+        }
     }
     let mut auth = init_auth(&args)?;
     let tls = tls_config(&args)?;
@@ -248,7 +249,7 @@ async fn run_gateway(
                 project.version == 0,
                 "Prepared release has mutable revisions"
             );
-            if let Some((config, directory, interpreter, revision)) = reporting {
+            for (config, directory, interpreter, revision) in reporting {
                 let service = reports::Reports::new(
                     config,
                     directory,
@@ -272,6 +273,7 @@ async fn run_gateway(
                     .iter()
                     .any(|script| script.scheduled_job().is_some())
                     && manifest.get("report").is_none()
+                    && manifest.get("application_job").is_none()
                     && manifest.get("database").is_none()
                     && (manifest.get("python").is_none()
                         || !project.scripts.iter().any(|script| script.enabled)),

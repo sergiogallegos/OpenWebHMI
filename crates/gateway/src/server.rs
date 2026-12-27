@@ -92,7 +92,7 @@ pub struct LiveProject {
     /// Active read-only release.
     pub store: ProjectStore,
     /// Optional calculation on the selected revision.
-    pub reports: Option<Arc<crate::reports::Reports>>,
+    pub reports: Vec<Arc<crate::reports::Reports>>,
 }
 
 /// Authentication state shared by websocket connections.
@@ -103,7 +103,7 @@ pub struct AuthContext {
     write_project: Option<String>,
     deployment_project: Option<String>,
     live: Option<Arc<tokio::sync::RwLock<LiveProject>>>,
-    reports: Option<Arc<crate::reports::Reports>>,
+    reports: Vec<Arc<crate::reports::Reports>>,
     commands: Option<Arc<commands::Policy>>,
 }
 
@@ -133,7 +133,7 @@ impl AuthContext {
 
     /// Attach the active release's report service.
     pub fn with_reports(mut self, reports: Arc<crate::reports::Reports>) -> Self {
-        self.reports = Some(reports);
+        self.reports.push(reports);
         self
     }
 
@@ -156,7 +156,7 @@ impl AuthContext {
             write_project: None,
             deployment_project: None,
             live: None,
-            reports: None,
+            reports: Vec::new(),
             commands: None,
         }
     }
@@ -995,11 +995,13 @@ where
                     let selection;
                     let reports = if let Some(live) = live {
                         selection = live.read().await;
-                        selection.reports.as_ref()
+                        &selection.reports
                     } else {
-                        context.reports.as_ref()
+                        &context.reports
                     }
-                    .ok_or("Reports disabled")?;
+                    .iter()
+                    .find(|service| service.accepts(&request.command))
+                    .ok_or("Requested calculation disabled")?;
                     reports
                         .request(&caller, &request.project_id, request.command)
                         .await

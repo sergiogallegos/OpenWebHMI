@@ -62,6 +62,7 @@ export function Reports({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [snapshot, setSnapshot] = useState<ReportSnapshot>();
+  const [application, setApplication] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function request(command: ReportCommand) {
@@ -88,21 +89,26 @@ export function Reports({
       setBusy(false);
     }
   }
-  const refresh = () => request({ action: "list" });
+  const refresh = () => request({ action: application ? "job_list" : "list" });
+  function open(jobs: boolean) {
+    if (busy) return;
+    setApplication(jobs);
+    setSnapshot(undefined);
+    dialog.current?.showModal();
+    void request({ action: jobs ? "job_list" : "list" });
+  }
+  const title = application ? "Jobs" : "Reports";
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          dialog.current?.showModal();
-          if (!busy) void refresh();
-        }}
-      >
+      <button type="button" disabled={busy} onClick={() => open(false)}>
         Reports
+      </button>
+      <button type="button" disabled={busy} onClick={() => open(true)}>
+        Jobs
       </button>
       <dialog
         ref={dialog}
-        aria-label="Reports"
+        aria-label={title}
         style={{
           width: 540,
           maxWidth: "88vw",
@@ -119,12 +125,19 @@ export function Reports({
         >
           Close
         </button>
-        <h2 style={{ marginTop: 0 }}>{snapshot?.name ?? "Reports"}</h2>
+        <h2 style={{ marginTop: 0 }}>{snapshot?.name ?? title}</h2>
         <button
           disabled={busy || !snapshot}
-          onClick={() => request({ action: "start" })}
+          onClick={() =>
+            snapshot &&
+            request(
+              application
+                ? { action: "job_start", revision: snapshot.revision }
+                : { action: "start" },
+            )
+          }
         >
-          Run report
+          {application ? "Run job" : "Run report"}
         </button>{" "}
         <button disabled={busy} onClick={refresh}>
           Refresh
@@ -146,6 +159,27 @@ export function Reports({
                 <code>{job.id.slice(0, 8)}</code> ·{" "}
                 {job.scheduled ? "Scheduled" : "Manual"} ·{" "}
                 <strong>{job.state}</strong>{" "}
+                {job.progress !== undefined && (
+                  <div>
+                    <progress
+                      aria-label="Job progress"
+                      max={100}
+                      value={job.progress}
+                    />{" "}
+                    {job.progress}%
+                  </div>
+                )}
+                {job.result && (
+                  <output
+                    style={{
+                      display: "block",
+                      whiteSpace: "pre-wrap",
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {job.result}
+                  </output>
+                )}
                 {job.error && <p role="alert">{job.error}</p>}
                 {job.log && (
                   <details>
@@ -163,12 +197,18 @@ export function Reports({
                 {["queued", "running"].includes(job.state) && (
                   <button
                     disabled={busy}
-                    onClick={() => request({ action: "cancel", id: job.id })}
+                    onClick={() =>
+                      request({
+                        action: application ? "job_cancel" : "cancel",
+                        id: job.id,
+                      })
+                    }
                   >
                     Cancel
                   </button>
                 )}
-                {job.state === "complete" &&
+                {!application &&
+                  job.state === "complete" &&
                   (["csv", "pdf"] as const).map((format) => (
                     <button
                       key={format}

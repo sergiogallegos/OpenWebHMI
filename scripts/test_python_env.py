@@ -338,7 +338,7 @@ tables = { rates = ["id", "lph"] }
 
     @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
     def test_live_reports(self):
-        self.report_project()
+        self.application_project()
         release, _, variables, _ = self.simulated_gateway()
         cwd = self.source.parent
 
@@ -347,6 +347,17 @@ tables = { rates = ["id", "lph"] }
                                "scripts/reports.ts", "station", *args], env=variables, timeout=35))
 
         self.assertEqual(cli("list")["jobs"], [])
+        self.assertEqual(cli("job-list")["jobs"], [])
+        started = cli("job-start", release["revision"])["jobs"][0]
+        for _ in range(10):
+            completed = cli("job-list")["jobs"][0]
+            if completed["state"] not in ("queued", "running"):
+                break
+        self.assertEqual(completed["id"], started["id"])
+        self.assertEqual(completed["state"], "complete", completed)
+        self.assertEqual(completed["result"], "Hourly equivalent 74040 L/h")
+        self.assertEqual(completed["progress"], 100)
+        self.assertIn("Flow quality accepted", completed["log"])
         job = cli("start")["jobs"][0]
         for _ in range(10):
             job = cli("list")["jobs"][0]
@@ -384,6 +395,27 @@ tables = { rates = ["id", "lph"] }
         self.assertIn("new release", job["log"])
         self.live("rollback", updated, release)
         self.assertEqual(cli("list")["revision"], release["revision"])
+        self.script.with_name("flow_check.py").write_text(
+            "import threading\ndef run(samples, progress):\n    progress(42)\n    threading.Event().wait()\n")
+        blocked = self.prepare()
+        active = self.live("publish", self.live("status"), blocked)
+        pending = cli("job-start", blocked["revision"])["jobs"][0]
+        for _ in range(10):
+            status = cli("job-list")["jobs"][0]
+            if status["progress"] == 42:
+                break
+        self.assertEqual(status["progress"], 42)
+        self.assertEqual(status["state"], "running")
+        self.live("rollback", active, release, False)
+        cli("job-cancel", pending["id"])
+        for _ in range(10):
+            status = cli("job-list")["jobs"][0]
+            if status["state"] == "cancelled":
+                break
+        self.assertEqual(status["state"], "cancelled")
+        self.assertNotIn("result", status)
+        self.live("rollback", active, release)
+        self.assertEqual(cli("job-list")["jobs"], [])
 
     def live(self, action, current=None, target=None, success=True):
         command = [sys.executable, "-I", Path(manager.__file__), "live", self.store / "station", action]
@@ -407,6 +439,43 @@ timeout_seconds = 5
 """)
         self.script.with_name("scripts.json").write_text("[]")
         self.script.write_bytes(Path("crates/scripting/examples/flow_report.py").read_bytes())
+
+    def application_project(self):
+        self.report_project()
+        self.manifest.write_text(self.manifest.read_text() + """
+[application_job]
+schema_version = 1
+name = "Check flow"
+path = "scripts/flow_check.py"
+tags = ["mb/flow"]
+roles = ["Administrator", "Operator"]
+timeout_seconds = 30
+""")
+        self.script.with_name("flow_check.py").write_bytes(Path("crates/scripting/examples/flow_check.py").read_bytes())
+
+    def test_application_job(self):
+        self.application_project()
+        source = self.manifest.read_text()
+        prefix, declaration = source.split("[application_job]")
+        for invalid in [source.replace("flow_check.py", "flow.py"),
+                        prefix + "[application_job]" + declaration.replace("Operator", "Viewer"),
+                        source + "writes = ['mb/flow']", source + 'schedule = {}']:
+            self.manifest.write_text(invalid)
+            with self.assertRaises(ValueError):
+                manager.plan(self.source, self.wheels)
+        self.manifest.write_text(prefix.split("[report]")[0] + "[application_job]" + declaration.replace('["mb/flow"]', '[]'))
+        plan = manager.plan(self.source, self.wheels)
+        self.assertNotIn("report", plan)
+        self.assertEqual(plan["application_job"]["tags"], [])
+        self.manifest.write_text(source)
+        samples = self.store.parent / "mock.json"
+        samples.write_text('{"mb/flow":{"quality":"good","value":{"type":"real","value":12.5}}}')
+        result = manager.application_test(Path(self.prepare()["release"]), samples)
+        self.assertEqual(result["result"], "Hourly equivalent 750 L/h")
+        self.assertEqual(result["progress"], [10, 75, 100])
+        self.script.with_name("flow_check.py").write_text("def run(samples, progress): progress(101)")
+        with self.assertRaisesRegex(ValueError, "progress"):
+            manager.application_test(Path(self.prepare()["release"]), samples)
 
     def test_report_release(self):
         self.report_project()

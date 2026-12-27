@@ -7,11 +7,16 @@ import { gatewaySession } from "./gateway_session.ts";
 async function run() {
   const [project_id, action, ...args] = process.argv.slice(2);
   const usage =
-    "node scripts/reports.ts PROJECT list | start | cancel ID | download ID csv|pdf OUTPUT";
+    "node scripts/reports.ts PROJECT list | start | cancel ID | download ID csv|pdf OUTPUT | job-list | job-start REVISION | job-cancel ID";
   assert(project_id, usage);
   const [id, format, output] = args;
   let command: ReportCommand;
-  if ((action === "start" || action === "list") && !args.length)
+  if (action === "job-list" && !args.length) command = { action: "job_list" };
+  else if (action === "job-start" && id && args.length === 1)
+    command = { action: "job_start", revision: id };
+  else if (action === "job-cancel" && id && args.length === 1)
+    command = { action: "job_cancel", id };
+  else if ((action === "start" || action === "list") && !args.length)
     command = { action };
   else if (action === "cancel" && id && args.length === 1)
     command = { action, id };

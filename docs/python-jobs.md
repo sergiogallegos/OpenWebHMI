@@ -1,6 +1,6 @@
 # Schedule a Python application job on Linux
 
-Use a scheduled job to read selected tags, calculate a metric, log diagnostics or append records to a [project SQLite database](python-databases.md). For an operator-requested calculation with CSV and PDF downloads, use a [report](python-reports.md).
+Use a scheduled job to read selected tags, calculate a metric, log diagnostics or append records to a [project SQLite database](python-databases.md). For operator requests, use an [on-demand job](python-on-demand.md) for a private text result or a [report](python-reports.md) for CSV and PDF downloads.
 
 ## Try the simulator
 

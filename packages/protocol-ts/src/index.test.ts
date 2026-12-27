@@ -500,6 +500,9 @@ it("validates report operations without client-supplied identity or file paths",
     command: { action: "start" },
   };
   expect(isClientMessage(request)).toBe(true);
+  const job = { action: "job_start", revision: "one" };
+  expect(isClientMessage({ ...request, command: job })).toBe(true);
+  expect(isClientMessage({ ...request, command: { ...job, owner: "admin" } })).toBe(false);
   expect(isClientMessage({ ...request, owner: "admin" })).toBe(false);
   expect(
     isClientMessage({
@@ -520,6 +523,9 @@ it("validates report operations without client-supplied identity or file paths",
     },
   };
   expect(isServerMessage(result)).toBe(true);
+  const running = { ...result.report.jobs[0], progress: 45 };
+  expect(isServerMessage({ ...result, report: { ...result.report, jobs: [running] } })).toBe(true);
+  expect(isServerMessage({ ...result, report: { ...result.report, jobs: [{ ...running, progress: 110 }] } })).toBe(false);
   expect(
     isServerMessage({ ...result, report: { ...result.report, jobs: [{}] } }),
   ).toBe(false);

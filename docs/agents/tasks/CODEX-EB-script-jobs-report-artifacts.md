@@ -39,7 +39,7 @@ crates/scripting and gateway job adapters; paired crates/protocol and packages/p
 
 ### Acceptance and validation
 
-- [ ] Unauthorized and spoofed job/command/result access fails; UI invocation does not elevate privileges.
+- [x] Unauthorized and spoofed job/command/result access fails; UI invocation does not elevate privileges.
 - [ ] Queue saturation, timeout, cancellation, worker crash, reconnect and shutdown are deterministic tests; report generation cannot starve event handlers.
 - [ ] CLI and Designer run the same explicit script fixture, surface file-level errors and expose logs without requiring an agent or network.
 - [ ] CSV contents and PDF content/layout are checked; paired runtime/Designer download smoke and unsupported OS enforcement limitations are recorded.
@@ -80,6 +80,14 @@ Three consecutive runs passed all 13 environment tests with simulated Modbus, Ch
 Workspace build, Clippy, Rust tests (254 passed, one hardware test ignored), docs, formatting, frontend typechecking, source tests (227) and builds passed. The scripting suite without default features passed 11 tests. Pyright and clean source license checks passed. Designer job metadata was tested with a mock editor. Browser integration covered existing reports and database grants. Manual job display, native shell, Windows, hardware and concurrent load remain unverified.
 
 Authenticated UI invocation for application jobs, durable run history, per-OS CPU and memory limits and live progress remain open.
+
+### 2026-12-26 21:36  codex [GPT-6]
+
+Implemented [on-demand application jobs](../../python-on-demand.md) with a dedicated read-only entry point, authenticated roles, revision checks, a separate bounded queue, private progress snapshots, log, text result and cancellation. Added offline mock execution, matching protocol types, CLI and a shared Jobs dialog in Runtime and Designer. A service's scheduled worker and database grants remain inaccessible through this interface.
+
+Three consecutive Linux runs passed all 14 Python environment tests. CLI and Chromium clients calculated 74,040 L/h from simulated Modbus. Verified Viewer denial, private operator results, revision mismatch and a job held at 42% that blocked rollback until CLI cancellation. The gateway built without default features also passed the CLI scenario. The offline example returned 750 L/h from 12.5 L/min. New manifest and Rust command tests failed before implementation. The workspace passed build, Clippy, formatting, docs, 255 Rust tests (one hardware test ignored), frontend typechecking, 227 frontend tests, builds, strict CLI and fixture typechecking, scripting Pyright and license validation on a clean source snapshot.
+
+The UI refreshes on request. Automatic progress events, durable history, concurrent handler load tests, native shell, Windows and physical hardware remain unverified or open. Browser cancellation was not separately exercised. The trust and OS restrictions in the guide apply.
 
 ## Claude review
 

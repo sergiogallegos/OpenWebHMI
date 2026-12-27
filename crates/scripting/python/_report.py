@@ -62,9 +62,25 @@ class JobLog(io.StringIO):
         return len(message)
 
 
-def load_entry(path):
+def load_entry(path, name="report"):
     sys.path.insert(0, str(path.parent))
-    return runpy.run_path(str(path))["report"]
+    return runpy.run_path(str(path))[name]
+
+
+def application(path, samples):
+    previous = 0
+
+    def progress(percent):
+        nonlocal previous
+        if type(percent) is not int or not previous < percent < 100:
+            raise ValueError("progress must increase from 1 to 99")
+        previous = percent
+        print(json.dumps({"progress": percent}), file=sys.__stdout__, flush=True)
+
+    value = load_entry(path, "run")(samples, progress)
+    if not isinstance(value, str) or not value.strip() or len(value.encode()) > 2048:
+        raise ValueError("expected a text result up to 2048 bytes")
+    return {"result": value}
 
 
 def calculate(path, title, samples):
@@ -88,17 +104,19 @@ if __name__ == "__main__":
     resource.setrlimit(resource.RLIMIT_FSIZE, (65536, 65536))
     source = Path(sys.argv[1])
     log = JobLog()
-    if sys.argv[3:] == ["--check"]:
+    manual = "--application" in sys.argv[3:]
+    if "--check" in sys.argv[3:]:
         with redirect_stdout(log):
-            entry = load_entry(source)
-            inspect.signature(entry).bind({})
-            if inspect.iscoroutinefunction(entry):
-                raise ValueError("expected a synchronous report")
+            entry = load_entry(source, "run" if manual else "report")
+            inspect.signature(entry).bind(*([{}, None] if manual else [{}]))
+            if inspect.iscoroutinefunction(entry) or inspect.isgeneratorfunction(entry) or inspect.isasyncgenfunction(entry):
+                raise ValueError("expected a synchronous calculation")
         print("ready")
         sys.exit(0)
     try:
         with redirect_stdout(log):
-            result = calculate(source, sys.argv[2], json.load(sys.stdin))
+            samples = json.load(sys.stdin)
+            result = application(source, samples) if manual else calculate(source, sys.argv[2], samples)
     except Exception as error:
         detail = str(error) if isinstance(error, (KeyError, ValueError, TypeError)) else "calculation failed"
         result = {"error": f"{source.name}: {type(error).__name__}: {detail}"[:300]}

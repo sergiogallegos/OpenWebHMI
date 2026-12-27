@@ -96,7 +96,7 @@ async fn candidate(
     );
     ensure!(
         runtime.is_none_or(|expected| expected == release.runtime),
-        "incompatible project data: only scripts, Python lock and report settings can change live"
+        "incompatible project data: only scripts, Python lock, report and job settings can change live"
     );
     let directory = release.project;
     let root = path.join("projects");
@@ -128,24 +128,26 @@ async fn candidate(
     };
     let reports = release
         .report
+        .into_iter()
+        .chain(release.application_job)
         .map(|config| {
             Reports::new(
                 config,
                 directory.clone(),
                 release.interpreter.clone(),
-                release.revision,
+                release.revision.clone(),
                 &project,
                 store.clone(),
                 #[cfg(feature = "project-db")]
                 databases.clone(),
             )
         })
-        .transpose()?;
-    if let Some(service) = &reports {
+        .collect::<anyhow::Result<Vec<_>>>()?;
+    for service in &reports {
         service
             .check_entry()
             .await
-            .context("report entry point failed readiness")?;
+            .context("calculation entry point failed readiness")?;
     }
     let scripts = timeout(
         Duration::from_secs(15),
@@ -293,7 +295,7 @@ impl Startup {
         host.replace(initial.scripts).await?;
         server::set_default_script_host(host.clone());
         let mut jobs = JoinSet::new();
-        if let Some(reports) = initial.view.reports.as_ref() {
+        for reports in &initial.view.reports {
             jobs.spawn(reports.clone().run());
         }
         let view = Arc::new(RwLock::new(initial.view));
@@ -417,7 +419,7 @@ impl Controller {
             "stale selection: review status again"
         );
         ensure!(active != reviewed, "revision already active");
-        if let Some(reports) = view.read().await.reports.as_ref() {
+        for reports in &view.read().await.reports {
             drop(reports.idle_guard().await?);
         }
         let next = candidate(&self.base, &reviewed, Some(&self.runtime), &self.store).await?;
@@ -429,10 +431,10 @@ impl Controller {
         };
         let mut current = view.write().await;
         let previous = current.reports.clone();
-        let _idle = match previous.as_ref() {
-            Some(service) => Some(service.idle_guard().await?),
-            None => None,
-        };
+        let mut idle = Vec::new();
+        for service in &previous {
+            idle.push(service.idle_guard().await?);
+        }
         self.persist(&selection)?;
         jobs.shutdown().await;
         if let Err(error) = host.replace(next.scripts).await {
@@ -442,7 +444,7 @@ impl Controller {
             anyhow::bail!("restart the live gateway to recover the committed selection");
         }
         *current = next.view;
-        if let Some(reports) = current.reports.as_ref() {
+        for reports in &current.reports {
             jobs.spawn(reports.clone().run());
         }
         info!(revision=%selection.active,generation=selection.generation,"activated live Python release");

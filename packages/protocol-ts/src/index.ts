@@ -219,6 +219,9 @@ function viewSet(value:unknown){
  return Array.isArray(value)&&value.length>0&&value.length<=128&&value.every(isView);
 }
 export type ReportCommand =
+  | { action: "job_list" }
+  | { action: "job_start"; revision: string }
+  | { action: "job_cancel"; id: string }
   | { action: "list" | "start" }
   | { action: "cancel"; id: string }
   | { action: "download"; id: string; format: "csv" | "pdf" };
@@ -228,6 +231,8 @@ export type ReportSnapshot = {
   jobs: Array<{
     id: string;
     scheduled: boolean;
+    progress?: number;
+    result?: string;
     queued_at: number;
     log: string;
     state: "queued" | "running" | "complete" | "failed" | "cancelled";
@@ -238,10 +243,12 @@ export type ReportSnapshot = {
 function reportCommand(value: unknown) {
   if (!isRecord(value)) return false;
   const count = Object.keys(value).length;
-  if (value.action === "list" || value.action === "start") return count === 1;
+  if (value.action === "job_start")
+    return count === 2 && typeof value.revision === "string";
+  if (value.action === "list" || value.action === "start" || value.action === "job_list") return count === 1;
   return (
     typeof value.id === "string" &&
-    ((value.action === "cancel" && count === 2) ||
+    (((value.action === "cancel" || value.action === "job_cancel") && count === 2) ||
       (value.action === "download" &&
         count === 3 &&
         (value.format === "csv" || value.format === "pdf")))
@@ -259,6 +266,8 @@ function reportSnapshot(value: unknown) {
         isRecord(job) &&
         typeof job.id === "string" &&
         typeof job.scheduled === "boolean" &&
+        (job.progress === undefined || (typeof job.progress === "number" && Number.isInteger(job.progress) && job.progress >= 0 && job.progress <= 100)) &&
+        (job.result === undefined || (typeof job.result === "string" && job.state === "complete")) &&
         typeof job.log === "string" && Number.isSafeInteger(job.queued_at) &&
         typeof job.state === "string" &&
         ["queued", "running", "complete", "failed", "cancelled"].includes(

@@ -40,6 +40,15 @@ const report = {
 };
 if (!database) {
   const id = (await request(report)).report.jobs[0].id;
+  const listing = { ...report, command: { action: "job_list" } };
+  const jobs = (await request(listing)).report;
+  const jobId = jobs.jobs[0].id;
+  assert.equal(jobs.jobs[0].result, "Hourly equivalent 74040 L/h");
+  const stale = await request({
+    ...report,
+    command: { action: "job_start", revision: "stale" },
+  });
+  assert.match(stale.error, /Release changed/);
   for (const role of ["Viewer", "Operator"]) {
     const account = role.toLowerCase() + randomUUID().slice(0, 8);
     const secret = randomUUID();
@@ -58,6 +67,28 @@ if (!database) {
     process.env.OWHMI_PASSWORD = secret;
     const user = await gatewaySession();
     const result = await user.request(report);
+    const privateRuns = await user.request(listing);
+    const attempt = await user.request({
+      ...report,
+      command: { action: "job_start", revision: jobs.revision },
+    });
+    if (role === "Viewer") {
+      assert.equal(privateRuns.error, "Job access denied");
+      assert.equal(attempt.error, "Job access denied");
+    } else {
+      assert.deepEqual(privateRuns.report.jobs, []);
+      assert.equal(attempt.report.jobs.length, 1);
+      assert.notEqual(attempt.report.jobs[0].id, jobId);
+    }
+    assert.equal(
+      (
+        await user.request({
+          ...report,
+          command: { action: "job_cancel", id: jobId },
+        })
+      ).report,
+      null,
+    );
     if (role === "Viewer") {
       assert.equal(result.error, "Report access denied");
       assert.equal(
@@ -147,6 +178,37 @@ for (const app of database ? ["designer"] : ["runtime-web", "designer"]) {
         console.log("Verified Designer grants from managed project.toml");
         return;
       }
+      await evaluate("button('Jobs').click()");
+      await until("button('Run job')");
+      const runs = "document.querySelectorAll('dialog[open] code').length";
+      const before = await evaluate<number>(runs);
+      await evaluate("button('Run job').click()");
+      await until(runs + " > " + before);
+      for (let attempt = 0; attempt < 100; attempt++) {
+        if (
+          await evaluate<boolean>(
+            "document.querySelector('dialog[open] strong')?.textContent==='complete'",
+          )
+        )
+          break;
+        await until("button('Refresh')");
+        await evaluate("button('Refresh').click()");
+        await until("button('Refresh')");
+      }
+      assert.equal(
+        await evaluate(
+          "document.querySelector('dialog[open] output')?.textContent",
+        ),
+        "Hourly equivalent 74040 L/h",
+      );
+      assert.equal(
+        await evaluate(
+          "document.querySelector('dialog[open] progress')?.value",
+        ),
+        100,
+      );
+      await evaluate("button('Close').click()");
+      console.log(app, "application result and progress match CLI");
       await evaluate("button('Reports').click()");
       await until(
         "button('Run report') || document.querySelector('dialog[open] [role=alert]')",

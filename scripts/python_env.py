@@ -91,35 +91,61 @@ def inventory(root, project=False):
     return files
 
 
-def report_config(source, files, scripts):
-    config = tomllib.loads((source / "project.toml").read_text("utf-8")).get("report")
+def calculation_config(source, files, scripts, section):
+    config = tomllib.loads((source / "project.toml").read_text("utf-8")).get(section)
     if config is None:
         return {}
+    label = section.replace("_", " ")
     required = {"schema_version", "path", "name", "tags", "roles", "timeout_seconds"}
-    require(sys.platform == "linux" and isinstance(config, dict) and set(config) - {"schedule", "records"} == required
-            and type(config["schema_version"]) is int and config["schema_version"] == 1, "expected Linux report schema 1")
+    optional = {"schedule", "records"} if section == "report" else set()
+    require(sys.platform == "linux" and isinstance(config, dict) and set(config) - optional == required
+            and type(config["schema_version"]) is int and config["schema_version"] == 1, f"expected Linux {label} schema 1")
     path = config["path"]
     require(isinstance(path, str) and re.fullmatch(r"scripts/[A-Za-z0-9_-]+\.py", path) and path in files
-            and all(item["path"] != path for item in scripts), "invalid or shared report entry point")
+            and all(item["path"] != path for item in scripts), f"invalid or shared {label} entry point")
     name = config["name"]
     require(isinstance(name, str) and name.isascii() and name.isprintable() and 1 <= len(name) <= 42
-            and name.strip() and not name.lstrip().startswith(("=", "+", "-", "@")), "invalid report title")
+            and name.strip() and not name.lstrip().startswith(("=", "+", "-", "@")), f"invalid {label} title")
     for key, limit in [("tags", 32), ("roles", 3)]:
         values = config[key]
-        minimum = 0 if key == "tags" and "records" in config else 1
+        minimum = 0 if key == "tags" and ("records" in config or section == "application_job") else 1
         require(isinstance(values, list) and minimum <= len(values) <= limit
                 and all(isinstance(value, str) and value.strip() for value in values)
-                and len(set(values)) == len(values), f"invalid report {key}")
-    require(set(config["roles"]) <= {"Administrator", "Designer", "Operator"}, "invalid report role")
+                and len(set(values)) == len(values), f"invalid {label} {key}")
+    require(set(config["roles"]) <= {"Administrator", "Designer", "Operator"}, f"invalid {label} role")
     timeout = config["timeout_seconds"]
-    require(type(timeout) is int and 1 <= timeout <= 60, "invalid report timeout")
+    require(type(timeout) is int and 1 <= timeout <= 60, f"invalid {label} timeout")
     if "schedule" in config:
         schedule = config["schedule"]
         require(isinstance(schedule, dict) and set(schedule) == {"identity", "every_seconds"}
                 and isinstance(schedule["identity"], str) and re.fullmatch("[A-Za-z0-9_-]{1,64}", schedule["identity"])
                 and type(schedule["every_seconds"]) is int and 5 <= schedule["every_seconds"] <= 86400,
                 "invalid report schedule")
-    return {"report": config}
+    if section == "application_job":
+        config["application"] = True
+    return {section: config}
+
+
+def application_test(release, samples):
+    verified = verify(release)
+    config = verified.get("application_job")
+    require(config, "no application job configured")
+    require(samples.stat().st_size <= 65536, "oversized job input")
+    payload = samples.read_bytes()
+    data = json.loads(payload)
+    require(isinstance(data, dict) and data.keys() == set(config["tags"]), "expected declared job inputs")
+    worker = Path(__file__).resolve().parents[1] / "crates/scripting/python/_report.py"
+    with tempfile.TemporaryFile() as result:
+        process = subprocess.run([verified["interpreter"], "-I", "-B", worker,
+                                  Path(verified["project"]) / config["path"], config["name"], "--application"],
+                                 input=payload, stdout=result, stderr=subprocess.DEVNULL, env={"PATH": os.defpath},
+                                 timeout=config["timeout_seconds"])
+        result.seek(0)
+        output = result.read(65537)
+    require(process.returncode == 0 and 0 < len(output) <= 65536, "application worker failed")
+    *steps, response = [json.loads(line) for line in output.splitlines()]
+    require("error" not in response, response.get("error"))
+    return {"revision": verified["revision"], **response, "progress": [step["progress"] for step in steps] + [100]}
 
 
 def test_job(release, identifier, samples):
@@ -257,8 +283,11 @@ def describe(source):
         require(isinstance(identifier, str) and identifier and identifier not in ids and identifier != "@report", "missing or duplicate script id")
         ids.add(identifier)
     require(sum(scheduled_job(script) for script in scripts) <= 8, "at most eight scheduled jobs")
-    metadata = report_config(source, files, scripts)
-    require(scripts or metadata, "expected script registrations or report")
+    metadata = calculation_config(source, files, scripts, "report")
+    metadata.update(calculation_config(source, files, scripts, "application_job"))
+    if "application_job" in metadata and "report" in metadata:
+        require(metadata["application_job"]["path"] != metadata["report"]["path"], "shared application job path")
+    require(scripts or metadata, "expected script registrations, a report or an application job")
     metadata.update(database_config(source, ids, metadata.get("report", {})))
     environment = digest({"lock": lock, "executable": file_hash(Path(sys.executable)), "abi": sys.implementation.cache_tag})
     revision = digest({"project": source.name, "files": files, "environment": environment})
@@ -354,7 +383,7 @@ def verify(release):
     manifest = tomllib.loads((source / "project.toml").read_text("utf-8"))
     runtime = digest({
         "project": source.name,
-        "manifest": {key: value for key, value in manifest.items() if key not in {"python", "report"}},
+        "manifest": {key: value for key, value in manifest.items() if key not in {"python", "report", "application_job"}},
         "files": {key: value for key, value in files.items()
                   if key != "project.toml" and not key.startswith("scripts/")},
     })
@@ -452,6 +481,9 @@ def main():
     command.add_argument("--capacity-bytes", type=int)
     for action in ["verify", "smoke"]:
         commands.add_parser(action).add_argument("release", type=Path)
+    command = commands.add_parser("application")
+    command.add_argument("release", type=Path)
+    command.add_argument("--samples", required=True, type=Path)
     command = commands.add_parser("job")
     command.add_argument("release", type=Path)
     command.add_argument("identifier")
@@ -470,6 +502,8 @@ def main():
     args = parser.parse_args()
     if args.action == "live":
         return live(args.base, args.operation, args.active, args.generation, args.reviewed, args.job)
+    if args.action == "application":
+        return application_test(args.release, args.samples)
     if args.action == "job":
         return test_job(args.release, args.identifier, args.samples)
     if args.action == "report":

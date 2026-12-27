@@ -247,7 +247,7 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 - IPC: stdin/stdout JSON-RPC between gateway and worker.
 - Supported triggers include `on_tag_change` and [managed Linux application jobs](python-jobs.md) with `scheduled_job`. CL owns legacy timer and alarm completion. EB owns explicit UI-invoked jobs. View-open/close Python hooks remain deferred. Unsupported triggers must be reported explicitly.
 - [Current Python API](../crates/scripting/README.md) supports tag reads and writes, logging, gateway time and tag-change callbacks. CL owns trigger and API coverage. Optional [SQLite connections](python-databases.md) serve granted scripts on Linux. External database and HTTP adapters remain deferred.
-- Script source lives in the project. Target: explicit script grants; UI-triggered jobs are additionally constrained by the authenticated caller, while scheduled jobs use an explicit service identity. No client-supplied identity or implicit elevation.
+- Script source lives in the project. [On-demand jobs](python-on-demand.md) require a current authenticated account with a declared role. The gateway checks the selected revision on start and restricts results and cancellation to the caller. Scheduled jobs use a separate service identity.
 - Scheduled jobs run serially per worker with deadlines and owner cancellation in live mode. CPU and memory limits for these workers remain open. Subprocesses are not a security sandbox. EB owns jobs/report artifacts; EC owns optional reproducible environments. See the [project engineering plan](planning/project-engineering.md).
 
 ### 4.8 Project Store (`crates/project-store`)
@@ -489,7 +489,7 @@ Git operations never implicitly publish. The
 [team workflow and two-developer fixture](planning/project-engineering.md#team-repositories-and-agent-friendly-collaboration)
 remain implementation work under DX/DY/DZ and ED/DR.
 
-Planned optional CPython services will run bounded event handlers and longer UI-invoked jobs.
+Optional CPython services run event handlers, scheduled jobs and read-only UI-invoked calculations on Linux.
 PDF/CSV artifacts have authenticated download/expiry; EC prepares pinned environments
 explicitly per target. Python is absent from minimal builds and never executes on
 project open or passive preview. Named local database access is Phase 5 (EE).

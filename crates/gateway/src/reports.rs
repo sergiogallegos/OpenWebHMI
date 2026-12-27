@@ -1,4 +1,4 @@
-//! Read-only calculations for a pinned Linux Python release.
+//! Independent queues for read-only reports and on-demand application jobs.
 
 use std::{
     collections::VecDeque,
@@ -18,7 +18,7 @@ use openwebhmi_tag_engine::TagStore;
 use serde::Deserialize;
 use serde_json::json;
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
+    io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
     process::Command,
     sync::{Mutex, Notify},
     time::{self, Instant, MissedTickBehavior},
@@ -33,6 +33,8 @@ const TTL: Duration = Duration::from_secs(900);
 /// Configuration returned by the embedded release verifier.
 #[derive(Deserialize)]
 pub struct Config {
+    #[serde(default)]
+    application: bool,
     name: String,
     path: PathBuf,
     tags: Vec<String>,
@@ -60,6 +62,10 @@ struct Schedule {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Output {
+    Result {
+        result: String,
+        log: String,
+    },
     Files {
         csv: String,
         pdf: String,
@@ -114,7 +120,7 @@ impl Reports {
                 .tags
                 .iter()
                 .all(|path| project.tags.iter().any(|tag| &tag.path == path)),
-            "unknown report tag"
+            "unknown calculation tag"
         );
         config.path = directory.join(&config.path);
         Ok(Arc::new(Self {
@@ -130,6 +136,14 @@ impl Reports {
         }))
     }
 
+    fn message(&self, report: &'static str, application: &'static str) -> &'static str {
+        if self.config.application {
+            application
+        } else {
+            report
+        }
+    }
+
     fn enqueue(
         &self,
         entries: &mut VecDeque<Entry>,
@@ -141,16 +155,18 @@ impl Reports {
             .count()
             >= 4
         {
-            return Err("Report queue full");
+            return Err(self.message("Report queue full", "Job queue full"));
         }
         if entries.len() >= 21 {
             let index = entries
                 .iter()
                 .rposition(|entry| entry.finished.is_some())
-                .ok_or("Report queue full")?;
+                .ok_or(self.message("Report queue full", "Job queue full"))?;
             entries.remove(index);
         }
         let job = ReportJob {
+            progress: self.config.application.then_some(0),
+            result: None,
             id: Uuid::new_v4().to_string(),
             scheduled: owner.is_none(),
             state: ReportState::Queued,
@@ -161,7 +177,7 @@ impl Reports {
                 .unwrap_or_default()
                 .as_secs(),
         };
-        info!(job=%job.id, user=?owner, scheduled=job.scheduled, "report queued");
+        info!(job=%job.id, user=?owner, scheduled=job.scheduled, application=self.config.application, "calculation queued");
         entries.push_front(Entry {
             job,
             owner,
@@ -177,28 +193,45 @@ impl Reports {
         entries.retain(|entry| entry.finished.is_none_or(|time| time.elapsed() < TTL));
     }
 
+    pub(crate) fn accepts(&self, command: &ReportCommand) -> bool {
+        self.config.application
+            == matches!(
+                command,
+                ReportCommand::JobList {}
+                    | ReportCommand::JobStart { .. }
+                    | ReportCommand::JobCancel { .. }
+            )
+    }
+
     pub(crate) async fn request(
         &self,
         session: &VerifiedSession,
         project: &str,
         command: ReportCommand,
     ) -> Result<ReportSnapshot, &'static str> {
-        if project != self.project
+        if !self.accepts(&command)
+            || project != self.project
             || !session
                 .roles
                 .iter()
                 .any(|role| *role != Role::Viewer && self.config.roles.contains(role))
         {
-            return Err("Report access denied");
+            return Err(self.message("Report access denied", "Job access denied"));
         }
         let user = &session.user_id;
         let mut entries = self.entries.lock().await;
         Self::expire(&mut entries);
         let mut data = None;
         match command {
-            ReportCommand::List {} => {}
+            ReportCommand::JobList {} | ReportCommand::List {} => {}
+            ReportCommand::JobStart { revision } => {
+                if revision != self.revision {
+                    return Err("Release changed, refresh before starting");
+                }
+                self.enqueue(&mut entries, Some(user.clone()))?;
+            }
             ReportCommand::Start {} => self.enqueue(&mut entries, Some(user.clone()))?,
-            ReportCommand::Cancel { id } => {
+            ReportCommand::JobCancel { id } | ReportCommand::Cancel { id } => {
                 let entry = entries
                     .iter_mut()
                     .find(|entry| {
@@ -208,7 +241,7 @@ impl Reports {
                                 || session.roles.contains(&Role::Administrator))
                             && entry.finished.is_none()
                     })
-                    .ok_or("Report unavailable")?;
+                    .ok_or(self.message("Report unavailable", "Job unavailable"))?;
                 entry.cancel.cancel();
                 if entry.job.state == ReportState::Queued {
                     entry.job.state = ReportState::Cancelled;
@@ -220,7 +253,7 @@ impl Reports {
                     .iter()
                     .find(|entry| entry.job.id == id && entry.visible(user))
                     .and_then(|entry| entry.files.as_ref())
-                    .ok_or("Report unavailable")?;
+                    .ok_or(self.message("Report unavailable", "Job unavailable"))?;
                 data = Some(
                     match format {
                         ReportFormat::Csv => csv,
@@ -247,14 +280,14 @@ impl Reports {
         let entries = self.entries.lock().await;
         ensure!(
             entries.iter().all(|entry| entry.finished.is_some()),
-            "reports busy: finish or cancel before activation"
+            "calculations busy: finish or cancel before activation"
         );
         Ok(entries)
     }
 
     /// Dropping this future on shutdown also drops the kill-on-drop worker.
     pub async fn run(self: Arc<Self>) {
-        tokio::select! {_=self.worker(||self.calculate())=>{},_=self.schedule()=>{}}
+        tokio::select! {_=self.worker(|id|self.calculate(id))=>{},_=self.schedule()=>{}}
     }
 
     async fn schedule(&self) {
@@ -284,7 +317,10 @@ impl Reports {
         }
     }
 
-    async fn worker<F: Future<Output = anyhow::Result<Output>>>(&self, calculate: impl Fn() -> F) {
+    async fn worker<F: Future<Output = anyhow::Result<Output>>>(
+        &self,
+        calculate: impl Fn(String) -> F,
+    ) {
         loop {
             let next = {
                 let mut entries = self.entries.lock().await;
@@ -303,14 +339,24 @@ impl Reports {
             };
             let result = tokio::select! {
                 _=cancel.cancelled()=>None,
-                result=time::timeout(Duration::from_secs(self.config.timeout_seconds),calculate())=>Some(result)
+                result=time::timeout(Duration::from_secs(self.config.timeout_seconds),calculate(id.clone()))=>Some(result)
             };
             let mut entries = self.entries.lock().await;
             if let Some(entry) = entries.iter_mut().find(|entry| entry.job.id == id) {
                 entry.finished = Some(Instant::now());
                 entry.job.state = match result {
                     _ if cancel.is_cancelled() => ReportState::Cancelled,
-                    Some(Ok(Ok(Output::Files { csv, pdf, log }))) => {
+                    Some(Ok(Ok(Output::Result { result, log })))
+                        if self.config.application
+                            && result.len() <= 2048
+                            && !result.trim().is_empty() =>
+                    {
+                        entry.job.result = Some(result);
+                        entry.job.progress = Some(100);
+                        entry.job.log = log.chars().take(512).collect();
+                        ReportState::Complete
+                    }
+                    Some(Ok(Ok(Output::Files { csv, pdf, log }))) if !self.config.application => {
                         entry.job.log = log.chars().take(512).collect();
                         entry.files = Some((csv, pdf));
                         ReportState::Complete
@@ -321,13 +367,18 @@ impl Reports {
                                 entry.job.log = log.chars().take(512).collect();
                                 error.chars().take(300).collect()
                             }
-                            Some(Ok(Err(_))) => "Report worker failed".into(),
-                            _ => "Report timed out".into(),
+                            Some(Ok(Err(_))) => self
+                                .message("Report worker failed", "Job worker failed")
+                                .into(),
+                            Some(Err(_)) => {
+                                self.message("Report timed out", "Job timed out").into()
+                            }
+                            _ => "Invalid worker result".into(),
                         });
                         ReportState::Failed
                     }
                 };
-                info!(job=%id,state=?entry.job.state,"report finished");
+                info!(job=%id,state=?entry.job.state,"calculation finished");
             }
         }
     }
@@ -345,6 +396,7 @@ impl Reports {
             ])
             .arg(&self.config.path)
             .arg(&self.config.name)
+            .args(self.config.application.then_some("--application"))
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
@@ -357,11 +409,11 @@ impl Reports {
         let output = time::timeout(Duration::from_secs(5), Self::response(child))
             .await
             .context("report readiness timeout")??;
-        ensure!(output == b"ready\n", "report entry point missing");
+        ensure!(output == b"ready\n", "calculation entry point missing");
         Ok(())
     }
 
-    async fn calculate(&self) -> anyhow::Result<Output> {
+    async fn calculate(&self, id: String) -> anyhow::Result<Output> {
         let mut samples = serde_json::Map::new();
         for path in &self.config.tags {
             let sample = self.store.get(path.as_str()).map(
@@ -389,7 +441,40 @@ impl Reports {
             .context("stdin")?
             .write_all(&input)
             .await?;
-        Ok(serde_json::from_slice(&Self::response(child).await?)?)
+        if !self.config.application {
+            return Ok(serde_json::from_slice(&Self::response(child).await?)?);
+        }
+        let stdout = child.stdout.take().context("stdout")?;
+        let mut reader = BufReader::new(stdout.take((LIMIT + 1) as u64));
+        let mut bytes = 0;
+        let mut output = None;
+        loop {
+            let mut line = Vec::new();
+            let count = reader.read_until(b'\n', &mut line).await?;
+            if count == 0 {
+                break;
+            }
+            bytes += count;
+            ensure!(bytes <= LIMIT && output.is_none(), "invalid job response");
+            let frame: serde_json::Value = serde_json::from_slice(&line)?;
+            if let Some(percent) = frame.get("progress") {
+                let value = percent.as_u64().context("invalid progress")?;
+                let mut entries = self.entries.lock().await;
+                let entry = entries
+                    .iter_mut()
+                    .find(|entry| entry.job.id == id)
+                    .context("missing run")?;
+                ensure!(
+                    value < 100 && value > u64::from(entry.job.progress.unwrap_or(0)),
+                    "invalid progress"
+                );
+                entry.job.progress = Some(value as u8);
+            } else {
+                output = Some(serde_json::from_value(frame)?);
+            }
+        }
+        ensure!(child.wait().await?.success(), "job worker failed");
+        output.context("missing job result")
     }
 
     async fn response(mut child: tokio::process::Child) -> anyhow::Result<Vec<u8>> {
@@ -422,7 +507,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         service.config.path = directory.path().join("flow.py");
         std::fs::write(&service.config.path, "import os\nos._exit(7)").unwrap();
-        assert!(service.calculate().await.is_err());
+        assert!(service.calculate("test".into()).await.is_err());
         let socket = directory.path().join("worker.sock");
         let listener = tokio::net::UnixListener::bind(&socket).unwrap();
         std::fs::write(
@@ -450,6 +535,7 @@ def report(samples):
 
     fn fixture() -> (Reports, VerifiedSession) {
         let config = Config {
+            application: false,
             #[cfg(feature = "project-db")]
             records: None,
             name: "Flow".into(),
@@ -480,6 +566,65 @@ def report(samples):
                 roles: vec![Role::Operator],
             },
         )
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn application_runs_require_release_role_and_ownership() {
+        let (mut service, mut user) = fixture();
+        service.config.application = true;
+        service.config.schedule = None;
+        let start = ReportCommand::JobStart {
+            revision: "one".into(),
+        };
+        for invalid in [
+            ReportCommand::Start {},
+            ReportCommand::JobStart {
+                revision: "old".into(),
+            },
+        ] {
+            assert!(service.request(&user, "station", invalid).await.is_err());
+        }
+        let snapshot = service
+            .request(&user, "station", start.clone())
+            .await
+            .unwrap();
+        let cancel = ReportCommand::JobCancel {
+            id: snapshot.jobs[0].id.clone(),
+        };
+        user.user_id = "other".into();
+        user.roles = vec![Role::Administrator];
+        assert!(
+            service
+                .request(&user, "station", cancel.clone())
+                .await
+                .is_err()
+        );
+        assert!(
+            service
+                .request(&user, "station", ReportCommand::JobList {})
+                .await
+                .unwrap()
+                .jobs
+                .is_empty()
+        );
+        user.user_id = "one".into();
+        user.roles = vec![Role::Viewer];
+        for denied in [start.clone(), ReportCommand::JobList {}, cancel.clone()] {
+            assert!(service.request(&user, "station", denied).await.is_err());
+        }
+        user.roles = vec![Role::Operator];
+        let cancelled = service.request(&user, "station", cancel).await.unwrap();
+        assert_eq!(cancelled.jobs[0].state, ReportState::Cancelled);
+        for _ in 0..4 {
+            service
+                .request(&user, "station", start.clone())
+                .await
+                .unwrap();
+        }
+        assert_eq!(
+            service.request(&user, "station", start).await.unwrap_err(),
+            "Job queue full"
+        );
     }
 
     #[tokio::test(start_paused = true)]
@@ -518,7 +663,7 @@ def report(samples):
         user.user_id = "one".into();
         let result = service.request(&user, "station", cancel).await.unwrap();
         assert_eq!(result.jobs[0].state, ReportState::Cancelled);
-        let mut worker = pin!(service.worker(|| ready(Ok(Output::Files {
+        let mut worker = pin!(service.worker(|_| ready(Ok(Output::Files {
             csv: "flow".into(),
             pdf: "pdf".into(),
             log: String::new()
@@ -570,7 +715,7 @@ def report(samples):
                 .is_err()
         );
         {
-            let mut worker = pin!(service.worker(pending));
+            let mut worker = pin!(service.worker(|_| pending()));
             assert!(poll!(&mut worker).is_pending());
             user.roles = vec![Role::Administrator];
             service.request(&user, "station", cancel).await.unwrap();
@@ -594,7 +739,7 @@ def report(samples):
             .request(&user, "station", ReportCommand::Start {})
             .await
             .unwrap();
-        let mut worker = pin!(service.worker(|| ready(Err(anyhow::anyhow!("crash")))));
+        let mut worker = pin!(service.worker(|_| ready(Err(anyhow::anyhow!("crash")))));
         assert!(poll!(&mut worker).is_pending());
         assert_eq!(
             service.entries.lock().await[0].job.state,

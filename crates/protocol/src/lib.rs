@@ -271,6 +271,18 @@ pub struct ReportRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ReportCommand {
+    /// List private runs of the configured application job.
+    JobList {},
+    /// Start an application job on the reviewed release.
+    JobStart {
+        /// Expected active release.
+        revision: String,
+    },
+    /// Cancel a caller-owned application run.
+    JobCancel {
+        /// Gateway-issued run ID.
+        id: String,
+    },
     /// List visible jobs.
     List {},
     /// Invoke the configured report.
@@ -318,6 +330,12 @@ pub enum ReportState {
 /// Visible status for a single invocation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReportJob {
+    /// Application completion percentage. Only successful results reach 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub progress: Option<u8>,
+    /// Private text result for a completed application job.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub result: Option<String>,
     /// Gateway-issued job ID.
     pub id: String,
     /// Service invocation rather than a user invocation.
@@ -926,6 +944,11 @@ mod tests {
         let frame = serde_json::json!({"kind":"report.request","request_id":"abc","project_id":"station","command":{"action":"start"}});
         let message: ClientMessage = serde_json::from_value(frame.clone()).unwrap();
         assert_eq!(serde_json::to_value(message).unwrap(), frame);
+        let mut invocation = frame.clone();
+        invocation["command"] = serde_json::json!({"action":"job_start","revision":"one"});
+        assert!(serde_json::from_value::<ClientMessage>(invocation.clone()).is_ok());
+        invocation["command"]["user_id"] = serde_json::json!("admin");
+        assert!(serde_json::from_value::<ClientMessage>(invocation).is_err());
         for key in ["identity", "path", "roles", "user_id"] {
             let mut extra = frame.clone();
             extra[key] = serde_json::json!("admin");

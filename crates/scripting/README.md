@@ -78,6 +78,10 @@ The host test publishes good, stale, uncertain, bad and wrong-type samples to an
 | `system.util.now()` | Return gateway Unix time in milliseconds. |
 | `system.util.log(message)` | Emit a script log event. Reserve stdout for the worker protocol. |
 
+## Operator calculations
+
+Use [on-demand application jobs](../../docs/python-on-demand.md) for a private text result with progress or [reports](../../docs/python-reports.md) for document downloads. These workers receive declared snapshots and have no gateway RPC.
+
 ## Limits and planned work
 
 - Workers use newline-delimited JSON over stdin and stdout. A handler timeout defaults to five seconds. A timed-out worker is killed and restarted with backoff. OS CPU and memory limits are unenforced. Treat scripts and dependencies as trusted code with access to host resources.
