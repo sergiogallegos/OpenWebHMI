@@ -3,13 +3,11 @@
  * Requires Chrome or Chromium. Uses only an ephemeral loopback server and a new profile.
  */
 import { strict as assert } from "node:assert";
-import { spawn } from "node:child_process";
+import { withChrome } from "./headless_chrome.ts";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createInterface } from "node:readline";
 
 const runtime = join(import.meta.dirname, "../apps/runtime-web");
 const build = join(runtime, "build/automated-cell-1");
@@ -19,9 +17,6 @@ const artifacts = join(runtime, "build/station-diffs");
 const update = process.argv[2] === "--update";
 assert(process.argv.length === (update ? 3 : 2), "Only --update can replace approved PNGs");
 assert(!update || !process.env.CI, "Review baseline updates locally");
-const chrome = process.env.STATION_CHROME ?? (process.platform === "win32"
-  ? join(process.env.ProgramFiles!, "Google/Chrome/Application/chrome.exe") : "google-chrome");
-
 const assets = new Map(readdirSync(join(build, "assets")).map(file => [
   "/assets/" + file, join(build, "assets", file),
 ]));
@@ -35,66 +30,11 @@ const server = createServer((request, response) => {
   response.end(readFileSync(path));
 });
 
-async function launch() {
-  const profile = mkdtempSync(join(tmpdir(), "station-chrome-"));
-  const child = spawn(chrome, [
-    "--headless", "--disable-gpu", "--disable-background-networking", "--no-first-run",
-    "--force-color-profile=srgb", "--remote-debugging-port=0", "--user-data-dir=" + profile,
-    ...(process.env.STATION_SINGLE_PROCESS === "1" ? ["--single-process", "--in-process-gpu"] : []),
-    "about:blank",
-  ], { stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
-  const deadline = AbortSignal.timeout(90_000);
-  deadline.addEventListener("abort", () => child.kill());
-  const exited = once(child, "exit");
-  let socket: WebSocket | undefined;
-  try {
-    const ready = new Promise<string>((resolve, reject) => {
-      const lines = createInterface({ input: child.stderr });
-      lines.on("line", line => {
-        const port = line.match(/DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)/);
-        if (port) resolve(port[1]);
-      });
-      lines.on("close", () => reject(new Error("Chrome exited before it was ready")));
-    });
-    const port = await Promise.race([ready, exited.then(() => { throw Error("Chrome exited"); })]);
-    const endpoint = "http://127.0.0.1:" + port;
-    const { Browser } = await (await fetch(endpoint + "/json/version")).json();
-    console.log(Browser);
-    const page = await (await fetch(endpoint + "/json/new?about:blank", { method: "PUT" })).json();
-    socket = new WebSocket(page.webSocketDebuggerUrl);
-    await once(socket, "open");
-    const browser = socket;
-    let sequence = 0;
-    function receive<Result>(matches: (message: { id?: number; method?: string }) => boolean) {
-      return new Promise<Result>((resolve, reject) => {
-        const onClose = () => reject(new Error("Chrome disconnected"));
-        const listener = (event: MessageEvent) => {
-          const message = JSON.parse(event.data);
-          if (!matches(message)) return;
-          browser.removeEventListener("message", listener);
-          browser.removeEventListener("close", onClose);
-          if (message.error) reject(new Error(message.error.message));
-          else resolve(message.result);
-        };
-        browser.addEventListener("message", listener);
-        browser.addEventListener("close", onClose, { once: true });
-      });
-    }
-    function call<Result = void>(method: string, params = {}) {
-      const id = ++sequence;
-      const reply = receive<Result>(message => message.id === id);
-      browser.send(JSON.stringify({ id, method, params }));
-      return reply;
-    }
-    async function evaluate<Value = void>(expression: string) {
-      const result = await call<{
-        result: { value: Value };
-        exceptionDetails?: { exception?: { description: string } };
-      }>("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
-      assert(!result.exceptionDetails, result.exceptionDetails?.exception?.description);
-      return result.result.value;
-    }
-    await call("Page.enable");
+try {
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  await withChrome(async ({ call, evaluate, receive, version }) => {
+    console.log(version);
     // Freeze the inspection and wall clocks in every new iframe. Leave layout frames real.
     await call("Page.addScriptToEvaluateOnNewDocument", { source: `
       window.Date = class extends Date {
@@ -145,18 +85,7 @@ async function launch() {
         }
       }
     }
-  } finally {
-    socket?.close();
-    child.kill();
-    await exited;
-    rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
-  }
-}
-
-try {
-  server.listen(0, "127.0.0.1");
-  await once(server, "listening");
-  await launch();
+  });
 } finally {
   server.close();
   server.closeAllConnections();

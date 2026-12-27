@@ -79,6 +79,10 @@ Implemented deterministic simulation packages, CLI import and inspection, local 
 
 Expose planning, target checks and revision-specific authorization through shared CLI services. Preserve the same permissions in browser review. Keep local package rehearsal distinct from gateway publication.
 
+### 2026-12-26 19:36  codex [GPT-6]
+
+Rehearsed [transfer station selection](../../pump-station.md#rehearse-installation-and-rollback) on a fresh local target. Chromium verified generations 1, 2 and 3 with the original 80% revision, a 90% candidate and rollback. No running gateway was changed. Live publication and commissioning remain open.
+
 ## Claude review
 
 ## Verdict

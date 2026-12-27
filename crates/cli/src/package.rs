@@ -41,7 +41,7 @@ pub(super) fn manifest(project: &Project) -> Result<Value> {
         .collect::<Vec<_>>();
     Ok(json!({
         "format":"openwebhmi.simulation","package_version":1,"project_schema":1,
-        "revision":project.revision,"name":project.machine.name,"simulation":true,
+        "revision":project.revision,"name":project.name(),"simulation":true,
         "requirements":{
             "engine_version":env!("CARGO_PKG_VERSION"),"component_version":component_version()?,
             "components":kinds,"drivers":[],"services":[],"python":false,"secret_refs":[]
@@ -64,9 +64,13 @@ pub(super) fn decode(text: &str, palettes: &Palettes) -> Result<Project> {
         return Err(invalid());
     }
     let package: Value = serde_json::from_str(text).map_err(|_| invalid())?;
-    let spec = package["files"][SOURCE].as_str().ok_or_else(invalid)?;
-    let machine = serde_json::from_str(spec).map_err(|_| invalid())?;
-    let project = Project::generate(machine, palettes)?;
+    let project = if let Some(text) = package["files"][crate::pump::SOURCE].as_str() {
+        crate::pump::generate(text, crate::pump::SOURCE)?
+    } else {
+        let spec = package["files"][SOURCE].as_str().ok_or_else(invalid)?;
+        let machine = serde_json::from_str(spec).map_err(|_| invalid())?;
+        Project::generate(machine, palettes)?
+    };
     // Rebuilding the allowlisted tree also rejects duplicate keys, extra paths and modified scripts.
     if encode(&project)? != text {
         return Err(invalid());

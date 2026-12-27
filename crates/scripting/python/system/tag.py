@@ -1,9 +1,10 @@
 """Tag functions backed by the OpenWebHMI gateway."""
 
 from . import _bridge
+from ._types import TagSnapshot, TagValue
 
 
-def read(path):
+def read(path: str) -> TagSnapshot | None:
     """Read a tag snapshot from the gateway.
 
     Returns ``None`` when the tag has no current value. Otherwise returns a
@@ -13,7 +14,7 @@ def read(path):
     return _bridge.call("tag.read", {"path": path})
 
 
-def write(path, value):
+def write(path: str, value: TagValue | bool | int | float | str) -> None:
     """Write a tag value through the trusted gateway process.
 
     ``value`` may be a full OpenWebHMI TagValue dictionary such as
@@ -23,7 +24,7 @@ def write(path, value):
     _bridge.call("tag.write", {"path": path, "value": _tag_value(value)})
 
 
-def _tag_value(value):
+def _tag_value(value: TagValue | bool | int | float | str) -> TagValue:
     if isinstance(value, dict) and "type" in value and "value" in value:
         return value
     if isinstance(value, bool):

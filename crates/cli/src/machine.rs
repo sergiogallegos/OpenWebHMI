@@ -89,14 +89,14 @@ fn page(id: &str, children: Vec<Value>) -> Value {
     })
 }
 
-fn label_valid(label: &str) -> bool {
+pub(super) fn label_valid(label: &str) -> bool {
     !label.is_empty()
         && label.trim() == label
         && label.chars().count() <= 48
         && !label.chars().any(char::is_control)
 }
 
-fn pretty(value: impl Serialize) -> Result<String> {
+pub(super) fn pretty(value: impl Serialize) -> Result<String> {
     serde_json::to_string_pretty(&value)
         .map(|text| text + "\n")
         .map_err(|e| error("serialize", SOURCE, e))

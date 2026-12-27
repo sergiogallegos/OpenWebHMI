@@ -52,6 +52,19 @@ PY
 
 To exercise dispatch separately, enable the registration in the isolated simulation project, start the gateway with that project and vary the input. Look for the script ID and message in script events. The offline calculation test alone does not exercise dispatch. The repository's worker integration tests run with `cargo test --locked -p openwebhmi-scripting`.
 
+## Typed handlers
+
+The bridge exports `system.TagChange`, `system.TagSnapshot`, `system.TagValue` and `system.Quality`. Use the [typed pressure example](examples/pressure.py) to see how an event handler checks both quality and the value discriminator. Point the editor’s Python import path at `crates/scripting/python`. With Pyright installed, run `pyright --project crates/scripting` from the repository root.
+
+For a local worker check in a fresh virtual environment on Linux, run the following from the repository root.
+
+```sh
+python3 -m venv --without-pip target/pump-venv
+OPENWEBHMI_PYTHON="$PWD/target/pump-venv/bin/python" cargo test --locked -p openwebhmi-scripting typed_pressure
+```
+
+The host test publishes good, stale, uncertain, bad and wrong-type samples to an in-memory tag store. It verifies log events from the actual worker. Environment creation here is manual. The [offline pump report](../../docs/pump-station.md) runs independently.
+
 ## Supported API
 
 | Python call | Behavior |

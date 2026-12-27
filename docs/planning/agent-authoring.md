@@ -204,6 +204,8 @@ Run the fixture from a clean application checkout using documented commands. Rep
 
 ### Pump-screen acceptance scenario
 
+The [transfer station](../pump-station.md) covers offline generation, binding validation, synthetic controls, rendered evidence and local package rehearsal. It uses a dedicated browser template and a shared diagnostics component. General layout authoring, concurrent draft reconciliation and authorized gateway publication are still outstanding.
+
 DX/DY/DZ/DR must demonstrate this concrete instance of the release fixture:
 
 1. From a clean source checkout, inspect the component and tag catalogs and create

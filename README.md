@@ -22,6 +22,8 @@
 
 ## Start with the operator’s requirements
 
+[Generate and test a pumping station](docs/pump-station.md) from editable JSON on Linux. The offline workflow captures browser evidence, produces a Python daily report and rehearses revision rollback without a controller.
+
 Describe the equipment, signals, operating limits and what a successful test looks like. Use a coding agent or edit a structured brief by hand. [Follow the editor and CLI walkthrough](docs/engineering.md) to generate, test and maintain a candidate. You own the files and choose when to deploy.
 
 1. **Run a working example.** [Copy a starter prompt](https://openwebhmi.com/#agent-prompts) for Cell 1 (EtherNet/IP), North Loop (OPC UA), PackML Carton Cell (TwinCAT ADS) or Orbit 03 (CODESYS and OPC UA). All four previews run offline without a PLC.

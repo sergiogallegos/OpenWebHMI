@@ -4,9 +4,9 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-26 codex [GPT-6] against `main` at `739cbef`. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
+Updated 2026-12-26 codex [GPT-6] for the Linux pump milestone. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**156 briefs** · 57 merged · 16 submitted · 24 in progress · 58 open · 1 rejected (AP). The open count includes superseded BB.
+**156 briefs** · 57 merged · 16 submitted · 25 in progress · 57 open · 1 rejected (AP). The open count includes superseded BB.
 
 **[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
@@ -15,7 +15,7 @@ Updated 2026-12-26 codex [GPT-6] against `main` at `739cbef`. Results below come
 | Priority | Work | Evidence and next action |
 |---|---|---|
 | P0 | Source and CLI · DX, DY, DZ | [Requirements and theme prompts](../requirements.md) guide [offline generation](../agent-projects.md) and [candidate edits](../agent-edits.md). Revision checks in `1895f34` validate reported simulation observations. Inspect the outcome and unmapped devices separately. Manual edit round trips and live draft conflicts remain open. |
-| P0 | Rendered acceptance · CD, EF | Prove the [pump scenario](../planning/agent-authoring.md#pump-screen-acceptance-scenario) from a clean checkout. Compare manual and agent edits, validate bindings and capture visual evidence tied to the revision. |
+| P0 | Rendered acceptance · DY, CD, EF | [Transfer station](../pump-station.md) passed Linux Chromium simulation checks and offline package rollback. The [full scenario](../planning/agent-authoring.md#pump-screen-acceptance-scenario) still needs general source layouts, concurrent editing and gateway publication. |
 | P0 | Operator demo · EL | [Station 01](../../examples/projects/cell1-station/README.md) adds the [Compact design system](../design/README.md) and a 67-signal EtherNet/IP kit in `cc98e2a`. The isolated CompactLogix bench confirmed all 67 signals across a client reconnect, mode changes, device commands and a single cycle with simulated equipment. Network outage testing below applies to the separate 59-signal kit. |
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. The interactive demo has 13 operator layouts. CD retains accessibility and pack coverage. |
 | P0 | Rockwell demo · DA, CR | **Demo acceptance complete** on [5069-L330ERM/A 37.11](../../examples/projects/cell1/README.md#physical-bench-results) with rust-ethernet-ip 1.2.1. Passed 59 tags, six commands, two fault scenarios and three Ethernet pulls. Allow about 10.5 s for loss detection in this setup. |
@@ -28,7 +28,7 @@ Updated 2026-12-26 codex [GPT-6] against `main` at `739cbef`. Results below come
 | P0 | Gateway hardening · BC–BH | BC–BG have implementation in `c6176c0` and need acceptance review. BH (audit tamper evidence) remains open. |
 | P1 | OPC UA kits · BP | [North Loop](../../examples/projects/cooling-plant/README.md) recorded 13 read-only measurements and a temperature excursion and recovery on CompactLogix with simulated equipment. [Orbit CNC](../../examples/projects/cnc-opcua/README.md) verified seven nodes and authenticated encrypted reads on CODESYS Control Win. Source loss was tested on a separate simulator. |
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
-| P1 | Python · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. Add typed fixtures, reproducible environments and bounded jobs. |
+| P1 | Python · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. A typed pressure fixture passed in an isolated virtual environment. Additional APIs, managed environments and bounded jobs remain open. |
 | P1 | Portable setup and browser inspection · EY, DQ, CN, EZ | Prove a toolchain-free start, cross-platform CLI and browser review, and read-only live bindings. |
 | P1 | Maintenance · CJ, FA | Provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
 | Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
@@ -152,7 +152,7 @@ See ED and DR for deployment progress.
 | CODEX-CI | Docs-vs-code reconciliation — make architecture.md / README / feature-matrix match the shipped surface | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-CI-docs-code-reconciliation.md`](tasks/CODEX-CI-docs-code-reconciliation.md) |
 | CODEX-CJ | Gateway observability — /health + /metrics endpoints and optional structured logging | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CJ-gateway-observability.md`](tasks/CODEX-CJ-gateway-observability.md) |
 | CODEX-CK | CI hardening — multi-platform matrix, --all-features alignment, supply-chain gate, release workflow | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CK-ci-hardening.md`](tasks/CODEX-CK-ci-hardening.md) |
-| CODEX-CL | Scripting system.* library gap — implement or formally defer the documented RPC surface + triggers | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-CL-scripting-system-library-gap.md`](tasks/CODEX-CL-scripting-system-library-gap.md) |
+| CODEX-CL | Scripting system.* library gap — implement or formally defer the documented RPC surface + triggers | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-CL-scripting-system-library-gap.md`](tasks/CODEX-CL-scripting-system-library-gap.md) |
 
 ### Phase 4 dependency graph
 

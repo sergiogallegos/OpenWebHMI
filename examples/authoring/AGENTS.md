@@ -1,4 +1,8 @@
-# Assembly simulation workspace
+# Offline simulations
+
+For [pump.json](pump.json), follow the [pump workflow](../../docs/pump-station.md) and use `pump_schema` from the CLI catalog. Keep the original file, generate in a fresh directory and report the revision, browser observations, daily summary and skipped checks. The assembly patch and evidence formats do not apply to this template.
+
+## Assembly simulation workspace
 
 This example is an offline station project. The repository's root AGENTS.md governs platform changes. For a project-only exercise, keep the originals intact and use a new local directory for each candidate.
 

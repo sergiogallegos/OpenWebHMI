@@ -1,6 +1,6 @@
 # Transfer an HMI and rehearse rollback
 
-An `.owhmi` file carries a generated simulation project. Open the [assembly package](../examples/authoring/assembly.owhmi) in [Designer](agent-projects.md#try-the-sample) with **Preview project** on localhost or HTTPS. Select the package in the **Preview JSON** picker. Check the revision and the seven navigation entries. Controls use synthetic data.
+An `.owhmi` file carries a generated simulation project. This page uses the assembly template. For pump projects use the [transfer station workflow](pump-station.md#rehearse-installation-and-rollback). Open the [assembly package](../examples/authoring/assembly.owhmi) in [Designer](agent-projects.md#try-the-sample) with **Preview project** on localhost or HTTPS. Select the package in the **Preview JSON** picker. Check the revision and the seven navigation entries. Controls use synthetic data.
 
 A target in this workflow is a private local directory. The CLI checks a declared profile and selects a simulation revision there. It does not probe the host, install software, publish to a gateway, change runtime state or contact a PLC. [Gateway installation](deployment/raspberry-pi.md) is separate.
 

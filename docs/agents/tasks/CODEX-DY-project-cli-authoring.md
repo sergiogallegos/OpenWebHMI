@@ -101,6 +101,10 @@ Added project edit, diff, preview --base and reviewed apply to a fresh directory
 
 Prioritize the CLI as the primary interface for editors, agents and CI. The [walkthrough](../../engineering.md) exercised a label edit, plan, generation, validation, snapshot export and evidence review. Review correctly reported incomplete observations and seven unmapped devices. No visual checks ran for this example.
 
+### 2026-12-26 19:36  codex [GPT-6]
+
+Added the [pump template](../../pump-station.md) and Linux acceptance workflow. Three Chromium runs passed binding quality, duty transfer, manual speed and stop, pressure alarm recovery, deliberate clipping detection and hourly comparison over a simulated day. The unrelated Cell 1 Windows screenshot baselines differed on Linux by the same amounts with the original and extracted browser harness. Both passed layout checks at all 11 sizes in each theme. No baseline updates, Windows run or physical testing.
+
 ## Claude review
 
 ## Verdict

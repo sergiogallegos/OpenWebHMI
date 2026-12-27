@@ -142,6 +142,7 @@ pub(crate) fn compile(input: &str, palettes: &Palettes) -> Result<(Project, Valu
     }
     let requirements_revision =
         digest(&serde_json::to_vec(&brief).map_err(|e| error("serialize", input, e))?);
+    let palette = brief.palette.clone();
     let machine = Machine {
         schema_version: 1,
         name: brief.name,
@@ -175,7 +176,7 @@ pub(crate) fn compile(input: &str, palettes: &Palettes) -> Result<(Project, Valu
     report["requirements_revision"] = json!(requirements_revision);
     report["controller"] = json!(brief.controller);
     report["goal"] = json!(brief.goal);
-    report["palette"] = json!(project.machine.palette);
+    report["palette"] = json!(palette);
     report["pages"] = project.snapshot["view"]["root"]["props"]["pages"].clone();
     report["signals"] = signals;
     report["unmapped_devices"] = json!(unmapped);

@@ -2,6 +2,7 @@
 #![deny(missing_docs)]
 mod machine;
 mod package;
+mod pump;
 mod target;
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
@@ -82,8 +83,13 @@ fn digest(bytes: &[u8]) -> String {
     URL_SAFE_NO_PAD.encode(Sha256::digest(bytes))
 }
 
+enum Blueprint {
+    Machine(Machine),
+    Pump(pump::Pump),
+}
+
 struct Project {
-    machine: Machine,
+    blueprint: Blueprint,
     snapshot: Value,
     files: BTreeMap<&'static str, String>,
     revision: String,
@@ -120,13 +126,21 @@ impl Project {
             .get(&machine.palette)
             .cloned()
             .ok_or_else(|| error("spec", SOURCE, "Unknown palette. See project catalog"))?;
-        let mut snapshot = machine.generate(&mut theme)?;
+        let snapshot = machine.generate(&mut theme)?;
         let files = machine.files(&snapshot, theme)?;
+        Self::assemble(Blueprint::Machine(machine), snapshot, files)
+    }
+
+    fn assemble(
+        blueprint: Blueprint,
+        mut snapshot: Value,
+        files: BTreeMap<&'static str, String>,
+    ) -> Result<Self> {
         let canonical = serde_json::to_vec(&files).map_err(|e| error("serialize", SOURCE, e))?;
         let revision = digest(&canonical);
         snapshot["revision"] = json!(revision);
         Ok(Self {
-            machine,
+            blueprint,
             snapshot,
             files,
             revision,
@@ -141,15 +155,26 @@ impl Project {
                 "Expected project directory",
             ));
         }
-        let machine = load_spec(&path.join(SOURCE), SOURCE)?;
-        let project = Self::generate(machine, palettes)?;
+        let (source, project) = if path.join(pump::SOURCE).symlink_metadata().is_ok() {
+            (
+                pump::SOURCE,
+                pump::generate(&read(&path.join(pump::SOURCE), pump::SOURCE)?, pump::SOURCE)?,
+            )
+        } else {
+            (
+                SOURCE,
+                Self::generate(load_spec(&path.join(SOURCE), SOURCE)?, palettes)?,
+            )
+        };
         check_tree(path, "", &project.files.keys().copied().collect::<Vec<_>>())?;
         for (name, content) in &project.files {
-            if *name != SOURCE && read(&path.join(name), name)?.replace("\r\n", "\n") != *content {
+            if *name != source && read(&path.join(name), name)?.replace("\r\n", "\n") != *content {
                 return Err(error(
                     "drift",
                     name,
-                    "Generated file differs. Review changes and regenerate into a new directory from machine.spec.json",
+                    format!(
+                        "Generated file differs. Review changes and regenerate into a new directory from {source}"
+                    ),
                 ));
             }
         }
@@ -174,8 +199,24 @@ impl Project {
         Ok(())
     }
 
+    fn name(&self) -> &str {
+        match &self.blueprint {
+            Blueprint::Machine(machine) => &machine.name,
+            Blueprint::Pump(pump) => &pump.name,
+        }
+    }
+
+    fn review_sections(&self) -> Value {
+        match &self.blueprint {
+            Blueprint::Machine(machine) => machine.review_sections(&self.snapshot),
+            Blueprint::Pump(pump) => {
+                json!({"settings":pump,"stations":[],"devices":[],"signals":self.snapshot["signals"]})
+            }
+        }
+    }
+
     fn summary(&self) -> Value {
-        json!({"name":self.machine.name,"files":self.files.len(),"simulation":true,"revision":self.revision})
+        json!({"name":self.name(),"files":self.files.len(),"simulation":true,"revision":self.revision})
     }
 }
 
@@ -194,8 +235,15 @@ fn indexed<'a>(items: &'a Value, key: &str) -> Result<BTreeMap<&'a str, &'a Valu
 }
 
 fn diff(base: &Project, candidate: &Project) -> Result<Value> {
-    let before = base.machine.review_sections(&base.snapshot);
-    let after = candidate.machine.review_sections(&candidate.snapshot);
+    if std::mem::discriminant(&base.blueprint) != std::mem::discriminant(&candidate.blueprint) {
+        return Err(error(
+            "incompatible",
+            "",
+            "Compare revisions of the same template",
+        ));
+    }
+    let before = base.review_sections();
+    let after = candidate.review_sections();
     let mut changes = json!({});
     for (group, key) in [("stations", "id"), ("devices", "id"), ("signals", "path")] {
         let old = indexed(&before[group], key)?;
@@ -251,10 +299,20 @@ fn run(args: &[String]) -> Result<Value> {
             let names = palettes.keys().collect::<Vec<_>>();
             schema["properties"]["palette"]["enum"] = json!(names);
             Ok(json!({
-                "graphics": graphics, "palettes": names, "machine_schema": schema,
+                "pump_schema":pump::schema(),"graphics": graphics, "palettes": names, "machine_schema": schema,
                 "requirements_schema": machine::requirements::schema(&schema),
                 "patch_schema": machine::patch_schema(&schema)
             }))
+        }
+        ["project", "plan", "--pump", input] | ["project", "init", _, "--pump", input] => {
+            let project = pump::compile(input)?;
+            if let ["project", "init", dest, _, _] = args.as_slice() {
+                project.write(Path::new(dest), &[])?;
+            }
+            let mut report = project.summary();
+            report["signals"] = project.snapshot["signals"].clone();
+            report["pump"] = project.snapshot["pump"].clone();
+            Ok(report)
         }
         ["project", "plan", "--requirements", input] => {
             let (_, report) = machine::requirements::compile(input, &palettes)?;
@@ -292,16 +350,24 @@ fn run(args: &[String]) -> Result<Value> {
         ["project", "preview", dir] => Ok(load(dir)?.snapshot),
         ["project", "inspect", dir] => {
             let project = load(dir)?;
-            Ok(
-                json!({"machine":project.machine,"signals":project.snapshot["signals"],
-                "revision":project.revision,"files":project.files.keys().collect::<Vec<_>>()}),
-            )
+            let mut report = json!({"signals":project.snapshot["signals"],
+                "revision":project.revision,"files":project.files.keys().collect::<Vec<_>>()});
+            match project.blueprint {
+                Blueprint::Machine(machine) => report["machine"] = json!(machine),
+                Blueprint::Pump(pump) => report["pump"] = json!(pump),
+            }
+            Ok(report)
         }
         ["project", "edit", dir, "--patch", patch, "--out", output] => {
             let base = load(dir)?;
-            let edited = base
-                .machine
-                .edited(patch, &read(Path::new(patch), patch)?)?;
+            let Blueprint::Machine(machine) = &base.blueprint else {
+                return Err(error(
+                    "patch",
+                    pump::SOURCE,
+                    "Edit the pump specification and regenerate with --pump",
+                ));
+            };
+            let edited = machine.edited(patch, &read(Path::new(patch), patch)?)?;
             let candidate = Project::generate(edited, &palettes)?;
             let report = diff(&base, &candidate)?;
             if candidate.revision == base.revision {
@@ -337,7 +403,7 @@ fn run(args: &[String]) -> Result<Value> {
         _ => Err(error(
             "usage",
             "",
-            "owhmi package | target | project catalog | plan --requirements BRIEF.json | review DIR --requirements BRIEF.json --evidence RESULTS.json | init DEST (--spec INPUT.json | --requirements BRIEF.json) | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
+            "owhmi package | target | project catalog | plan (--requirements BRIEF.json | --pump INPUT.json) | review DIR --requirements BRIEF.json --evidence RESULTS.json | init DEST (--spec INPUT.json | --pump INPUT.json | --requirements BRIEF.json) | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
         )),
     }
 }

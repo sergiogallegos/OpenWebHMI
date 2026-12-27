@@ -805,3 +805,85 @@ fn locked_target_rejects_competing_updates_and_verifies_the_selected_revision() 
     );
     assert_eq!(fs::read(root.join("bench/state.json")).unwrap(), state);
 }
+
+#[test]
+fn pump_source_round_trips_through_review_and_local_rollback() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let source = include_str!("../../../examples/authoring/pump.json");
+    fs::write(root.join("input.json"), source).unwrap();
+    let plan = run(root, &["project", "plan", "--pump", "input.json"], 0);
+    assert_eq!(plan["signals"].as_array().unwrap().len(), 10);
+    assert_eq!(
+        run(root, &["project", "catalog"], 0)["pump_schema"]["properties"]["pumps"]["minItems"],
+        3
+    );
+    init_target(root, "bench", "4000000");
+    for (dir, speed, package) in [("a", 80, "a.owhmi"), ("b", 70, "b.owhmi")] {
+        let mut spec: Value = serde_json::from_str(source).unwrap();
+        spec["speed_pct"] = speed.into();
+        fs::write(root.join("input.json"), spec.to_string()).unwrap();
+        let report = run(root, &["project", "init", dir, "--pump", "input.json"], 0);
+        if dir == "a" {
+            assert_eq!(plan, report);
+        }
+        let revision = &report["revision"];
+        assert_eq!(
+            &run(root, &["project", "validate", dir], 0)["revision"],
+            revision
+        );
+        let snapshot = run(root, &["project", "preview", dir], 0);
+        assert_eq!(snapshot["pump"], spec);
+        assert_eq!(snapshot["view"]["root"]["kind"], "IoMonitor");
+        run(root, &["package", "export", dir, "--out", package], 0);
+        assert_eq!(&install(root, package)["revision"], revision);
+        assert_eq!(run(root, &["target", "preview", "bench"], 0)["pump"], spec);
+    }
+    let diff = run(root, &["project", "diff", "a", "b"], 0);
+    assert_eq!(diff["changes"]["settings"]["after"]["speed_pct"], 70);
+    let rollback = run(root, &["target", "preflight", "bench", "--rollback"], 0);
+    let status = run(
+        root,
+        &[
+            "target",
+            "rollback",
+            "bench",
+            "--reviewed",
+            rollback["review_id"].as_str().unwrap(),
+        ],
+        0,
+    );
+    assert_eq!(status["revision"], plan["revision"]);
+    run(root, &["package", "import", "a.owhmi", "--out", "copy"], 0);
+    fs::write(root.join("copy/views/diagnostics.json"), "{}").unwrap();
+    assert_eq!(
+        run(root, &["project", "validate", "copy"], 2)["code"],
+        "drift"
+    );
+}
+
+#[test]
+fn pump_rejects_unknown_bindings_and_inconsistent_inputs_before_writing() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    for (key, value) in [
+        ("pressure_binding", serde_json::json!("tank/level")),
+        ("pumps", serde_json::json!(["same", "same", "standby"])),
+        ("speed_pct", serde_json::json!(101)),
+        ("pressure_limit_kpa", serde_json::json!(0)),
+        ("controller", serde_json::json!("network")),
+    ] {
+        let mut spec: Value =
+            serde_json::from_str(include_str!("../../../examples/authoring/pump.json")).unwrap();
+        spec[key] = value;
+        fs::write(root.join("input.json"), spec.to_string()).unwrap();
+        let error = run(
+            root,
+            &["project", "init", "draft", "--pump", "input.json"],
+            2,
+        );
+        assert_eq!(error["file"], "input.json");
+        assert!(error["message"].as_str().unwrap().contains(key));
+        assert!(!root.join("draft").exists());
+    }
+}

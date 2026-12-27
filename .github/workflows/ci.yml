@@ -50,6 +50,35 @@ jobs:
       - run: pnpm -r --if-present test
       - run: pnpm -r build
 
+  pump-simulation:
+    name: Offline pump acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+      - run: pnpm install --frozen-lockfile
+      - run: cargo build --locked -p openwebhmi-cli
+      - run: pnpm --dir apps/runtime-web build:pump
+      - run: python3 scripts/test_pump_station.py
+      - run: python3 scripts/pump_station.py examples/authoring/pump.json target/pump-check
+        env:
+          STATION_CHROME: google-chrome
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pump-simulation
+          path: |
+            target/pump-check/*.png
+            target/pump-check/evidence.json
+            target/pump-check/daily.csv
+          if-no-files-found: ignore
+
   station-visuals:
     name: Compact station screenshots
     runs-on: windows-2025

@@ -492,3 +492,6 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-26 18:22  codex [GPT-6]  --  Reconciled the delivery queue against 09df290, including Station 01 reporting, OPC UA kits, MQTT and ADS demos and requirements-based simulation review. No new bench runs or review verdicts.
 2026-12-26 18:43  codex [GPT-6]  --  Adopted agent-first source and CLI engineering, browser verification and optional CPython extensions. Updated scope notes for CN, DQ, DV, DY, DZ, EZ, EQ, CL and ED. Existing statuses and verdicts preserved.
 2026-12-26 18:43  codex [GPT-6]  CODEX-FA  Opened read-only maintenance diagnostics and offline fault reproduction. Implementation pending.
+2026-12-26 19:36  codex [GPT-6]  CODEX-DY  Added simulation-only pump projects, automatic browser evidence and offline daily CSV. Linux Chromium passed three runs. Existing Windows station screenshot references still differ on Linux.
+2026-12-26 19:36  codex [GPT-6]  CODEX-ED  Verified two pump revisions and rollback on an offline local target with Chromium. No live gateway publication.
+2026-12-26 19:36  codex [GPT-6]  CODEX-CL  In progress. Added bridge typing and tested a CPython pressure handler. Additional RPC methods and triggers remain open.

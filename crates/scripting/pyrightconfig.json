@@ -1,0 +1,5 @@
+{
+  "include": ["python/system", "examples"],
+  "extraPaths": ["python"],
+  "pythonVersion": "3.11"
+}

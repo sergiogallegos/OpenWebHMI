@@ -3,7 +3,7 @@ id: CODEX-CL
 title: Scripting system.* library gap — implement or formally defer the documented RPC surface + triggers
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
 last-update: 2026-12-26 codex [GPT-6]
 ---
@@ -131,6 +131,10 @@ The new plan retains CL ownership of existing system.* and timer/alarm trigger c
 ### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
 
 Use the [documented worker surface](../../../crates/scripting/README.md) as the baseline for typed examples and offline fixtures. Test a supported handler against the real worker as well as synthetic inputs. Coordinate with EC and EB. Additional triggers and job APIs remain pending.
+
+### 2026-12-26 19:36  codex [GPT-6]
+
+Started with [Python bridge types and a pressure fixture](../../../crates/scripting/README.md#typed-handlers). Pyright and the real worker test passed in local Linux checks using an in-memory tag store. The offline CSV is a separate Python tool. No new trigger, RPC method, managed environment or job service is claimed.
 
 ## Claude review
 

@@ -386,3 +386,70 @@ def pressure_changed(tag):
     .await;
     host.shutdown().await;
 }
+
+#[tokio::test]
+async fn typed_pressure_handler_reports_quality_and_rejects_wrong_values() {
+    let dir = TempDir::new().unwrap();
+    let script = write_script(&dir, "pressure.py", include_str!("../examples/pressure.py"));
+    let config = ScriptConfig {
+        id: "pressure".into(),
+        triggers: vec![ScriptTriggerConfig::OnTagChange {
+            path: "header/pressure".into(),
+        }],
+        ..script_config(script, None)
+    };
+    let store = TagStore::new();
+    let host = ScriptHost::spawn(
+        "transfer",
+        store.clone(),
+        std::sync::Arc::new(MemorySink::new(store.clone())),
+        vec![config],
+        ScriptHostOptions::default(),
+    );
+    let mut events = host.subscribe_events();
+    wait_ready(&mut events).await;
+    for (quality, value, expected) in [
+        (
+            Quality::Good,
+            TagValue::Real(260.0),
+            "Header pressure 260.0 kPa",
+        ),
+        (
+            Quality::Stale,
+            TagValue::Real(260.0),
+            "Pressure unavailable (stale)",
+        ),
+        (
+            Quality::Uncertain,
+            TagValue::Real(260.0),
+            "Pressure unavailable (uncertain)",
+        ),
+        (
+            Quality::Bad,
+            TagValue::Real(260.0),
+            "Pressure unavailable (bad)",
+        ),
+        (
+            Quality::Good,
+            TagValue::Bool(true),
+            "Pressure type mismatch",
+        ),
+    ] {
+        store.publish("header/pressure", value, quality);
+        loop {
+            match timeout(Duration::from_secs(5), events.recv())
+                .await
+                .unwrap()
+                .unwrap()
+            {
+                ScriptEvent::Log { message, .. } => {
+                    assert_eq!(message, expected);
+                    break;
+                }
+                ScriptEvent::Error { .. } => panic!("Pressure handler failed"),
+                _ => {}
+            }
+        }
+    }
+    host.shutdown().await;
+}

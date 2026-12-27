@@ -1,0 +1,346 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #edf2f6;
+  color: #17334a;
+  font:
+    15px/1.4 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main {
+  max-width: 1250px;
+  margin: auto;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+header,
+nav,
+.row,
+.between,
+h2,
+.totals {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+header,
+h2,
+.between,
+.totals {
+  justify-content: space-between;
+}
+header {
+  background: #123047;
+  padding: 18px 24px;
+  border-radius: 14px 14px 0 0;
+  color: white;
+}
+header small {
+  color: #9ed3e4;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.16em;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(21px, 3vw, 29px);
+  letter-spacing: -0.03em;
+}
+.badge {
+  color: #ffe9a9;
+  background: #493f2e;
+  border: 1px solid #b19555;
+  padding: 6px 14px;
+  border-radius: 24px;
+  font-weight: 650;
+}
+nav {
+  background: white;
+  padding: 12px 18px;
+}
+button {
+  min-height: 42px;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  color: #1b4055;
+  background: white;
+  border: 1px solid #bbcad5;
+  border-radius: 7px;
+  padding: 8px 13px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+button:hover:enabled {
+  border-color: #12665e;
+  background: #e1f4f4;
+  color: #10444a;
+}
+button[aria-pressed="true"] {
+  background: #056e6c;
+  color: white;
+  border-color: #056e6c;
+}
+button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+nav b {
+  margin-left: auto;
+}
+.healthy,
+.alarm {
+  font-weight: 650;
+  padding: 10px 20px;
+  margin-bottom: 16px;
+  border-radius: 0 0 10px 10px;
+}
+.healthy {
+  background: #d1eee5;
+  color: #13594c;
+}
+.alarm {
+  background: #ffe0d2;
+  color: #892900;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(350px, 1fr);
+  gap: 16px;
+}
+.panel {
+  background: white;
+  border: 1px solid #d4dfe7;
+  border-radius: 12px;
+  padding: 18px 22px;
+  min-width: 0;
+  margin-bottom: 14px;
+}
+h2 {
+  font-size: 18px;
+  letter-spacing: -0.025em;
+  margin-bottom: 14px;
+}
+p,
+small {
+  color: #536a7b;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: normal;
+}
+label {
+  display: block;
+  margin: 20px 0 12px;
+}
+label b {
+  float: right;
+}
+input {
+  display: block;
+  width: 100%;
+  accent-color: #056e6c;
+  margin: 12px 0;
+}
+.row + .row {
+  margin-top: 10px;
+}
+.process {
+  display: grid;
+  grid-template-columns: 24% 52% 24%;
+  align-items: center;
+  margin: 16px auto 24px;
+  max-width: 570px;
+}
+.vessel,
+.pipes {
+  grid-row: 1;
+  text-align: center;
+  min-width: 0;
+}
+.vessel b {
+  display: block;
+  font-size: 16px;
+}
+.vessel small {
+  letter-spacing: 0.1em;
+}
+.tank {
+  height: 142px;
+  position: relative;
+  margin: 9px 0;
+  border: 3px solid #8196a3;
+  border-radius: 30% / 12%;
+  overflow: hidden;
+  background: #f2f7f9;
+}
+.tank div {
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(95deg, #3297c2, #72c6df 48%, #3096c1);
+}
+.tank:after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 13px;
+  background: repeating-linear-gradient(
+    0deg,
+    #25485d 0 2px,
+    transparent 2px 14px
+  );
+}
+.pipes {
+  grid-column: 2;
+  position: relative;
+  margin: 0 12%;
+  border-inline: 4px solid #94aab9;
+  display: grid;
+  gap: 9px;
+}
+.pipes:before,
+.pipes:after,
+.pipes > div:before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 2px);
+  background: #94aab9;
+  height: 4px;
+  width: 18%;
+  right: 100%;
+}
+.pipes:after {
+  left: 100%;
+}
+.pipes > div {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  color: #536a7b;
+}
+.pipes > div:before {
+  left: 0;
+  width: 100%;
+  background: currentColor;
+}
+.pipes span,
+.pipes i {
+  position: relative;
+  background: white;
+}
+.pipes span {
+  font-size: 12px;
+  padding: 0 6px;
+  text-align: left;
+}
+.pipes b {
+  display: block;
+  font-size: 14px;
+}
+.pipes i {
+  width: 36px;
+  aspect-ratio: 1;
+  flex: none;
+  border: 3px solid;
+  border-radius: 50%;
+  display: grid;
+  place-content: center;
+}
+.pipes i:before {
+  content: "";
+  border: 10px solid transparent;
+  border-left: 16px solid;
+  margin-right: -14px;
+}
+.pipes [data-state="Running"] {
+  color: #007765;
+}
+.pipes [data-state="Fault"],
+.threshold {
+  color: #a9370d;
+}
+.totals {
+  padding: 14px 0 0;
+  border-top: 1px solid #dce6ed;
+}
+.totals strong {
+  display: block;
+  font-size: clamp(17px, 2vw, 23px);
+  letter-spacing: -0.03em;
+}
+.events {
+  overflow: auto;
+  max-height: 138px;
+}
+.events b {
+  display: inline-block;
+  width: 68px;
+  color: #14374e;
+}
+.events p {
+  padding: 6px 0;
+}
+.ow-monitor {
+  overflow: auto;
+  margin-top: 12px;
+}
+.ow-monitor table {
+  font-size: 14px;
+}
+.ow-monitor th,
+.ow-monitor td {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid #d4dfe7;
+}
+@media (max-width: 850px) {
+  .workspace {
+    display: block;
+  }
+  main {
+    padding: 9px;
+  }
+  .panel,
+  nav,
+  header {
+    padding: 14px;
+  }
+  nav b {
+    margin: 0;
+  }
+}
+@media (max-width: 480px) {
+  .pipes {
+    margin: 0 7%;
+  }
+  .pipes i {
+    width: 25px;
+  }
+  .pipes i:before {
+    border-width: 6px 10px;
+    margin-right: -9px;
+  }
+  .pipes b {
+    font-size: 12px;
+  }
+  .vessel b {
+    font-size: 13px;
+  }
+  .pipes:before,
+  .pipes:after {
+    width: 11%;
+  }
+  button {
+    padding: 7px 10px;
+  }
+}

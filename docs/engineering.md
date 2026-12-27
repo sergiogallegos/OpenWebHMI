@@ -2,7 +2,7 @@
 
 Start with a text file in your editor. A coding agent can work on the same file and run the same checks. You can reproduce the example below without an AI account, a gateway or a PLC.
 
-The current generator handles a **station simulation**. For process SCADA, use [North Loop](../examples/projects/cooling-plant/README.md) as a worked example of measurements, trends and events. The generator cannot turn an arbitrary plant description into a commissioned system.
+The CLI supports the assembly example below and a [three-pump transfer simulation](pump-station.md) with automated browser checks, a Python report and local rollback. For process SCADA, use [North Loop](../examples/projects/cooling-plant/README.md) as a worked example of measurements, trends and events. The generator cannot turn an arbitrary plant description into a commissioned system.
 
 ## Make one change by hand
 
