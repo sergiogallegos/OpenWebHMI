@@ -1,8 +1,11 @@
 //! Independent queues for read-only reports and on-demand application jobs.
 
+mod history;
+use history::History;
+
 use std::{
     collections::VecDeque,
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -26,6 +29,13 @@ use tokio::{
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 use uuid::Uuid;
+
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs()
+}
 
 const LIMIT: usize = 65536;
 const TTL: Duration = Duration::from_secs(900);
@@ -93,6 +103,7 @@ impl Entry {
 
 /// One FIFO worker shared by all connections to the running release.
 pub struct Reports {
+    history: Option<History>,
     #[cfg(feature = "project-db")]
     databases: Option<Databases>,
     config: Config,
@@ -106,11 +117,11 @@ pub struct Reports {
 
 impl Reports {
     /// Resolve the verifier's relative entry point and check live project inputs.
-    pub fn new(
+    pub async fn new(
         mut config: Config,
-        directory: PathBuf,
+        (directory, revision): (&Path, &str),
         interpreter: PathBuf,
-        revision: String,
+        previous: &[Arc<Self>],
         project: &Project,
         store: TagStore,
         #[cfg(feature = "project-db")] databases: Option<Databases>,
@@ -122,6 +133,30 @@ impl Reports {
                 .all(|path| project.tags.iter().any(|tag| &tag.path == path)),
             "unknown calculation tag"
         );
+        let history = if config.application {
+            match previous
+                .iter()
+                .filter(|service| service.project == project.id)
+                .find_map(|service| service.history.clone())
+            {
+                Some(history) => Some(history),
+                None => {
+                    let base = directory
+                        .ancestors()
+                        .nth(4)
+                        .context("missing managed release store")?;
+                    ensure!(
+                        base.file_name() == directory.file_name()
+                            && directory.ancestors().nth(3)
+                                == Some(base.join("releases").as_path()),
+                        "invalid managed job directory"
+                    );
+                    Some(History::open(base.to_owned()).await?)
+                }
+            }
+        } else {
+            None
+        };
         config.path = directory.join(&config.path);
         Ok(Arc::new(Self {
             #[cfg(feature = "project-db")]
@@ -129,7 +164,8 @@ impl Reports {
             config,
             interpreter,
             project: project.id.clone(),
-            revision,
+            revision: revision.to_owned(),
+            history,
             store,
             entries: Mutex::default(),
             ready: Notify::new(),
@@ -144,7 +180,7 @@ impl Reports {
         }
     }
 
-    fn enqueue(
+    async fn enqueue(
         &self,
         entries: &mut VecDeque<Entry>,
         owner: Option<String>,
@@ -165,6 +201,7 @@ impl Reports {
             entries.remove(index);
         }
         let job = ReportJob {
+            origin: None,
             progress: self.config.application.then_some(0),
             result: None,
             id: Uuid::new_v4().to_string(),
@@ -172,11 +209,18 @@ impl Reports {
             state: ReportState::Queued,
             error: None,
             log: String::new(),
-            queued_at: SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_secs(),
+            queued_at: now(),
         };
+        if let Some(history) = &self.history {
+            history
+                .start(
+                    owner.clone().ok_or("Missing job owner")?,
+                    self.config.name.clone(),
+                    self.revision.clone(),
+                    job.clone(),
+                )
+                .await?;
+        }
         info!(job=%job.id, user=?owner, scheduled=job.scheduled, application=self.config.application, "calculation queued");
         entries.push_front(Entry {
             job,
@@ -198,6 +242,7 @@ impl Reports {
             == matches!(
                 command,
                 ReportCommand::JobList {}
+                    | ReportCommand::JobHistory { .. }
                     | ReportCommand::JobStart { .. }
                     | ReportCommand::JobCancel { .. }
             )
@@ -219,18 +264,29 @@ impl Reports {
             return Err(self.message("Report access denied", "Job access denied"));
         }
         let user = &session.user_id;
+        if let ReportCommand::JobHistory { query } = command {
+            let history = self.history.as_ref().ok_or("Job history unavailable")?;
+            return Ok(ReportSnapshot {
+                name: self.config.name.clone(),
+                revision: self.revision.clone(),
+                jobs: history.search(user.clone(), query).await?,
+                data: None,
+            });
+        }
         let mut entries = self.entries.lock().await;
         Self::expire(&mut entries);
         let mut data = None;
         match command {
-            ReportCommand::JobList {} | ReportCommand::List {} => {}
+            ReportCommand::JobHistory { .. }
+            | ReportCommand::JobList {}
+            | ReportCommand::List {} => {}
             ReportCommand::JobStart { revision } => {
                 if revision != self.revision {
                     return Err("Release changed, refresh before starting");
                 }
-                self.enqueue(&mut entries, Some(user.clone()))?;
+                self.enqueue(&mut entries, Some(user.clone())).await?;
             }
-            ReportCommand::Start {} => self.enqueue(&mut entries, Some(user.clone()))?,
+            ReportCommand::Start {} => self.enqueue(&mut entries, Some(user.clone())).await?,
             ReportCommand::JobCancel { id } | ReportCommand::Cancel { id } => {
                 let entry = entries
                     .iter_mut()
@@ -242,11 +298,18 @@ impl Reports {
                             && entry.finished.is_none()
                     })
                     .ok_or(self.message("Report unavailable", "Job unavailable"))?;
-                entry.cancel.cancel();
                 if entry.job.state == ReportState::Queued {
+                    if let Some(history) = &self.history {
+                        let mut cancelled = entry.job.clone();
+                        cancelled.state = ReportState::Cancelled;
+                        history
+                            .complete(cancelled, self.config.name.clone(), self.revision.clone())
+                            .await?;
+                    }
                     entry.job.state = ReportState::Cancelled;
                     entry.finished = Some(Instant::now());
                 }
+                entry.cancel.cancel();
             }
             ReportCommand::Download { id, format } => {
                 let (csv, pdf) = entries
@@ -310,7 +373,7 @@ impl Reports {
             Self::expire(&mut entries);
             if invoke && let Some(schedule) = &self.config.schedule {
                 info!(service=%schedule.identity,"report schedule tick");
-                if let Err(reason) = self.enqueue(&mut entries, None) {
+                if let Err(reason) = self.enqueue(&mut entries, None).await {
                     warn!(reason, "scheduled report skipped");
                 }
             }
@@ -378,6 +441,22 @@ impl Reports {
                         ReportState::Failed
                     }
                 };
+                if let Some(history) = &self.history
+                    && let Err(reason) = history
+                        .complete(
+                            entry.job.clone(),
+                            self.config.name.clone(),
+                            self.revision.clone(),
+                        )
+                        .await
+                {
+                    entry.job.error = Some(format!(
+                        "{reason}. Run may have finished. Check before retrying."
+                    ));
+                    entry.job.state = ReportState::Failed;
+                    entry.job.result = None;
+                    entry.job.progress = None;
+                }
                 info!(job=%id,state=?entry.job.state,"calculation finished");
             }
         }
@@ -550,6 +629,7 @@ def report(samples):
         };
         (
             Reports {
+                history: None,
                 #[cfg(feature = "project-db")]
                 databases: None,
                 config,
@@ -566,6 +646,73 @@ def report(samples):
                 roles: vec![Role::Operator],
             },
         )
+    }
+
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn history_bounds_search_and_rejects_another_project() {
+        let directory = tempfile::tempdir().unwrap();
+        let base = directory.path().join("station");
+        std::fs::create_dir(&base).unwrap();
+        let (mut service, user) = fixture();
+        service.config.application = true;
+        service.config.schedule = None;
+        service.history = Some(History::open(base.clone()).await.unwrap());
+        assert!(History::open(base.clone()).await.is_err());
+        let start = ReportCommand::JobStart {
+            revision: "one".into(),
+        };
+        let mut ids = Vec::new();
+        for _ in 0..501 {
+            let snapshot = service
+                .request(&user, "station", start.clone())
+                .await
+                .unwrap();
+            let id = snapshot.jobs[0].id.clone();
+            service
+                .request(
+                    &user,
+                    "station",
+                    ReportCommand::JobCancel { id: id.clone() },
+                )
+                .await
+                .unwrap();
+            ids.push(id);
+        }
+        let search = |query| ReportCommand::JobHistory { query };
+        let latest = service
+            .request(&user, "station", search(String::new()))
+            .await
+            .unwrap();
+        assert_eq!(latest.jobs.len(), 50);
+        assert_eq!(latest.jobs[0].id, ids[500]);
+        assert!(
+            service
+                .request(&user, "station", search(ids[0].clone()))
+                .await
+                .unwrap()
+                .jobs
+                .is_empty()
+        );
+        assert_eq!(
+            service
+                .request(&user, "station", search(ids[1].clone()))
+                .await
+                .unwrap()
+                .jobs
+                .len(),
+            1
+        );
+        assert!(
+            service
+                .request(&user, "station", search("é".repeat(65)))
+                .await
+                .is_err()
+        );
+        drop(service);
+        let moved = directory.path().join("another");
+        std::fs::rename(base, &moved).unwrap();
+        assert!(History::open(moved).await.is_err());
     }
 
     #[tokio::test(start_paused = true)]

@@ -67,6 +67,12 @@ if (!database) {
     process.env.OWHMI_PASSWORD = secret;
     const user = await gatewaySession();
     const result = await user.request(report);
+    const history = await user.request({
+      ...report,
+      command: { action: "job_history", query: jobId },
+    });
+    if (role === "Viewer") assert.equal(history.error, "Job access denied");
+    else assert.deepEqual(history.report.jobs, []);
     const privateRuns = await user.request(listing);
     const attempt = await user.request({
       ...report,
@@ -184,17 +190,9 @@ for (const app of database ? ["designer"] : ["runtime-web", "designer"]) {
       const before = await evaluate<number>(runs);
       await evaluate("button('Run job').click()");
       await until(runs + " > " + before);
-      for (let attempt = 0; attempt < 100; attempt++) {
-        if (
-          await evaluate<boolean>(
-            "document.querySelector('dialog[open] strong')?.textContent==='complete'",
-          )
-        )
-          break;
-        await until("button('Refresh')");
-        await evaluate("button('Refresh').click()");
-        await until("button('Refresh')");
-      }
+      await until(
+        "document.querySelector('dialog[open] strong')?.textContent==='complete'",
+      );
       assert.equal(
         await evaluate(
           "document.querySelector('dialog[open] output')?.textContent",
@@ -207,6 +205,21 @@ for (const app of database ? ["designer"] : ["runtime-web", "designer"]) {
         ),
         100,
       );
+      await evaluate("button('History').click()");
+      await until(
+        "document.querySelector('dialog[open] input[type=search]') && button('Search')",
+      );
+      await until(
+        "document.querySelector('dialog[open] output')?.textContent==='Hourly equivalent 74040 L/h'",
+      );
+      await evaluate(`(()=>{
+        const search = document.querySelector('dialog[open] input[type=search]');
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(search, "missing diagnostic");
+        search.dispatchEvent(new Event("input", {bubbles:true}));
+      })()`);
+      await evaluate("button('Search').click()");
+      await until("document.querySelector('dialog[open]').textContent.includes('No matching runs')");
+      console.log(app, "automatic progress and private history search verified");
       await evaluate("button('Close').click()");
       console.log(app, "application result and progress match CLI");
       await evaluate("button('Reports').click()");

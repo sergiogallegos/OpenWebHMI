@@ -273,6 +273,11 @@ pub struct ReportRequest {
 pub enum ReportCommand {
     /// List private runs of the configured application job.
     JobList {},
+    /// Search this caller's retained terminal runs across releases.
+    JobHistory {
+        /// Literal substring, empty to list recent runs.
+        query: String,
+    },
     /// Start an application job on the reviewed release.
     JobStart {
         /// Expected active release.
@@ -327,9 +332,23 @@ pub enum ReportState {
     Cancelled,
 }
 
+/// Original deployment and completion time of a retained run.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct JobOrigin {
+    /// Job title at invocation.
+    pub name: String,
+    /// Verified source revision at invocation.
+    pub revision: String,
+    /// Unix seconds at completion or interruption recovery.
+    pub finished_at: u64,
+}
+
 /// Visible status for a single invocation.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ReportJob {
+    /// Present on historical results only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<JobOrigin>,
     /// Application completion percentage. Only successful results reach 100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub progress: Option<u8>,
@@ -944,6 +963,11 @@ mod tests {
         let frame = serde_json::json!({"kind":"report.request","request_id":"abc","project_id":"station","command":{"action":"start"}});
         let message: ClientMessage = serde_json::from_value(frame.clone()).unwrap();
         assert_eq!(serde_json::to_value(message).unwrap(), frame);
+        let mut history = frame.clone();
+        history["command"] = serde_json::json!({"action":"job_history","query":"failed"});
+        assert!(serde_json::from_value::<ClientMessage>(history.clone()).is_ok());
+        history["command"]["owner"] = serde_json::json!("admin");
+        assert!(serde_json::from_value::<ClientMessage>(history).is_err());
         let mut invocation = frame.clone();
         invocation["command"] = serde_json::json!({"action":"job_start","revision":"one"});
         assert!(serde_json::from_value::<ClientMessage>(invocation.clone()).is_ok());

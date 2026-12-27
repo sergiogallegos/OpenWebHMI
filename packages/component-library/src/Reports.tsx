@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   ClientMessage,
   ServerMessage,
@@ -63,6 +63,8 @@ export function Reports({
   const dialog = useRef<HTMLDialogElement>(null);
   const [snapshot, setSnapshot] = useState<ReportSnapshot>();
   const [application, setApplication] = useState(false);
+  const [history, setHistory] = useState(false);
+  const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function request(command: ReportCommand) {
@@ -70,7 +72,7 @@ export function Reports({
     setError("");
     try {
       const result = await client.request(project, command);
-      setSnapshot({ ...result, data: null });
+      if (dialog.current?.open) setSnapshot({ ...result, data: null });
       if (command.action === "download" && result.data) {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(
@@ -90,9 +92,25 @@ export function Reports({
     }
   }
   const refresh = () => request({ action: application ? "job_list" : "list" });
+  const active =
+    application &&
+    !history &&
+    snapshot?.jobs.some(
+      (job) => job.state === "queued" || job.state === "running",
+    );
+  useEffect(() => {
+    if (!active || busy || !dialog.current?.open) return;
+    const timer = window.setInterval(() => {
+      if (dialog.current?.open) void request({ action: "job_list" });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [active, busy, snapshot, client, project]);
+
   function open(jobs: boolean) {
     if (busy) return;
     setApplication(jobs);
+    setHistory(false);
+    setQuery("");
     setSnapshot(undefined);
     dialog.current?.showModal();
     void request({ action: jobs ? "job_list" : "list" });
@@ -108,6 +126,10 @@ export function Reports({
       </button>
       <dialog
         ref={dialog}
+        onClose={(event) => {
+          // A queued close event can arrive after another panel has already opened.
+          if (!event.currentTarget.open) setSnapshot(undefined);
+        }}
         aria-label={title}
         style={{
           width: 540,
@@ -125,39 +147,108 @@ export function Reports({
         >
           Close
         </button>
-        <h2 style={{ marginTop: 0 }}>{snapshot?.name ?? title}</h2>
-        <button
-          disabled={busy || !snapshot}
-          onClick={() =>
-            snapshot &&
-            request(
-              application
-                ? { action: "job_start", revision: snapshot.revision }
-                : { action: "start" },
-            )
-          }
-        >
-          {application ? "Run job" : "Run report"}
-        </button>{" "}
-        <button disabled={busy} onClick={refresh}>
-          Refresh
-        </button>
+        <h2 style={{ marginTop: 0 }}>
+          {history ? "Job history" : (snapshot?.name ?? title)}
+        </h2>
+        {application && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setHistory(!history);
+              setSnapshot(undefined);
+              setQuery("");
+              void request(
+                history
+                  ? { action: "job_list" }
+                  : { action: "job_history", query: "" },
+              );
+            }}
+          >
+            {history ? "Current jobs" : "History"}
+          </button>
+        )}{" "}
+        {history ? (
+          <form
+            style={{ display: "flex", gap: 8, marginTop: 12 }}
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!busy) void request({ action: "job_history", query });
+            }}
+          >
+            <input
+              type="search"
+              aria-label="Search job history"
+              placeholder="Run ID, release, state, result or log"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              style={{ flex: 1, minWidth: 0 }}
+            />
+            <button type="submit" disabled={busy}>
+              Search
+            </button>
+          </form>
+        ) : (
+          <>
+            <button
+              disabled={busy || !snapshot}
+              onClick={() =>
+                snapshot &&
+                request(
+                  application
+                    ? { action: "job_start", revision: snapshot.revision }
+                    : { action: "start" },
+                )
+              }
+            >
+              {application ? "Run job" : "Run report"}
+            </button>{" "}
+            <button disabled={busy} onClick={refresh}>
+              Refresh
+            </button>
+          </>
+        )}
         {error && <p role="alert">{error}</p>}
         {snapshot && (
           <>
-            <p>
-              Release {snapshot.revision.slice(0, 12)} · Refresh to check
-              progress
-            </p>
-            {!snapshot.jobs.length && <p>No recent runs</p>}
+            {history ? (
+              <p>Up to 50 matching runs across releases</p>
+            ) : (
+              <p>
+                Release {snapshot.revision.slice(0, 12)} ·{" "}
+                {active
+                  ? "Updating automatically"
+                  : "Refresh to check progress"}
+              </p>
+            )}
+            {!snapshot.jobs.length && (
+              <p>{history ? "No matching runs" : "No recent runs"}</p>
+            )}
             {snapshot.jobs.map((job) => (
               <div
                 key={job.id}
                 style={{ padding: "10px 0", borderTop: "1px solid #cbd5e1" }}
               >
-                <small>{new Date(job.queued_at * 1000).toLocaleString()}</small>{" "}
-                <code>{job.id.slice(0, 8)}</code> ·{" "}
-                {job.scheduled ? "Scheduled" : "Manual"} ·{" "}
+                {job.origin && (
+                  <div>
+                    <b>{job.origin.name}</b> · Release{" "}
+                    <code title={job.origin.revision}>
+                      {job.origin.revision.slice(0, 12)}
+                    </code>
+                    <div>
+                      Finished{" "}
+                      {new Date(job.origin.finished_at * 1000).toLocaleString()}
+                    </div>
+                  </div>
+                )}
+                <small>
+                  {job.origin && "Queued "}
+                  {new Date(job.queued_at * 1000).toLocaleString()}
+                </small>{" "}
+                <code title={job.id}>
+                  {job.origin ? job.id : job.id.slice(0, 8)}
+                </code>{" "}
+                · {job.scheduled ? "Scheduled" : "Manual"} ·{" "}
                 <strong>{job.state}</strong>{" "}
                 {job.progress !== undefined && (
                   <div>

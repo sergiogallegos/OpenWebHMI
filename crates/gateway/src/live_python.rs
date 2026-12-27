@@ -74,6 +74,7 @@ async fn candidate(
     base: &Path,
     revision: &str,
     runtime: Option<&str>,
+    previous: &[Arc<Reports>],
     store: &TagStore,
 ) -> anyhow::Result<Candidate> {
     ensure!(
@@ -126,28 +127,24 @@ async fn candidate(
         }
         None => None,
     };
-    let reports = release
-        .report
-        .into_iter()
-        .chain(release.application_job)
-        .map(|config| {
-            Reports::new(
-                config,
-                directory.clone(),
-                release.interpreter.clone(),
-                release.revision.clone(),
-                &project,
-                store.clone(),
-                #[cfg(feature = "project-db")]
-                databases.clone(),
-            )
-        })
-        .collect::<anyhow::Result<Vec<_>>>()?;
-    for service in &reports {
+    let mut reports = Vec::new();
+    for config in release.report.into_iter().chain(release.application_job) {
+        let service = Reports::new(
+            config,
+            (&directory, &release.revision),
+            release.interpreter.clone(),
+            previous,
+            &project,
+            store.clone(),
+            #[cfg(feature = "project-db")]
+            databases.clone(),
+        )
+        .await?;
         service
             .check_entry()
             .await
             .context("calculation entry point failed readiness")?;
+        reports.push(service);
     }
     let scripts = timeout(
         Duration::from_secs(15),
@@ -235,7 +232,7 @@ impl Startup {
                 generation: 0,
             }
         };
-        let initial = candidate(&base, &selection.active, None, &store).await?;
+        let initial = candidate(&base, &selection.active, None, &[], &store).await?;
         let socket = base.join("live.sock");
         if let Ok(metadata) = socket.symlink_metadata() {
             ensure!(
@@ -419,10 +416,18 @@ impl Controller {
             "stale selection: review status again"
         );
         ensure!(active != reviewed, "revision already active");
-        for reports in &view.read().await.reports {
+        let previous = view.read().await.reports.clone();
+        for reports in &previous {
             drop(reports.idle_guard().await?);
         }
-        let next = candidate(&self.base, &reviewed, Some(&self.runtime), &self.store).await?;
+        let next = candidate(
+            &self.base,
+            &reviewed,
+            Some(&self.runtime),
+            &previous,
+            &self.store,
+        )
+        .await?;
         let selection = Selection {
             anchor: self.selection.anchor.clone(),
             active: reviewed,
@@ -430,7 +435,6 @@ impl Controller {
             generation: generation.checked_add(1).context("generation overflow")?,
         };
         let mut current = view.write().await;
-        let previous = current.reports.clone();
         let mut idle = Vec::new();
         for service in &previous {
             idle.push(service.idle_guard().await?);

@@ -500,6 +500,10 @@ it("validates report operations without client-supplied identity or file paths",
     command: { action: "start" },
   };
   expect(isClientMessage(request)).toBe(true);
+  const history = { action: "job_history", query: "failed" };
+  expect(isClientMessage({ ...request, command: history })).toBe(true);
+  expect(isClientMessage({ ...request, command: { ...history, owner: "admin" } })).toBe(false);
+  expect(isClientMessage({ ...request, command: { ...history, query: "é".repeat(65) } })).toBe(false);
   const job = { action: "job_start", revision: "one" };
   expect(isClientMessage({ ...request, command: job })).toBe(true);
   expect(isClientMessage({ ...request, command: { ...job, owner: "admin" } })).toBe(false);
@@ -523,6 +527,9 @@ it("validates report operations without client-supplied identity or file paths",
     },
   };
   expect(isServerMessage(result)).toBe(true);
+  const past = { ...result.report.jobs[0], state: "complete", origin: { name: "Flow", revision: "r", finished_at: 2 } };
+  expect(isServerMessage({ ...result, report: { ...result.report, jobs: [past] } })).toBe(true);
+  expect(isServerMessage({ ...result, report: { ...result.report, jobs: [{ ...past, origin: {} }] } })).toBe(false);
   const running = { ...result.report.jobs[0], progress: 45 };
   expect(isServerMessage({ ...result, report: { ...result.report, jobs: [running] } })).toBe(true);
   expect(isServerMessage({ ...result, report: { ...result.report, jobs: [{ ...running, progress: 110 }] } })).toBe(false);

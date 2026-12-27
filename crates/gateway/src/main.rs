@@ -252,14 +252,15 @@ async fn run_gateway(
             for (config, directory, interpreter, revision) in reporting {
                 let service = reports::Reports::new(
                     config,
-                    directory,
+                    (&directory, &revision),
                     interpreter,
-                    revision,
+                    &[],
                     &project,
                     store.clone(),
                     #[cfg(feature = "project-db")]
                     options.databases.clone(),
-                )?;
+                )
+                .await?;
                 auth = auth.with_reports(service.clone());
                 spawn_cancellable(&mut tasks, shutdown.clone(), service.run());
             }

@@ -334,12 +334,19 @@ tables = { rates = ["id", "lph"] }
         variables.update(OWHMI_GATEWAY="ws://127.0.0.1:" + port, OWHMI_USER="admin",
                          OWHMI_PASSWORD=re.search(rb"password=(\S+)", output)[1].decode())
 
+        def restart():
+            process = start("openwebhmi-gateway", "--dev-insecure", "--python-release", release["release"], "--python-live")
+            port, _ = address(process, b"gateway listening")
+            variables["OWHMI_GATEWAY"] = "ws://127.0.0.1:" + port
+            return process
+
+        self.restart_gateway = restart
         return release, gateway, variables, output
 
     @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "requires local gateway and sim-modbus")
     def test_live_reports(self):
         self.application_project()
-        release, _, variables, _ = self.simulated_gateway()
+        release, gateway, variables, _ = self.simulated_gateway()
         cwd = self.source.parent
 
         def cli(*args):
@@ -358,6 +365,12 @@ tables = { rates = ["id", "lph"] }
         self.assertEqual(completed["result"], "Hourly equivalent 74040 L/h")
         self.assertEqual(completed["progress"], 100)
         self.assertIn("Flow quality accepted", completed["log"])
+        saved = cli("job-history", "QUALITY accepted")["jobs"][0]
+        self.assertEqual(saved["id"], completed["id"])
+        self.assertEqual(saved["origin"]["revision"], release["revision"])
+        self.assertEqual(saved["origin"]["name"], "Check flow")
+        self.assertGreaterEqual(saved["origin"]["finished_at"], saved["queued_at"])
+        self.assertEqual(cli("job-history", "missing diagnostic")["jobs"], [])
         job = cli("start")["jobs"][0]
         for _ in range(10):
             job = cli("list")["jobs"][0]
@@ -416,6 +429,20 @@ tables = { rates = ["id", "lph"] }
         self.assertNotIn("result", status)
         self.live("rollback", active, release)
         self.assertEqual(cli("job-list")["jobs"], [])
+        cancelled = cli("job-history", pending["id"])["jobs"][0]
+        self.assertEqual(cancelled["state"], "cancelled")
+        self.assertEqual(cancelled["origin"]["revision"], blocked["revision"])
+        self.live("publish", self.live("status"), blocked)
+        interrupted = cli("job-start", blocked["revision"])["jobs"][0]
+        gateway.send_signal(signal.SIGINT)
+        self.assertEqual(gateway.wait(timeout=15), 0)
+        self.restart_gateway()
+        recovered = cli("job-history", "interrupted")["jobs"]
+        self.assertEqual([job["id"] for job in recovered], [interrupted["id"]])
+        self.assertEqual(recovered[0]["state"], "failed")
+        self.assertEqual(cli("job-list")["jobs"], [])
+        self.assertEqual(cli("job-history", completed["id"])["jobs"], [saved])
+        self.assertEqual(cli("job-history", pending["id"])["jobs"], [cancelled])
 
     def live(self, action, current=None, target=None, success=True):
         command = [sys.executable, "-I", Path(manager.__file__), "live", self.store / "station", action]

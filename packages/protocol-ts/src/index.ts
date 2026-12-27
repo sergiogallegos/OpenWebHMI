@@ -220,6 +220,7 @@ function viewSet(value:unknown){
 }
 export type ReportCommand =
   | { action: "job_list" }
+  | { action: "job_history"; query: string }
   | { action: "job_start"; revision: string }
   | { action: "job_cancel"; id: string }
   | { action: "list" | "start" }
@@ -231,6 +232,7 @@ export type ReportSnapshot = {
   jobs: Array<{
     id: string;
     scheduled: boolean;
+    origin?: { name: string; revision: string; finished_at: number };
     progress?: number;
     result?: string;
     queued_at: number;
@@ -243,6 +245,8 @@ export type ReportSnapshot = {
 function reportCommand(value: unknown) {
   if (!isRecord(value)) return false;
   const count = Object.keys(value).length;
+  if (value.action === "job_history")
+    return count === 2 && typeof value.query === "string" && new TextEncoder().encode(value.query).length <= 128;
   if (value.action === "job_start")
     return count === 2 && typeof value.revision === "string";
   if (value.action === "list" || value.action === "start" || value.action === "job_list") return count === 1;
@@ -266,6 +270,11 @@ function reportSnapshot(value: unknown) {
         isRecord(job) &&
         typeof job.id === "string" &&
         typeof job.scheduled === "boolean" &&
+        (job.origin === undefined ||
+          (isRecord(job.origin) &&
+            typeof job.origin.name === "string" &&
+            typeof job.origin.revision === "string" &&
+            Number.isSafeInteger(job.origin.finished_at))) &&
         (job.progress === undefined || (typeof job.progress === "number" && Number.isInteger(job.progress) && job.progress >= 0 && job.progress <= 100)) &&
         (job.result === undefined || (typeof job.result === "string" && job.state === "complete")) &&
         typeof job.log === "string" && Number.isSafeInteger(job.queued_at) &&

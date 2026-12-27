@@ -119,6 +119,7 @@ the build-script change alone does not prove offline editor operation.
 69. Open the [simulated batch project](../../docs/python-databases.md). Select `flow` in Scripts, expand Database grants and compare the read and insert permissions and column order with `project.toml`. Run Recent batches and compare the first batch ID in CSV and PDF.
 70. Open the [scheduled flow project](../../docs/python-jobs.md) in Scripts. Select `flow` and compare its service, delay, timeout and read paths with `scripts/scripts.json`. Confirm the panel shows that tag writes are disabled.
 71. Load the [on-demand flow check](../../docs/python-on-demand.md). Open Jobs and confirm no run starts until Run job is selected. Refresh, compare the percentage and result with the CLI, then check that another operator cannot see the result.
+72. Run the [flow check](../../docs/python-on-demand.md#search-private-job-history) and wait for completion without pressing Refresh. Open History, search for the run ID and compare the original revision, result and log with the CLI after a gateway restart.
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

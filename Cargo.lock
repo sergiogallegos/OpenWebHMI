@@ -3748,6 +3748,7 @@ dependencies = [
  "openwebhmi-scripting",
  "openwebhmi-tag-engine",
  "rand 0.10.3",
+ "rusqlite",
  "rustls-pemfile",
  "serde",
  "serde_json",

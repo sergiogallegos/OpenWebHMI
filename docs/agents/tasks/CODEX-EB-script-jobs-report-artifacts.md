@@ -89,6 +89,14 @@ Three consecutive Linux runs passed all 14 Python environment tests. CLI and Chr
 
 The UI refreshes on request. Automatic progress events, durable history, concurrent handler load tests, native shell, Windows and physical hardware remain unverified or open. Browser cancellation was not separately exercised. The trust and OS restrictions in the guide apply.
 
+### 2026-12-26 21:48  codex [GPT-6]
+
+Added [private on-demand job history](../../python-on-demand.md#search-private-job-history) across Linux restarts and managed release changes. The gateway records acceptance and terminal results in a private SQLite journal. Each search returns up to 50 matches from 500 retained project runs, subject to current role and owner checks. Both browser clients poll once per second while a visible job is pending. The CLI returns snapshots. Scheduled workers and report files keep separate lifecycles.
+
+Three consecutive runs passed all 14 environment tests with simulated Modbus and Chromium. Verified automatic completion, history searches, owner isolation, cancellation across rollback and restart recovery of completed, cancelled and interrupted jobs without replay. The first browser trial exposed a delayed close event that cleared a reopened panel. The protocol regression and cross-project journal test failed before their fixes. The 501-run retention check passed.
+
+Workspace build, Clippy, formatting, docs, Rust tests (256 passed, one Cell 1 test ignored), frontend typechecking, 227 source tests, builds, strict CLI and browser fixture typechecking and the clean source license self-test passed. Without default features the gateway check and five report service tests passed. No power-loss, Windows, native shell or physical hardware test ran. Automatic monitoring uses authenticated requests. Pushed events, concurrent handler load qualification and durable scheduled job records remain open.
+
 ## Claude review
 
 ## Verdict
