@@ -39,17 +39,17 @@ impl History {
             .and_then(|name| name.to_str())
             .context("missing project id")?;
         let directory = base.join("job-history");
-        let mut builder = fs::DirBuilder::new();
-        #[cfg(unix)]
-        builder.mode(0o700);
         if !directory.try_exists()? {
+            let builder = &mut fs::DirBuilder::new();
+            #[cfg(unix)]
+            builder.mode(0o700);
             builder.create(&directory)?;
         }
         let metadata = directory.symlink_metadata()?;
         ensure!(metadata.is_dir(), "invalid job history directory");
         #[cfg(unix)]
         ensure!(metadata.mode() & 0o077 == 0, "expected private job history");
-        let lock = File::open(&directory)?;
+        let lock = openwebhmi_scripting::storage_lock_file(&directory)?;
         lock.try_lock().context("job history is already in use")?;
         let path = directory.join("runs.sqlite3");
         if path.try_exists()? {

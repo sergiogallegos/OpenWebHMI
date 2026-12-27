@@ -10,6 +10,29 @@ use tokio::task;
 use tokio::time::{Duration, timeout};
 
 #[test]
+fn guarded_screen_save_preserves_unknown_source_fields() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    let base = sample_view();
+    let kind = ArtifactKind::View {
+        id: base.id.clone(),
+    };
+    let mut original = json!(&base);
+    original["root"]["extension"] = json!({"line":"alpha"});
+    store
+        .save_artifact("demo", kind.clone(), original.clone())
+        .unwrap();
+    let mut next = base.clone();
+    next.title = "Edited".into();
+    assert!(
+        store
+            .save_view_with_receipt("demo", Some(&base), &next, |_| {})
+            .is_err()
+    );
+    assert_eq!(store.read_artifact("demo", kind).unwrap(), Some(original));
+}
+
+#[test]
 fn save_list_load_and_read_artifacts() {
     let dir = tempdir().unwrap();
     let store = ProjectStore::open(dir.path()).unwrap();
@@ -193,6 +216,47 @@ fn script_source_artifact_round_trips_as_raw_python() {
             .unwrap()
             .unwrap(),
         json!({ "source": source })
+    );
+    let kind = ArtifactKind::ScriptSource {
+        id: "derived-setpoint".into(),
+    };
+    let guarded = |next: &str| {
+        store.save_artifact(
+            "demo",
+            kind.clone(),
+            json!({"base_source":source,"next_source":next}),
+        )
+    };
+    let agent = "# agent\r\npass\r\n";
+    let version = guarded(agent).unwrap();
+    assert!(
+        guarded("# local")
+            .unwrap_err()
+            .to_string()
+            .contains("changed")
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("demo/scripts/derived_setpoint.py")).unwrap(),
+        agent
+    );
+    assert!(
+        store
+            .save_artifact(
+                "demo",
+                kind.clone(),
+                json!({"base_source":source,"source":"bypass"})
+            )
+            .is_err()
+    );
+    assert_eq!(
+        store
+            .save_artifact(
+                "demo",
+                kind,
+                json!({"base_source":agent,"next_source":"# merged"})
+            )
+            .unwrap(),
+        version + 1
     );
 }
 

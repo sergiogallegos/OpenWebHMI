@@ -1,4 +1,4 @@
-import { useState, useReducer } from "react";
+import { useEffect, useRef, useState, useReducer } from "react";
 import { ViewRenderer, projectPalettes } from "@openwebhmi/component-library";
 import {
   initial,
@@ -10,6 +10,7 @@ import {
 } from "../lib/agentPreview";
 import { paletteStyle } from "./ProjectPalette";
 import { LegalSource } from "./LegalSource";
+import { watchWorkspace, type WorkspaceSession } from "../lib/workspacePreview";
 import "./MachineWizard.css";
 import "./AgentPreview.css";
 
@@ -31,6 +32,7 @@ function Simulation({ snapshot }: SimulationProps) {
       </div>
       <ViewRenderer
         view={snapshot.view}
+        projectTheme={snapshot.palette}
         projectId="simulation"
         connected
         simulation
@@ -44,29 +46,102 @@ function Simulation({ snapshot }: SimulationProps) {
     </>
   );
 }
-interface AgentPreviewProps {
-  close: () => void;
+type AgentPreviewProps =
+  | { close: () => void; workspace?: never }
+  | { workspace: WorkspaceSession; close?: never };
+interface PreviewHandle {
+  getFile(): Promise<File>;
 }
-export function AgentPreview({ close }: AgentPreviewProps) {
+const browser = window as Window & {
+  showOpenFilePicker?: () => Promise<PreviewHandle[]>;
+};
+function readPreview(file: File) {
+  if (file.size > 1048576) throw Error("Preview exceeds 1 MiB");
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(Error("Unable to read preview"));
+    reader.readAsText(file);
+  });
+}
+export function AgentPreview({ close, workspace }: AgentPreviewProps) {
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [error, setError] = useState("");
   const [instance, setInstance] = useState(0);
   const [loading, setLoading] = useState(false);
-  async function open(file: File) {
-    setLoading(true);
+  const [handle, setHandle] = useState<PreviewHandle>();
+  const [paused, setPaused] = useState(false);
+  const accepted = useRef<string | undefined>(undefined);
+  const revision = useRef<string | null>(null);
+  const refresh = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    if (!workspace?.connect || paused) return;
+    const watcher = watchWorkspace(
+      workspace.connect,
+      () => revision.current,
+      (next) => {
+        revision.current = next.revision ?? null;
+        setSnapshot(next);
+        setInstance((value) => value + 1);
+      },
+      setError,
+    );
+    refresh.current = watcher.check;
+    return watcher.stop;
+  }, [workspace, paused]);
+
+  async function open(file: File | PreviewHandle, active = () => true) {
     try {
-      if (file.size > 1048576) throw Error("Preview exceeds 1 MiB");
-      const source = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(Error("Unable to read preview"));
-        reader.readAsText(file);
-      });
-      setSnapshot(await parsePreviewFile(source));
+      const source = await readPreview(
+        "getFile" in file ? await file.getFile() : file,
+      );
+      if (!active()) return;
+      if ("getFile" in file && accepted.current === source) {
+        setError("");
+        return;
+      }
+      const next = await parsePreviewFile(source);
+      if (!active()) return;
+      accepted.current = source;
+      setSnapshot(next);
       setInstance((value) => value + 1);
       setError("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Invalid preview");
+      if (active())
+        setError(reason instanceof Error ? reason.message : "Invalid preview");
+    }
+  }
+  useEffect(() => {
+    if (!handle || paused) return;
+    let active = true;
+    let busy = false;
+    const check = () => {
+      if (busy) return;
+      busy = true;
+      void open(handle, () => active).finally(() => {
+        busy = false;
+      });
+    };
+    refresh.current = check;
+    check();
+    window.addEventListener("focus", check);
+    const timer = window.setInterval(check, 1500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", check);
+    };
+  }, [handle, paused]);
+  async function follow() {
+    setLoading(true);
+    try {
+      if (!browser.showOpenFilePicker) return;
+      const [selected] = await browser.showOpenFilePicker();
+      setHandle(selected);
+    } catch (reason) {
+      if (!(reason instanceof DOMException && reason.name === "AbortError"))
+        setError("Could not select a local file");
     } finally {
       setLoading(false);
     }
@@ -87,7 +162,7 @@ export function AgentPreview({ close }: AgentPreviewProps) {
       }}
     >
       <div className="mw-row mw-top">
-        <strong>Project preview</strong>
+        <strong>{workspace ? "Read-only workspace" : "Project preview"}</strong>
         {snapshot?.revision && (
           <code title={snapshot.revision}>
             Revision {snapshot.revision.slice(0, 12)}
@@ -102,20 +177,56 @@ export function AgentPreview({ close }: AgentPreviewProps) {
             {snapshot.target.generation}
           </span>
         )}
-        <label>
-          Preview JSON{" "}
-          <input
-            disabled={loading}
-            type="file"
-            accept=".json,.owhmi,application/json"
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) void open(file);
-            }}
-          />
-        </label>
-        <button onClick={close}>Back to Designer</button>
+        {workspace && !workspace.connect ? (
+          <span role="alert">
+            Open the original workspace link from the local helper.
+          </span>
+        ) : handle || workspace ? (
+          <>
+            <button onClick={() => setPaused(!paused)}>
+              {paused ? "Resume updates" : "Pause updates"}
+            </button>
+            {!paused && (
+              <button onClick={() => refresh.current()}>Check now</button>
+            )}
+            {!workspace && (
+              <button
+                onClick={() => {
+                  setHandle(undefined);
+                  setPaused(false);
+                  setError("");
+                }}
+              >
+                Stop following
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            {browser.showOpenFilePicker && (
+              <button disabled={loading} onClick={follow}>
+                Follow file
+              </button>
+            )}
+            <label>
+              Preview JSON{" "}
+              <input
+                disabled={loading}
+                type="file"
+                accept=".json,.owhmi,application/json"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) {
+                    setLoading(true);
+                    void open(file).finally(() => setLoading(false));
+                  }
+                }}
+              />
+            </label>
+          </>
+        )}
+        {close && <button onClick={close}>Back to Designer</button>}
       </div>
       {error && <p role="alert">Could not open preview. {error}</p>}
       {snapshot?.review && (
@@ -157,6 +268,21 @@ export function AgentPreview({ close }: AgentPreviewProps) {
       )}
       {snapshot ? (
         <Simulation key={instance} snapshot={snapshot} />
+      ) : workspace ? (
+        <section className="mw-shell">
+          <h2>Local machine preview</h2>
+          {workspace.connect && (
+            <p>
+              {paused
+                ? "Updates paused."
+                : "Waiting for a valid workspace snapshot."}
+            </p>
+          )}
+          <p>
+            Controls use synthetic feedback. This preview does not run project
+            scripts or write to a controller.
+          </p>
+        </section>
       ) : (
         <section className="mw-shell">
           <h2>Review a generated HMI</h2>

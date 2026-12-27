@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-27
-last-update: 2026-12-26 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-DR — Add revision-checked drafts and atomic project publishing
@@ -79,6 +79,14 @@ Extended the existing SQLite revision transaction to cover ordered views, tags a
 ### 2026-12-26 20:07  codex [GPT-6]
 
 Added a read-only Modbus input policy to the existing application revision transaction. The monitor accepts permutations within startup groups and an explicit polling interval. Verified a polling-only change notification, rejection of invalid mappings, store reopen and active configuration backup restoration. Fixed historian filtering of recovery to an unchanged value. Workspace tests passed on Linux with 244 Rust tests (one hardware test ignored) and 225 frontend source tests.
+
+### 2026-12-27 23:35  codex [GPT-6]
+
+Verified the CLI against a disposable authenticated gateway on Windows. The previous binary rejected pull. The revised binary passed three consecutive runs of all nine project protocol tests, including token and password login, overwrite and tampering protection, denied and stale submissions, pending draft preservation and administrator publication and rollback. Operator view reads confirmed the original, published and restored titles. Set `OWHMI_TEST_CLI` to the built executable and run `cargo test --locked -p openwebhmi-gateway --test project_protocol -- --include-ignored`. No external endpoint, browser, controller or full Rust workspace test.
+
+### 2026-12-27 23:51  codex [GPT-6]
+
+Exercised authenticated read-only reconciliation before and after stage, on competing edits and after administrator activation and rollback. Three consecutive Windows runs of the project protocol suite passed. The lost reply was injected separately at a local WebSocket test peer. An observed content match does not prove the identity of the author. No PLC operations were involved in the revision test.
 
 ## Claude review
 

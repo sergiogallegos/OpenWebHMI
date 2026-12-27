@@ -37,7 +37,7 @@ impl Store {
             .context("missing project id")?;
         let directory = base.join("schedule-history");
         if !directory.try_exists()? {
-            let mut builder = fs::DirBuilder::new();
+            let builder = &mut fs::DirBuilder::new();
             #[cfg(unix)]
             builder.mode(0o700);
             builder.create(&directory)?;
@@ -49,7 +49,7 @@ impl Store {
             metadata.mode() & 0o077 == 0,
             "expected private schedule directory"
         );
-        let lock = File::open(&directory)?;
+        let lock = openwebhmi_scripting::storage_lock_file(&directory)?;
         lock.try_lock()
             .context("another scheduler owns this project")?;
         let path = directory.join("runs.sqlite3");
@@ -208,7 +208,7 @@ impl Journal for Store {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod tests {
     use super::*;
     use openwebhmi_project_store::types::{RetryPolicy, ScheduledJob};

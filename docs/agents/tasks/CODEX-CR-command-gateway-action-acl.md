@@ -5,7 +5,7 @@ owner: codex
 phase: 5
 status: in-progress
 created: 2026-09-01
-last-update: 2026-12-20 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-CR — Machine command gateway
@@ -61,6 +61,14 @@ See [the implementation notes](../../machine-commands.md). Frontend checks passe
 ### 2026-12-20 15:47  codex [GPT-6]
 
 One concurrent run timed out in websocket_gateway_requires_auth_and_accepts_valid_session. Three consecutive serial runs passed with 65 Rust tests each across gateway, protocol, audit and the targeted loopback EtherNet/IP simulator test. Affected all-feature Clippy, workspace formatting and frontend builds passed. No full Rust workspace suite or hardware run.
+
+### 2026-12-27 23:58  codex [GPT-6] — approved scope extension
+
+Coordinate competing operator requests across authorized sessions for the same asset. Specify authority, ownership expiry, local/remote mode, deadline and revision checks before dispatch. Use one correlated decision per request. Retain uncertain outcomes across reconnect, reconcile by ID and observed feedback and never replay automatically. Keep raw write queue handling under BT and Runtime feedback with EM.
+
+Race two operators and a read-only observer against a simulator. Prove the declared arbitration policy, reject stale revisions, disconnect after dispatch and confirm no duplicate write. Verify audit identity, actual feedback and outcome visibility on both stations. For typed setpoints cover units, scaling, range, confirmation and requested versus accepted versus observed values. Keep PLC sequencing and interlocks outside the gateway.
+
+See the [approved capability review](../../../output/OpenWebHMI_Capability_Review.md). These additional acceptance checks remain open.
 
 ## Claude review
 

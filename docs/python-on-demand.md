@@ -167,7 +167,7 @@ The gateway scopes each search to the project, job ID and initiating user ID. Th
 
 The gateway keeps the latest 500 accepted on-demand runs per project across all users and job IDs. New runs evict the oldest finished records. History survives publication, rollback and restart in the same managed store. Scheduled workers and report files use separate lifecycles.
 
-The gateway records acceptance before queueing. When it reopens the journal, it marks unfinished entries as failed with an interruption diagnostic and records the recovery time. It never resumes or replays those jobs. Intermediate percentages are transient. Check actual effects before retrying an interrupted job.
+The gateway records acceptance before queueing. A confirmed cancellation of a queued job survives restart. When the gateway reopens the journal, it marks unfinished entries as failed with an interruption diagnostic and records the recovery time. It never resumes or replays those jobs. Intermediate percentages are transient. Check actual effects before retrying an interrupted job.
 
 The private SQLite file is `<store>/<project-id>/job-history/runs.sqlite3`. The gateway manages it independently of the optional script database feature and project snapshots. Only one gateway can hold its directory lock. Preserve this directory and its permissions separately when moving a stopped project. Logs and results can contain sensitive information. Keep the gateway account and backups protected. If storage fails during completion, check the gateway logs and verify the outcome before resubmitting.
 

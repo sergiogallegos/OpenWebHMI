@@ -3595,11 +3595,13 @@ version = "0.0.1"
 dependencies = [
  "base64 0.23.1",
  "openwebhmi-project-store",
+ "rustls 0.23.46",
  "serde",
  "serde_json",
  "sha2 0.11.1",
  "tempfile",
  "toml 1.1.8+spec-1.1.0",
+ "tungstenite 0.30.0",
  "uuid",
 ]
 
@@ -6475,6 +6477,9 @@ dependencies = [
  "httparse",
  "log",
  "rand 0.10.3",
+ "rustls 0.23.46",
+ "rustls-native-certs",
+ "rustls-pki-types",
  "sha1 0.11.0",
  "thiserror 2.0.21",
 ]

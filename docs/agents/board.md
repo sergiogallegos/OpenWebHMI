@@ -4,9 +4,9 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-26 codex [GPT-6] for durable Linux Python scheduling. Results below come from committed bench reports and task logs. [Task files](tasks/) track formal review separately.
+Updated 2026-12-27 codex [GPT-6] after checking all task briefs against the board. Results below come from bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**156 briefs** · 57 merged · 16 submitted · 28 in progress · 54 open · 1 rejected (AP). The open count includes superseded BB.
+**159 briefs** · 57 merged · 16 submitted · 31 in progress · 54 open · 1 rejected (AP). The open count includes superseded BB.
 
 **[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
@@ -14,8 +14,9 @@ Updated 2026-12-26 codex [GPT-6] for durable Linux Python scheduling. Results be
 
 | Priority | Work | Evidence and next action |
 |---|---|---|
-| P0 | Source and CLI · DX, DY, DZ | [Requirements and theme prompts](../requirements.md) guide [offline generation](../agent-projects.md) and [candidate edits](../agent-edits.md). Revision checks in `1895f34` validate reported simulation observations. Inspect the outcome and unmapped devices separately. Manual edit round trips and live draft conflicts remain open. |
-| P0 | Rendered acceptance · DY, CD, EF | [Transfer station](../pump-station.md) passed Linux Chromium simulation checks and offline package rollback. The [full scenario](../planning/agent-authoring.md#pump-screen-acceptance-scenario) still needs general source layouts, concurrent editing and full project publication. |
+| P0 | Shared gateway · FB, FC, FD, CR | [Approved capability review](../../output/OpenWebHMI_Capability_Review.md). Start with atomic snapshot handoff and recovery under pressure, then signal age and quality. Repair acknowledgment behavior under CF before adding durable alarm occurrences under FD. Extend CR for competing operators and lost replies. Use two Runtime operators and a read-only observer against a simulator. The Designer tests below cover a separate workflow. |
+| P0 | Source and CLI · DX, DY, DZ | The Windows CLI passed 36 tests. [Standalone checkout](../agent-projects.md#create-a-standalone-workspace), [saved merges](../agent-edits.md#merge-saved-revisions) and [CI review conditions](../requirements.md#review-reported-simulation-results) cover offline simulation projects. [Follow agent saves](../agent-projects.md#follow-agent-saves) retains the last valid simulation through invalid edits. [Connected Python drafts](../../apps/designer/README.md#resolve-python-source-conflicts) now compare against gateway source before autosave (CC, DZ). [Screen drafts](../../apps/designer/README.md#resolve-screen-edits) reject stale replacements and retain unfinished JSON across navigation. Windows automated checks covered reconnect and input races. [Authenticated local preview](../agent-projects.md#preview-a-workspace-in-designer) passed three Windows Chrome runs. [Screen text synchronization](../screen-revisions.md#pull-and-stage-from-the-cli) passed three Windows runs against a disposable gateway, including access denial, staging, administrator publication and rollback. [Interrupted submission recovery](../screen-revisions.md#recover-an-interrupted-submission) is read-only. Three Windows Chrome runs verified two Designer sessions through conflicts, disconnect and renewed sign-in. Local WSS tests covered trust and IP matching. Production routing and broader project editing remain open. See [parallel assignments](#parallel-engineering-assignments) and [backlog analysis](#backlog-analysis). |
+| P0 | Rendered acceptance · DY, CD, EF | [Machine previews](../agent-projects.md#verify-the-rendered-machine) passed three Windows Chrome correction runs. The eight-page candidate produced 18 captures and all 13 dark assembly palettes passed device-label contrast checks. [Transfer station](../pump-station.md) passed Linux Chromium simulation and package rollback. General layouts, live draft reconciliation and full project publication remain open. |
 | P0 | Operator demo · EL | [Station 01](../../examples/projects/cell1-station/README.md) adds the [Compact design system](../design/README.md) and a 67-signal EtherNet/IP kit in `cc98e2a`. The isolated CompactLogix bench confirmed all 67 signals across a client reconnect, mode changes, device commands and a single cycle with simulated equipment. Network outage testing below applies to the separate 59-signal kit. |
 | P0 | Graphics and palettes · EU, EV | [Catalog](../graphics-catalog.md), 41 graphics, 13 palettes and logo export submitted. The interactive demo has 13 operator layouts. CD retains accessibility and pack coverage. |
 | P0 | Rockwell demo · DA, CR | **Demo acceptance complete** on [5069-L330ERM/A 37.11](../../examples/projects/cell1/README.md#physical-bench-results) with rust-ethernet-ip 1.2.1. Passed 59 tags, six commands, two fault scenarios and three Ethernet pulls. Allow about 10.5 s for loss detection in this setup. |
@@ -28,9 +29,10 @@ Updated 2026-12-26 codex [GPT-6] for durable Linux Python scheduling. Results be
 | P0 | Gateway hardening · BC–BH | BC–BG have implementation in `c6176c0` and need acceptance review. BH (audit tamper evidence) remains open. |
 | P1 | OPC UA kits · BP | [North Loop](../../examples/projects/cooling-plant/README.md) recorded 13 read-only measurements and a temperature excursion and recovery on CompactLogix with simulated equipment. [Orbit CNC](../../examples/projects/cnc-opcua/README.md) verified seven nodes and authenticated encrypted reads on CODESYS Control Win. Source loss was tested on a separate simulator. |
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
-| P1 | Python · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. [Live activation](../python-environments.md#publish-and-roll-back-live-on-linux) passed handler, dependency and report rollback on Linux. Experimental [SQLite batch records](../python-databases.md) (EE, Phase 5) survived live rollback and appeared in both report formats. [Offline backup, pruning and restore](../python-databases.md#offline-backup) passed a Linux gateway restart. [Scheduled jobs](../python-jobs.md) passed simulated tag reads, SQLite inserts, cancellation and timeout recovery. [On-demand jobs](../python-on-demand.md) returned matching private results in Runtime, Designer and the CLI. [Private job history](../python-on-demand.md#search-private-job-history) survived deployment and restart. Both browser clients refreshed active runs automatically and supported [role-filtered job catalogs](../python-on-demand.md#configure-a-job-catalog) with separate queues. [Typed inputs](../python-on-demand.md#declare-typed-job-parameters) passed offline, CLI and browser batch calculations. [Six capacity trials](../python-capacity.md) kept a 50 ms Modbus handler active alongside eight jobs and one report. Two logical CPUs had little spare capacity. [Project calculation limits](../python-capacity.md#configure-calculation-limits) now support shared slots, per-worker budgets and administrator diagnostics. [Scheduled history](../python-jobs.md#inspect-schedule-history) records attempts across restarts with optional retries, missed-period policies and shared calculation budgets. Additional targets and native packages remain open. |
+| P1 | Python on Linux · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. [Live activation](../python-environments.md#publish-and-roll-back-live-on-linux) passed handler, dependency and report rollback on Linux. Experimental [SQLite batch records](../python-databases.md) (EE, Phase 5) survived live rollback and appeared in both report formats. [Offline backup, pruning and restore](../python-databases.md#offline-backup) passed a Linux gateway restart. [Scheduled jobs](../python-jobs.md) passed simulated tag reads, SQLite inserts, cancellation and timeout recovery. [On-demand jobs](../python-on-demand.md) returned matching private results in Runtime, Designer and the CLI. [Private job history](../python-on-demand.md#search-private-job-history) survived deployment and restart. Both browser clients refreshed active runs automatically and supported [role-filtered job catalogs](../python-on-demand.md#configure-a-job-catalog) with separate queues. [Typed inputs](../python-on-demand.md#declare-typed-job-parameters) passed offline, CLI and browser batch calculations. [Six capacity trials](../python-capacity.md) kept a 50 ms Modbus handler active alongside eight jobs and one report. Two logical CPUs had little spare capacity. [Project calculation limits](../python-capacity.md#configure-calculation-limits) now support shared slots, per-worker budgets and administrator diagnostics. [Scheduled history](../python-jobs.md#inspect-schedule-history) records attempts across restarts with optional retries, missed-period policies and shared calculation budgets. Additional targets and native packages remain open. |
+| P1 | Python on Windows · EB, EC, EE | [Pinned handlers](../python-environments.md#reproduce-the-windows-test) passed offline installation and restart-based upgrade and rollback with a local wheel and simulated Modbus (2468 → 2469 → 2468). Rust tests cover SQLite maintenance locks, history, retries and queued cancellation across restart. The formatter test checks 24 PDF rows and CSV quoting. Windows worker budgets, live publication, database maintenance CLI and browser job execution remain open. |
 | P1 | Portable setup and browser inspection · EY, DQ, CN, EZ | Prove a toolchain-free start, cross-platform CLI and browser review, and read-only live bindings. |
-| P1 | Maintenance · CJ, FA | Provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
+| P1 | Maintenance · CJ, FA | Add offline tag impact queries, provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
 | Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
 | P1 | Deployment · DR, ED | [Deployment CLI](../application-deployment.md) passed authenticated preflight, staging, publication and rollback on a running [Linux transfer station](../pump-station.md#verify-a-selection-on-a-local-gateway). A [read-only Modbus monitor](../application-deployment.md#deploy-read-only-modbus-mappings) can also swap compatible input mappings and change polling. Python-only publication uses a local owner-only CLI. Other drivers, endpoint changes and full project replacement remain open. |
@@ -42,6 +44,47 @@ Updated 2026-12-26 codex [GPT-6] for durable Linux Python scheduling. Results be
 
 **Historical toolchain tasks.** BB is superseded. The repository pins Rust 1.100.0 in 34b8cb9. Earlier upgrade briefs are historical review items. Do not downgrade.
 
+## Backlog analysis
+
+The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leaving 84 for planning before deferrals. The 16 submitted briefs are a separate review queue. A completed demo or passing fixture does not close a release gate.
+
+| Scope | Open | In progress | Submitted | Merged | Rejected |
+|---|---:|---:|---:|---:|---:|
+| Phases 0–3 | 0 | 0 | 0 | 22 | 0 |
+| Phase 4 | 38 | 17 | 12 | 35 | 1 |
+| Phase 5 | 16 | 14 | 4 | 0 | 0 |
+
+**Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. Reuse EP for a two-drive template, the cooling loop and machine examples. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
+
+### Parallel engineering assignments
+
+Use these roles when planning parallel milestones. The senior architect is the
+single point of contact for the maintainer. Formal brief ownership and independent
+review remain in the task rows below.
+
+| Role | Ongoing responsibilities | Next assignment |
+|---|---|---|
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate FB and FC with DT, review data quality and verify convergence |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Capture tag snapshots and receivers atomically and handle lagged subscribers |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Invalidate stale Runtime values through reconnect and test per-path recovery |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Reproduce the final-update race and verify independent clients on Windows |
+
+**Milestone handoff.** The architect assigns distinct files and identifies shared
+contracts before parallel work begins. Backend and frontend engineers pair Rust
+and TypeScript protocol changes and test their own changes. QA independently
+reproduces failures and verifies the combined workflow. Each engineer reports
+changes, checks run, unresolved risks and decisions needed. The architect reviews
+the integrated result, updates the board and brings decisions to the maintainer.
+Record simulator, browser and hardware evidence separately.
+
+**Recommended sequence for authoring**
+
+1. **Finish DY with DQ and DZ.** The offline CLI can plan, generate, validate, inspect, compare, merge, export and check observations. Read-only file following passed same-tab recovery in Windows Chrome with an automated picker. The local CLI service passed host, origin, session, project boundary and same-tab recovery checks. Screen text now supports concurrent review and authenticated staging. Test revision-aware undo, native file selection and broader project synchronization.
+2. **Prove source fidelity with DX, CC and EF.** Round-trip a project through files and existing Designer forms. Preserve Python source, IDs and unrelated settings. Run the binding and clipping scenarios against the resulting revision. Current migration covers generated machine and pump layouts only.
+3. **Prove submission with DR and ED.** Use the existing authenticated revision protocol. Reject stale or denied drafts, verify the active revision and rehearse rollback. A local simulation package or successful review grants no publication authority.
+
+Keep the separate P0 gateway and driver checks visible. BC–BG need acceptance review, BH remains open, and BL, BM and BN retain specific retry, subscription and integer-range work. Track the existing briefs before opening another milestone for these tasks.
+
 ## Phase 4 — 1.0 release (in progress)
 
 The dated planning notes below describe scope at the time of each decision. See the [delivery queue](#delivery-and-review-queue) for current evidence and the task tables for review status.
@@ -52,7 +95,7 @@ clarifies standalone local HMI project repositories, optional GitHub branches an
 pull-request review, shared visual/agent source, offline CI and two-developer
 conflict/clean-checkout proof under DX/DY/DZ. ED/DR preserve candidate identity and
 explicit authorized deployment; Git push/merge never publishes implicitly.
-DX and DY support offline generation and candidate edits. Team editing and full project publication remain pending.
+DX and DY support standalone simulation workspaces and saved revision merges. Live team editing and full project publication remain pending.
 
 **Beta horizon and future edge + cloud direction (2026-10-24):** the
 [roadmap](../roadmap.md#beta-planning-horizon--updated-2026-10-24) records at least
@@ -96,22 +139,25 @@ See ED and DR for deployment progress.
 | CODEX-EJ | Build local architecture HTML handbook excluded from website publishing | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-EJ-local-architecture-html.md`](tasks/CODEX-EJ-local-architecture-html.md) |
 | CODEX-EK | Evaluate and standardize compatible frontend tooling on Bun | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-EK-bun-tooling-compatibility.md`](tasks/CODEX-EK-bun-tooling-compatibility.md) |
 | CODEX-EA | Reconcile project engineering scripting and deployment direction | codex | submitted | 2026-09-29 codex [GPT-6] | [`CODEX-EA-project-engineering-direction.md`](tasks/CODEX-EA-project-engineering-direction.md) |
-| CODEX-FA | Reproduce gateway faults from read-only diagnostic reports | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-FA-maintenance-diagnostics.md`](tasks/CODEX-FA-maintenance-diagnostics.md) |
-| CODEX-EB | Implement bounded Python jobs and PDF CSV report artifacts | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-EB-script-jobs-report-artifacts.md`](tasks/CODEX-EB-script-jobs-report-artifacts.md) |
-| CODEX-EC | Prepare reproducible optional Python project environments | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-EC-python-environment-preparation.md`](tasks/CODEX-EC-python-environment-preparation.md) |
+| CODEX-FA | Reproduce gateway faults from read-only diagnostic reports | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FA-maintenance-diagnostics.md`](tasks/CODEX-FA-maintenance-diagnostics.md) |
+| CODEX-FB | Keep live tag snapshots and updates consistent across reconnects | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FB-live-tag-resynchronization.md`](tasks/CODEX-FB-live-tag-resynchronization.md) |
+| CODEX-FC | Propagate signal age and quality across acquisition and consumers | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FC-signal-freshness.md`](tasks/CODEX-FC-signal-freshness.md) |
+| CODEX-FD | Persist alarm occurrence identity and coordinate acknowledgments | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FD-alarm-occurrences.md`](tasks/CODEX-FD-alarm-occurrences.md) |
+| CODEX-EB | Implement bounded Python jobs and PDF CSV report artifacts | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-EB-script-jobs-report-artifacts.md`](tasks/CODEX-EB-script-jobs-report-artifacts.md) |
+| CODEX-EC | Prepare reproducible optional Python project environments | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-EC-python-environment-preparation.md`](tasks/CODEX-EC-python-environment-preparation.md) |
 | CODEX-ED | Add target-aware project publishing and offline deployment | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-ED-project-target-deployment.md`](tasks/CODEX-ED-project-target-deployment.md) |
 | CODEX-EF | Prove paired custom component authoring and packaging | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-EF-component-authoring-contract.md`](tasks/CODEX-EF-component-authoring-contract.md) |
 | CODEX-DW | Record open project and agent-assisted Designer architecture | codex | submitted | 2026-09-27 codex [GPT-6] | [`CODEX-DW-agent-authoring-direction.md`](tasks/CODEX-DW-agent-authoring-direction.md) |
-| CODEX-DX | Define portable project source and offline schema contract | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DX-portable-project-contract.md`](tasks/CODEX-DX-portable-project-contract.md) |
-| CODEX-DY | Add headless project CLI and local browser preview service | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-DY-project-cli-authoring.md`](tasks/CODEX-DY-project-cli-authoring.md) |
-| CODEX-DZ | Synchronize Designer drafts with external project edits | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-DZ-designer-external-edits.md`](tasks/CODEX-DZ-designer-external-edits.md) |
+| CODEX-DX | Define portable project source and offline schema contract | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DX-portable-project-contract.md`](tasks/CODEX-DX-portable-project-contract.md) |
+| CODEX-DY | Add headless project CLI and local browser preview service | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DY-project-cli-authoring.md`](tasks/CODEX-DY-project-cli-authoring.md) |
+| CODEX-DZ | Synchronize Designer drafts with external project edits | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DZ-designer-external-edits.md`](tasks/CODEX-DZ-designer-external-edits.md) |
 | CODEX-DL | Accepted engine foundation, capacity research and restart program | codex | submitted | 2026-09-27 codex [GPT-6] | [`CODEX-DL-accepted-engine-capacity-plan.md`](tasks/CODEX-DL-accepted-engine-capacity-plan.md) |
 | CODEX-DM | Extract pure domain and storage-independent wire schema | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-DM-domain-schema-boundaries.md`](tasks/CODEX-DM-domain-schema-boundaries.md) |
 | CODEX-DN | Expose embeddable engine and prove independent public-API consumer | codex | open | 2026-09-29 codex [GPT-6] | [`CODEX-DN-embeddable-engine-api.md`](tasks/CODEX-DN-embeddable-engine-api.md) |
 | CODEX-DO | Implement minimal engine and Edge Standard Medium feature profiles | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-DO-minimal-runtime-profiles.md`](tasks/CODEX-DO-minimal-runtime-profiles.md) |
 | CODEX-DP | Replace custom HTTP transport with Axum Hyper adapters | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DP-axum-transport.md`](tasks/CODEX-DP-axum-transport.md) |
-| CODEX-DQ | Deliver offline browser designer and configured gateway routing | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-DQ-browser-designer-delivery.md`](tasks/CODEX-DQ-browser-designer-delivery.md) |
-| CODEX-DR | Add revision-checked drafts and atomic project publishing | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-DR-draft-publish-integrity.md`](tasks/CODEX-DR-draft-publish-integrity.md) |
+| CODEX-DQ | Deliver offline browser designer and configured gateway routing | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DQ-browser-designer-delivery.md`](tasks/CODEX-DQ-browser-designer-delivery.md) |
+| CODEX-DR | Add revision-checked drafts and atomic project publishing | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DR-draft-publish-integrity.md`](tasks/CODEX-DR-draft-publish-integrity.md) |
 | CODEX-DS | Implement bounded durable historian ingestion and thirty-day retention | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DS-historian-ingest-retention.md`](tasks/CODEX-DS-historian-ingest-retention.md) |
 | CODEX-DT | Establish Edge Standard Medium capacity and resource evidence | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DT-capacity-resource-harness.md`](tasks/CODEX-DT-capacity-resource-harness.md) |
 | CODEX-DU | Upgrade frontend tool families with compatibility and footprint checks | codex | submitted | 2026-10-21 codex [GPT-6] | [`CODEX-DU-frontend-toolchain-modernization.md`](tasks/CODEX-DU-frontend-toolchain-modernization.md) |
@@ -121,7 +167,7 @@ See ED and DR for deployment progress.
 | CODEX-BD | Refuse to boot without an explicit JWT signing secret — remove the hardcoded fallback | codex | in-progress | 2026-11-24 codex [GPT-6] | [`CODEX-BD-jwt-secret-boot-refusal.md`](tasks/CODEX-BD-jwt-secret-boot-refusal.md) |
 | CODEX-BE | Backup HTTP side-channel hardening — pre-auth body cap, header-first auth, TLS parity | codex | in-progress | 2026-11-24 codex [GPT-6] | [`CODEX-BE-backup-http-hardening.md`](tasks/CODEX-BE-backup-http-hardening.md) |
 | CODEX-BF | Server-authoritative tag-write authorization — replace client-steerable view ACL | codex | in-progress | 2026-11-24 codex [GPT-6] | [`CODEX-BF-server-authoritative-write-acl.md`](tasks/CODEX-BF-server-authoritative-write-acl.md) |
-| CODEX-BG | Auth + connection hardening — login rate-limit/lockout, connection caps, message/subscription limits | codex | in-progress | 2026-11-24 codex [GPT-6] | [`CODEX-BG-auth-rate-limit-conn-caps.md`](tasks/CODEX-BG-auth-rate-limit-conn-caps.md) |
+| CODEX-BG | Auth + connection hardening — login rate-limit/lockout, connection caps, message/subscription limits | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-BG-auth-rate-limit-conn-caps.md`](tasks/CODEX-BG-auth-rate-limit-conn-caps.md) |
 | CODEX-BH | Audit hash-chain tamper-evidence — HMAC keyed digest + external anchor option | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BH-audit-hmac-hash-chain.md`](tasks/CODEX-BH-audit-hmac-hash-chain.md) |
 | CODEX-BI | Gateway driver dispatch — route driver_type to the correct driver and adopt DriverSupervisor | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BI-gateway-driver-dispatch.md`](tasks/CODEX-BI-gateway-driver-dispatch.md) |
 | CODEX-BJ | DriverUpdate connection-state signal — distinguish one bad tag from a lost connection | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BJ-driverupdate-connection-state.md`](tasks/CODEX-BJ-driverupdate-connection-state.md) |
@@ -143,8 +189,8 @@ See ED and DR for deployment progress.
 | CODEX-BZ | Gateway client robustness — socket teardown, write/ack feedback, request timeouts, error correlation | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BZ-gateway-client-robustness.md`](tasks/CODEX-BZ-gateway-client-robustness.md) |
 | CODEX-CA | Alarm subscription lifecycle — add alarm.unsubscribe, stop re-subscribe churn | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CA-alarm-subscription-lifecycle.md`](tasks/CODEX-CA-alarm-subscription-lifecycle.md) |
 | CODEX-CB | Runtime subscription + render architecture — scale to hundreds of sub-second tags | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CB-runtime-subscription-render-scaling.md`](tasks/CODEX-CB-runtime-subscription-render-scaling.md) |
-| CODEX-CC | Designer editing integrity — script-source cross-contamination, uneditable JSON props, input races, reconnect | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CC-designer-editing-integrity.md`](tasks/CODEX-CC-designer-editing-integrity.md) |
-| CODEX-CD | Component theming + accessibility — CSS-variable adoption, configurable labels, keyboard/switch semantics | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-CD-component-theming-accessibility.md`](tasks/CODEX-CD-component-theming-accessibility.md) |
+| CODEX-CC | Designer editing integrity — script-source cross-contamination, uneditable JSON props, input races, reconnect | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-CC-designer-editing-integrity.md`](tasks/CODEX-CC-designer-editing-integrity.md) |
+| CODEX-CD | Component theming + accessibility — CSS-variable adoption, configurable labels, keyboard/switch semantics | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-CD-component-theming-accessibility.md`](tasks/CODEX-CD-component-theming-accessibility.md) |
 | CODEX-CE | Alarm deadband/hysteresis + on/off delay — stop analog-alarm chattering | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CE-alarm-deadband-delay.md`](tasks/CODEX-CE-alarm-deadband-delay.md) |
 | CODEX-CF | Alarm ack state-machine fix — ack re-evaluates, no stuck-active on a stalled tag, no spurious transitions | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CF-alarm-ack-state-machine.md`](tasks/CODEX-CF-alarm-ack-state-machine.md) |
 | CODEX-CG | Historian read-path SQL downsampling — bucket server-side instead of loading all raw rows | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CG-historian-sql-downsampling.md`](tasks/CODEX-CG-historian-sql-downsampling.md) |
@@ -266,14 +312,14 @@ does not pull post-1.0 implementation into the current release.
 
 | Id | Title | Owner | Status | Last update | File |
 |---|---|---|---|---|---|
-| CODEX-EE | Add named project database access for Python scripts | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-EE-named-database-scripting.md`](tasks/CODEX-EE-named-database-scripting.md) |
+| CODEX-EE | Add named project database access for Python scripts | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-EE-named-database-scripting.md`](tasks/CODEX-EE-named-database-scripting.md) |
 | CODEX-DV | Package optional shared-UI desktop designer with responsiveness proof | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-DV-desktop-host-performance.md`](tasks/CODEX-DV-desktop-host-performance.md) |
 | CODEX-CM | Evidence-based manufacturing platform roadmap and task program | codex | submitted | 2026-09-29 codex [GPT-6] | [`CODEX-CM-manufacturing-platform-plan.md`](tasks/CODEX-CM-manufacturing-platform-plan.md) |
 | CODEX-CN | Linux Designer v1 parity and three-platform release proof | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-CN-linux-designer-v1-parity.md`](tasks/CODEX-CN-linux-designer-v1-parity.md) |
 | CODEX-CO | Module SDK and module-owned storage contract | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CO-module-sdk-storage-contract.md`](tasks/CODEX-CO-module-sdk-storage-contract.md) |
 | CODEX-CP | Versioned project templates and deterministic scenario engine | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CP-project-templates-scenario-engine.md`](tasks/CODEX-CP-project-templates-scenario-engine.md) |
 | CODEX-CQ | Optional equipment model and manufacturing fact/projection layer | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CQ-equipment-manufacturing-facts.md`](tasks/CODEX-CQ-equipment-manufacturing-facts.md) |
-| CODEX-CR | Server-authoritative machine command gateway and action ACLs | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-CR-command-gateway-action-acl.md`](tasks/CODEX-CR-command-gateway-action-acl.md) |
+| CODEX-CR | Server-authoritative machine command gateway and action ACLs | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-CR-command-gateway-action-acl.md`](tasks/CODEX-CR-command-gateway-action-acl.md) |
 | CODEX-CS | Manufacturing component pack and interactive line layout | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CS-manufacturing-components-line-layout.md`](tasks/CODEX-CS-manufacturing-components-line-layout.md) |
 | CODEX-CT | Production monitoring, targets, machine state, and timeline module | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CT-production-state-timeline.md`](tasks/CODEX-CT-production-state-timeline.md) |
 | CODEX-CU | Alarm maturity and equipment-aware fault analytics | codex | open | 2026-09-01 codex [gpt-5] | [`CODEX-CU-alarm-fault-analytics.md`](tasks/CODEX-CU-alarm-fault-analytics.md) |

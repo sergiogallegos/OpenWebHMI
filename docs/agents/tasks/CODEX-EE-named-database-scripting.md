@@ -5,7 +5,7 @@ owner: codex
 phase: 5
 status: in-progress
 created: 2026-09-29
-last-update: 2026-12-26 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-EE — Add named project database access for Python scripts
@@ -74,6 +74,10 @@ Added [offline maintenance](../../python-databases.md#offline-backup) for one ma
 Three consecutive runs passed all 10 environment tests with loopback Modbus and Chromium. Backed up three batches, retained the newest, restored the original bytes, restored a missing database and reopened it in a pinned gateway to add a fourth record. Verified refusal while live or pinned, on stale review, failed recovery copy, orphan journals, bad checksum, damaged SQLite and mismatched identity. The Rust lock regression and orphan-journal test failed before their fixes.
 
 Workspace build, Clippy, formatting, docs and Rust tests passed (254 passed, one Cell 1 test ignored). The scripting suite without default features passed 11 tests. Pyright passed for the CLI and scripting package. No Windows, physical hardware, manual Designer round trip or power-loss test. Maintenance requires a stopped gateway. Scheduling, schema migration and archive rotation remain separate.
+
+### 2026-12-27 21:57  codex [GPT-6]
+
+Windows now uses a regular lock file for the optional SQLite adapter. The shared lock remains held while releases are open and prevents exclusive maintenance until the last release closes. Unix keeps its directory lock for compatibility with the maintenance CLI. Three Windows database tests failed with access denied before the fix. Three consecutive runs of the 45 targeted gateway and scripting tests passed with `project-db`. Windows maintenance commands, managed database activation and the Designer round trip remain unverified.
 
 ## Claude review
 

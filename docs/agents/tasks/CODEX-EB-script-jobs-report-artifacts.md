@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-29
-last-update: 2026-12-26 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-EB — Implement bounded Python jobs and PDF CSV report artifacts
@@ -136,6 +136,16 @@ Implemented [durable scheduling](../../python-jobs.md#choose-a-recovery-policy) 
 The new registration test failed before the validator accepted retry and missed-period fields. Three consecutive runs passed all 22 environment tests with Linux, simulated Modbus, SQLite and Chromium. Verified a failed first attempt, retry, worker limits, a blocked manual request, interruption and restart, cancellation and timeout records. A separate pinned simulation ran the documented trigger with a shortened interval. A disposable CPU-bound fixture terminated via SIGPROF. Fixed-time SQLite tests covered both recovery policies, retry exhaustion and cancellation, project identity, locking and retention.
 
 Workspace build, Clippy, formatting, docs, Rust tests (261 passed and one Cell 1 hardware test ignored), frontend typechecking, 227 source tests, builds, scripting Pyright, strict script typechecking, Python compilation and the clean source license self-test passed. Without default features the gateway check and three journal tests passed. History is local to the store owner. No Windows, physical device, native shell, power-cut or sustained mixed-load validation ran. External effects can outlive a failed invocation. Use retries only for idempotent scripts.
+
+### 2026-12-27 21:50  codex [GPT-6]
+
+Windows denied directory opens in job history, schedule history and the optional project database. These stores now lock a dedicated `.lock` file on Windows. Unix retains the directory lock shared with offline maintenance. Enabled the existing history and scheduler tests on Windows. A new single-slot test stops a worker with a running job after cancelling a queued job. Reopening the journal preserves the cancellation and reports the unfinished job as interrupted.
+
+Reproduced the lock failures before the fix. Three consecutive Windows runs passed all 45 gateway and scripting unit and host tests with `project-db`, Rust 1.100.0 and explicit CPython 3.12.10. The recovery test uses a pending calculation and temporary SQLite storage. Managed environment preparation, live publication and worker budgets remain Linux-only. No Linux rerun, browser, hardware or full workspace validation in this pass.
+
+### 2026-12-27 21:58  codex [GPT-6]
+
+The report formatter test initially failed on Windows because importing the formatter also imported the Linux resource module. Worker execution still requires that module. Three runs of seven Windows Python checks passed, including CSV quoting, PDF object offsets, title and all 24 rows with escaped text. These are direct formatter assertions. Managed report execution, visual inspection and browser downloads were not exercised on Windows.
 
 ## Claude review
 

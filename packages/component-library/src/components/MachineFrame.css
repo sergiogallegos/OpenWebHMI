@@ -443,7 +443,7 @@ body:has(#root > main > section > .machine-frame) {
   h2 {
     color: var(--text-primary);
   }
-  button:not(.ow-device):not(nav button):not(.command-start:enabled):not(
+  button:not(nav button):not(.command-start:enabled):not(
       .command-stop:enabled
     ):not(.selected) {
     background: var(--surface);

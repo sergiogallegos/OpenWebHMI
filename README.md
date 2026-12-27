@@ -40,7 +40,9 @@ A single **Rust gateway** owns the project, the tags, the drivers, the historian
 
 ### v1.0 target scope
 
-The [authoring plan](docs/planning/agent-authoring.md) targets a shared, versioned project for coding agents and manual editing. The [current Designer](docs/graphics-catalog.md) supports preview and form-based edits. Shared round-trip editing and integrated publishing are planned. No AI provider is required.
+The [authoring plan](docs/planning/agent-authoring.md) targets a shared, versioned project for coding agents and manual editing. The [current Designer](docs/graphics-catalog.md) supports preview and form-based edits. For existing script-free projects, [review and stage screen text](docs/screen-revisions.md) with the CLI and resolve simultaneous edits in Designer. An administrator controls publication. Full project round trips and deployment remain in development. No AI provider is required.
+
+The [capability review](output/OpenWebHMI_Capability_Review.md) maps 64 requirements to project evidence. The [engineering board](docs/agents/board.md) tracks live tag synchronization, quality and alarm recovery.
 
 - **Single gateway** per deployment (no clustering / federation).
 - **Target: ≤ 50,000 live tags** under one gateway on the defined Medium workload; capacity is not yet validated.

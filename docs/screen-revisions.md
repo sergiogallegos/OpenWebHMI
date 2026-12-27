@@ -13,6 +13,58 @@ For a combined screen, alarm and history edit, use [application deployment](appl
 3. In a second Designer session review the draft. Verify each proposed value. Administrators can **Publish draft**. Confirm the open Runtime updates. A stale editor must review again. Preserve unsaved notes before reloading.
 4. Compare the rollback column with the current values. With no outstanding draft, an administrator can **Restore previous screens**. Verify the earlier text and the new version in Runtime.
 
+## Pull and stage from the CLI
+
+Use a Designer or Administrator account. Set `OWHMI_GATEWAY` to the trusted WebSocket endpoint and inject `OWHMI_TOKEN` into the CLI process. Alternatively, leave the token unset and supply `OWHMI_USER` and `OWHMI_PASSWORD` for a fresh login. Keep credentials out of files, command arguments and transcripts. The authenticated handshake uses a token query parameter, so configure proxies to omit query strings from logs.
+
+Use `wss://` with a DNS name or IPv4 address and platform trust roots. Plain `ws://` requires `127.0.0.1` or `[::1]`, an explicit port and the root path. Credentials, query strings, fragments and redirects are rejected. The CLI limits requests to 1 MiB and replies to 4 MiB, including the full project snapshot.
+
+```powershell
+# Supply credentials through the environment before running these commands.
+$env:OWHMI_GATEWAY = 'wss://gateway.example.invalid/'
+owhmi project pull phase1-demo --out draft.json
+# Edit only views in draft.json, then review both comparisons offline.
+owhmi project changes draft.json
+```
+
+Pull creates a new UTF-8 JSON file and refuses to overwrite an existing path. Treat it as private project data. The version 1 `openwebhmi.screen-draft` contains the endpoint, project ID, published version, editor generation, management flags, `published_views`, `base_views`, `base_id` and editable `views`. When `from_draft` is true the starting point includes another author's staged edits. Preserve all fields except view titles and unbound Label `props.text` in `views`. Keep the file under 8 MiB.
+
+Check `changes` for your edits and `against_published` for the combined effect on the active screens. Both list the view, component, field and before/after text. Confirm the gateway, project, version and generation with the reviewer. The review ID binds the stage action to that baseline and candidate. It is a content check, and gateway permissions still apply.
+
+```powershell
+# Use the exact review_id approved for this change.
+owhmi project submit draft.json --reviewed APPROVED_ID
+owhmi project pull phase1-demo --out verified.json
+```
+
+A successful submission returns `action: stage`, `published: false` and a new generation. The local file retains its original baseline. Verify the staged text in the new file or in **Screen revisions**. An administrator separately decides whether to publish.
+
+Failures return JSON and exit status 2. Fix invalid edits (`screen_draft`) or empty changes (`no_changes`) locally. Review again on `review_mismatch`. Check identity and destination on `gateway_auth` or `gateway_mismatch`. On `revision_conflict` or `stage_unconfirmed`, pull to a new file and compare before taking further action. A lost acknowledgement may mean the draft was already staged. Never automatically resubmit.
+
+## Recover an interrupted submission
+
+If the acknowledgement is lost, keep the original file and approved ID. Restore access to the same endpoint and run this read-only check.
+
+```powershell
+owhmi project reconcile draft.json --reviewed APPROVED_ID
+```
+
+Compare `reviewed_version` and `reviewed_generation` with the current `version` and `generation`. Exit 0 means the observation succeeded. Inspect `status` before deciding what to do.
+
+| Status | What the gateway currently shows | Next action |
+|---|---|---|
+| `draft_matches` | The exact candidate is staged one generation later with the original published screens and version. Another author could have staged identical text. | Avoid a duplicate submission. Verify the draft in Designer. |
+| `baseline_unchanged` | The entire reviewed baseline still matches. An in-flight operation could still finish. | Check again once the connection settles. Require an explicit decision to submit. |
+| `diverged` | Another state, including a later publication or rollback, was observed. | Pull a fresh file and review the differences. |
+
+The command never stages, publishes or edits the file. A changed file, a different gateway or missing author permission stops the check.
+
+## Review simultaneous edits in Designer
+
+Choose **Review latest** while your edits are still open. When the draft generation changes, compare original, local and incoming text. Independent edits combine automatically. Choose **Use local** or **Use incoming** for each overlap and **Apply reviewed edits** to update your local copy. **Use latest draft** drops local changes. Only **Stage draft** sends the combined edits. If the published version changed, copy your unsaved text and reopen the project before continuing.
+
+If the connection drops, keep the tab open. Choose **Reconnect** and **Review latest**. On session expiry the editor hides the draft. Choose **Sign in again** with the original account and review the current generation. A replacement account with the same name cannot resume the draft. Unsaved text lives in tab memory and is lost on page reload.
+
 ## Agent contract
 
 Use an authenticated WebSocket session. Begin with `project.load` to obtain the complete published views and use the following request to obtain the current editor state.

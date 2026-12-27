@@ -47,7 +47,15 @@ export type DesignerAlarm = {
 
 export type DesignerScriptTrigger =
   | { kind: "on_tag_change"; path: string }
-  | { kind: "scheduled_job"; schema_version: 1; identity: string; every_seconds: number; reads: string[]; missed?: "skip" | "run_once"; retry?: { max_retries: number; delay_seconds: number } }
+  | {
+      kind: "scheduled_job";
+      schema_version: 1;
+      identity: string;
+      every_seconds: number;
+      reads: string[];
+      missed?: "skip" | "run_once";
+      retry?: { max_retries: number; delay_seconds: number };
+    }
   | { kind: "on_timer"; every_ms: number }
   | { kind: "on_alarm"; alarm_id: string }
   | { kind: "on_button_click"; component_id: string };
@@ -87,39 +95,53 @@ export type DesignerProjectChange = {
 type WebSocketCtor = new (url: string) => WebSocket;
 type ProjectChangeCallback = (change: DesignerProjectChange) => void;
 type ScriptEventCallback = (event: DesignerScriptEvent) => void;
+export type DesignerConnectionState =
+  "connecting" | "connected" | "disconnected" | "authentication-required";
+
+type RequestFor<Kind extends string, Result> = {
+  kind: Kind;
+  requestId?: string;
+  resolve: (result: Result) => void;
+  reject: (error: Error) => void;
+};
+
+type PendingRequest =
+  | RequestFor<"load", DesignerProject>
+  | RequestFor<"save", number>
+  | RequestFor<"read", unknown>
+  | RequestFor<"users", AuthUser[]>;
 
 /** Gateway client used by the form-based designer. */
 export class DesignerClient {
   readonly reports = new ReportRequests((message) => this.send(message));
-  private ws: WebSocket | null = null;
-  private readonly projectChangeCallbacks = new Set<ProjectChangeCallback>();
+  private connection?: {
+    socket: WebSocket;
+    ready: Promise<void>;
+    close: (error: Error, expired?: boolean) => void;
+  };
+  private actor?: { id: string; username: string; roles: string[] };
+  private state: DesignerConnectionState = "disconnected";
+  private readonly transitions: DesignerConnectionState[] = [];
+  private readonly listeners = new Set<(state: DesignerConnectionState) => void>();
+  private readonly projectChangeCallbacks = new Map<string, Set<ProjectChangeCallback>>();
   private readonly scriptEventCallbacks = new Map<string, Set<ScriptEventCallback>>();
-  private readonly pendingProjectLoads: Array<{
-    resolve: (project: DesignerProject) => void;
-    reject: (error: Error) => void;
-  }> = [];
-  private readonly revisions = new Map<string, {
-    resolve: (state: RevisionState) => void;
-    reject: (error: Error) => void;
-  }>();
-  private readonly pendingSaves = new Map<
+  private readonly pending: PendingRequest[] = [];
+  private readonly revisions = new Map<
     string,
     {
-      resolve: (version: number) => void;
+      projectId: string;
+      action: RevisionAction;
+      resolve: (state: RevisionState) => void;
       reject: (error: Error) => void;
     }
   >();
-  private readonly pendingArtifactReads = new Map<
-    string,
-    {
-      resolve: (body: unknown) => void;
-      reject: (error: Error) => void;
-    }
-  >();
-  private readonly pendingUserLists: Array<{
-    resolve: (users: AuthUser[]) => void;
-    reject: (error: Error) => void;
-  }> = [];
+  private take<Kind extends PendingRequest["kind"]>(kind: Kind, requestId?: string) {
+    const index = this.pending.findIndex(
+      (item) => item.kind === kind && item.requestId === requestId,
+    );
+    if (index < 0) return undefined;
+    return this.pending.splice(index, 1)[0] as Extract<PendingRequest, { kind: Kind }>;
+  }
 
   constructor(
     private readonly url: string,
@@ -127,49 +149,135 @@ export class DesignerClient {
     private readonly webSocketImpl: WebSocketCtor = WebSocket,
   ) {}
 
-  /** Open the websocket connection. */
-  connect(): Promise<void> {
-    if (this.ws?.readyState === WebSocket.OPEN) {
-      return Promise.resolve();
-    }
+  /** Report the current state immediately, then all transport transitions. */
+  onConnectionChange(callback: (state: DesignerConnectionState) => void): () => void {
+    this.listeners.add(callback);
+    callback(this.state);
+    return () => this.listeners.delete(callback);
+  }
 
-    return new Promise((resolve, reject) => {
-      const ws = new this.webSocketImpl(withToken(this.url, this.token));
-      this.ws = ws;
-      ws.onopen = () => resolve();
-      ws.onerror = () => reject(new Error(`failed to connect to ${this.url}`));
-      ws.onmessage = (event) => this.handleMessage(event.data);
-      ws.onclose = () => {
-        this.rejectPending(new Error("gateway connection closed"));
+  private setState(state: DesignerConnectionState) {
+    // A listener may reconnect immediately. Finish delivering the disconnect
+    // to every observer before announcing the next transport.
+    if (this.transitions.push(state) > 1) return;
+    try {
+      for (const next of this.transitions) {
+        this.state = next;
+        for (const callback of this.listeners) callback(next);
+      }
+    } finally {
+      this.transitions.length = 0;
+    }
+  }
+
+  /** Open a single connection, restoring subscriptions only. */
+  connect(): Promise<void> {
+    if (this.state === "authentication-required" && !this.token)
+      return Promise.reject(new Error("Sign in again to resume this session."));
+    if (this.connection && this.connection.socket.readyState >= WebSocket.CLOSING) {
+      this.disconnect();
+    }
+    if (this.connection) return this.connection.ready;
+    let socket: WebSocket;
+    try {
+      socket = new this.webSocketImpl(withToken(this.url, this.token));
+    } catch (reason) {
+      return Promise.reject(reason);
+    }
+    let close!: (error: Error, expired?: boolean) => void;
+    const ready = new Promise<void>((resolve, reject) => {
+      close = (error, expired = false) => {
+        if (this.connection?.socket !== socket) return;
+        // A disconnect listener can immediately open another socket. Detach this
+        // one and settle its work first so late frames cannot affect the retry.
+        this.connection = undefined;
+        reject(error);
+        this.rejectPending(error);
+        if (socket.readyState < WebSocket.CLOSING) socket.close();
+        if (expired) this.token = null;
+        this.setState(expired ? "authentication-required" : "disconnected");
+      };
+      socket.onerror = () => close(new Error("gateway connection failed"));
+      socket.onclose = (event) =>
+        close(new Error("gateway connection closed"), event?.code === 1008);
+      socket.onmessage = (event) => {
+        if (this.connection?.socket === socket && this.state === "connected")
+          this.handleMessage(event.data);
+      };
+      socket.onopen = () => {
+        if (this.connection?.socket !== socket) return;
+        try {
+          for (const project_id of this.projectChangeCallbacks.keys())
+            this.send({ kind: "project.subscribe", project_id });
+          for (const project_id of this.scriptEventCallbacks.keys())
+            this.send({ kind: "script.subscribe", project_id });
+        } catch (reason) {
+          close(reason instanceof Error ? reason : new Error(String(reason)));
+          return;
+        }
+        resolve();
+        this.setState("connected");
       };
     });
+    this.connection = { socket, ready, close };
+    this.setState("connecting");
+    return ready;
+  }
+
+  /** Retry a lost connection with the existing session token. */
+  reconnect(): Promise<void> {
+    return this.connect();
   }
 
   /** Authenticate and store the returned JWT for the next connection. */
   login(username: string, password: string): Promise<void> {
+    return this.authenticate(username, password, false);
+  }
+
+  /** Renew this tab's existing identity. Never transfer drafts to a replacement account. */
+  reauthenticate(password: string, requireAuthor: boolean): Promise<void> {
+    if (!this.actor) return Promise.reject(new Error("Missing original account."));
+    return this.authenticate(this.actor.username, password, requireAuthor);
+  }
+
+  private authenticate(username: string, password: string, requireAuthor: boolean): Promise<void> {
     return new Promise((resolve, reject) => {
       const ws = new this.webSocketImpl(this.url);
-      ws.onopen = () => {
-        ws.send(JSON.stringify({ kind: "auth.login", username, password }));
+      const finish = (error?: Error) => {
+        ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+        ws.close();
+        if (error) reject(error);
+        else resolve();
       };
-      ws.onerror = () => reject(new Error(`failed to connect to ${this.url}`));
-      ws.onclose = () => reject(new Error("gateway closed before login completed"));
+      ws.onopen = () => {
+        try {
+          ws.send(JSON.stringify({ kind: "auth.login", username, password }));
+        } catch {
+          finish(new Error("Could not send sign-in request."));
+        }
+      };
+      ws.onerror = () => finish(new Error("Gateway connection failed."));
+      ws.onclose = () => finish(new Error("gateway closed before login completed"));
       ws.onmessage = (event) => {
         const parsed = parseServerMessage(event.data);
         if (!parsed) {
           return;
         }
         if (parsed.kind === "auth.result") {
-          if (!parsed.session_token) {
-            reject(new Error(parsed.error ?? "login failed"));
-            return;
-          }
+          if (!parsed.session_token || !parsed.user_id || parsed.error)
+            return finish(new Error(parsed.error ?? "login failed"));
+          if (this.actor && parsed.user_id !== this.actor.id)
+            return finish(new Error("Sign in with the original account."));
+          if (
+            requireAuthor &&
+            !parsed.roles.some((role) => role === "Designer" || role === "Administrator")
+          )
+            return finish(new Error("Project author access is required to recover screen edits."));
+          this.actor = { id: parsed.user_id, username, roles: parsed.roles };
           this.token = parsed.session_token;
-          ws.onclose = null;
-          ws.close();
-          resolve();
+          finish();
         } else if (parsed.kind === "error") {
-          reject(new Error(`${parsed.code}: ${parsed.message}`));
+          finish(new Error(`${parsed.code}: ${parsed.message}`));
         }
       };
     });
@@ -177,8 +285,7 @@ export class DesignerClient {
 
   /** Close the websocket connection. */
   disconnect() {
-    this.ws?.close();
-    this.ws = null;
+    this.connection?.close(new Error("gateway connection closed"));
   }
 
   /** Review or advance a draft using both server-issued counters. */
@@ -186,38 +293,44 @@ export class DesignerClient {
     const requestId = crypto.randomUUID();
     return new Promise<RevisionState>((resolve, reject) => {
       this.send({
-        kind: "project.revision", project_id: projectId, request_id: requestId,
-        action, version: token.version, generation: token.generation, views,
+        kind: "project.revision",
+        project_id: projectId,
+        request_id: requestId,
+        action,
+        version: token.version,
+        generation: token.generation,
+        views,
       });
-      this.revisions.set(requestId, { resolve, reject });
+      this.revisions.set(requestId, { projectId, action, resolve, reject });
     });
   }
 
   /** Load a project snapshot. */
   loadProject(projectId: string): Promise<DesignerProject> {
-    const request = new Promise<DesignerProject>((resolve, reject) => {
-      this.pendingProjectLoads.push({ resolve, reject });
+    return new Promise<DesignerProject>((resolve, reject) => {
+      this.send({ kind: "project.load", project_id: projectId });
+      this.pending.push({ kind: "load", resolve, reject });
     });
-    this.send({ kind: "project.load", project_id: projectId });
-    return request;
   }
 
   /** Subscribe to project changes. */
-  subscribeProject(
-    projectId: string,
-    callback: ProjectChangeCallback,
-  ): () => void {
-    this.projectChangeCallbacks.add(callback);
-    this.send({ kind: "project.subscribe", project_id: projectId });
-    return () => {
-      this.projectChangeCallbacks.delete(callback);
-      this.send({ kind: "project.unsubscribe", project_id: projectId });
-    };
+  subscribeProject(projectId: string, callback: ProjectChangeCallback): () => void {
+    return this.subscribe(this.projectChangeCallbacks, "project", projectId, callback);
   }
 
   /** Save a view artifact through the gateway. */
-  saveView(projectId: string, view: View): Promise<number> {
-    return this.saveArtifact(projectId, { kind: "view", id: view.id }, view);
+  saveView(projectId: string, view: View, base: View | null): Promise<number> {
+    const requestId = crypto.randomUUID();
+    return new Promise<number>((resolve, reject) => {
+      this.send({
+        kind: "project.save_view",
+        request_id: requestId,
+        project_id: projectId,
+        base,
+        view,
+      });
+      this.pending.push({ kind: "save", requestId, resolve, reject });
+    });
   }
 
   /** Save the project alarm definition artifact. */
@@ -230,23 +343,18 @@ export class DesignerClient {
     return this.saveArtifact(projectId, { kind: "theme" }, theme);
   }
 
-  private saveArtifact(
-    projectId: string,
-    artifact: ArtifactRef,
-    body: unknown,
-  ): Promise<number> {
+  private saveArtifact(projectId: string, artifact: ArtifactRef, body: unknown): Promise<number> {
     const requestId = `save-${Date.now()}-${randomSuffix()}`;
-    const request = new Promise<number>((resolve, reject) => {
-      this.pendingSaves.set(requestId, { resolve, reject });
+    return new Promise<number>((resolve, reject) => {
+      this.send({
+        kind: "project.save_artifact",
+        request_id: requestId,
+        project_id: projectId,
+        artifact,
+        body,
+      });
+      this.pending.push({ kind: "save", requestId, resolve, reject });
     });
-    this.send({
-      kind: "project.save_artifact",
-      request_id: requestId,
-      project_id: projectId,
-      artifact,
-      body,
-    });
-    return request;
   }
 
   /** Show only the selected script's declared grants, never other manifest settings. */
@@ -261,15 +369,25 @@ export class DesignerClient {
     const names = /^[a-z][a-z0-9_]{0,31}$/;
     const grants: string[] = [];
     for (const [name, connection] of Object.entries(config.connections)) {
-      if (!names.test(name) || !isObject(connection) || !isObject(connection.tables) ||
-          !Array.isArray(connection.readers) || !Array.isArray(connection.writers)) throw invalid;
+      if (
+        !names.test(name) ||
+        !isObject(connection) ||
+        !isObject(connection.tables) ||
+        !Array.isArray(connection.readers) ||
+        !Array.isArray(connection.writers)
+      )
+        throw invalid;
       const operations = [];
       if (connection.readers.includes(scriptId)) operations.push("read");
       if (connection.writers.includes(scriptId)) operations.push("insert");
       if (operations.length === 0) continue;
       for (const [table, columns] of Object.entries(connection.tables)) {
-        if (!names.test(table) || !Array.isArray(columns) ||
-            !columns.every(column => typeof column === "string" && names.test(column))) throw invalid;
+        if (
+          !names.test(table) ||
+          !Array.isArray(columns) ||
+          !columns.every((column) => typeof column === "string" && names.test(column))
+        )
+          throw invalid;
         grants.push(`${name} · ${operations.join(" + ")} · ${table} (${columns.join(", ")})`);
       }
     }
@@ -278,22 +396,33 @@ export class DesignerClient {
 
   private readArtifact(projectId: string, artifact: ArtifactRef): Promise<unknown> {
     const requestId = `artifact-read-${Date.now()}-${randomSuffix()}`;
-    const request = new Promise<unknown>((resolve, reject) => {
-      this.pendingArtifactReads.set(requestId, { resolve, reject });
+    return new Promise<unknown>((resolve, reject) => {
+      this.send({
+        kind: "project.read_artifact",
+        request_id: requestId,
+        project_id: projectId,
+        artifact,
+      });
+      this.pending.push({ kind: "read", requestId, resolve, reject });
     });
-    this.send({ kind: "project.read_artifact", request_id: requestId, project_id: projectId, artifact });
-    return request;
   }
 
   /** Load raw Python source for a project script. */
   async loadScriptSource(projectId: string, scriptId: string): Promise<string> {
     const body = await this.readArtifact(projectId, { kind: "script_source", id: scriptId });
-    return isSourceBody(body) ? body.source : "";
+    if (!isSourceBody(body)) throw new Error("Script source is missing or invalid");
+    return body.source;
   }
 
   /** Save raw Python source for a project script. */
-  saveScriptSource(projectId: string, scriptId: string, source: string): Promise<number> {
-    return this.saveArtifact(projectId, { kind: "script_source", id: scriptId }, { source });
+  saveScriptSource(
+    projectId: string,
+    scriptId: string,
+    source: string,
+    base?: string,
+  ): Promise<number> {
+    const body = base === undefined ? { source } : { base_source: base, next_source: source };
+    return this.saveArtifact(projectId, { kind: "script_source", id: scriptId }, body);
   }
 
   /** Save one script config envelope. */
@@ -304,74 +433,72 @@ export class DesignerClient {
   /** Delete one project artifact. */
   deleteArtifact(projectId: string, artifact: ArtifactRef): Promise<void> {
     const requestId = `delete-${Date.now()}-${randomSuffix()}`;
-    const request = new Promise<void>((resolve, reject) => {
-      this.pendingSaves.set(requestId, {
-        resolve: () => resolve(),
-        reject,
+    return new Promise<void>((resolve, reject) => {
+      this.send({
+        kind: "project.delete_artifact",
+        request_id: requestId,
+        project_id: projectId,
+        artifact,
       });
+      this.pending.push({ kind: "save", requestId, resolve: () => resolve(), reject });
     });
-    this.send({
-      kind: "project.delete_artifact",
-      request_id: requestId,
-      project_id: projectId,
-      artifact,
-    });
-    return request;
   }
 
   /** Subscribe to gateway script events for a project. */
-  subscribeScriptEvents(
+  subscribeScriptEvents(projectId: string, callback: ScriptEventCallback): () => void {
+    return this.subscribe(this.scriptEventCallbacks, "script", projectId, callback);
+  }
+
+  private subscribe<Callback>(
+    registrations: Map<string, Set<Callback>>,
+    channel: "project" | "script",
     projectId: string,
-    callback: ScriptEventCallback,
+    callback: Callback,
   ): () => void {
-    const callbacks = this.scriptEventCallbacks.get(projectId) ?? new Set<ScriptEventCallback>();
-    const first = callbacks.size === 0;
-    callbacks.add(callback);
-    this.scriptEventCallbacks.set(projectId, callbacks);
-    if (first) {
-      this.send({ kind: "script.subscribe", project_id: projectId });
+    const callbacks = registrations.get(projectId) ?? new Set<Callback>();
+    if (!callbacks.size && this.state === "connected") {
+      this.send({ kind: `${channel}.subscribe`, project_id: projectId });
     }
+    callbacks.add(callback);
+    registrations.set(projectId, callbacks);
     return () => {
-      callbacks.delete(callback);
-      if (callbacks.size === 0) {
-        this.scriptEventCallbacks.delete(projectId);
-        this.send({ kind: "script.unsubscribe", project_id: projectId });
-      }
+      if (!callbacks.delete(callback) || callbacks.size) return;
+      registrations.delete(projectId);
+      if (this.connection?.socket.readyState === WebSocket.OPEN)
+        this.send({ kind: `${channel}.unsubscribe`, project_id: projectId });
     };
   }
 
   /** List local users. */
   listUsers(): Promise<AuthUser[]> {
-    const request = new Promise<AuthUser[]>((resolve, reject) => {
-      this.pendingUserLists.push({ resolve, reject });
+    return new Promise<AuthUser[]>((resolve, reject) => {
+      this.send({ kind: "user.list" });
+      this.pending.push({ kind: "users", resolve, reject });
     });
-    this.send({ kind: "user.list" });
-    return request;
   }
 
   /** Create or update a local user. */
   upsertUser(username: string, password: string | null, roles: string[]): Promise<AuthUser[]> {
-    const request = new Promise<AuthUser[]>((resolve, reject) => {
-      this.pendingUserLists.push({ resolve, reject });
+    return new Promise<AuthUser[]>((resolve, reject) => {
+      this.send({ kind: "user.upsert", username, password, roles });
+      this.pending.push({ kind: "users", resolve, reject });
     });
-    this.send({ kind: "user.upsert", username, password, roles });
-    return request;
   }
 
   /** Delete a local user. */
   deleteUser(userId: string): Promise<AuthUser[]> {
-    const request = new Promise<AuthUser[]>((resolve, reject) => {
-      this.pendingUserLists.push({ resolve, reject });
+    return new Promise<AuthUser[]>((resolve, reject) => {
+      this.send({ kind: "user.delete", user_id: userId });
+      this.pending.push({ kind: "users", resolve, reject });
     });
-    this.send({ kind: "user.delete", user_id: userId });
-    return request;
   }
 
   private send(message: ClientMessage) {
-    if (this.ws?.readyState !== WebSocket.OPEN) {
+    const socket = this.connection?.socket;
+    if (socket?.readyState !== WebSocket.OPEN) {
       throw new Error("gateway is not connected");
     }
-    this.ws.send(JSON.stringify(message));
+    socket.send(JSON.stringify(message));
   }
 
   private handleMessage(raw: string) {
@@ -385,46 +512,44 @@ export class DesignerClient {
         this.reports.receive(parsed);
         break;
       case "project.snapshot": {
-        const pending = this.pendingProjectLoads.shift();
+        const pending = this.take("load");
         pending?.resolve(parsed.project as DesignerProject);
         break;
       }
       case "project.revision_result": {
         const pending = this.revisions.get(parsed.request_id);
+        if (!pending) break;
         this.revisions.delete(parsed.request_id);
-        if (parsed.state) pending?.resolve(parsed.state);
-        else pending?.reject(new Error(parsed.error ?? "Revision rejected"));
-        break;
-      }
-      case "project.save_result": {
-        const requestId = parsed.request_id ?? "";
-        const pending = this.pendingSaves.get(requestId);
-        if (pending) {
-          this.pendingSaves.delete(requestId);
-          pending.resolve(parsed.version);
+        if (parsed.project_id !== pending.projectId) {
+          pending.reject(new Error("Revision response for a different project."));
+        } else if (parsed.state) pending.resolve(parsed.state);
+        else {
+          const error = new Error(parsed.error ?? "Revision rejected");
+          pending.reject(error);
+          const activation = pending.action === "publish" || pending.action === "rollback";
+          // A Designer can review drafts but cannot activate them.
+          const previouslyAllowed = this.actor?.roles.some(
+            (role) => role === "Administrator" || (!activation && role === "Designer"),
+          );
+          if (parsed.error === "permission denied" && previouslyAllowed)
+            this.connection?.close(error, true);
         }
         break;
       }
-      case "project.delete_result": {
-        const requestId = parsed.request_id ?? "";
-        const pending = this.pendingSaves.get(requestId);
-        if (pending) {
-          this.pendingSaves.delete(requestId);
-          pending.resolve(0);
-        }
+      case "project.save_rejected":
+        this.take("save", parsed.request_id)?.reject(new Error(parsed.message));
         break;
-      }
-      case "project.artifact": {
-        const requestId = parsed.request_id ?? "";
-        const pending = this.pendingArtifactReads.get(requestId);
-        if (pending) {
-          this.pendingArtifactReads.delete(requestId);
-          pending.resolve(parsed.body);
-        }
+      case "project.save_result":
+        this.take("save", parsed.request_id ?? "")?.resolve(parsed.version);
         break;
-      }
+      case "project.delete_result":
+        this.take("save", parsed.request_id ?? "")?.resolve(0);
+        break;
+      case "project.artifact":
+        this.take("read", parsed.request_id ?? "")?.resolve(parsed.body);
+        break;
       case "project.changed":
-        for (const callback of this.projectChangeCallbacks) {
+        for (const callback of this.projectChangeCallbacks.get(parsed.project_id) ?? []) {
           callback(parsed);
         }
         break;
@@ -438,28 +563,20 @@ export class DesignerClient {
         break;
       }
       case "user.list": {
-        const pending = this.pendingUserLists.shift();
+        const pending = this.take("users");
         pending?.resolve(parsed.users);
         break;
       }
       case "error":
-        this.rejectNext(new Error(`${parsed.code}: ${parsed.message}`));
+        if (parsed.code === "auth.required") {
+          this.connection?.close(new Error(parsed.message), true);
+          break;
+        }
+        // Legacy error frames have no request ID. The gateway handles these in send order.
+        this.pending.shift()?.reject(new Error(`${parsed.code}: ${parsed.message}`));
         break;
       default:
         break;
-    }
-  }
-
-  private rejectNext(error: Error) {
-    const load = this.pendingProjectLoads.shift();
-    if (load) {
-      load.reject(error);
-      return;
-    }
-    const [requestId, save] = this.pendingSaves.entries().next().value ?? [];
-    if (requestId && save) {
-      this.pendingSaves.delete(requestId);
-      save.reject(error);
     }
   }
 
@@ -467,20 +584,7 @@ export class DesignerClient {
     this.reports.close();
     for (const pending of this.revisions.values()) pending.reject(error);
     this.revisions.clear();
-    for (const pending of this.pendingProjectLoads.splice(0)) {
-      pending.reject(error);
-    }
-    for (const [requestId, pending] of this.pendingSaves) {
-      this.pendingSaves.delete(requestId);
-      pending.reject(error);
-    }
-    for (const [requestId, pending] of this.pendingArtifactReads) {
-      this.pendingArtifactReads.delete(requestId);
-      pending.reject(error);
-    }
-    for (const pending of this.pendingUserLists.splice(0)) {
-      pending.reject(error);
-    }
+    for (const pending of this.pending.splice(0)) pending.reject(error);
   }
 }
 

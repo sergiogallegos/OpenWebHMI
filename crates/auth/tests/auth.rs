@@ -41,7 +41,6 @@ fn jwt_issue_verify_rejects_tampered_and_expired_tokens() {
     let expired = SessionManager::new(b"secret".to_vec(), Duration::from_secs(0))
         .issue("user-1", "alice", &[Role::Viewer])
         .unwrap();
-    std::thread::sleep(Duration::from_secs(1));
     assert!(manager.verify(&expired).is_err());
 }
 

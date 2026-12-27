@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
+use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,6 +19,7 @@ use openwebhmi_scripting::{ScriptHost, ScriptHostOptions};
 use openwebhmi_tag_engine::TagStore;
 use rand::{TryRng, rngs::SysRng};
 use serde::Deserialize;
+use tokio::io::AsyncWriteExt;
 use tokio::process::Command;
 use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
@@ -139,21 +141,23 @@ struct PythonRelease {
 // are deliberately unavailable through a gateway request.
 async fn verify_python_release(path: &std::path::Path) -> anyhow::Result<PythonRelease> {
     let python = std::env::var_os("OPENWEBHMI_PYTHON").unwrap_or_else(|| "python3".into());
-    let output = tokio::time::timeout(
-        Duration::from_secs(30),
-        Command::new(python)
+    // The embedded verifier exceeds the Windows command-line length limit.
+    let output = tokio::time::timeout(Duration::from_secs(30), async {
+        let mut child = Command::new(python)
             .kill_on_drop(true)
-            .args([
-                "-I",
-                "-B",
-                "-S",
-                "-c",
-                include_str!("../../../scripts/python_env.py"),
-                "verify",
-            ])
+            .args(["-I", "-B", "-S", "-", "verify"])
             .arg(path)
-            .output(),
-    )
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let mut input = child.stdin.take().context("missing verifier stdin")?;
+        input
+            .write_all(include_bytes!("../../../scripts/python_env.py"))
+            .await?;
+        drop(input);
+        child.wait_with_output().await.map_err(anyhow::Error::from)
+    })
     .await
     .context("Python release verification timed out")?
     .context("cannot run CPython release verifier; check OPENWEBHMI_PYTHON")?;

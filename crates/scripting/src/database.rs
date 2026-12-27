@@ -114,10 +114,10 @@ impl Databases {
             "invalid database schema"
         );
         let directory = base.join("databases");
-        let mut builder = fs::DirBuilder::new();
-        #[cfg(unix)]
-        builder.mode(0o700);
         if !directory.try_exists()? {
+            let builder = &mut fs::DirBuilder::new();
+            #[cfg(unix)]
+            builder.mode(0o700);
             builder.create(&directory)?;
         }
         let metadata = directory.symlink_metadata()?;
@@ -127,7 +127,7 @@ impl Databases {
             metadata.mode() & 0o077 == 0,
             "database directory must be private"
         );
-        let lock = Arc::new(fs::File::open(&directory)?);
+        let lock = Arc::new(crate::storage_lock_file(&directory)?);
         lock.try_lock_shared()
             .context("database maintenance in progress")?;
         let mut connections = BTreeMap::new();
@@ -467,7 +467,7 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let first = Databases::initialize(directory.path(), config()).unwrap();
         let second = Databases::initialize(directory.path(), config()).unwrap();
-        let lock = fs::File::open(directory.path().join("databases")).unwrap();
+        let lock = crate::storage_lock_file(&directory.path().join("databases")).unwrap();
         drop(first);
         assert!(lock.try_lock().is_err());
         drop(second);

@@ -610,6 +610,18 @@ pub enum ClientMessage {
         /// Complete set for stage only.
         views: Option<Vec<View>>,
     },
+    /// Save an editable screen only if its source still matches.
+    #[serde(rename = "project.save_view")]
+    ProjectSaveView {
+        /// Client correlation id.
+        request_id: String,
+        /// Project identifier.
+        project_id: String,
+        /// Last accepted screen, or null for creation.
+        base: Option<Box<View>>,
+        /// Proposed replacement.
+        view: Box<View>,
+    },
     /// Save a single project artifact.
     #[serde(rename = "project.save_artifact")]
     ProjectSaveArtifact {
@@ -906,6 +918,14 @@ pub enum ServerMessage {
         project_id: String,
         /// New project version.
         version: u64,
+    },
+    /// Rejection of a conditional artifact write.
+    #[serde(rename = "project.save_rejected")]
+    ProjectSaveRejected {
+        /// Request that failed without a save receipt.
+        request_id: String,
+        /// Diagnostic for the author.
+        message: String,
     },
     /// Body of a project artifact read.
     #[serde(rename = "project.artifact")]

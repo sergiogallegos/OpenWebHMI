@@ -42,16 +42,27 @@ Check each exit code before continuing. Exit code 2 returns a JSON error with a 
 
 ### Review reported simulation results
 
-Extract the evidence template from the plan. Keep the project directory, brief and evidence separate.
+Create a new evidence file for the selected draft and brief. The CLI verifies that the brief generates the selected project revision and refuses to replace an existing file. Keep the project directory, brief and evidence separate.
 
 ```sh
-node -e "const p = require('./target/plan.json'); console.log(JSON.stringify(p.evidence_template, null, 2))" > target/results.json
+target/debug/owhmi project evidence target/assembly-draft --requirements examples/authoring/assembly.requirements.json --out target/results.json
 target/debug/owhmi project review target/assembly-draft --requirements examples/authoring/assembly.requirements.json --evidence target/results.json
 ```
 
 Ask your agent to run the preview checks, preserve each nested `check`, and fill in only the outer `status` and `observed` fields for each result. Use `passed` or `failed` with a specific observation of 1–512 characters. Leave unperformed checks as `not_run` with empty text. Run review again after recording the observations.
 
-Review rejects stale revisions and missing, reordered or altered checks. Valid reports exit zero even if a check failed. Read `outcome` for `failed`, `incomplete` or `passed` and examine `unmapped_devices` separately. These are reported observations. The CLI cannot verify that the person or agent actually ran the checks. No result authorizes deployment.
+Review rejects stale revisions and missing, reordered or altered checks. By default, valid reports exit zero even if a check failed. Read `outcome` for `failed`, `incomplete` or `passed` and examine `unmapped_devices` separately. These are reported observations. The CLI cannot verify that the person or agent actually ran the checks. No result authorizes deployment.
+
+For CI, request either or both conditions explicitly.
+
+```sh
+target/debug/owhmi project review target/assembly-draft --requirements examples/authoring/assembly.requirements.json --evidence target/results.json --require-passed --require-mapped
+```
+
+- `--require-passed` requires every check to report a pass with an observation.
+- `--require-mapped` requires a proposed address for every device. Verify actual controller names, types and behavior separately. Never invent an address to satisfy the check.
+
+An unmet condition returns exit 2 with `code` set to `review_blocked`. The response retains both revisions, the observations and unmapped paths. A fresh example returns `"blockers":["incomplete","unmapped_devices"]` with seven unmapped devices. Invalid or stale evidence returns `evidence` before these checks run.
 
 ### What the schema covers
 

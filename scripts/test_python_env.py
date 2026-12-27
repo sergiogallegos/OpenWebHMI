@@ -1,11 +1,14 @@
 """Controlled local wheel and release lifecycle tests. No registry or public packages."""
 import contextlib
+import csv
 import hashlib
 import json
 import math
 import os
 import platform
+import queue
 import re
+import runpy
 import selectors
 import signal
 import socket
@@ -1047,6 +1050,32 @@ def limits():
         with self.assertRaisesRegex(ValueError, "progress"):
             manager.application_test(Path(self.prepare()["release"]), samples)
 
+    def test_report_layout_and_csv(self):
+        renderer = runpy.run_path("crates/scripting/python/_report.py")
+        rows = [[f'Flow ({index}), "A" \\ line', index, "L/min"] for index in range(24)]
+        self.script.write_text(f"def report(samples): return {rows!r}")
+        original = sys.path.copy()
+        try:
+            files = renderer["calculate"](self.script, "Flow summary", {})
+        finally:
+            sys.path[:] = original
+        self.assertEqual(list(csv.reader(files["csv"].splitlines())),
+                         [["Measurement", "Value", "Unit"], *[[name, str(value), unit] for name, value, unit in rows]])
+        document = files["pdf"].encode("ascii")
+        self.assertIn(b"/MediaBox [0 0 612 792]", document)
+        self.assertIn(b"40 704 Td (Flow summary)", document)
+        for index in range(24):
+            baseline = 614 - index * 24
+            self.assertIn(fr'40 {baseline} Td (Flow \({index}\), "A" \\ line)'.encode(), document)
+            self.assertIn(f"296 {baseline} Td ({index})".encode(), document)
+            self.assertIn(f"480 {baseline} Td (L/min)".encode(), document)
+        start = int(document.split(b"startxref\n")[1].splitlines()[0])
+        table = document[start:].splitlines()
+        self.assertEqual(table[:2], [b"xref", b"0 6"])
+        for number, entry in enumerate(table[3:8], 1):
+            offset = int(entry.split()[0])
+            self.assertTrue(document[offset:].startswith(f"{number} 0 obj\n".encode()))
+
     def test_report_release(self):
         self.report_project()
         config = self.manifest.read_text()
@@ -1180,35 +1209,48 @@ wheels = [{{name="benchmath",version="1.0",file="{self.wheel.name}",sha256="{has
         self.assertFalse(self.store.exists())
 
     @unittest.skipUnless(os.getenv("OWHMI_TEST_GATEWAY") == "1", "set OWHMI_TEST_GATEWAY=1 after building the gateway and sim-modbus")
-    def test_live_worker_upgrade_and_rollback(self):
+    def test_worker_upgrade_and_rollback(self):
         binaries = Path(__file__).resolve().parents[1] / "target/debug"
-        gateway = binaries / "openwebhmi-gateway"
+        suffix = ".exe" if os.name == "nt" else ""
+        gateway = binaries / ("openwebhmi-gateway" + suffix)
         variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}
         arguments = [gateway, "--bind", "127.0.0.1:0", "--dev-insecure"]
         cwd = self.source.parent
 
         def line(process, stream):
-            with selectors.DefaultSelector() as selector:
-                selector.register(stream, selectors.EVENT_READ)
-                self.assertTrue(selector.select(15), "no worker or simulator response")
-            response = stream.readline()
+            # Windows selectors only support sockets, not subprocess pipes.
+            received = queue.Queue()
+            threading.Thread(target=lambda: received.put(stream.readline()), daemon=True).start()
+            try:
+                response = received.get(timeout=15)
+            except queue.Empty:
+                self.fail("no worker or simulator response")
             self.assertTrue(response, f"unexpected exit {process.poll()}")
             return response
+
+        def stop(process):
+            if process.poll() is None:
+                if os.name == "nt":
+                    process.terminate()
+                else:
+                    process.send_signal(signal.SIGINT)
+                process.wait(timeout=15)
 
         def exercise(release, expected):
             with subprocess.Popen([*arguments, "--python-release", release["release"]],
                                   env=variables, cwd=cwd, stdout=subprocess.DEVNULL,
                                   stderr=subprocess.PIPE, text=True) as process:
                 try:
-                    self.assertEqual(json.loads(line(process, process.stderr)),
+                    sample = line(process, process.stderr)
+                    self.assertTrue(sample.startswith("["), sample)
+                    self.assertEqual(json.loads(sample),
                                      [expected, release["interpreter"], True])
                 finally:
-                    if process.poll() is None:
-                        process.send_signal(signal.SIGINT)
-                        process.wait(timeout=15)
-                self.assertEqual(process.returncode, 0)
+                    stop(process)
+                if os.name != "nt":
+                    self.assertEqual(process.returncode, 0)
 
-        with subprocess.Popen([binaries / "sim-modbus", "--bind", "127.0.0.1:0"],
+        with subprocess.Popen([binaries / ("sim-modbus" + suffix), "--bind", "127.0.0.1:0"],
                               cwd=cwd, env=variables, stdout=subprocess.PIPE, text=True) as simulator:
             try:
                 port = re.search(r"127[.]0[.]0[.]1:(\d+)", line(simulator, simulator.stdout))[1]
@@ -1228,18 +1270,13 @@ def on_flow(sample):
                                       env={**variables, "OPENWEBHMI_PYTHON": str(cwd / "missing")},
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as disabled:
                     try:
-                        with selectors.DefaultSelector() as selector:
-                            selector.register(disabled.stdout, selectors.EVENT_READ)
-                            output = b""
-                            while b"gateway listening" not in output:
-                                self.assertTrue(selector.select(15), "disabled project did not start")
-                                data = os.read(disabled.stdout.fileno(), 8192)
-                                self.assertTrue(data, "disabled project failed to start")
-                                output += data
+                        for _ in range(100):
+                            if b"gateway listening" in line(disabled, disabled.stdout):
+                                break
+                        else:
+                            self.fail("disabled project did not start")
                     finally:
-                        if disabled.poll() is None:
-                            disabled.send_signal(signal.SIGINT)
-                            disabled.wait(timeout=15)
+                        stop(disabled)
                 registrations.write_text(enabled)
                 direct = subprocess.run([*arguments, "--project", self.manifest], env=variables,
                                         cwd=cwd, capture_output=True, timeout=15)
@@ -1311,8 +1348,9 @@ def on_flow(sample):
                                 process.wait(timeout=15)
                         self.assertEqual(process.returncode, 0)
 
-                cycle(False)
-                cycle(True)
+                if sys.platform == "linux":
+                    cycle(False)
+                    cycle(True)
                 (Path(revised["project"]) / "scripts/flow.py").write_text("pass")
                 changed = subprocess.run([*arguments, "--python-release", revised["release"]],
                                          env=variables, cwd=cwd, capture_output=True, timeout=15)

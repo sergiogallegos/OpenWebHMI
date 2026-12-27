@@ -112,6 +112,10 @@ last-update: 2026-12-20 codex [GPT-6]
 
 The palette diff applies theme variables to core graphics. Remaining work includes keyboard and switch behavior, accessible names, alarm semantics and alternate pack verification.
 
+### 2026-12-27 22:37  codex [GPT-6]
+
+The shared device button inherited a white background while its label used the dark palette's light text. The [browser check](../../agent-projects.md#verify-the-rendered-machine) failed at 1.11 to 1 on the Fern overview. Enabled the existing themed button rule for device buttons. All 13 dark assembly palettes passed the device-label check at 4.5 to 1 or better in Windows Chrome. This covers opaque device label surfaces only. General accessibility, keyboard and alternate pack acceptance remain open.
+
 ## Claude review
 
 ## Verdict

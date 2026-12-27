@@ -97,7 +97,7 @@ the build-script change alone does not prove offline editor operation.
 53. Add InspectionConveyor under a Container and bind running, outfeedClear and vision. Check the generated Rockwell project against the loopback fixture. Check drive, inspection head and outfeed status against the three inputs. Missing or bad feedback must show unavailable.
 54. Before login, open Graphics catalog or append `/?graphics` to the Designer URL. Search for permissive, inspect MachineCommand and check its two bindings. Preview different palettes and modes without sending commands. Verify grouped Add child options in the project view editor.
 55. Open New machine with `/?machine`, compare OpenWebHMI, Fern and Tide, and embed a small approved PNG. Check preview, save and reload a revision, then download the profile, machine.json and theme.json. Verify the logo is in the view and the mode in the theme. Check a saved theme with a local gateway and verify Reset and Cancel in Theme.
-56. Open **Preview project** before login or use `/?preview`. Import [assembly.preview.json](../../examples/authoring/assembly.preview.json). Follow the [offline simulation checks](../../docs/agent-projects.md). At 1100 × 590 scroll Inspection and confirm the header, left navigation and controls stay fixed. Import malformed JSON and check the previous view remains available.
+56. Open **Preview project** before login or use `/?preview`. Import [assembly.preview.json](../../examples/authoring/assembly.preview.json). Follow the [offline simulation checks](../../docs/agent-projects.md). At 1100 × 590 scroll Inspection and confirm the header, Fern navigation and controls stay fixed. Import malformed JSON and check the previous view remains available.
 57. In the expanded assembly preview, verify Auto and Manual are mutually exclusive. Run five cycles including three manual cycles. Check 80% yield, two fault transitions after raising and clearing one fault, eight simulated I/O rows and three manual cycles. Confirm a previous compact snapshot still opens.
 58. Follow the [faceplate walkthrough](../../docs/agent-projects.md#check-a-device-faceplate) in Preview project. Verify keyboard expansion, per-device permissions, Stop from another page, fault recovery, and feedback-only camera and sensor cards. Repeat with a dark palette and check the status badge.
 59. Generate the [final inspection candidate](../../docs/agent-edits.md). Import its preview with a base revision. Expand Review changes and compare the IDs and added devices with the CLI diff. Verify the eight-page simulation, then try a mismatched candidate revision and confirm the previous preview remains open.
@@ -124,6 +124,78 @@ the build-script change alone does not prove offline editor operation.
 74. Add [Estimate batch](../../docs/python-on-demand.md#declare-typed-job-parameters) and open it as Administrator. Verify that 61 minutes prevents submission. Enter 2.5 minutes and batch ID UI, select m3 and check include quality. At 1,234 L/min expect `UI: 3.085 m3 (good)`. Switch jobs and confirm the fields disappear.
 75. Publish [calculation limits](../../docs/python-capacity.md#configure-calculation-limits) with one worker. As Administrator, refresh Jobs and Reports to compare busy slots, queued runs and rejected starts with the CLI. Confirm an Operator with job access sees no Project capacity section.
 76. Load the [scheduled metric example](../../docs/python-jobs.md#choose-a-recovery-policy). Select the script and compare the missed-period policy and retry count with the registration. Verify the same schedule in the store owner's CLI.
+
+77. Run the [machine browser regression](../../docs/agent-projects.md#verify-the-rendered-machine). Compare the oversized and corrected station labels. On the corrected dark Fern overview confirm the navigation sits above the content, both station buttons have readable names and Start and Stop remain separate from navigation.
+
+78. [Follow agent saves](../../docs/agent-projects.md#follow-agent-saves) from a working copy in Chrome or Edge. Advance one cycle. Save incomplete JSON, confirm the error and cycle count, then restore the same bytes. Pause updates, rename a station and save. Resume and check the new revision, label and reset counters. Stop following and import a file manually.
+
+79. In an isolated editable project with two disabled Python scripts, open two Designer sessions. Edit A and switch to B before autosave. Save A from the other session. Return to A, verify [both copies](#resolve-python-source-conflicts), merge and save. Repeat with discard. Check B is unchanged.
+
+80. In an isolated editable project change Dropdown options, leave the JSON incomplete, navigate to another screen and use **Resume** to finish it. Duplicate a container twice, change one nested label and verify all three labels independently after reload.
+81. Open a screen in two sessions. Save different labels in the same screen and [compare the conflict](#resolve-screen-edits). Verify that a third change during comparison blocks replacement again. Try a separate screen and check that its changes save independently.
+82. Disconnect the test gateway with unfinished JSON. Check that the editor stays open during the automatic retry. Restart the gateway and select **Reconnect** if needed. Confirm the text remains available and that failed commands have not been repeated.
+83. Use simulated feedback in both default and Material controls. While feedback changes, type in NumericInput and drag a release-mode Slider. Verify typed text and drag position remain stable. Check that a clean blur and a canceled drag send no writes. Verify changed values commit once and controls return to current feedback.
+
+84. [Preview a local workspace](../../docs/agent-projects.md#preview-a-workspace-in-designer). Check that the private session fragment disappears, duplicate reads retain simulation state, partial saves show an error and a complete candidate refreshes the same tab. Pause, resume and stop the CLI. Reload and verify that the original link is required.
+85. [Review simultaneous edits](../../docs/screen-revisions.md#review-simultaneous-edits-in-designer) on a disposable script-free project. Edit a title and label locally, then stage a competing title and a separate label from the CLI. Check both independent edits survive the title choice, applying leaves the gateway untouched and staging leaves Runtime unchanged. Repeat after an administrator publishes and check that local text remains available for copying while saves are blocked.
+86. [Recover an interrupted submission](../../docs/screen-revisions.md#recover-an-interrupted-submission). For the two-session browser test, build the debug gateway and Designer, then run `node scripts/test_screen_sessions.ts` with Node 24 and Chrome. Keep the build unchanged during the run. The test uses temporary projects and loopback ports, interrupts a connection and rotates the test session key.
+
+## Resolve screen edits
+
+In editable projects Designer keeps a separate save queue for each screen.
+Changing selection leaves earlier edits queued. A delayed acknowledgement
+advances the saved version and keeps later edits in the form. JSON list fields
+commit on blur after parsing. Button write values also accept one typed tag
+value. Use **Resume** to return to unfinished text or **Discard text** to drop
+an invalid entry. Drafts live in the tab and can be lost on refresh or close.
+
+If another writer saves the same screen, choose **Compare with gateway**.
+Review the original, local and gateway copies. Finish incomplete JSON before
+resolving. **Discard local screen edits** takes the displayed gateway copy.
+**Save reviewed screen** replaces the entire screen, so incorporate any other
+changes you need first. Designer checks the reviewed copy again on save.
+If the screen was deleted, **Create missing screen** requires it to remain absent.
+
+Use matching Designer and gateway builds. The WebSocket command
+`project.save_view` includes `request_id`, `project_id`, `view` and `base`
+(the last accepted screen, or null for creation). The store checks the screen
+under its writer lock before saving. It rejects unsupported fields in existing
+source that a typed save would lose. The response is `project.save_result` or
+`project.save_rejected` for the corresponding request. Other screens can change
+independently. Managed projects still require the revision workflow. Direct
+filesystem writers and legacy unconditional saves bypass this protection.
+
+After a connection loss, Designer attempts one reconnect with the existing
+session, restores subscriptions and checks project access. Keep the tab open
+and use **Reconnect** if the attempt fails. Compare any rejected writes before
+retrying. The client never resends interrupted writes. If the session expired,
+copy unsaved work before signing in again.
+
+## Resolve Python source conflicts
+
+Connected Designer keeps unsaved Python text in this tab when you switch
+scripts or modules. Reopen the script to resume editing. Resolve drafts before
+renaming or deleting the script. Closing or refreshing the tab can lose drafts.
+
+When another writer saves through the gateway, a clean editor refreshes. With
+unsaved changes, Designer shows the original text and gateway text above your
+local draft. Edit the local draft to combine the changes. **Save reviewed draft**
+resumes autosave against the displayed gateway copy. A later change triggers
+another comparison. **Discard draft and use gateway source** drops local edits.
+If the source is unavailable, copy your draft somewhere safe before closing the
+tab and use **Reload and compare** after access returns.
+
+Use matching Designer and gateway builds. The editor sends a
+`project.save_artifact` request for `script_source` with a request ID and
+`{ "base_source": "...", "next_source": "..." }`. The gateway checks the exact
+UTF-8 source under its project-store writer lock. A rejected comparison returns
+`project.save_rejected` with the request ID and a message. No version is
+allocated on mismatch. Older gateways require the legacy `source` field and
+cannot apply these conditional requests.
+
+This protects editor autosaves in editable projects. Legacy unconditional
+writes, script registration changes and direct filesystem writers do not share
+the comparison guarantee. The offline machine preview is separate.
 
 ## Manual smoke -- Beckhoff TwinCAT 3
 

@@ -267,6 +267,64 @@ impl ProjectStore {
         receipt: impl FnOnce(u64),
     ) -> anyhow::Result<u64> {
         let _guard = self.legacy_writer(project_id)?;
+        self.save_unlocked(project_id, kind, body, receipt)
+    }
+
+    /// Replace a single editable view under the writer lock. No base permits creation only.
+    /// The receipt runs before broadcasting and must not re-enter the store.
+    pub fn save_view_with_receipt(
+        &self,
+        project_id: &str,
+        base: Option<&View>,
+        view: &View,
+        receipt: impl FnOnce(u64),
+    ) -> anyhow::Result<u64> {
+        let _guard = self.legacy_writer(project_id)?;
+        let kind = ArtifactKind::View {
+            id: view.id.clone(),
+        };
+        let path = self.artifact_path(project_id, &kind)?;
+        let current: Option<View> = match fs::read(path) {
+            Ok(bytes) => {
+                let mut raw: serde_json::Value = serde_json::from_slice(&bytes)?;
+                let saved: View = serde_json::from_value(raw.clone())?;
+                if let Some(fields) = raw.as_object_mut()
+                    && fields
+                        .get("allowedRoles")
+                        .is_some_and(serde_json::Value::is_null)
+                {
+                    fields.remove("allowedRoles");
+                }
+                if !retains_source(&raw, &serde_json::to_value(&saved)?) {
+                    bail!(
+                        "Screen contains unsupported fields. Preserve the source and review it outside Designer."
+                    );
+                }
+                Some(saved)
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => None,
+            Err(error) => return Err(error.into()),
+        };
+        let matches = match (current.as_ref(), base) {
+            (None, None) => true,
+            (Some(saved), Some(original)) if original.id == view.id => {
+                saved == original || comparable_view(saved)? == comparable_view(original)?
+            }
+            _ => false,
+        };
+        if !matches {
+            bail!("Screen changed. Compare the current screen before saving.");
+        }
+        self.save_unlocked(project_id, kind, serde_json::to_value(view)?, receipt)
+    }
+
+    fn save_unlocked(
+        &self,
+        project_id: &str,
+        kind: ArtifactKind,
+        body: serde_json::Value,
+        receipt: impl FnOnce(u64),
+    ) -> anyhow::Result<u64> {
         let path = self.artifact_path(project_id, &kind)?;
         let project_dir = self.project_dir(project_id)?;
         let layout = ["views", "tags", "alarms", "scripts", "assets"]
@@ -283,6 +341,23 @@ impl ProjectStore {
         let existed = path.exists();
         let bytes = match &kind {
             ArtifactKind::ProjectMeta => serde_json_to_toml(&body)?.into_bytes(),
+            ArtifactKind::ScriptSource { .. }
+                if body.get("base_source").is_some() || body.get("next_source").is_some() =>
+            {
+                // Never include the legacy "source" field in conditional writes.
+                // Older gateways must reject the request instead of ignoring its guard.
+                #[derive(Deserialize)]
+                #[serde(deny_unknown_fields)]
+                struct Edit {
+                    base_source: String,
+                    next_source: String,
+                }
+                let edit: Edit = serde_json::from_value(body)?;
+                if !existed || fs::read(&path)? != edit.base_source.as_bytes() {
+                    bail!("Script source changed. Review the current source before saving.");
+                }
+                edit.next_source.into_bytes()
+            }
             ArtifactKind::ScriptSource { .. } => body
                 .get("source")
                 .and_then(serde_json::Value::as_str)
@@ -672,6 +747,50 @@ pub fn validate_project(project: &Project) -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+// Loading a typed screen can add defaults, but must not erase an extension.
+fn retains_source(raw: &serde_json::Value, typed: &serde_json::Value) -> bool {
+    match (raw, typed) {
+        (serde_json::Value::Object(source), serde_json::Value::Object(fields)) => {
+            source.iter().all(|(key, value)| {
+                fields
+                    .get(key)
+                    .is_some_and(|field| retains_source(value, field))
+            })
+        }
+        (serde_json::Value::Array(source), serde_json::Value::Array(items)) => {
+            source.len() == items.len()
+                && source
+                    .iter()
+                    .zip(items)
+                    .all(|(left, right)| retains_source(left, right))
+        }
+        _ => raw == typed,
+    }
+}
+
+fn comparable_view(view: &View) -> anyhow::Result<serde_json::Value> {
+    // Browser JSON drops the decimal point for integral floats. Limit conversion
+    // to exact JS integers so large adjacent counters never compare as equal.
+    fn normalize(value: &mut serde_json::Value) {
+        match value {
+            serde_json::Value::Array(items) => items.iter_mut().for_each(normalize),
+            serde_json::Value::Object(fields) => fields.values_mut().for_each(normalize),
+            serde_json::Value::Number(number) if number.is_f64() => {
+                if let Some(float) = number.as_f64()
+                    && float.fract() == 0.0
+                    && float.abs() < 9_007_199_254_740_992.0
+                {
+                    *number = (float as i64).into();
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut value = serde_json::to_value(view)?;
+    normalize(&mut value);
+    Ok(value)
 }
 
 fn validate_identifier(kind: &str, id: &str) -> anyhow::Result<()> {

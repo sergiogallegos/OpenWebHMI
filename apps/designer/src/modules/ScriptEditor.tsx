@@ -9,78 +9,150 @@ export type ScriptEditorProps = {
   projectId: string;
   script: DesignerScript | null;
   goToLine?: number | null;
+  drafts?: ScriptDrafts;
+  sourceVersion?: number;
   editorComponent?: ElementType<EditorLikeProps>;
 };
 
-type SaveState = "saved" | "saving" | "unsaved" | "error";
+interface Draft {
+  base: string;
+  source: string;
+  pending?: Promise<void>;
+  error?: string;
+}
 
-/** Monaco-backed Python source editor for project scripts. */
-export function ScriptEditor({
+export type ScriptDrafts = Map<string, Draft>;
+
+export function scriptKey(projectId: string, scriptId: string) {
+  return JSON.stringify([projectId, scriptId]);
+}
+
+/** Keep dirty text across selection changes, but give every selection a fresh Monaco model. */
+export function ScriptEditor(props: ScriptEditorProps) {
+  const [local] = useState<ScriptDrafts>(() => new Map());
+  if (!props.script) return <section style={styles.panel}>Select a script.</section>;
+  const id = scriptKey(props.projectId, props.script.id);
+  return <SourceEditor key={id} {...props} script={props.script} drafts={props.drafts ?? local} />;
+}
+
+function SourceEditor({
   client,
   projectId,
   script,
   goToLine,
   editorComponent,
-}: ScriptEditorProps) {
+  drafts,
+  sourceVersion,
+}: ScriptEditorProps & { script: DesignerScript; drafts: ScriptDrafts }) {
   const EditorComponent = (editorComponent ?? Editor) as ElementType<EditorLikeProps>;
   const [grants, setGrants] = useState<string[]>([]);
-  const [source, setSource] = useState("");
-  const [saveState, setSaveState] = useState<SaveState>("saved");
-  const [error, setError] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft>();
+  const [incoming, setIncoming] = useState<string>();
+  const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
+  const [checking, setChecking] = useState(true);
+  const [model, setModel] = useState(0);
+  const accepted = useRef<string | undefined>(undefined);
   const editorRef = useRef<MinimalEditor | null>(null);
+  const id = scriptKey(projectId, script.id);
 
   useEffect(() => {
     let active = true;
-    setError(null);
-    setGrants([]);
-    setSaveState("saved");
-    if (!script) {
-      setSource("");
-      return () => {
-        active = false;
-      };
-    }
-    client.loadDatabaseGrants(projectId, script.id)
-      .then((result) => { if (active) setGrants(result); })
-      .catch(() => { if (active) setGrants(["Cannot read database grants from project.toml"]); });
     client
-      .loadScriptSource(projectId, script.id)
-      .then((loaded) => {
-        if (active) {
-          setSource(loaded);
-          setSaveState("saved");
-        }
+      .loadDatabaseGrants(projectId, script.id)
+      .then((result) => {
+        if (active) setGrants(result);
       })
-      .catch((err: unknown) => {
-        if (active) {
-          setError(err instanceof Error ? err.message : String(err));
-          setSaveState("error");
-        }
+      .catch(() => {
+        if (active) setGrants(["Cannot read database grants from project.toml"]);
       });
     return () => {
       active = false;
     };
-  }, [client, projectId, script?.id]);
+  }, [client, projectId, script.id]);
 
   useEffect(() => {
-    if (!script || saveState !== "unsaved") {
-      return;
+    let active = true;
+    async function load() {
+      setChecking(true);
+      const pending = drafts.get(id)?.pending;
+      if (pending) await pending;
+      if (!active) return;
+      try {
+        const source = await client.loadScriptSource(projectId, script.id);
+        if (!active) return;
+        const local = drafts.get(id);
+        if (!local && accepted.current !== source) {
+          accepted.current = source;
+          setModel((value) => value + 1);
+        }
+        setDraft(local ?? { base: source, source });
+        setIncoming(local && local.base !== source ? source : undefined);
+        setError(local?.error ?? "");
+      } catch (reason) {
+        if (!active) return;
+        setIncoming(undefined);
+        setDraft(drafts.get(id));
+        setError(String(reason));
+      } finally {
+        if (active) setChecking(false);
+      }
     }
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [client, projectId, script.id, drafts, id, reload, sourceVersion]);
+
+  const saveState =
+    error || incoming !== undefined
+      ? "error"
+      : !draft || checking
+        ? "loading"
+        : draft.pending
+          ? "saving"
+          : draft.source !== draft.base
+            ? "unsaved"
+            : "saved";
+
+  useEffect(() => {
+    if (!draft || saveState !== "unsaved") return;
     const timer = window.setTimeout(() => {
-      setSaveState("saving");
-      client
-        .saveScriptSource(projectId, script.id, source)
+      const { base, source } = draft;
+      const pending = client
+        .saveScriptSource(projectId, script.id, source, base)
         .then(() => {
-          setSaveState("saved");
-          setError(null);
+          accepted.current = source;
+          const latest = drafts.get(id)?.source ?? source;
+          const next = { base: source, source: latest };
+          if (latest === source) drafts.delete(id);
+          else drafts.set(id, next);
+          setDraft(next);
         })
-        .catch((err: unknown) => {
-          setSaveState("error");
-          setError(err instanceof Error ? err.message : String(err));
+        .catch((reason: unknown) => {
+          const next = { base, source: drafts.get(id)?.source ?? source, error: String(reason) };
+          drafts.set(id, next);
+          setError(next.error);
+          setDraft(next);
+          setReload((value) => value + 1);
         });
+      const saving = { ...draft, pending };
+      drafts.set(id, saving);
+      setDraft(saving);
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [client, projectId, saveState, script, source]);
+  }, [client, projectId, script.id, drafts, id, draft, saveState]);
+
+  function resolve(base: string, source: string) {
+    accepted.current = base;
+    setModel((value) => value + 1);
+    const next = { base, source };
+    if (source === base) drafts.delete(id);
+    else drafts.set(id, next);
+    setDraft(next);
+    setIncoming(undefined);
+    setError("");
+  }
 
   useEffect(() => {
     if (goToLine && editorRef.current) {
@@ -88,11 +160,7 @@ export function ScriptEditor({
       editorRef.current.setPosition({ lineNumber: goToLine, column: 1 });
       editorRef.current.focus();
     }
-  }, [goToLine, script?.id]);
-
-  if (!script) {
-    return <section style={styles.panel}>Select a script.</section>;
-  }
+  }, [goToLine, script.id, Boolean(draft)]);
 
   const job = script.triggers.find((trigger) => trigger.kind === "scheduled_job");
   return (
@@ -103,15 +171,25 @@ export function ScriptEditor({
           <div style={styles.meta}>{script.path}</div>
           {job && (
             <div style={styles.meta}>
-              <div>{job.identity} · {job.every_seconds} s delay · {script.handler_timeout_ms} ms timeout</div>
-              <div>Missed periods: {job.missed === "run_once" ? "run once" : "skip"} · {job.retry ? `${job.retry.max_retries} retries at ${job.retry.delay_seconds} s` : "No retries"}</div>
+              <div>
+                {job.identity} · {job.every_seconds} s delay · {script.handler_timeout_ms} ms
+                timeout
+              </div>
+              <div>
+                Missed periods: {job.missed === "run_once" ? "run once" : "skip"} ·{" "}
+                {job.retry
+                  ? `${job.retry.max_retries} retries at ${job.retry.delay_seconds} s`
+                  : "No retries"}
+              </div>
               <div>Reads {job.reads.join(", ") || "no tags"} · Tag writes disabled</div>
             </div>
           )}
           {grants.length > 0 && (
             <details aria-label="Database grants" style={styles.meta}>
               <summary>Database grants in project.toml</summary>
-              {grants.map((grant) => <div key={grant}>{grant}</div>)}
+              {grants.map((grant) => (
+                <div key={grant}>{grant}</div>
+              ))}
             </details>
           )}
         </div>
@@ -119,22 +197,62 @@ export function ScriptEditor({
           {saveState}
         </div>
       </header>
-      {error ? <div role="alert" style={styles.error}>{error}</div> : null}
-      <EditorComponent
-        height="520px"
-        language="python"
-        theme="vs-dark"
-        value={source}
-        options={{ minimap: { enabled: false }, tabSize: 4, fontSize: 13 }}
-        beforeMount={registerCompletions}
-        onMount={(editor: MinimalEditor) => {
-          editorRef.current = editor;
-        }}
-        onChange={(value?: string) => {
-          setSource(value ?? "");
-          setSaveState("unsaved");
-        }}
-      />
+      <div>
+        {incoming !== undefined && draft ? (
+          <div role="alert" style={{ ...styles.error, maxHeight: 230, overflow: "auto" }}>
+            Script source changed. Review both copies and edit your draft below.
+            <details open>
+              <summary>Original source</summary>
+              <pre>{draft.base}</pre>
+            </details>
+            <details open>
+              <summary>Gateway source</summary>
+              <pre>{incoming}</pre>
+            </details>
+            <button disabled={checking} onClick={() => resolve(incoming, draft.source)}>
+              Save reviewed draft
+            </button>
+            <button disabled={checking} onClick={() => resolve(incoming, incoming)}>
+              Discard draft and use gateway source
+            </button>
+          </div>
+        ) : error ? (
+          <div role="alert" style={styles.error}>
+            {error}
+            <button
+              onClick={() => {
+                const local = drafts.get(id);
+                if (local) drafts.set(id, { base: local.base, source: local.source });
+                setDraft(undefined);
+                setReload((value) => value + 1);
+              }}
+            >
+              Reload and compare
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {draft && (
+        <EditorComponent
+          key={model}
+          height="520px"
+          language="python"
+          theme="vs-dark"
+          value={draft.source}
+          options={{ minimap: { enabled: false }, tabSize: 4, fontSize: 13 }}
+          beforeMount={registerCompletions}
+          onMount={(editor: MinimalEditor) => {
+            editorRef.current = editor;
+          }}
+          onChange={(value?: string) => {
+            const next = { ...draft, source: value ?? "" };
+            if (!next.pending && incoming === undefined && !error && next.source === next.base)
+              drafts.delete(id);
+            else drafts.set(id, next);
+            setDraft(next);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -156,15 +274,17 @@ type EditorLikeProps = {
   onChange?: (value?: string) => void;
 };
 
+const registeredEditors = new WeakSet<MonacoLike>();
 function registerCompletions(monaco: MonacoLike) {
+  if (registeredEditors.has(monaco)) return;
+  registeredEditors.add(monaco);
   monaco.languages.registerCompletionItemProvider("python", {
     provideCompletionItems: () => ({
       suggestions: systemStubs.map((stub) => ({
         label: stub.label,
         kind: monaco.languages.CompletionItemKind.Function,
         insertText: stub.insertText,
-        insertTextRules:
-          monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
+        insertTextRules: monaco.languages.CompletionItemInsertTextRule.InsertAsSnippet,
         documentation: stub.documentation,
       })),
     }),

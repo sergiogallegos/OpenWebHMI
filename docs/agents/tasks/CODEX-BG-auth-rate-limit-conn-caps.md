@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-07-12
-last-update: 2026-11-24 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-BG — Auth + connection hardening (Tier-1 SECURITY)
@@ -103,6 +103,10 @@ Continued Phase 4 hardening on top of the locally verified BC–BF changes. Appl
 Password lockout is scoped to the TCP peer IP and username. The gateway reserves verification slots before dispatching bcrypt, records the start of a lockout in the audit journal, and keeps at most 4,096 login failure windows in memory. The six CLI settings default to 50 connections, 4 MiB per incoming frame or message, 2,048 active subscriptions per connection, five login failures, a 60-second failure window and lockout, and a 30-second TCP-to-sign-in deadline. Tag subscription batches are checked before any member is installed.
 
 Windows Rust 1.100.0 build, Clippy, 190 workspace tests, docs, and formatting passed with Python 3.12.10. Gateway script-event forwarding passed three consecutive runs. A trusted loopback WSS smoke verified connection refusal, close code 1009, and slot reuse. The lockout, timeout, and subscription checks ran on the hardened build. Pre-fix regression verification remains open. The implementation is in the working tree.
+
+### 2026-12-27 23:51  codex [GPT-6]
+
+Open authenticated WebSockets now expire using the signed session's remaining lifetime. A policy close attempts an auth.required notice. A paused-clock test for idle sockets failed before the change for lack of an expiry notice. Removing the one-second delay in the zero-lifetime JWT regression exposed acceptance at the expiry boundary. Windows passed four auth, ten gateway integration and nine project protocol tests three consecutive times with OPENWEBHMI_PYTHON set to Python 3.12 after the python3 alias failed. Standalone auth compilation could not locate NASM. Combined gateway and auth builds passed. Immediate role revocation across all gateway operations remains unverified.
 
 ## Claude review
 

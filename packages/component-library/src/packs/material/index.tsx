@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import type { ComponentDefinition } from "../../types";
 import type { ButtonProps } from "../../components/Button";
 import { Button } from "../../components/Button";
@@ -11,19 +10,16 @@ import { Gauge } from "../../components/Gauge";
 import type { ModalProps } from "../../components/Modal";
 import { Modal } from "../../components/Modal";
 import type { NumericInputProps } from "../../components/NumericInput";
-import { NumericInput } from "../../components/NumericInput";
+import { NumericInput, NumericField } from "../../components/NumericInput";
 import type { SliderProps } from "../../components/Slider";
-import { Slider } from "../../components/Slider";
+import { Slider, SliderField } from "../../components/Slider";
 import type { ToggleSwitchProps } from "../../components/ToggleSwitch";
 import { ToggleSwitch } from "../../components/ToggleSwitch";
 import {
   badQualityStyle,
   baseFont,
-  clampNumber,
   designerStyle,
   primitiveToTagValue,
-  tagValueFromNumber,
-  tagValueToNumber,
   tagValueToPrimitive,
 } from "../../components/shared";
 
@@ -107,48 +103,11 @@ const materialToggleSwitch: ComponentDefinition<ToggleSwitchProps> = {
 
 const materialNumericInput: ComponentDefinition<NumericInputProps> = {
   ...NumericInput,
-  Render({ props, bindings, context }) {
-    const bound = bindings.value;
-    const numericValue = tagValueToNumber(bound?.value) ?? props.value ?? 0;
-    const [draft, setDraft] = useState(String(numericValue));
-    useEffect(() => setDraft(String(numericValue)), [numericValue]);
-    const commit = () => {
-      if (context.mode !== "runtime" || props.disabled) {
-        return;
-      }
-      const parsed = Number(draft);
-      if (!Number.isFinite(parsed)) {
-        setDraft(String(numericValue));
-        return;
-      }
-      const value = clampNumber(parsed, props.min ?? Number.NEGATIVE_INFINITY, props.max ?? Number.POSITIVE_INFINITY);
-      context.onWriteTag(props.tagPath || "value", tagValueFromNumber(value));
-      setDraft(String(value));
-    };
+  Render(model) {
     return (
       <label className="mdc-text-field" style={mdStyles.field}>
         <span style={mdStyles.floatingLabel}>Value</span>
-        <input
-          aria-label="Numeric input"
-          disabled={props.disabled}
-          min={props.min}
-          max={props.max}
-          step={props.step}
-          type="number"
-          value={draft}
-          onBlur={commit}
-          onChange={(event) => setDraft(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              commit();
-            }
-          }}
-          style={{
-            ...mdStyles.input,
-            ...badQualityStyle(bound),
-            ...designerStyle(context.mode === "designer" ? context.isSelected : false),
-          }}
-        />
+        <NumericField key={model.props.tagPath} {...model} style={mdStyles.input} />
       </label>
     );
   },
@@ -156,46 +115,18 @@ const materialNumericInput: ComponentDefinition<NumericInputProps> = {
 
 const materialSlider: ComponentDefinition<SliderProps> = {
   ...Slider,
-  Render({ props, bindings, context }) {
-    const bound = bindings.value;
-    const max = props.max > props.min ? props.max : props.min + 1;
-    const sourceValue = clampNumber(tagValueToNumber(bound?.value) ?? props.value ?? props.min, props.min, max);
-    const [draft, setDraft] = useState(sourceValue);
-    const lastLiveWrite = useRef(0);
-    const disabled = bound !== undefined && bound.quality !== "good";
-    useEffect(() => setDraft(sourceValue), [sourceValue]);
-    const commit = (next: number) => {
-      if (context.mode === "runtime" && !disabled) {
-        context.onWriteTag(props.tagPath || "value", tagValueFromNumber(clampNumber(next, props.min, max)));
-      }
-    };
+  Render(model) {
     return (
-      <label className="mdc-slider" aria-label="Slider" style={{ ...mdStyles.slider, ...badQualityStyle(bound) }}>
-        <input
-          aria-label="Slider input"
-          type="range"
-          min={props.min}
-          max={max}
-          step={props.step}
-          value={draft}
-          disabled={disabled}
-          onChange={(event) => {
-            const next = Number(event.currentTarget.value);
-            setDraft(next);
-            if (props.commitMode === "live") {
-              const now = Date.now();
-              if (now - lastLiveWrite.current >= 33) {
-                lastLiveWrite.current = now;
-                commit(next);
-              }
-            }
-          }}
-          onMouseUp={() => commit(draft)}
-          onTouchEnd={() => commit(draft)}
-          style={mdStyles.range}
-        />
-        <span style={mdStyles.sliderValue}>{formatNumber(draft)}{props.units ? ` ${props.units}` : ""}</span>
-      </label>
+      <SliderField
+        key={model.props.tagPath}
+        {...model}
+        appearance={{
+          className: "mdc-slider",
+          shell: mdStyles.slider,
+          input: mdStyles.range,
+          value: mdStyles.sliderValue,
+        }}
+      />
     );
   },
 };
@@ -296,10 +227,6 @@ function mdButtonStyle(style: ButtonProps["style"]) {
 
 function encodeValue(value: string | number | boolean): string {
   return `${typeof value}:${String(value)}`;
-}
-
-function formatNumber(value: number) {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
 }
 
 const mdStyles = {

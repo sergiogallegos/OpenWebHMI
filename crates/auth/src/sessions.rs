@@ -73,15 +73,34 @@ impl SessionManager {
 
     /// Verify a signed JWT and return its session.
     pub fn verify(&self, token: &str) -> Result<VerifiedSession, SessionError> {
+        self.verify_with_lifetime(token).map(|(session, _)| session)
+    }
+
+    /// Verify a token and return the time left until its signed expiration.
+    /// A reconnect must use this remaining lifetime instead of restarting the TTL.
+    pub fn verify_with_lifetime(
+        &self,
+        token: &str,
+    ) -> Result<(VerifiedSession, Duration), SessionError> {
         let mut validation = Validation::new(Algorithm::HS256);
         validation.leeway = 0;
         let data =
             decode::<SessionClaims>(token, &DecodingKey::from_secret(&self.secret), &validation)?;
-        Ok(VerifiedSession {
-            user_id: data.claims.sub,
-            username: data.claims.username,
-            roles: data.claims.roles,
-        })
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(|_| SessionError::Expired)?;
+        let lifetime = Duration::from_secs(data.claims.exp)
+            .checked_sub(now)
+            .filter(|remaining| !remaining.is_zero())
+            .ok_or(SessionError::Expired)?;
+        Ok((
+            VerifiedSession {
+                user_id: data.claims.sub,
+                username: data.claims.username,
+                roles: data.claims.roles,
+            },
+            lifetime,
+        ))
     }
 }
 
@@ -89,6 +108,9 @@ impl SessionManager {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum SessionError {
+    /// The session has no remaining lifetime.
+    #[error("session expired")]
+    Expired,
     /// JWT library error.
     #[error(transparent)]
     Jwt(#[from] jsonwebtoken::errors::Error),

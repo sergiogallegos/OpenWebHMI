@@ -1,8 +1,8 @@
 # Prepare a managed Python release
 
-Use this experimental **Linux** workflow for a trusted, file-based gateway project with CPython handlers. It creates a local snapshot and a separate virtual environment. The gateway selects both at startup. Use [scheduled application jobs](python-jobs.md) for periodic background work and [Python reports](python-reports.md) for manual and scheduled calculations. Projects without enabled handlers, application jobs or reports still run without Python. Existing projects without a `[python]` section retain the [unmanaged worker workflow](../crates/scripting/README.md), including explicit interpreter selection with `OPENWEBHMI_PYTHON`.
+Use this experimental **Linux or Windows** workflow for a trusted, file-based gateway project with CPython handlers. It creates a local snapshot and a separate virtual environment. The gateway selects both at startup. On Linux, use [scheduled application jobs](python-jobs.md) for periodic background work and [Python reports](python-reports.md) for manual and scheduled calculations. Projects without enabled handlers, application jobs or reports still run without Python. Existing projects without a `[python]` section retain the [unmanaged worker workflow](../crates/scripting/README.md), including explicit interpreter selection with `OPENWEBHMI_PYTHON`.
 
-Start with the [controlled test](#reproduce-the-linux-test) if you have no gateway project. No PLC, registry or AI account is required.
+Start with the controlled test for [Windows](#reproduce-the-windows-test) or [Linux](#reproduce-the-linux-test) if you have no gateway project. No PLC, registry or AI account is required.
 
 ## Declare a target and local wheels
 
@@ -131,6 +131,30 @@ python3 -I scripts/python_env.py live "$base" rollback \
 - Cutover cancels old handlers and joins their supervisors before activating the prepared set. Samples during the handoff can be missed. Previously accepted writes, external effects and module initialization cannot be undone. Choose a maintenance window if missed events or interrupted handlers matter.
 - The gateway records its selection in `live.json` using an atomic rename. Restart using the same **original** bootstrap path and `--python-live` to recover the committed selection. Retain the bootstrap, active and previous releases and their environments.
 
+## Reproduce the Windows test
+
+Run in PowerShell from the repository root. The fixture uses a temporary store, a local pure Python wheel, loopback Modbus and a gateway bound to an assigned port. Tested with CPython 3.12.10 and pip 26.0.1.
+
+```powershell
+cargo build --locked -p openwebhmi-gateway -p sim-modbus --features project-db
+$env:OPENWEBHMI_PYTHON = (python -I -c "import sys; print(sys.executable)")
+python -I scripts/python_env.py target
+$env:OWHMI_TEST_GATEWAY = '1'
+python -B scripts/test_python_env.py -v -k offline_release -k smoke_is -k no_packages -k preflight_failures -k install_failure -k worker_upgrade -k report_layout
+```
+
+The gateway starts separately for each pinned selection. Expect 2468, then 2469 after changing the wheel and hash, then 2468 again with the original release. The test terminates each Windows gateway process. It does not exercise graceful shutdown. The report test checks CSV quoting and PDF layout directly without starting a managed calculation.
+
+For your own tag handlers, use the exact Windows target values in the lock and prepare a new store in a private directory. Use the same Python executable for planning, preparation and gateway verification. Existing Linux virtual environments cannot be copied across. For example, after reviewing the plan and preparing the release, set `$release` to the returned release path and run
+
+```powershell
+python -I scripts/python_env.py verify $release
+python -I scripts/python_env.py smoke $release
+target/debug/openwebhmi-gateway.exe --bind 127.0.0.1:0 --python-release $release
+```
+
+Live switching, scheduled and on-demand calculations, report workers and managed database operations remain Linux-only. The gateway rejects those configurations on Windows. Native wheels remain unsupported.
+
 ## Reproduce the Linux test
 
 ```sh
@@ -138,4 +162,4 @@ cargo build --locked -p openwebhmi-gateway -p sim-modbus
 OWHMI_TEST_GATEWAY=1 python3 scripts/test_python_env.py
 ```
 
-The [fixture](../scripts/test_python_env.py) creates a small local wheel, a temporary project and a Modbus TCP simulator. A real worker transforms register value 1234 into 2468. Replacing the wheel and its hash changes the result to 2469. Selecting the original release restores 2468. The tests also check disabled scripting, incompatible targets, missing and damaged dependencies, capacity rejection, syntax and import failures, failed preparation and tampering. The live test changes the dependency on a running gateway, restarts to verify the committed choice and rolls back online. Set `STATION_CHROME=chromium` as well to test publication and rollback with the Runtime and browser Designer dialogs open. Windows, macOS, native wheels and hardware remain unverified.
+The [fixture](../scripts/test_python_env.py) creates a small local wheel, a temporary project and a Modbus TCP simulator. A real worker transforms register value 1234 into 2468. Replacing the wheel and its hash changes the result to 2469. Selecting the original release restores 2468. The tests also check disabled scripting, incompatible targets, missing and damaged dependencies, capacity rejection, syntax and import failures, failed preparation and tampering. The live test changes the dependency on a running gateway, restarts to verify the committed choice and rolls back online. Set `STATION_CHROME=chromium` as well to test publication and rollback with the Runtime and browser Designer dialogs open. macOS, native wheels and hardware remain unverified.

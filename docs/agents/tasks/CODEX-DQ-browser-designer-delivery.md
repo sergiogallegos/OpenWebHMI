@@ -3,9 +3,9 @@ id: CODEX-DQ
 title: Deliver offline browser designer and configured gateway routing
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-27
-last-update: 2026-12-26 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-DQ — Deliver offline browser designer and configured gateway routing
@@ -64,6 +64,19 @@ no external-edit feature is implemented by this addendum.
 ### 2026-12-26 18:43  codex [GPT-6] — [engineering priorities](../../roadmap.md#engineering-priorities)
 
 Prioritize offline browser delivery for simulation, inspection and diagnosis. Retain configured gateway routing, local assets and existing form compatibility. Source validation must work without launching a browser.
+
+### 2026-12-27 23:26  codex [GPT-6]
+
+Started [local workspace browser delivery](../../agent-projects.md#preview-a-workspace-in-designer).
+The CLI serves a fixed Designer build on loopback. The isolated entry consumes
+the private launch fragment before React mounts, connects only to the same
+loopback host and omits login and file import controls. A reload requires the
+original link. No gateway or editor assets are required by the simulation.
+The browser regression failed before implementation. Windows Chrome
+159.0.8154.113 passed three automated runs. Full pnpm typecheck and tests
+passed, plus builds for Designer, Runtime, components and protocol. Offline
+Monaco, production HTTPS/WSS routing, remote session expiry and the wider
+browser matrix remain open.
 
 ## Claude review
 

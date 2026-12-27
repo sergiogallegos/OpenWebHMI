@@ -142,10 +142,10 @@ The gateway binary is the planned composition host for a reusable Rust engine. C
 The single source of truth for live tag values inside the gateway.
 
 - **Tag identity:** `{provider}/{path/with/slashes}`. Providers: `rockwell-1`, `opc-1`, `memory`, `system`, etc.
-- **Value envelope:** `{ value: TagValue, quality: Quality, timestamp: u64 }` — mirrors OPC UA semantics.
-- **Quality enum:** `Good | Bad(reason) | Uncertain(reason) | Stale`.
-- **Data types:** `Bool, Int8/16/32/64, Uint8/16/32/64, Real32, Real64, String, Bytes, Array<T>, Struct(UDT)`.
-- **Subscriptions:** clients (and internal consumers like alarm engine, historian, scripts) subscribe to tag paths or globs (`rockwell-1/Line1/*`). Engine publishes on change (report-by-exception).
+- `TagStore::publish` stamps each snapshot with gateway receipt time in Unix milliseconds. The wire carries a Boolean, signed 64-bit integer, 64-bit float or string and one of `Good`, `Bad`, `Uncertain` or `Stale`.
+- The project groups tags by driver. Each exact path has a cached value and a broadcast channel for future updates. A new WebSocket subscriber reads the cache before the forwarding task subscribes. A change during that interval can go unseen.
+- **Planned in FB** — capture the snapshot and receiver atomically. If a receiver falls behind or a client queue fills, signal the gap and require fresh state before trusting the affected display. Today these paths can log a warning and drop updates.
+- **Planned in FC** — preserve source time when supplied and distinguish a frozen periodic source from a healthy unchanged value. Change-only sources need independent health evidence or a refresh. Runtime, alarms, history and scripts must agree on quality.
 - **Sources of values:**
   - **Driver tags** — backed by a driver instance, polled or subscribed via the driver's protocol.
   - **Memory tags** — gateway-owned, settable from scripts or operator inputs.
@@ -225,9 +225,9 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 ### 4.5 Alarm Engine (`crates/alarm-engine`)
 
 - Alarm definitions are tag-bound: `tag`, `condition` (high, low, deviation, equality, digital, etc.), `priority`, `messages`, `setpoint(s)`.
-- State machine: `Clear → Active → Acked → Cleared` (Ignition convention). Optional `Shelved` state.
+- An alarm requiring acknowledgment can stay `Active` after the condition returns to normal. The engine applies a pending acknowledgment on a later snapshot. CF covers immediate reevaluation and duplicate transitions.
 - Subscribes to tag engine; transitions on edge.
-- Persists alarm history to SQLite.
+- SQLite journals transitions. Today `AlarmEngineHandle::ack` accepts an alarm definition ID and can journal an acknowledgment twice. FD will give each occurrence a durable identity so acknowledging an earlier trip cannot acknowledge a recurrence. Shelving is deferred.
 - v1 omits high/low hysteresis; a value oscillating around a threshold can flap until optional clear thresholds are added.
 - Notifications (email, webhook, SMS, MQTT publish) deferred to Phase 3+.
 
@@ -272,6 +272,7 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 - Gateway startup requires a JWT signing secret from `--jwt-secret` or `OPENWEBHMI_JWT_SECRET`. Local development can opt into an ephemeral secret with `--dev-insecure`. To rotate a configured secret, set a new value and restart the gateway. Existing sessions must sign in again.
 - By default, five password failures within 60 seconds start a 60-second lockout for the source IP and username pair. The gateway records the start of the lockout in the audit log and clears prior failures on successful verification. Configure the threshold with `--login-max-attempts` and both durations with `--login-lockout-secs`. The gateway uses the TCP peer address and stores this state in memory.
 - The WebSocket listener defaults to 50 concurrent connections (`--max-connections`), including handshakes. It accepts incoming messages and frames of up to 4 MiB (`--max-message-bytes`) and up to 2,048 active subscriptions of all kinds per connection (`--max-subscriptions-per-connection`). With authentication enabled, a client has 30 seconds to complete TLS, the WebSocket upgrade, and sign-in (`--handshake-timeout-secs`). A valid session token in the upgrade request counts as sign-in.
+- For authenticated sockets the gateway uses the remaining signed token lifetime, including during idle periods. At expiry it stops accepting new requests, attempts an `auth.required` notification and closes with policy code 1008. A disconnect cannot undo a request already dispatched. Reauthenticate and check current state before acting again.
 - TLS-only on production deployments (TLS terminated by gateway via `rustls`). `--tls-cert` and `--tls-key` must be supplied together; keep private key files readable only by the gateway process. `scripts/dev-self-signed-cert.sh` exists for local smoke tests only.
 - The backup endpoint shares the WebSocket TLS configuration. Restore checks the Administrator bearer token from the request headers before reading the archive. `--backup-max-bytes` limits the compressed restore request and defaults to 256 MiB.
 - v2+: OIDC / SSO, AD/LDAP, audit log export.
@@ -335,7 +336,7 @@ and the independently observed machine state have separate meanings.
 ### 5.1 Live tag read (PLC → screen)
 
 ```
-PLC ─ EtherNet/IP ─▶ driver-rockwell ─▶ TagEngine.publish(path, value, quality, ts)
+PLC ─ EtherNet/IP ─▶ driver-rockwell ─▶ TagStore.publish(path, value, quality)
                                           │
                                           ├─▶ Historian (logs if tag is logged)
                                           ├─▶ AlarmEngine (evaluates conditions)
@@ -345,11 +346,15 @@ PLC ─ EtherNet/IP ─▶ driver-rockwell ─▶ TagEngine.publish(path, value,
 
 ### 5.2 Operator write (screen → PLC)
 
+The diagram shows the raw write path. With machine commands enabled, the gateway blocks raw tag writes. A named action uses a single-use offer scoped to a socket, authorization checks, an audit record and a driver connection with a deadline. Driver acceptance alone cannot establish the physical outcome.
+
+CR will define how two authorized stations compete for the same asset. If a reply is lost after dispatch, Runtime must show an unknown outcome until the request ID and controller feedback resolve it. Automatic replay is prohibited. BT separately covers queued raw writes across driver reconnects. Controller interlocks and sequencing stay in the PLC.
+
 ```
 Click ─▶ tag.write WS message ─▶ Gateway authorizes (role + ACL)
                                   │
                                   ▼
-                              TagEngine routes to driver
+                              Gateway routes to driver
                                   │
                                   ▼
                           driver-rockwell writes via EtherNet/IP
@@ -381,13 +386,13 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 
 | Failure | Behavior |
 |---|---|
-| Driver disconnect | Driver reports `Bad(disconnected)` quality on its tags. Supervisor reconnects with exponential backoff. HMI shows bad-quality visual. |
-| PLC slow / busy | Driver retries per its config; tag quality → `Uncertain(timeout)`. |
+| Driver disconnect | The gateway can replace a numeric value with a diagnostic string of quality `Bad`. An unevaluable alarm condition can then appear false. Preserving typed values and preventing false clears remain open. |
+| PLC slow / busy | Timeout behavior varies by driver. An open connection alone cannot establish signal freshness. |
 | Driver Rust panic (`panic = "unwind"`) | Supervisor catches, marks driver `Faulted`, restarts with backoff. Gateway stays up. |
 | Driver native fault (segfault, FFI abort, `unsafe` UB, `panic = "abort"` build) | Gateway process terminates. Recovery is the OS-level supervisor's job (systemd, Docker, k8s). On restart, clients reconnect and resubscribe. |
 | Script error | Caught by worker; written to script log; tag value unaffected. Worker process restarts on segfault. |
-| Gateway crash | Clients reconnect with backoff and resubscribe. SQLite WAL guarantees no torn writes. |
-| Client disconnect | Gateway drops subscriptions; tag engine reduces driver poll set if no other subscribers. |
+| Gateway crash | Runtime reconnects and resubscribes. Recovery of alarm occurrences and uncertain command outcomes still needs a multi-session restart test. |
+| Client disconnect | The gateway releases the session's subscriptions. Project driver polling runs independently of the browser count. |
 | Project corruption | Project store keeps the last-known-good version; corrupted save is rejected before `project.changed` fires. |
 
 ## 7. Security boundaries

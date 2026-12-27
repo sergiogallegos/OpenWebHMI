@@ -9,7 +9,25 @@ For your own project, start with the [requirements template and acceptance examp
 ## Choose the input
 
 - **Requirements first.** Use [the versioned brief](requirements.md#generate-from-a-structured-brief) when you need operator goals, proposed controller addresses, missing mappings and acceptance checks. Run `project plan --requirements FILE` before `project init DEST --requirements FILE`. The catalog exposes `requirements_schema`.
-- **Existing machine specification.** Use `project init DEST --spec FILE` below for the lower-level machine layout. Both paths produce the same offline project format. Keep the brief and its reports outside the generated directory.
+- **Existing machine specification.** Run `project plan --spec FILE` to see the revision, simulated signals and package manifest before writing files. Use `project init DEST --spec FILE` below for the lower-level machine layout. Both paths produce the same offline project format. Keep the brief and its reports outside the generated directory.
+
+## Create a standalone workspace
+
+Run `owhmi --help` for JSON command discovery. Each entry in `commands` gives its argument syntax and effect. The values are `read_only`, `create`, `update_local_target`, `loopback_preview`, `gateway_pull`, `gateway_read` and `stage_draft`. Only local rehearsal install and rollback change an existing local rehearsal target. Only `project serve` opens a local preview listener. `owhmi project catalog` includes the same commands alongside the offline schemas. The [screen revision workflow](screen-revisions.md#pull-and-stage-from-the-cli) uses `project pull` to read a gateway into a new file, `project changes` to compare offline and `project submit` to stage a reviewed draft on that gateway. `project reconcile` checks the gateway after an interrupted submission without changing it.
+
+After generating and validating a machine or pump project, create a fresh team folder. The example uses the [assembly draft](requirements.md#generate-from-a-structured-brief) and the CLI from the repository root.
+
+```sh
+target/debug/owhmi project migrate target/assembly-draft --to workspace-v1 --out target/team
+target/debug/owhmi project validate target/team/project
+target/debug/owhmi project preview target/team/project > target/team/preview.json
+```
+
+The workspace contains README.md, AGENTS.md, .gitignore and the generated tree in `project/`. The CLI validates the copy and returns its revision. The input stays intact. The migration preserves canonical project content and may normalize source formatting and line endings. It handles the directory layout of valid simulation projects only. Unsupported schemas, generated file drift and arbitrary Designer projects still require separate resolution.
+
+Keep team notes and any reviewed requirements outside `project/`. The migration copies no external briefs, evidence, Git history, hooks or private databases. Check the files for sensitive information before explicitly initializing or sharing a repository. The command never calls Git. Use a new destination after a partial filesystem failure.
+
+On another checkout run `owhmi project validate project --revision EXPECTED_ID` from the workspace root. Supply the reviewed ID from the original handoff. A mismatch returns exit 2 with `revision_mismatch` and the actual revision. This verifies the simulation tree only. Review surrounding documentation separately.
 
 ## Give your coding agent this prompt
 
@@ -56,6 +74,98 @@ Every fifth simulated part is rejected. Manual cycles increment the counts witho
 
 In Auto this fixture toggles all cylinders together and applies a global fault. Camera status is synthetic. The simulation does not model machine sequencing, camera acquisition or PLC interlocks.
 
+## Preview a workspace in Designer
+
+Run these commands in PowerShell from the repository root with the pinned Rust,
+Node and pnpm versions. Use a fresh destination for the sample. For an existing
+generated machine, skip `project init` and replace `target/assembly-review` with
+the project directory. In a standalone checkout select its `project` subdirectory.
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm --filter @openwebhmi/designer build
+cargo build --locked -p openwebhmi-cli
+target/debug/owhmi.exe project init target/assembly-review --spec examples/authoring/assembly.json
+target/debug/owhmi.exe project serve target/assembly-review --designer apps/designer/dist
+```
+
+1. Open the full `url` from the startup JSON in a local browser. Keep the link
+   private. Anyone on the machine who has it can read the simulation while the
+   service runs. Leave the terminal open. No browser file permissions are needed.
+2. Check **Read-only workspace** and the revision. In a second terminal run
+   `target/debug/owhmi.exe project validate target/assembly-review` to compare IDs.
+   Run a simulated cycle. Choose **Check now** and verify the counter stays put.
+3. Have the agent [generate a separate candidate](agent-edits.md#rehearse-the-change)
+   and review its diff. Apply the reviewed source changes in the selected checkout.
+   Designer rescans on focus and every 1.5 seconds. **Pause updates** holds the
+   displayed revision. **Resume updates** reads the latest complete project.
+4. An incomplete save or Git conflict displays a diagnostic and retains the last
+   valid simulation. Restore all matching generated files. A new accepted revision
+   starts a fresh simulation. Compare its ID with the CLI before recording results.
+5. Press Ctrl+C to end the session. A page reload clears the browser's in-memory
+   credential. Reopen the original link while the process runs, or start a new
+   process and use its new link. Do not paste session links into reports or Git.
+
+The service reads a trusted local project and a separate trusted Designer build.
+Use the build from this checkout. It serves the index and referenced JS/CSS
+assets from memory. It never serves arbitrary project files. The browser receives
+synthetic machine snapshots only. This workflow has no Python execution, PLC
+access, gateway login, editing or publication. Pump projects and remote workspaces
+are outside this mode. Use [file following](#follow-agent-saves) for an individual
+spec or requirements file.
+
+The CLI binds to an operating-system assigned port on `127.0.0.1`. Designer
+removes the credential fragment from the address bar and authenticates each
+same-origin WebSocket upgrade at `/workspace`. The server checks the exact host
+and origin. Each connection accepts a single `workspace.preview` request with
+the browser's last accepted `base_revision` or null. The `workspace.snapshot`
+reply echoes that base and carries a validated preview or diagnostic. The
+browser discards mismatched replies. A rescan requires two complete validations
+with matching content revisions. Rescanning leaves the filesystem
+unlocked. Avoid untrusted local writers that can replace directories during reads.
+The request limit is 1 KiB and the preview limit is 1 MiB.
+
+Run `node scripts/test_workspace.ts` after both builds to check the service and
+browser workflow using temporary projects under `target`. The test uses installed
+Chrome. Set `STATION_CHROME` to the executable path for a different installation.
+
+## Follow agent saves
+
+Run Designer on localhost as above. In a second terminal at the repository
+root, build the CLI and point the helper at a working copy of your machine spec.
+Use the repository's Node version.
+
+```sh
+cargo build --locked -p openwebhmi-cli
+node scripts/watch_machine.ts --spec examples/authoring/assembly.json
+```
+
+In **Preview project**, choose **Follow file** and select the temporary
+`preview.json` printed by the helper. Use a trusted local source. Give the
+browser read access only to that output file. If the browser lacks the file
+picker API, use **Preview JSON** to import snapshots manually.
+
+Change a station label in your working copy and save. The helper runs
+`owhmi project preview --spec FILE` every 1.5 seconds and atomically replaces
+the output when it changes. Designer checks every 1.5 seconds and on focus.
+**Check now** rereads the output. A new snapshot starts a fresh simulation.
+Identical output preserves the current page and counters. Partial JSON, Git
+conflict markers and validation errors leave the last good simulation visible.
+Correct the source to resume. **Pause updates** holds the visible revision
+until **Resume updates** reads the latest file.
+
+Use `--requirements FILE` for a machine brief or pass a generated machine
+directory alone to check all generated resources for drift. Single-file
+preview generates the candidate in memory and ignores neighboring files.
+Directory checks can observe intermediate saves. There is no transaction lock.
+Keep the helper running during review. A stopped helper leaves a static file,
+so compare the displayed revision with fresh CLI output before accepting work.
+Select **Stop following**, press Ctrl+C in the helper terminal and remove its
+temporary directory after review. It may contain project details.
+
+This is read-only offline simulation. It cannot merge connected Designer form
+edits, publish, start Python or send PLC commands.
+
 ## Check a device faceplate
 
 1. Stop the simulation, select **Manual** and open **Loading**. Expand **Feed motor** with a click or the Enter key. Check the proposed feedback name against `mapping.json`.
@@ -84,6 +194,31 @@ The project loader reads `project.toml`, `views/machine.json`, `theme/theme.json
 `mapping.json` proposes one BOOL feedback name per device. A motor uses Running, a cylinder uses Extended, a camera uses Online, a valve uses Open and a sensor uses Detected. These are suggestions for engineering review. Station readiness, status, cycles, commands, permissives and fault state are local simulation values. `alarm-proposal.json` stays outside the active alarm configuration until a real tag exists. The preview computes its own fault count.
 
 Live device control, arbitrary screens, round-trip Designer edits, automatic migration, live PLC configuration, deployment packages and authenticated publication remain future work. The [Rockwell demo guide](rockwell-cell.md) describes a separate example with a different tag contract. Do not apply that mapping directly to this project.
+
+## Verify the rendered machine
+
+Use this optional browser check for a generated machine project. For a pump project use the [pump workflow](pump-station.md). Build from a trusted OpenWebHMI checkout with the pinned Node and pnpm versions. Use Chrome or set `STATION_CHROME` to a Chromium executable. The checker uses a disposable browser profile and an ephemeral loopback listener for built Designer assets. It imports the CLI snapshot through **Preview project**. No gateway login, project scripts or controller access are needed.
+
+```sh
+cargo build --locked -p openwebhmi-cli
+pnpm --filter @openwebhmi/designer... install --frozen-lockfile
+pnpm --filter @openwebhmi/designer build
+node scripts/check_machine.ts PROJECT NEW_OUTPUT --revision REVIEWED_ID
+```
+
+Replace `PROJECT` with the generated folder, `NEW_OUTPUT` with a fresh sibling and `REVIEWED_ID` with the full candidate revision from planning or review. For a migrated workspace select its `project/` subdirectory. Keep outputs private because labels and proposed signals can identify equipment.
+
+The checker validates the project before and after rendering and compares the imported revision. It reads device badges after two automatic cycles, Stop, simulated fault and recovery. It captures each page stopped and the overview in fault at 1366 × 768 and 1024 × 768. It checks selected regions for overflow and overlap, verifies Start is blocked during fault and checks device labels against their card backgrounds at a minimum contrast ratio of 4.5 to 1.
+
+| Exit | Meaning | Agent action |
+|---|---|---|
+| 0 | Scripted checks passed | Inspect the PNGs and any scrollable or collapsed content relevant to the brief. |
+| 1 | Visual issues found | Inspect `issues` by page and screenshot. Correct the source in a new candidate, review the diff and run again with its new ID. |
+| 2 | Invalid input, revision mismatch, browser or simulation failure | Read the diagnostic. Keep prior evidence separate. |
+
+The JSON report on stdout is also written to `evidence.json` once the output directory is created. It includes screenshot filenames and SHA-256 hashes for completed captures. This file is separate from [reported requirements observations](requirements.md#review-reported-simulation-results). Do not mark a requirement passed unless its expected behavior was observed. The checks cover specific regions and simulated states. They cannot establish general accessibility, physical operation or publication readiness.
+
+Run `node scripts/test_machine_visuals.ts` after the builds to rehearse the correction. It generates a valid dark assembly with an oversized station label, expects a failing visual report, renames the station using a patch and verifies the corrected screenshots and simulated readings. It also rejects stale revisions, output reuse and modified generated views.
 
 ## Repeat the checks
 

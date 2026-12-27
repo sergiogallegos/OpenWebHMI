@@ -218,6 +218,26 @@ function revisionToken(value:Record<string,unknown>){
 function viewSet(value:unknown){
  return Array.isArray(value)&&value.length>0&&value.length<=128&&value.every(isView);
 }
+/** Read-only local workspace protocol. Only the CLI preview service accepts it. */
+export type WorkspacePreviewRequest = {
+  kind: "workspace.preview";
+  base_revision: string | null;
+};
+
+export type WorkspaceSnapshot = {
+  kind: "workspace.snapshot";
+  base_revision: string | null;
+  preview: unknown;
+};
+
+/** Check the response envelope before applying the Designer simulation parser. */
+export function isWorkspaceSnapshot(value: unknown): value is WorkspaceSnapshot {
+  return isRecord(value) && value.kind === "workspace.snapshot" &&
+    (value.base_revision === null || (typeof value.base_revision === "string" &&
+      /^[A-Za-z0-9_-]{43}$/.test(value.base_revision))) &&
+    isRecord(value.preview) && typeof value.preview.ok === "boolean";
+}
+
 export type JobParameter =
   | { type: "number"; min: number; max: number }
   | { type: "text"; max_length: number }
@@ -383,6 +403,13 @@ export type ClientMessage =
       max_points: number;
     }
   | {
+      kind: "project.save_view";
+      request_id: string;
+      project_id: string;
+      base: View | null;
+      view: View;
+    }
+  | {
       kind: "project.save_artifact";
       request_id?: string | null;
       project_id: string;
@@ -486,6 +513,11 @@ export type ServerMessage =
       version: number;
       artifact: ArtifactRef;
       action: ChangeAction;
+    }
+  | {
+      kind: "project.save_rejected";
+      request_id: string;
+      message: string;
     }
   | {
       kind: "project.save_result";
@@ -673,6 +705,9 @@ export function isClientMessage(value: unknown): value is ClientMessage {
       return typeof value.request_id==="string" && typeof value.project_id==="string" && revisionToken(value) &&
         (value.action==="stage"?viewSet(value.views):
         (value.action==="review"||value.action==="publish"||value.action==="rollback"||value.action==="discard")&&value.views===null);
+    case "project.save_view":
+      return typeof value.request_id === "string" && typeof value.project_id === "string" &&
+        isView(value.view) && (value.base === null || (isView(value.base) && value.base.id === value.view.id));
     case "project.save_artifact":
       return (
         typeof value.project_id === "string" &&
@@ -851,6 +886,8 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         (state===null?typeof value.error==="string":value.error===null&&isRecord(state)&&revisionToken(state)&&typeof state.managed==="boolean"&&
         (state.draft===null||viewSet(state.draft))&&(state.previous===null||viewSet(state.previous)));
     }
+    case "project.save_rejected":
+      return typeof value.request_id === "string" && typeof value.message === "string";
     case "project.save_result":
       return (
         typeof value.project_id === "string" &&

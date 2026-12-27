@@ -10,6 +10,31 @@ afterEach(() => {
 });
 
 describe("ScriptList", () => {
+  it("keeps dirty sources available and reports failed commands", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, "prompt").mockReturnValue("other");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    const client = {
+      deleteArtifact: vi.fn(),
+      saveScript: vi.fn().mockRejectedValue(Error("disconnected")),
+    } as unknown as DesignerClient;
+    render(
+      <ScriptList
+        client={client}
+        projectId="demo"
+        scripts={[{ id: "old", path: "old.py", enabled: true, triggers: [] }]}
+        hasDraft={(id) => id === "old"}
+        selectedScriptId="old"
+        onSelect={vi.fn()}
+        onScriptsChanged={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    expect(client.deleteArtifact).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("draft");
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("alert").textContent).toContain("disconnected");
+  });
   it("adds and deletes script config plus source artifacts", async () => {
     const user = userEvent.setup();
     vi.spyOn(window, "prompt").mockReturnValue("new-script");

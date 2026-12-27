@@ -1,4 +1,5 @@
 import { components, graphicsCatalog } from "@openwebhmi/component-library";
+import { useLayoutEffect, useRef } from "react";
 import type { ComponentNode, View } from "@openwebhmi/protocol";
 import {
   addChild,
@@ -28,6 +29,11 @@ export function ViewEditor({
   onChange,
   onWarning,
 }: ViewEditorProps) {
+  const displayed = useRef<View | null>(null);
+  useLayoutEffect(() => {
+    displayed.current = view;
+    return () => { displayed.current = null; };
+  }, [view]);
   return (
     <section style={styles.panel} aria-label="View editor">
       <div style={styles.header}>
@@ -49,7 +55,13 @@ export function ViewEditor({
                 return;
               }
               try {
-                const result = importWidget(await file.text(), { tagPaths });
+                const text = await file.text();
+                if (!displayed.current) return;
+                if (displayed.current !== view) {
+                  onWarning("The screen changed while reading the widget. Import it again to apply it to the current screen.");
+                  return;
+                }
+                const result = importWidget(text, { tagPaths });
                 const nextView = addChild(view, view.root.id, result.widget);
                 onChange(nextView);
                 onSelectComponent(result.widget.id);
@@ -281,7 +293,7 @@ const styles = {
     background: "#ffffff",
   },
   selectedCard: {
-    borderColor: "#008cc2",
+    border: "1px solid #008cc2",
     boxShadow: "0 0 0 2px #d9ebff",
   },
   cardHeader: {

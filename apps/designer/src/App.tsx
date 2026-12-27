@@ -1,5 +1,5 @@
 import { Reports } from "@openwebhmi/component-library";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { View } from "@openwebhmi/protocol";
 import { AlarmConfig } from "./modules/AlarmConfig";
 import { ConnectGateway } from "./modules/ConnectGateway";
@@ -7,13 +7,14 @@ import { RevisionPanel } from "./modules/RevisionPanel";
 import { PreviewPane } from "./modules/PreviewPane";
 import { ProjectExplorer } from "./modules/ProjectExplorer";
 import { PropertyPanel } from "./modules/PropertyPanel";
-import { ScriptEditor } from "./modules/ScriptEditor";
+import { ScriptEditor, scriptKey, type ScriptDrafts } from "./modules/ScriptEditor";
 import { ScriptErrorPane } from "./modules/ScriptErrorPane";
 import { ScriptList } from "./modules/ScriptList";
 import { LegalSource } from "./modules/LegalSource";
 import { TagBrowser } from "./modules/TagBrowser";
 import { ThemeEditor } from "./modules/ThemeEditor";
 import { UserAdmin } from "./modules/UserAdmin";
+import { useViewDrafts } from "./modules/ViewDrafts";
 import { ViewEditor } from "./modules/ViewEditor";
 import {
   DesignerClient,
@@ -39,7 +40,26 @@ export function App() {
   const [project, setProject] = useState<DesignerProject | null>(null);
   const [selectedViewId, setSelectedViewId] = useState<string | null>(null);
   const [selectedScriptId, setSelectedScriptId] = useState<string | null>(null);
-  const [selectedModule, setSelectedModule] = useState<"views" | "alarms" | "scripts" | "theme">("views");
+  const [scriptDrafts] = useState<ScriptDrafts>(() => new Map());
+  const { stage, renderSaves, pending } = useViewDrafts();
+  const [jsonDrafts] = useState(() => new Map<string, string>());
+  const [jsonCount, setJsonCount] = useState(0);
+  const [propertyReset, setPropertyReset] = useState(0);
+  const [loadingRevisions, setLoadingRevisions] = useState(false);
+  const [sourceVersions, setSourceVersions] = useState<Record<string, number>>({});
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (scriptDrafts.size || jsonDrafts.size || pending) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [scriptDrafts, jsonDrafts, pending]);
+  const [selectedModule, setSelectedModule] = useState<"views" | "alarms" | "scripts" | "theme">(
+    "views",
+  );
   const [scriptGoToLine, setScriptGoToLine] = useState<number | null>(null);
   const [selectedComponentId, setSelectedComponentId] = useState<string | null>(null);
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
@@ -47,15 +67,76 @@ export function App() {
   const [warning, setWarning] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [previewReload, setPreviewReload] = useState(0);
+  const retryConnection = useRef<(password?: string, requireAuthor?: boolean) => void>(() => {});
+  const [locked, setLocked] = useState(false);
+  const [recovery, setRecovery] = useState(0);
+  const projectId = project?.id;
+  useEffect(() => {
+    const client = clientRef.current;
+    if (!client || !projectId) return;
+    let active = true;
+    let retrying = false;
+    let automatic = true;
+    async function recover(password?: string, requireAuthor = false) {
+      if (!active || retrying || !client || !projectId) return;
+      automatic = false;
+      retrying = true;
+      setConnection("connecting");
+      setConnectionError(null);
+      try {
+        if (password !== undefined) {
+          await client.reauthenticate(password, requireAuthor);
+          // A previous attempt may have opened a socket but failed to load this project.
+          client.disconnect();
+        }
+        await client.reconnect();
+        const snapshot = await client.loadProject(projectId);
+        if (!active) return;
+        if (snapshot.id !== projectId) throw Error("Gateway returned a different project.");
+        // A reconnect can miss broadcasts. Keep all form buffers and let
+        // conditional saves check their original bases against the gateway.
+        automatic = true;
+        setLocked(false);
+        setConnection("connected");
+        setWarning(
+          `Gateway reconnected at version ${snapshot.version}. Local forms are still open. Compare changes before saving.`,
+        );
+        setPreviewReload((value) => value + 1);
+      } catch (reason) {
+        if (!active) return;
+        setConnection("disconnected");
+        setConnectionError(String(reason));
+      } finally {
+        retrying = false;
+      }
+    }
+    retryConnection.current = (password, requireAuthor) => void recover(password, requireAuthor);
+    const unsubscribe = client.onConnectionChange((state) => {
+      if (!active) return;
+      if (state === "authentication-required") {
+        automatic = false;
+        setLocked(true);
+        setRecovery((value) => value + 1);
+        setConnection("disconnected");
+        setConnectionError(null);
+        return;
+      }
+      if (retrying) return;
+      if (state === "disconnected") setRecovery((value) => value + 1);
+      if (state === "disconnected" && automatic) void recover();
+      else setConnection(state);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [projectId]);
 
   const selectedView = useMemo(
     () => project?.views.find((view) => view.id === selectedViewId) ?? null,
     [project, selectedViewId],
   );
-  const tagPaths = useMemo(
-    () => project?.tags.map((tag) => tag.path).sort() ?? [],
-    [project],
-  );
+  const tagPaths = useMemo(() => project?.tags.map((tag) => tag.path).sort() ?? [], [project]);
   const selectedScript = useMemo(
     () => project?.scripts.find((script) => script.id === selectedScriptId) ?? null,
     [project, selectedScriptId],
@@ -69,9 +150,7 @@ export function App() {
     try {
       await client.login(username, password);
       await client.connect();
-      client.subscribeProject(projectId, (change) =>
-        handleProjectChange(change, projectId),
-      );
+      client.subscribeProject(projectId, (change) => handleProjectChange(change, projectId));
       const loaded = await client.loadProject(projectId);
       clientRef.current = client;
       setProject(loaded);
@@ -88,9 +167,15 @@ export function App() {
   };
 
   const handleProjectChange = useCallback((change: DesignerProjectChange, projectId: string) => {
+    if (change.project_id === projectId && change.artifact.kind === "script_source") {
+      const key = scriptKey(projectId, change.artifact.id);
+      setSourceVersions((current) => ({ ...current, [key]: change.version }));
+    }
     if (
       change.project_id === projectId &&
-      (change.artifact.kind === "view" || change.artifact.kind === "alarms" || change.artifact.kind === "theme")
+      (change.artifact.kind === "view" ||
+        change.artifact.kind === "alarms" ||
+        change.artifact.kind === "theme")
     ) {
       setPreviewReload((current) => current + 1);
       setWarning(
@@ -100,36 +185,61 @@ export function App() {
   }, []);
 
   const saveView = useCallback(
-    async (nextView: View) => {
-      const client = clientRef.current;
-      if (!client || !project) {
-        return;
+    (nextView: View) => {
+      for (const key of jsonDrafts.keys()) {
+        const [screenId, componentId, field] = JSON.parse(key) as string[];
+        if (screenId === nextView.id && !findNode(nextView, componentId)) {
+          setWarning(`Finish or discard ${field} on ${componentId} before deleting it.`);
+          return;
+        }
       }
-      setSaveState("saving");
-      setProject({
-        ...project,
-        views: upsertView(project.views, nextView),
-      });
-      try {
-        const version = await client.saveView(project.id, nextView);
-        setProject((current) =>
-          current
-            ? {
-                ...current,
-                version,
-                views: upsertView(current.views, nextView),
-              }
-            : current,
-        );
-        setSaveState("saved");
-        setPreviewReload((current) => current + 1);
-      } catch (error) {
-        setSaveState("error");
-        setWarning(error instanceof Error ? error.message : String(error));
-      }
+      const base = project?.views.find((item) => item.id === nextView.id) ?? null;
+      stage(base, nextView);
+      setProject((current) =>
+        current ? { ...current, views: upsertView(current.views, nextView) } : current,
+      );
     },
-    [project],
+    [project?.views, stage, jsonDrafts],
   );
+
+  const changeProperty = useCallback(
+    (view: View) => {
+      setSelectedComponentId((current) =>
+        current && findNode(view, current) ? current : view.root.id,
+      );
+      saveView(view);
+    },
+    [saveView],
+  );
+
+  const onViewSaved = useCallback((version: number) => {
+    // A receipt acknowledges the submitted version. The editor may already be newer.
+    setProject((current) =>
+      current ? { ...current, version: Math.max(version, current.version) } : current,
+    );
+    setPreviewReload((value) => value + 1);
+  }, []);
+
+  const discardView = (id: string, incoming: View | null) => {
+    setProject((current) =>
+      current
+        ? {
+            ...current,
+            views: incoming
+              ? upsertView(current.views, incoming)
+              : current.views.filter((view) => view.id !== id),
+          }
+        : current,
+    );
+    for (const key of jsonDrafts.keys()) {
+      if (JSON.parse(key)[0] === id) jsonDrafts.delete(key);
+    }
+    setJsonCount(jsonDrafts.size);
+    if (selectedViewId === id) {
+      setPropertyReset((value) => value + 1);
+      setSelectedComponentId(incoming?.root.id ?? null);
+    }
+  };
 
   const saveAlarms = useCallback(
     async (nextAlarms: DesignerAlarm[]) => {
@@ -184,7 +294,7 @@ export function App() {
     [project],
   );
 
-  const addView = async () => {
+  const addView = () => {
     if (!project) {
       return;
     }
@@ -198,14 +308,17 @@ export function App() {
       schema_version: 1,
       root: createComponent("Container", "root"),
     };
-    setProject({ ...project, views: [...project.views, view] });
+    if (project.views.some((item) => item.id.toLowerCase() === id.toLowerCase())) {
+      setWarning("This screen ID is already in use.");
+      return;
+    }
     setSelectedModule("views");
     setSelectedViewId(id);
     setSelectedComponentId(view.root.id);
-    await saveView(view);
+    saveView(view);
   };
 
-  const renameView = async (viewId: string) => {
+  const renameView = (viewId: string) => {
     const view = project?.views.find((item) => item.id === viewId);
     if (!view) {
       return;
@@ -214,10 +327,10 @@ export function App() {
     if (!title) {
       return;
     }
-    await saveView({ ...view, title });
+    saveView({ ...view, title });
   };
 
-  if (connection !== "connected" || !project) {
+  if (!project) {
     return (
       <ConnectGateway
         defaultUrl={gatewayUrl}
@@ -228,24 +341,71 @@ export function App() {
     );
   }
 
+  const connectionNotice = locked ? (
+    <form
+      style={styles.warning}
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const password = new FormData(form).get("password");
+        form.reset();
+        if (typeof password === "string" && password) retryConnection.current(password, reviewing);
+      }}
+    >
+      <span>Session expired or access changed. Sign in with the original account to resume.</span>
+      <label>
+        Password{" "}
+        <input
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          required
+          disabled={connection === "connecting"}
+        />
+      </label>
+      <button type="submit" disabled={connection === "connecting"}>
+        Sign in again
+      </button>
+      {connectionError && <span role="alert">{connectionError}</span>}
+    </form>
+  ) : connection === "connected" ? null : (
+    <div role="alert" style={styles.warning}>
+      {connection === "connecting" ? (
+        "Reconnecting to gateway…"
+      ) : (
+        <>
+          <span>Gateway unavailable. Keep this tab open to retain drafts. {connectionError}</span>
+          <button onClick={() => retryConnection.current()}>Reconnect</button>
+        </>
+      )}
+    </div>
+  );
   if (reviewing && clientRef.current) {
     const client = clientRef.current;
     return (
-      <RevisionPanel
-        project={project}
-        revise={(action, state, views) => client.revise(project.id, action, state, views)}
-        close={() => setReviewing(false)}
-        activated={(views, version) => {
-          setProject({ ...project, views, version });
-          setPreviewReload((value) => value + 1);
-          setWarning(null);
-        }}
-      />
+      <>
+        {connectionNotice}
+        <RevisionPanel
+          connected={connection === "connected"}
+          recovery={recovery}
+          locked={locked}
+          project={project}
+          revise={(action, state, views) => client.revise(project.id, action, state, views)}
+          close={() => setReviewing(false)}
+          activated={(views, version) => {
+            setProject({ ...project, views, version });
+            setPreviewReload((value) => value + 1);
+            setWarning(null);
+          }}
+        />
+      </>
     );
   }
 
+  if (locked) return connectionNotice;
+
   return (
-    <main style={styles.shell}>
+    <main style={styles.shell} inert={loadingRevisions}>
       <ProjectExplorer
         project={project}
         selectedViewId={selectedViewId}
@@ -275,9 +435,16 @@ export function App() {
             </div>
           </div>
           <button
-            disabled={saveState === "saving" || saveState === "unsaved"}
+            disabled={
+              connection !== "connected" ||
+              saveState !== "saved" ||
+              pending ||
+              jsonCount > 0 ||
+              loadingRevisions
+            }
             onClick={async () => {
               try {
+                setLoadingRevisions(true);
                 const loaded = await clientRef.current?.loadProject(project.id);
                 if (loaded) {
                   setProject(loaded);
@@ -287,6 +454,8 @@ export function App() {
                 }
               } catch (error) {
                 setWarning(String(error));
+              } finally {
+                setLoadingRevisions(false);
               }
             }}
           >
@@ -299,18 +468,53 @@ export function App() {
               ...(saveState === "error" ? styles.saveError : null),
             }}
           >
-            {saveState}
+            {jsonCount ? "Unfinished JSON" : pending ? "Unsaved screen" : saveState}
           </div>
         </header>
-        {warning ? (
-          <div role="alert" style={styles.warning}>
-            <span>{warning}</span>
-            <button type="button" onClick={() => setWarning(null)} style={styles.dismiss}>
-              Dismiss
-            </button>
-          </div>
-        ) : null}
-        <div style={selectedModule === "alarms" || selectedModule === "theme" ? styles.moduleGrid : styles.editorGrid}>
+        <div>
+          {connectionNotice}
+          {jsonCount > 0 &&
+            [...jsonDrafts.keys()].map((key) => {
+              const [screenId, componentId, field] = JSON.parse(key) as string[];
+              return (
+                <button
+                  key={key}
+                  onClick={() => {
+                    if (!jsonDrafts.has(key)) return;
+                    setSelectedModule("views");
+                    setSelectedViewId(screenId);
+                    setSelectedComponentId(componentId);
+                  }}
+                >
+                  Resume {screenId} / {componentId} / {field}
+                </button>
+              );
+            })}
+          {clientRef.current &&
+            renderSaves({
+              client: clientRef.current,
+              projectId: project.id,
+              onSaved: onViewSaved,
+              onDiscard: discardView,
+              hasUnfinishedJson: (id) =>
+                [...jsonDrafts.keys()].some((key) => JSON.parse(key)[0] === id),
+            })}
+          {warning ? (
+            <div role="alert" style={styles.warning}>
+              <span>{warning}</span>
+              <button type="button" onClick={() => setWarning(null)} style={styles.dismiss}>
+                Dismiss
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <div
+          style={
+            selectedModule === "alarms" || selectedModule === "theme"
+              ? styles.moduleGrid
+              : styles.editorGrid
+          }
+        >
           {selectedModule === "alarms" ? (
             <AlarmConfig
               alarms={project.alarms}
@@ -328,6 +532,7 @@ export function App() {
           ) : selectedModule === "scripts" ? (
             <>
               <ScriptList
+                hasDraft={(id) => scriptDrafts.has(scriptKey(project.id, id))}
                 client={clientRef.current!}
                 projectId={project.id}
                 scripts={project.scripts}
@@ -341,6 +546,12 @@ export function App() {
                 }
               />
               <ScriptEditor
+                sourceVersion={
+                  selectedScript
+                    ? sourceVersions[scriptKey(project.id, selectedScript.id)]
+                    : undefined
+                }
+                drafts={scriptDrafts}
                 client={clientRef.current!}
                 projectId={project.id}
                 script={selectedScript}
@@ -355,24 +566,18 @@ export function App() {
                 tagPaths={tagPaths}
                 onSelectComponent={setSelectedComponentId}
                 onWarning={setWarning}
-                onChange={(view) => {
-                  setSaveState("unsaved");
-                  void saveView(view);
-                }}
+                onChange={saveView}
               />
               <PropertyPanel
                 view={selectedView}
                 selectedComponentId={selectedComponentId}
                 selectedTag={selectedTag}
                 tagPaths={tagPaths}
-                onChange={(view) => {
-                  const selectedStillExists = selectedComponentId
-                    ? findNode(view, selectedComponentId)
-                    : null;
-                  setSelectedComponentId(selectedStillExists?.id ?? view.root.id);
-                  setSaveState("unsaved");
-                  void saveView(view);
-                }}
+                key={propertyReset}
+                debounceMs={0}
+                jsonDrafts={jsonDrafts}
+                onDraftChange={() => setJsonCount(jsonDrafts.size)}
+                onChange={changeProperty}
               />
             </>
           ) : (
@@ -399,11 +604,7 @@ export function App() {
         ) : null}
         <LegalSource />
       </section>
-      <TagBrowser
-        tags={project.tags}
-        selectedTag={selectedTag}
-        onSelectTag={setSelectedTag}
-      />
+      <TagBrowser tags={project.tags} selectedTag={selectedTag} onSelectTag={setSelectedTag} />
       <UserAdmin client={clientRef.current!} />
     </main>
   );

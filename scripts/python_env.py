@@ -425,8 +425,12 @@ def tool(args, workspace, environment):
     require(result.returncode == 0, f"{environment}: {result.stderr[-500:] or result.stdout[-500:]}")
 
 
+def environment_python(venv):
+    return venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+
+
 def environment_check(directory):
-    python = directory / "venv/bin/python"
+    python = environment_python(directory / "venv")
     require(directory.is_dir() and not directory.is_symlink() and not (directory / "venv").is_symlink()
             and python.is_file() and os.access(python, os.X_OK), "missing prepared interpreter")
     require((directory / "ready").is_file() and (directory / "ready").read_text() ==
@@ -435,8 +439,9 @@ def environment_check(directory):
 
 
 def installed_packages(venv):
-    paths = list((venv / "lib").glob("python*/site-packages"))
-    require(len(paths) == 1, "expected one Linux site-packages directory")
+    pattern = "Lib/site-packages" if os.name == "nt" else "lib/python*/site-packages"
+    paths = list(venv.glob(pattern))
+    require(len(paths) == 1 and paths[0].is_dir(), "expected one site-packages directory")
     return sorted((re.sub(r"[-_.]+", "-", package.name.lower()), package.version)
                   for package in importlib.metadata.distributions(path=paths))
 
@@ -454,7 +459,7 @@ def build_environment(directory, wheels, lock):
                 for item in lock["wheels"]:
                     shutil.copyfile(wheels / item["file"], workspace / item["file"])
                 inspect_wheels(lock, workspace)
-                pip = ["-m", "pip", "--python", str(venv / "bin/python"), "--isolated",
+                pip = ["-m", "pip", "--python", str(environment_python(venv)), "--isolated",
                        "--disable-pip-version-check", "--no-cache-dir", "--no-input"]
                 tool([*pip, "install", "--no-index", "--no-deps", "--no-compile", "--only-binary=:all:",
                       *[str(workspace / item["file"]) for item in lock["wheels"]]], workspace, "offline installation failed")

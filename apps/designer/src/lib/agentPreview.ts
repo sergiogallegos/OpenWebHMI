@@ -426,6 +426,8 @@ async function checksum(bytes: Uint8Array<ArrayBuffer>) {
 
 export async function parsePreviewFile(text: string): Promise<Snapshot> {
   const data: unknown = JSON.parse(text);
+  if (record(data) && data.ok === false && typeof data.message === "string")
+    throw Error(data.message.slice(0, 512));
   if (!record(data) || !("manifest" in data)) return parseSnapshot(text);
   const { manifest, files } = data;
   if (

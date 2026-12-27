@@ -1,8 +1,9 @@
 //! Headless project contract.
 use base64::{Engine, engine::general_purpose::STANDARD};
 use openwebhmi_project_store::ProjectStore;
-use serde_json::Value;
-use std::{fs, path::Path, process::Command};
+use serde_json::{Value, json};
+use std::{fs, net::TcpListener, path::Path, process::Command, thread};
+use tungstenite::{Message, accept};
 
 fn run(root: &Path, args: &[&str], status: i32) -> Value {
     let result = Command::new(env!("CARGO_BIN_EXE_owhmi"))
@@ -16,6 +17,177 @@ fn run(root: &Path, args: &[&str], status: i32) -> Value {
 }
 const SPEC: &str = include_str!("../../../examples/authoring/assembly.json");
 const BRIEF: &str = include_str!("../../../examples/authoring/assembly.requirements.json");
+
+#[test]
+fn agents_can_discover_command_effects_without_a_project() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let help = run(root, &["--help"], 0);
+    assert_eq!(help, run(root, &["help"], 0));
+    assert_eq!(
+        help["commands"],
+        run(root, &["project", "catalog"], 0)["commands"]
+    );
+    let commands = &help["commands"];
+    assert_eq!(commands["project pull"]["effect"], "gateway_pull");
+    assert_eq!(commands["project changes"]["effect"], "read_only");
+    assert_eq!(commands["project submit"]["effect"], "stage_draft");
+    assert_eq!(commands["project reconcile"]["effect"], "gateway_read");
+    assert_eq!(commands["project serve"]["effect"], "loopback_preview");
+    assert_eq!(commands["project review"]["effect"], "read_only");
+    assert!(
+        commands["project review"]["arguments"]
+            .as_str()
+            .unwrap()
+            .contains("--require-passed")
+    );
+    assert_eq!(commands["project migrate"]["effect"], "create");
+    assert_eq!(commands["target install"]["effect"], "update_local_target");
+    assert_eq!(commands["package export"]["effect"], "create");
+    assert_eq!(fs::read_dir(root).unwrap().count(), 0);
+}
+
+#[test]
+fn lost_stage_acknowledgement_can_be_checked_without_resubmitting() {
+    let directory = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("ws://{}", listener.local_addr().unwrap());
+    let server = thread::spawn(move || {
+        let views = json!([{"schema_version":1,"id":"home","title":"Original",
+            "root":{"id":"root","kind":"Label","props":{"text":"Before"},"bindings":[],"children":[]}}]);
+        let mut draft = Value::Null;
+        for action in ["pull", "submit", "reconcile"] {
+            let mut socket = accept(listener.accept().unwrap().0).unwrap();
+            let mut request = |response: Option<Value>| {
+                if let Some(value) = response {
+                    socket.send(Message::text(value.to_string())).unwrap();
+                }
+                serde_json::from_str::<Value>(socket.read().unwrap().to_text().unwrap()).unwrap()
+            };
+            assert_eq!(request(None)["kind"], "project.load");
+            let review = request(Some(json!({"kind":"project.snapshot","version":7,
+                "project":{"id":"demo","schema_version":1,"scripts":[],"version":7,"views":views}})));
+            assert_eq!(review["action"], "review");
+            let reply = json!({"kind":"project.revision_result","request_id":review["request_id"],
+                "project_id":"demo","error":null,"state":{"version":7,"generation":if draft.is_null(){2}else{3},
+                "managed":false,"previous":null,"draft":draft}});
+            if action == "submit" {
+                let stage = request(Some(reply));
+                assert_eq!(stage["action"], "stage");
+                draft = stage["views"].clone();
+                // Drop the connection after recording the edit, before sending its receipt.
+            } else {
+                socket.send(Message::text(reply.to_string())).unwrap();
+                assert!(socket.read().is_err());
+            }
+        }
+    });
+    let invoke = |args: &[&str], status: i32| {
+        let output = Command::new(env!("CARGO_BIN_EXE_owhmi"))
+            .current_dir(directory.path())
+            .env("OWHMI_GATEWAY", &endpoint)
+            .env("OWHMI_TOKEN", "fixture")
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(status), "{output:?}");
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    invoke(&["project", "pull", "demo", "--out", "draft.json"], 0);
+    let path = directory.path().join("draft.json");
+    let mut draft: Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    draft["views"][0]["title"] = json!("New");
+    fs::write(&path, serde_json::to_vec(&draft).unwrap()).unwrap();
+    let review = run(directory.path(), &["project", "changes", "draft.json"], 0);
+    let mut command = [
+        "project",
+        "submit",
+        "draft.json",
+        "--reviewed",
+        review["review_id"].as_str().unwrap(),
+    ];
+    assert_eq!(invoke(&command, 2)["code"], "stage_unconfirmed");
+    command[1] = "reconcile";
+    let observation = invoke(&command, 0);
+    assert_eq!(observation["status"], "draft_matches");
+    assert_eq!(observation["reviewed_generation"], 2);
+    assert_eq!(observation["generation"], 3);
+    server.join().unwrap();
+}
+
+#[test]
+fn workspace_preview_refuses_missing_and_overlapping_roots_before_listening() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let start = ["project", "serve", "draft", "--designer", "draft"];
+    assert_eq!(run(root, &start, 2)["code"], "workspace_root");
+    draft(root, "draft", SPEC, "--spec");
+    assert_eq!(run(root, &start, 2)["code"], "workspace_overlap");
+    assert_eq!(
+        run(root, &["project", "serve", "draft", "--designer", "."], 2)["code"],
+        "workspace_overlap"
+    );
+    assert_eq!(
+        run(
+            root,
+            &["project", "serve", "draft", "--designer", "draft/views"],
+            2
+        )["code"],
+        "workspace_overlap"
+    );
+}
+
+#[test]
+fn evidence_export_requires_the_matching_draft_and_never_replaces_observations() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let generated = draft(root, "draft", BRIEF, "--requirements");
+    let mut export = [
+        "project",
+        "evidence",
+        "draft",
+        "--requirements",
+        "input.json",
+        "--out",
+        "checks.json",
+    ];
+    let report = run(root, &export, 0);
+    assert_eq!(
+        report["requirements_revision"],
+        generated["requirements_revision"]
+    );
+    assert_eq!(report["revision"], generated["revision"]);
+    let checks = root.join("checks.json");
+    let template: Value = serde_json::from_slice(&fs::read(&checks).unwrap()).unwrap();
+    assert_eq!(template, generated["evidence_template"]);
+    let review = run(
+        root,
+        &[
+            "project",
+            "review",
+            "draft",
+            "--requirements",
+            "input.json",
+            "--evidence",
+            "checks.json",
+        ],
+        0,
+    );
+    assert_eq!(review["outcome"], "incomplete");
+    fs::write(&checks, "saved observations").unwrap();
+    assert_eq!(run(root, &export, 2)["code"], "destination");
+    assert_eq!(fs::read_to_string(&checks).unwrap(), "saved observations");
+    export[6] = "draft/checks.json";
+    assert_eq!(run(root, &export, 2)["code"], "destination");
+    export[6] = "unrelated.json";
+    fs::write(
+        root.join("input.json"),
+        BRIEF.replace("Feed motor", "Another motor"),
+    )
+    .unwrap();
+    assert_eq!(run(root, &export, 2)["code"], "revision_mismatch");
+    assert!(!root.join("unrelated.json").exists());
+}
 
 #[test]
 fn acceptance_review_is_bound_to_the_brief_and_project() {
@@ -37,8 +209,23 @@ fn acceptance_review_is_bound_to_the_brief_and_project() {
         "results.json",
     ];
     let mut evidence = report["evidence_template"].clone();
+    let mut strict = args.to_vec();
+    strict.push("--require-passed");
+    let mut mapped = args.to_vec();
+    mapped.push("--require-mapped");
+    let mut both = strict.clone();
+    both.push("--require-mapped");
     fs::write(root.join("results.json"), evidence.to_string()).unwrap();
     assert_eq!(run(root, &args, 0)["outcome"], "incomplete");
+    let blocked = run(root, &both, 2);
+    assert_eq!(blocked["code"], "review_blocked");
+    assert_eq!(blocked["outcome"], "incomplete");
+    assert_eq!(
+        blocked["blockers"],
+        serde_json::json!(["incomplete", "unmapped_devices"])
+    );
+    assert_eq!(blocked["revision"], report["revision"]);
+    assert_eq!(blocked["ok"], false);
     for result in evidence["results"].as_array_mut().unwrap() {
         result["status"] = "passed".into();
         result["observed"] = "Matched the simulated sequence in the preview".into();
@@ -46,10 +233,22 @@ fn acceptance_review_is_bound_to_the_brief_and_project() {
     fs::write(root.join("results.json"), evidence.to_string()).unwrap();
     let review = run(root, &args, 0);
     assert_eq!(review["outcome"], "passed");
+    assert_eq!(run(root, &strict, 0), review);
+    assert_eq!(
+        run(root, &mapped, 2)["blockers"],
+        serde_json::json!(["unmapped_devices"])
+    );
     assert_eq!(review["unmapped_devices"].as_array().unwrap().len(), 7);
     evidence["results"][0]["status"] = "failed".into();
     fs::write(root.join("results.json"), evidence.to_string()).unwrap();
     assert_eq!(run(root, &args, 0)["outcome"], "failed");
+    assert_eq!(
+        run(root, &strict, 2)["blockers"],
+        serde_json::json!(["failed"])
+    );
+    let mut duplicate = strict.clone();
+    duplicate.push("--require-passed");
+    assert_eq!(run(root, &duplicate, 2)["code"], "usage");
     for (pointer, value) in [
         ("/revision", "stale"),
         ("/requirements_revision", "stale"),
@@ -61,6 +260,7 @@ fn acceptance_review_is_bound_to_the_brief_and_project() {
         *invalid.pointer_mut(pointer).unwrap() = value.into();
         fs::write(root.join("results.json"), invalid.to_string()).unwrap();
         assert_eq!(run(root, &args, 2)["code"], "evidence");
+        assert_eq!(run(root, &both, 2)["code"], "evidence");
     }
     let mut missing = evidence.clone();
     missing["results"].as_array_mut().unwrap().pop();
@@ -71,6 +271,134 @@ fn acceptance_review_is_bound_to_the_brief_and_project() {
     changed["goal"] = "A revised goal".into();
     fs::write(root.join("brief.json"), changed.to_string()).unwrap();
     assert_eq!(run(root, &args, 2)["code"], "evidence");
+}
+
+#[test]
+fn review_checks_mappings_independently_of_observations() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let mut brief: Value = serde_json::from_str(BRIEF).unwrap();
+    let sources = brief["stations"].as_array().unwrap().iter()
+        .flat_map(|station| station["equipment"].as_array().unwrap())
+        .map(|device| serde_json::json!({"device_id":device["id"],"address":format!("fixture_{}",device["id"].as_str().unwrap())}))
+        .collect::<Vec<_>>();
+    brief["sources"] = sources.into();
+    let report = draft(root, "draft", &brief.to_string(), "--requirements");
+    let mut evidence = report["evidence_template"].clone();
+    let mut args = vec![
+        "project",
+        "review",
+        "draft",
+        "--requirements",
+        "input.json",
+        "--evidence",
+        "results.json",
+        "--require-mapped",
+    ];
+    fs::write(root.join("results.json"), evidence.to_string()).unwrap();
+    assert_eq!(run(root, &args, 0)["outcome"], "incomplete");
+    args.push("--require-passed");
+    assert_eq!(run(root, &args, 2)["code"], "review_blocked");
+    for check in evidence["results"].as_array_mut().unwrap() {
+        check["status"] = "passed".into();
+        check["observed"] = "Synthetic test observation".into();
+    }
+    fs::write(root.join("results.json"), evidence.to_string()).unwrap();
+    assert_eq!(run(root, &args, 0)["outcome"], "passed");
+}
+
+#[test]
+fn machine_plan_predicts_the_generated_tree_without_writing_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    fs::write(root.join("input.json"), SPEC).unwrap();
+    let plan = run(root, &["project", "plan", "--spec", "input.json"], 0);
+    assert_eq!(fs::read_dir(root).unwrap().count(), 1);
+    let generated = run(
+        root,
+        &["project", "init", "draft", "--spec", "input.json"],
+        0,
+    );
+    assert_eq!(plan["revision"], generated["revision"]);
+    assert_eq!(
+        plan["signals"],
+        run(root, &["project", "inspect", "draft"], 0)["signals"]
+    );
+    run(
+        root,
+        &["package", "export", "draft", "--out", "draft.owhmi"],
+        0,
+    );
+    let exported: Value =
+        serde_json::from_slice(&fs::read(root.join("draft.owhmi")).unwrap()).unwrap();
+    assert_eq!(plan["manifest"], exported["manifest"]);
+    fs::write(
+        root.join("input.json"),
+        SPEC.replace("Fern", "MissingPalette"),
+    )
+    .unwrap();
+    let error = run(root, &["project", "plan", "--spec", "input.json"], 2);
+    assert_eq!(error["file"], "input.json");
+    assert_eq!(error["code"], "spec");
+}
+
+#[test]
+fn migrate_both_templates_without_changing_the_revision_or_copying_git_state() {
+    for (source, flag) in [
+        (SPEC, "--spec"),
+        (
+            include_str!("../../../examples/authoring/pump.json"),
+            "--pump",
+        ),
+    ] {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path();
+        let generated = draft(root, "original", source, flag);
+        fs::create_dir_all(root.join("original/.git/hooks")).unwrap();
+        fs::write(root.join("original/.git/hooks/pre-commit"), "untrusted").unwrap();
+        let mut args = [
+            "project",
+            "migrate",
+            "original",
+            "--to",
+            "workspace-v1",
+            "--out",
+            "team",
+        ];
+        let result = run(root, &args, 0);
+        assert_eq!(result["revision"], generated["revision"]);
+        assert_eq!(result["project"], "project");
+        for file in ["README.md", "AGENTS.md", ".gitignore"] {
+            assert!(root.join("team").join(file).is_file());
+        }
+        assert!(!root.join("team/.git").exists());
+        assert!(!root.join("team/project/.git").exists());
+        assert_eq!(
+            run(root, &["project", "preview", "original"], 0),
+            run(root, &["project", "preview", "team/project"], 0)
+        );
+        let revision = result["revision"].as_str().unwrap();
+        let mut verify = [
+            "project",
+            "validate",
+            "team/project",
+            "--revision",
+            revision,
+        ];
+        assert_eq!(run(root, &verify, 0)["verified"], true);
+        verify[4] = "old";
+        let stale = run(root, &verify, 2);
+        assert_eq!(stale["code"], "revision_mismatch");
+        assert_eq!(stale["revision"], revision);
+        assert_eq!(run(root, &args, 2)["code"], "destination");
+        args[6] = "original/team";
+        assert_eq!(run(root, &args, 2)["code"], "destination");
+        assert!(!root.join("original/team").exists());
+        args[6] = "broken";
+        fs::write(root.join("original/mapping.json"), "[]").unwrap();
+        assert_eq!(run(root, &args, 2)["code"], "drift");
+        assert!(!root.join("broken").exists());
+    }
 }
 
 #[test]
@@ -103,6 +431,12 @@ fn requirements_plan_and_generation_agree() {
             report["revision"]
         );
         let preview = run(root, &["project", "preview", dest], 0);
+        for (flag, input) in [
+            ("--requirements", "brief.json".to_owned()),
+            ("--spec", format!("{dest}/machine.spec.json")),
+        ] {
+            assert_eq!(run(root, &["project", "preview", flag, &input], 0), preview);
+        }
         assert_eq!(
             preview,
             serde_json::from_str::<Value>(include_str!(
@@ -355,6 +689,155 @@ const EDIT: [&str; 7] = [
     "--out",
     "candidate",
 ];
+
+const MERGE: [&str; 7] = [
+    "project", "merge", "base", "current", "agent", "--out", "merged",
+];
+
+fn draft(root: &Path, directory: &str, source: &str, flag: &str) -> Value {
+    fs::write(root.join("input.json"), source).unwrap();
+    run(root, &["project", "init", directory, flag, "input.json"], 0)
+}
+
+#[test]
+fn merge_matches_ids_across_reordering_and_reviews_against_current() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let base = draft(root, "base", SPEC, "--spec");
+    let mut manual: Value = serde_json::from_str(SPEC).unwrap();
+    manual["stations"][0]["equipment"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    manual["stations"][0]["equipment"][3]["feedback_tag"] = "FeedRunning".into();
+    let current = draft(root, "current", &manual.to_string(), "--spec");
+    let agent = draft(
+        root,
+        "agent",
+        &SPEC.replace("Feed motor", "Infeed motor"),
+        "--spec",
+    );
+    let result = run(root, &MERGE, 0);
+    assert_eq!(result["ancestor_revision"], base["revision"]);
+    assert_eq!(result["proposed_revision"], agent["revision"]);
+    assert_eq!(result["base_revision"], current["revision"]);
+    let review = run(root, &["project", "diff", "current", "merged"], 0);
+    assert_eq!(result["review_id"], review["review_id"]);
+    let merged = run(root, &["project", "inspect", "merged"], 0);
+    let feed = &merged["machine"]["stations"][0]["equipment"][3];
+    assert_eq!(feed["id"], "feed");
+    assert_eq!(feed["label"], "Infeed motor");
+    assert_eq!(feed["feedback_tag"], "FeedRunning");
+    assert_eq!(run(root, &MERGE, 2)["code"], "destination");
+    let mut nested = MERGE;
+    nested[6] = "current/merged";
+    assert_eq!(run(root, &nested, 2)["code"], "destination");
+    assert!(!root.join("current/merged").exists());
+    let reviewed = result["review_id"].as_str().unwrap();
+    let mut apply = [
+        "project",
+        "apply",
+        "base",
+        "merged",
+        "--reviewed",
+        reviewed,
+        "--out",
+        "accepted",
+    ];
+    assert_eq!(run(root, &apply, 2)["code"], "stale_review");
+    apply[2] = "current";
+    assert_eq!(run(root, &apply, 0)["revision"], merged["revision"]);
+}
+
+#[test]
+fn merge_preserves_overlapping_edits_and_rejects_deletion_against_rename() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let base = draft(root, "base", SPEC, "--spec");
+    let current = draft(
+        root,
+        "current",
+        &SPEC.replace("Feed motor", "Operator feed"),
+        "--spec",
+    );
+    let agent = draft(
+        root,
+        "agent",
+        &SPEC.replace("Feed motor", "Agent feed"),
+        "--spec",
+    );
+    let conflict = run(root, &MERGE, 2);
+    assert_eq!(conflict["code"], "conflict");
+    assert_eq!(conflict["ancestor_revision"], base["revision"]);
+    assert_eq!(conflict["base_revision"], current["revision"]);
+    assert_eq!(conflict["proposed_revision"], agent["revision"]);
+    assert_eq!(
+        conflict["conflicts"][0],
+        "/stations/load/equipment/feed/label"
+    );
+    let mut removed: Value = serde_json::from_str(SPEC).unwrap();
+    removed["stations"][0]["equipment"]
+        .as_array_mut()
+        .unwrap()
+        .remove(0);
+    draft(root, "removed", &removed.to_string(), "--spec");
+    let mut args = MERGE;
+    args[4] = "removed";
+    assert_eq!(
+        run(root, &args, 2)["conflicts"][0],
+        "/stations/load/equipment/feed"
+    );
+    let mut reordered: Value = serde_json::from_str(SPEC).unwrap();
+    reordered["stations"][0]["equipment"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    draft(root, "reordered", &reordered.to_string(), "--spec");
+    args[3] = "reordered";
+    assert_eq!(
+        run(root, &args, 2)["conflicts"][0],
+        "/stations/load/equipment/@order"
+    );
+    // Each name is valid separately, but a merged project would have duplicate pages.
+    draft(
+        root,
+        "left",
+        &SPEC.replace("Loading", "Conveyors"),
+        "--spec",
+    );
+    draft(
+        root,
+        "right",
+        &SPEC.replace("Inspection", "Conveyors"),
+        "--spec",
+    );
+    args[3] = "left";
+    args[4] = "right";
+    assert_eq!(run(root, &args, 2)["code"], "spec");
+    assert!(!root.join("merged").exists());
+    for (dir, before) in [("base", base), ("current", current), ("agent", agent)] {
+        assert_eq!(run(root, &["project", "validate", dir], 0), before);
+    }
+}
+
+#[test]
+fn merge_pump_fields_and_reject_partial_sources() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let pump = include_str!("../../../examples/authoring/pump.json");
+    draft(root, "base", pump, "--pump");
+    draft(root, "current", &pump.replace("Intake", "Inlet"), "--pump");
+    draft(root, "agent", &pump.replace("420", "440"), "--pump");
+    run(root, &MERGE, 0);
+    let merged = run(root, &["project", "inspect", "merged"], 0);
+    assert_eq!(merged["pump"]["tanks"][0], "Inlet");
+    assert_eq!(merged["pump"]["pressure_limit_kpa"], 440);
+    fs::write(root.join("agent/pump.spec.json"), "<<<<<<< HEAD").unwrap();
+    let mut args = MERGE;
+    args[6] = "invalid";
+    assert_eq!(run(root, &args, 2)["code"], "spec");
+    assert!(!root.join("invalid").exists());
+}
 
 #[test]
 fn review_station_change_and_apply_to_fresh_directory() {

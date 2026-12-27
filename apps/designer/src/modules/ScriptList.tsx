@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { DesignerClient, DesignerScript } from "../lib/designerClient";
 import { defaultScriptSource } from "../lib/systemStubs";
 
@@ -6,6 +7,7 @@ export type ScriptListProps = {
   projectId: string;
   scripts: DesignerScript[];
   selectedScriptId: string | null;
+  hasDraft?: (id: string) => boolean;
   onSelect: (scriptId: string) => void;
   onScriptsChanged: (scripts: DesignerScript[]) => void;
 };
@@ -16,14 +18,35 @@ export function ScriptList({
   projectId,
   scripts,
   selectedScriptId,
+  hasDraft,
   onSelect,
   onScriptsChanged,
 }: ScriptListProps) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  async function run(command: () => Promise<void>, id?: string) {
+    setError("");
+    setBusy(true);
+    try {
+      if (id && hasDraft?.(id))
+        throw Error("Resolve the script draft before renaming or deleting it.");
+      await command();
+    } catch (reason) {
+      setError(String(reason));
+    } finally {
+      setBusy(false);
+    }
+  }
+  function checkDestination(id: string) {
+    if (hasDraft?.(id) || scripts.some((item) => item.id.toLowerCase() === id.toLowerCase()))
+      throw Error("That script ID is already in use.");
+  }
   const addScript = async () => {
     const id = window.prompt("New script id", `script-${scripts.length + 1}`);
     if (!id) {
       return;
     }
+    checkDestination(id);
     const script: DesignerScript = {
       id,
       path: `${id}.py`,
@@ -41,6 +64,7 @@ export function ScriptList({
     if (!id || id === script.id) {
       return;
     }
+    checkDestination(id);
     const source = await client.loadScriptSource(projectId, script.id);
     const next = { ...script, id, path: `${id}.py` };
     await client.saveScript(projectId, next);
@@ -71,11 +95,17 @@ export function ScriptList({
           <h2 style={styles.heading}>Scripts</h2>
           <div style={styles.meta}>{scripts.length} configured</div>
         </div>
-        <button type="button" style={styles.primary} onClick={() => void addScript()}>
+        <button
+          type="button"
+          style={styles.primary}
+          disabled={busy}
+          onClick={() => void run(addScript)}
+        >
           Add
         </button>
       </header>
       <div style={styles.list}>
+        {error && <div role="alert">{error}</div>}
         {scripts.map((script) => (
           <div key={script.id} style={styles.row}>
             <button
@@ -89,10 +119,20 @@ export function ScriptList({
               <span>{script.id}</span>
               <small style={styles.path}>{script.path}</small>
             </button>
-            <button type="button" style={styles.action} onClick={() => void renameScript(script)}>
+            <button
+              type="button"
+              style={styles.action}
+              disabled={busy}
+              onClick={() => void run(() => renameScript(script), script.id)}
+            >
               Rename
             </button>
-            <button type="button" style={styles.action} onClick={() => void deleteScript(script)}>
+            <button
+              type="button"
+              style={styles.action}
+              disabled={busy}
+              onClick={() => void run(() => deleteScript(script), script.id)}
+            >
               Delete
             </button>
           </div>

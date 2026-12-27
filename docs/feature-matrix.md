@@ -16,6 +16,16 @@
 
 ---
 
+## Current evidence and limits
+
+The [shared-server pilot](roadmap.md#shared-server-pilot) is pending. Windows development builds support offline CLI rehearsal. A loopback simulator accepted a named Boolean command. Two Designer sessions exercised screen draft recovery. The pilot still needs two Runtime operators and a read-only observer on one gateway.
+
+| Capability | Current limit | Planned acceptance |
+|---|---|---|
+| Shared tag feeds | A change can fall between cache read and subscription. Slow readers can lose updates. | FB covers atomic handoff and stale-reader recovery. DT measures device reads and load. |
+| Operator commands | A single-use offer belongs to one connection. Losing a reply can leave the physical outcome unknown. | CR and EM cover competing stations, typed setpoints and reconciliation without automatic replay. BT covers raw write queues. |
+| Agent change impact | Offline diagnostics do not yet establish all affected resources. | FA adds revision-specific reverse references with explicit unresolved results. |
+
 ## 1. Connectivity (drivers)
 
 | Feature | Ignition | Optix | OpenWebHMI |
@@ -53,7 +63,7 @@
 | Tag-level alarms (built into the tag) | ✅ | ✅ | 🟢 v1 (Phase 3) |
 | Tag scaling / engineering units | ✅ | ✅ | 🟢 v1 |
 | Tag deadband (report-by-exception threshold) | ✅ | ✅ | 🟢 v1 |
-| Quality propagation (Good/Bad/Uncertain) | ✅ | ✅ | 🟢 v1 |
+| Quality propagation (Good/Bad/Uncertain) | ✅ | ✅ | 🟢 v1 target. Gateway receipt time alone cannot detect frozen inputs. FC covers freshness and consistent quality across consumers. |
 | Tag tree / browse | ✅ | ✅ | 🟢 v1 |
 | Bulk tag editor | ✅ | ✅ | 🟢 v1 target through source editing and validation |
 | Tag import/export (CSV/JSON) | ✅ | ✅ | 🟢 v1 (Phase 2) |
@@ -89,11 +99,11 @@
 | Feature | Ignition | Optix | OpenWebHMI |
 |---|:-:|:-:|---|
 | Tag-level alarm definitions | ✅ | ✅ | 🟢 v1 (Phase 3) |
-| State machine (active / acked / cleared / shelved) | ✅ | ✅ | 🟢 v1 |
+| State machine (active / acked / cleared) | ✅ | ✅ | 🟢 v1 target. CF covers acknowledgment while updates are stalled. |
 | Priority / severity | ✅ | ✅ | 🟢 v1 |
 | Alarm journal (history) | ✅ | ✅ | 🟢 v1 |
 | AlarmTable / live alarm view | ✅ | ✅ | 🟢 v1 |
-| Acknowledgement with note | ✅ | ✅ | 🟢 v1 |
+| Acknowledgement with note | ✅ | ✅ | 🟢 v1 target. Acknowledgment currently identifies a definition. FD adds durable occurrence IDs and duplicate handling across sessions. |
 | Alarm shelving | ✅ | ✅ | 🟡 post-1.0 |
 | Pipeline notifications (email) | ✅ | ✅ | 🟡 post-1.0 |
 | Pipeline notifications (SMS, voice) | ✅ (Voice module) | ❔ | 🔵 maybe |
@@ -191,7 +201,7 @@ agent editing. These are planned capabilities, not shipped support.
 | Runs on Win / Mac / Linux | ✅ | ✅ | 🟢 v1 |
 | Runs in Docker | ✅ | ✅ | 🟢 v1 |
 | Single-binary deployment | ❌ (JVM bundle) | ❌ | 🟢 v1 — single Rust binary + SQLite |
-| Backup / restore | ✅ Gateway Backup | ✅ | 🟢 v1 (Phase 4) |
+| Backup / restore | ✅ Gateway Backup | ✅ | 🟢 v1 target. Project archive round trip tested. Clean-host restoration of identity, journal and history remains open. |
 | Project export / import | ✅ | ✅ | 🟢 v1 (`.owhmi` archive) |
 | Multiple isolated projects | ✅ | ❔ | 🟡 post-1.0 |
 | Redundant / failover gateway | ✅ Standard+ | ✅ | 🟡 post-1.0 |

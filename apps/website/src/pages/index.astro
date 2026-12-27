@@ -58,7 +58,10 @@ const BLOB = `${REPO}/blob/main`;
       name="Generate a local HMI from requirements"
       text="Use https://github.com/sergiogallegos/OpenWebHMI and follow docs/requirements.md. Start with examples/authoring/assembly.requirements.json in a fresh workspace. Run project plan, show me the missing mappings, then generate and validate a local simulation with project init --requirements. Export a Designer preview. Check the feed motor and clamp against the two acceptance steps. Report observations, any untested steps and both revisions. Keep the PLC offline and do not deploy."
     />
-    <p class="muted">All four kits run offline today. <a href={`${BLOB}/docs/engineering.md`}>Follow the editor and CLI workflow</a>. Shared draft synchronization and full project publishing are planned.</p>
+    <p class="muted">All four kits run offline. <a href={`${BLOB}/docs/engineering.md`}>Follow the editor and CLI workflow</a>.</p>
+    <h3>Review screen text with another engineer</h3>
+    <p>Try <a href={`${BLOB}/docs/screen-revisions.md`}>experimental screen revisions</a> on a disposable copy of an existing, script-free gateway project. Use the CLI to stage view titles and static labels. In Designer, choose <strong>Review latest</strong> to compare incoming changes with your edits. Only an administrator can publish. Staging blocks ordinary project saves.</p>
+    <p class="muted">We tested reconnecting and signing back in with Chrome on Windows against a local gateway without a PLC. Keep the tab open during recovery. Reloading loses unsaved edits.</p>
   </section>
 
   <section class="container section" id="automated-cell-1">

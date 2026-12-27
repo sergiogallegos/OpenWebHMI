@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: open
 created: 2026-12-26
-last-update: 2026-12-26 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-FA — Reproduce gateway faults from read-only diagnostic reports
@@ -31,6 +31,14 @@ Add deterministic tests for denied access, missing signals, stale revisions, red
 ### 2026-12-26 18:43  codex [GPT-6]
 
 Opened under the agent-first engineering direction. Implementation and validation remain pending.
+
+### 2026-12-27 23:58  codex [GPT-6] — approved scope extension
+
+Add an offline, read-only CLI query for the impact of a tag change. Return revision, stable resource IDs, reference type and source locations across views, bindings, alarms, historian configuration, commands, scripts and reports. Identify dynamic and unsupported references as unresolved. Keep private values and script text out of the report.
+
+Seed references and unrelated similarly named tags. Verify exact matches, deterministic ordering, ambiguous paths, unresolved dynamic references and stale revisions. Prove the offline query opens no network connections, executes no scripts and makes no writes. Keep live collection separately authorized.
+
+See the [approved capability review](../../../output/OpenWebHMI_Capability_Review.md). These additional acceptance checks remain open.
 
 ## Claude review
 

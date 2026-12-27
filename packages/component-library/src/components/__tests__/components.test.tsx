@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TagValue } from "@openwebhmi/protocol";
-import { componentRegistry, components } from "../../registry";
+import { componentRegistry, components, getComponentDefinition } from "../../registry";
 import type { AlarmEvent, BoundValue, DesignerContext, RuntimeContext } from "../../types";
 import { AlarmBanner } from "../AlarmBanner";
 import { BarChart } from "../BarChart";
@@ -225,6 +225,79 @@ describe("ProgressBar", () => {
   it("renders bad quality", () => {
     render(<ProgressBar.Render props={ProgressBar.defaultProps} bindings={{ value: badNumber }} context={runtimeContext} />);
     expectBadQuality(screen.getByLabelText("Progress bar"));
+  });
+});
+
+describe.each(["default", "material"])("%s operator edits", (pack) => {
+  function control(kind: "NumericInput" | "Slider") {
+    const definition = getComponentDefinition(kind, pack)!;
+    const onWriteTag = vi.fn();
+    const props = { ...definition.defaultProps, tagPath: "tank/level" };
+    const widget = (value: number) => (
+      <definition.Render
+        props={props}
+        bindings={{ value: bound({ type: "int", value }, "good") }}
+        context={{ mode: "runtime", onWriteTag }}
+      />
+    );
+    const { rerender } = render(widget(10));
+    const input = screen.getByRole<HTMLInputElement>(kind === "Slider" ? "slider" : "spinbutton");
+    return { input, onWriteTag, publish: (value: number) => rerender(widget(value)) };
+  }
+
+  it("keeps a focused numeric draft and restores latest feedback after committing", () => {
+    const { input, onWriteTag, publish } = control("NumericInput");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "75" } });
+    publish(20);
+    publish(30);
+    expect(input.value).toBe("75");
+    fireEvent.blur(input);
+    expect(onWriteTag).toHaveBeenCalledExactlyOnceWith("tank/level", { type: "int", value: 75 });
+    expect(input.value).toBe("30");
+  });
+
+  it("never sends a stale command on blur without an edit or after Enter", () => {
+    const { input, onWriteTag, publish } = control("NumericInput");
+    fireEvent.focus(input);
+    publish(20);
+    expect(input.value).toBe("10");
+    fireEvent.blur(input);
+    expect(input.value).toBe("20");
+    expect(onWriteTag).not.toHaveBeenCalled();
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "75" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+    publish(40);
+    fireEvent.blur(input);
+    expect(onWriteTag).toHaveBeenCalledExactlyOnceWith("tank/level", { type: "int", value: 75 });
+    expect(input.value).toBe("40");
+  });
+
+  it("holds a dragged thumb through updates and commits only once on release", () => {
+    const { input, onWriteTag, publish } = control("Slider");
+    fireEvent.pointerDown(input);
+    fireEvent.change(input, { target: { value: "75" } });
+    publish(20);
+    publish(30);
+    expect(input.value).toBe("75");
+    expect(onWriteTag).not.toHaveBeenCalled();
+    fireEvent.pointerUp(input);
+    fireEvent.mouseUp(input);
+    expect(onWriteTag).toHaveBeenCalledExactlyOnceWith("tank/level", { type: "int", value: 75 });
+    expect(input.value).toBe("30");
+    publish(40);
+    expect(input.value).toBe("40");
+  });
+
+  it("cancels a drag without sending the abandoned value", () => {
+    const { input, onWriteTag } = control("Slider");
+    fireEvent.pointerDown(input);
+    fireEvent.change(input, { target: { value: "75" } });
+    fireEvent.pointerCancel(input);
+    fireEvent.mouseUp(input);
+    expect(onWriteTag).not.toHaveBeenCalled();
+    expect(input.value).toBe("10");
   });
 });
 

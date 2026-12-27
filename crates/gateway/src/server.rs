@@ -534,7 +534,7 @@ where
 
     let (mut sink, mut incoming) = ws.split();
     let (out_tx, mut out_rx) = mpsc::channel::<ServerMessage>(OUTBOUND_CAPACITY);
-    let (close_tx, mut close_rx) = oneshot::channel::<CloseFrame>();
+    let (close_tx, mut close_rx) = oneshot::channel::<(CloseFrame, Option<ServerMessage>)>();
 
     let writer_shutdown = shutdown.clone();
     let mut writer = AbortOnDropHandle::new(tokio::spawn(async move {
@@ -547,7 +547,13 @@ where
                         reason: "gateway shutting down".into(),
                     });
                 }
-                result = &mut close_rx => break result.ok(),
+                result = &mut close_rx => {
+                    let Ok((frame, notice)) = result else { break None };
+                    if let Some(notice) = notice && let Ok(json) = serde_json::to_string(&notice) {
+                        let _ = sink.send(Message::Text(json.into())).await;
+                    }
+                    break Some(frame);
+                }
                 message = out_rx.recv() => {
                     let Some(message) = message else {
                         break None;
@@ -574,9 +580,17 @@ where
     }));
 
     let token = token.lock().ok().and_then(|token| token.clone());
+    let authentication_deadline = tokio::time::sleep_until(deadline);
+    tokio::pin!(authentication_deadline);
     let mut session = match (&auth, token.as_deref()) {
-        (Some(auth), Some(token)) => match auth.sessions.verify(token) {
-            Ok(session) => Some(session),
+        (Some(auth), Some(token)) => match auth.sessions.verify_with_lifetime(token) {
+            Ok((session, lifetime)) => {
+                let expires = TokioInstant::now()
+                    .checked_add(lifetime)
+                    .context("invalid session lifetime")?;
+                authentication_deadline.as_mut().reset(expires);
+                Some(session)
+            }
             Err(err) => {
                 debug!(error = %err, "websocket session token rejected");
                 try_send_message(
@@ -597,20 +611,29 @@ where
     let mut command_offer = None;
     let mut open_views: Option<OpenProjectViews> = None;
     let mut subscriptions = Subscriptions::default();
-    let authentication_deadline = tokio::time::sleep_until(deadline);
-    tokio::pin!(authentication_deadline);
-
+    let mut close_notice = None;
     let mut shutdown_requested = false;
     let mut close_frame = None;
     loop {
-        let needs_auth = auth.is_some() && session.is_none();
         let item = tokio::select! {
             biased;
             _ = shutdown.cancelled() => {
                 shutdown_requested = true;
                 break;
             }
-            _ = &mut authentication_deadline, if needs_auth => break,
+            _ = &mut authentication_deadline, if auth.is_some() => {
+                if session.is_some() {
+                    close_notice = Some(ServerMessage::Error {
+                        code: "auth.required".into(),
+                        message: "session expired".into(),
+                    });
+                    close_frame = Some(CloseFrame {
+                        code: CloseCode::Policy,
+                        reason: "session expired".into(),
+                    });
+                }
+                break;
+            },
             item = incoming.next() => item,
         };
         let Some(item) = item else {
@@ -729,7 +752,7 @@ where
                         shutdown_requested = true;
                         break;
                     }
-                    _ = &mut authentication_deadline, if needs_auth => break,
+                    _ = &mut authentication_deadline => continue,
                     result = verification => result,
                 };
                 let auth_result = match auth_result {
@@ -742,8 +765,20 @@ where
                 };
                 match auth_result {
                     Ok(Some(user)) => {
-                        match auth.sessions.issue(&user.id, &user.username, &user.roles) {
-                            Ok(token) => {
+                        let issued = auth
+                            .sessions
+                            .issue(&user.id, &user.username, &user.roles)
+                            .and_then(|token| {
+                                auth.sessions
+                                    .verify_with_lifetime(&token)
+                                    .map(|(session, lifetime)| (token, session, lifetime))
+                            });
+                        match issued {
+                            Ok((token, verified, lifetime)) => {
+                                let expires = TokioInstant::now()
+                                    .checked_add(lifetime)
+                                    .context("invalid session lifetime")?;
+                                authentication_deadline.as_mut().reset(expires);
                                 let roles = user
                                     .roles
                                     .iter()
@@ -758,11 +793,7 @@ where
                                 }) {
                                     subscriptions = Subscriptions::default();
                                 }
-                                session = Some(VerifiedSession {
-                                    user_id: user_id.clone(),
-                                    username: user.username,
-                                    roles: user.roles,
-                                });
+                                session = Some(verified);
                                 try_send_message(
                                     &out_tx,
                                     ServerMessage::AuthResult {
@@ -1298,6 +1329,67 @@ where
                     },
                 );
             }
+            ClientMessage::ProjectSaveView {
+                request_id,
+                project_id,
+                base,
+                view,
+            } => {
+                if !authorize(
+                    &out_tx,
+                    auth.as_ref(),
+                    session.as_ref(),
+                    Permission::AuthorProject,
+                ) {
+                    continue;
+                }
+                let Some(store) = project_store.clone() else {
+                    send_unavailable(&out_tx);
+                    continue;
+                };
+                let artifact_kind = format!(
+                    "{:?}",
+                    ArtifactKind::View {
+                        id: view.id.clone()
+                    }
+                );
+                let sender = out_tx.clone();
+                let id = project_id.clone();
+                let receipt_id = request_id.clone();
+                let result = tokio::task::spawn_blocking(move || {
+                    store.save_view_with_receipt(&id, base.as_deref(), &view, |version| {
+                        try_send_message(
+                            &sender,
+                            ServerMessage::ProjectSaveResult {
+                                request_id: Some(receipt_id),
+                                project_id: id.clone(),
+                                version,
+                            },
+                        )
+                    })
+                })
+                .await;
+                match result {
+                    Ok(Ok(_)) => append_audit(
+                        session.as_ref(),
+                        peer_addr,
+                        AuditEvent::ProjectSave {
+                            project_id,
+                            artifact_kind,
+                        },
+                    ),
+                    failure => try_send_message(
+                        &out_tx,
+                        ServerMessage::ProjectSaveRejected {
+                            request_id,
+                            message: match failure {
+                                Ok(Err(error)) => error.to_string(),
+                                _ => "Screen save interrupted. Reload before retrying.".into(),
+                            },
+                        },
+                    ),
+                }
+            }
             ClientMessage::ProjectSaveArtifact {
                 request_id,
                 project_id,
@@ -1317,6 +1409,9 @@ where
                     continue;
                 };
                 let artifact_kind = format!("{artifact:?}");
+                let conditional = matches!(artifact, ArtifactKind::ScriptSource { .. })
+                    && body.get("base_source").is_some();
+                let rejection_id = request_id.clone().filter(|_| conditional);
                 let store = project_store.clone();
                 let id = project_id.clone();
                 let sender = out_tx.clone();
@@ -1350,7 +1445,16 @@ where
                             artifact_kind,
                         },
                     ),
-                    Err(err) => send_error(&out_tx, "project.save_artifact", err.to_string()),
+                    Err(err) => match rejection_id {
+                        Some(request_id) => try_send_message(
+                            &out_tx,
+                            ServerMessage::ProjectSaveRejected {
+                                request_id,
+                                message: err.to_string(),
+                            },
+                        ),
+                        None => send_error(&out_tx, "project.save_artifact", err.to_string()),
+                    },
                 }
             }
             ClientMessage::ProjectReadArtifact {
@@ -1805,7 +1909,7 @@ where
     drop(subscriptions);
     let closing = close_frame.is_some() || shutdown_requested;
     if let Some(frame) = close_frame {
-        let _ = close_tx.send(frame);
+        let _ = close_tx.send((frame, close_notice));
     }
     if !closing
         || tokio::time::timeout(CLOSE_TIMEOUT, &mut writer)

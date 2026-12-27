@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import type { ComponentDefinition } from "../types";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { ComponentDefinition, RenderProps } from "../types";
 import {
   badQualityStyle,
   baseFont,
@@ -46,65 +46,101 @@ export const Slider: ComponentDefinition<SliderProps> = {
     units: { type: "string", label: "Units", default: "" },
   },
   bindableProps: ["value"],
-  Render({ props, bindings, context }) {
-    const bound = bindings.value;
-    const max = props.max > props.min ? props.max : props.min + 1;
-    const sourceValue = clampNumber(tagValueToNumber(bound?.value) ?? props.value ?? props.min, props.min, max);
-    const [draft, setDraft] = useState(sourceValue);
-    const lastLiveWrite = useRef(0);
-    const disabled = bound !== undefined && bound.quality !== "good";
-
-    useEffect(() => {
-      setDraft(sourceValue);
-    }, [sourceValue]);
-
-    const commit = (next: number) => {
-      if (context.mode !== "runtime" || disabled) {
-        return;
-      }
-      context.onWriteTag(
-        props.tagPath || "value",
-        tagValueFromNumber(clampNumber(next, props.min, max)),
-      );
-    };
-
-    return (
-      <label
-        aria-label="Slider"
-        style={{
-          ...styles.shell,
-          ...badQualityStyle(bound),
-          ...designerStyle(context.mode === "designer" ? context.isSelected : false),
-        }}
-      >
-        <input
-          aria-label="Slider input"
-          type="range"
-          min={props.min}
-          max={max}
-          step={props.step}
-          value={draft}
-          disabled={disabled}
-          onChange={(event) => {
-            const next = Number(event.currentTarget.value);
-            setDraft(next);
-            if (props.commitMode === "live") {
-              const now = Date.now();
-              if (now - lastLiveWrite.current >= 33) {
-                lastLiveWrite.current = now;
-                commit(next);
-              }
-            }
-          }}
-          onMouseUp={() => commit(draft)}
-          onTouchEnd={() => commit(draft)}
-          style={styles.input}
-        />
-        <span style={styles.value}>{formatNumber(draft)}{props.units ? ` ${props.units}` : ""}</span>
-      </label>
-    );
+  Render(model) {
+    return <SliderField key={model.props.tagPath} {...model} />;
   },
 };
+
+interface SliderAppearance {
+  className?: string;
+  shell: CSSProperties;
+  input: CSSProperties;
+  value: CSSProperties;
+}
+
+export function SliderField({
+  props,
+  bindings,
+  context,
+  appearance = styles,
+}: RenderProps<SliderProps> & { appearance?: SliderAppearance }) {
+  const bound = bindings.value;
+  const max = props.max > props.min ? props.max : props.min + 1;
+  const feedback = clampNumber(
+    tagValueToNumber(bound?.value) ?? props.value ?? props.min,
+    props.min,
+    max,
+  );
+  const [draft, setDraft] = useState<{ value: number; dirty: boolean }>();
+  const lastLiveWrite = useRef(0);
+  const disabled = bound !== undefined && bound.quality !== "good";
+  const value = draft?.value ?? feedback;
+
+  useEffect(() => {
+    if (disabled) setDraft(undefined);
+  }, [disabled]);
+
+  const commit = (next: number) => {
+    if (context.mode !== "runtime" || disabled) return;
+    context.onWriteTag(
+      props.tagPath || "value",
+      tagValueFromNumber(clampNumber(next, props.min, max)),
+    );
+  };
+  const begin = () => setDraft((current) => current ?? { value: feedback, dirty: false });
+  const cancel = () => setDraft(undefined);
+  const release = () => {
+    if (draft?.dirty) commit(draft.value);
+    cancel();
+  };
+
+  return (
+    <label
+      className={appearance.className}
+      aria-label="Slider"
+      style={{
+        ...appearance.shell,
+        ...badQualityStyle(bound),
+        ...designerStyle(context.mode === "designer" ? context.isSelected : false),
+      }}
+    >
+      <input
+        aria-label="Slider input"
+        type="range"
+        min={props.min}
+        max={max}
+        step={props.step}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => {
+          const next = Number(event.currentTarget.value);
+          setDraft({ value: next, dirty: true });
+          if (props.commitMode === "live") {
+            const now = Date.now();
+            if (now - lastLiveWrite.current >= 33) {
+              lastLiveWrite.current = now;
+              commit(next);
+            }
+          }
+        }}
+        onPointerDown={begin}
+        onMouseDown={begin}
+        onTouchStart={begin}
+        onPointerUp={release}
+        onMouseUp={release}
+        onTouchEnd={release}
+        onPointerCancel={cancel}
+        onTouchCancel={cancel}
+        onBlur={cancel}
+        style={appearance.input}
+      />
+      <span style={appearance.value}>
+        {formatNumber(value)}
+        {props.units ? ` ${props.units}` : ""}
+      </span>
+    </label>
+  );
+}
 
 function formatNumber(value: number) {
   return Number.isInteger(value) ? String(value) : value.toFixed(2);

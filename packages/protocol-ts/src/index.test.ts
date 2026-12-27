@@ -5,10 +5,20 @@ import {
   isServerMessage,
   isTagValue,
   isView,
+  isWorkspaceSnapshot,
   type ClientMessage,
   type ServerMessage,
   type View,
 } from "./index";
+
+it("keeps local preview frames separate from gateway messages and checks revision shape", () => {
+  const frame = {kind:"workspace.snapshot",base_revision:null,preview:{ok:false,message:"Incomplete"}};
+  expect(isWorkspaceSnapshot(frame)).toBe(true);
+  expect(isWorkspaceSnapshot({...frame,base_revision:"a".repeat(43)})).toBe(true);
+  expect(isWorkspaceSnapshot({...frame,base_revision:"bad"})).toBe(false);
+  expect(isWorkspaceSnapshot({...frame,preview:null})).toBe(false);
+  expect(isServerMessage(frame)).toBe(false);
+});
 
 describe("ClientMessage wire form", () => {
   it("serializes tag.subscribe exactly like Rust serde", () => {
@@ -81,7 +91,19 @@ describe("ClientMessage wire form", () => {
     expect(isClientMessage(JSON.parse(JSON.stringify(message)))).toBe(true);
   });
 
+  it("checks the base and replacement IDs for guarded screen saves", () => {
+    const view = { id: "home", title: "Home", schema_version: 1, root: {
+      id: "root", kind: "Container", props: {}, bindings: [], children: [],
+    }};
+    const request = {kind: "project.save_view", request_id: "v1", project_id: "demo", view, base: view};
+    expect(isClientMessage(request)).toBe(true);
+    expect(isClientMessage({...request,base:null})).toBe(true);
+    expect(isClientMessage({...request,base:{...view,id:"other"}})).toBe(false);
+  });
   it("serializes project.save_artifact exactly like Rust serde", () => {
+    const rejection = {kind:"project.save_rejected",request_id:"r1",message:"Source changed"};
+    expect(isServerMessage(rejection)).toBe(true);
+    expect(isServerMessage({...rejection,request_id:null})).toBe(false);
     const message: ClientMessage = {
       kind: "project.save_artifact",
       request_id: "r1",

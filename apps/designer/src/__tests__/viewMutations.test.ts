@@ -58,6 +58,16 @@ describe("viewMutations", () => {
     ]);
   });
 
+  it("allocates distinct nested IDs across repeated copies and existing suffixes",()=>{
+    const view=sampleView();
+    const [label,value]=view.root.children;
+    label.children.push({...value,id:"nested"});
+    value.id="nested-copy";
+    const result=duplicateComponent(duplicateComponent(view,"label"),"label");
+    const ids=result.root.children.flatMap(child=>[child.id,...child.children.map(node=>node.id)]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it("sets props and bindings", () => {
     const view = sampleView();
     const withProp = setProp(view, "label", "text", "Line pressure");

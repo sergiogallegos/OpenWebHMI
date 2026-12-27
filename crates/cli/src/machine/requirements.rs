@@ -207,7 +207,38 @@ struct Observation {
     observed: String,
 }
 
-pub(crate) fn review(mut report: Value, revision: &str, input: &str) -> Result<Value> {
+#[derive(Default)]
+pub(crate) struct ReviewPolicy {
+    require_passed: bool,
+    require_mapped: bool,
+}
+
+impl ReviewPolicy {
+    pub(crate) fn parse(flags: &[&str]) -> Result<Self> {
+        let mut policy = Self::default();
+        for flag in flags {
+            match *flag {
+                "--require-passed" if !policy.require_passed => policy.require_passed = true,
+                "--require-mapped" if !policy.require_mapped => policy.require_mapped = true,
+                _ => {
+                    return Err(error(
+                        "usage",
+                        "",
+                        "Use --require-passed and --require-mapped at most once each",
+                    ));
+                }
+            }
+        }
+        Ok(policy)
+    }
+}
+
+pub(crate) fn review(
+    mut report: Value,
+    revision: &str,
+    input: &str,
+    policy: ReviewPolicy,
+) -> Result<Value> {
     let invalid = |reason: &str| error("evidence", input, reason);
     let evidence: Evidence = serde_json::from_str(&read(Path::new(input), input)?)
         .map_err(|reason| invalid(&reason.to_string()))?;
@@ -255,6 +286,29 @@ pub(crate) fn review(mut report: Value, revision: &str, input: &str) -> Result<V
     report["evidence_source"] = json!("reported_simulation");
     if let Some(fields) = report.as_object_mut() {
         fields.remove("evidence_template");
+    }
+    let mut blockers = Vec::new();
+    if policy.require_passed && outcome != "passed" {
+        blockers.push(outcome);
+    }
+    if policy.require_mapped
+        && !report["unmapped_devices"]
+            .as_array()
+            .is_some_and(Vec::is_empty)
+    {
+        blockers.push("unmapped_devices");
+    }
+    if !blockers.is_empty() {
+        let mut failure = error(
+            "review_blocked",
+            input,
+            "Review conditions were not met. Inspect blockers, acceptance and unmapped_devices.",
+        );
+        failure["blockers"] = json!(blockers);
+        if let (Some(fields), Value::Object(report)) = (failure.as_object_mut(), report) {
+            fields.extend(report);
+        }
+        return Err(failure);
     }
     Ok(report)
 }

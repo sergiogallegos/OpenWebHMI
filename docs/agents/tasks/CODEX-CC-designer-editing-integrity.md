@@ -3,9 +3,9 @@ id: CODEX-CC
 title: Designer editing integrity — script-source cross-contamination, uneditable JSON props, input races, reconnect
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-CC — Designer editing integrity
@@ -80,7 +80,7 @@ last-update: 2026-07-12 claude [Fable 5]
 
 ### Acceptance criteria
 
-- [ ] (a) Autosave gated on the loaded script id matching the selected id; A's source can never be written to B; in-flight edits flushed or preserved on switch (state which in the log).
+- [x] (a) Autosave gated on the loaded script id matching the selected id; A's source can never be written to B; in-flight edits flushed or preserved on switch (state which in the log).
 - [ ] (b) `objectList` prop editable through invalid intermediate JSON; `onChange` only with valid JSON; `draftView` no longer clobbered by save-round-trip `view` re-identify; parent `onChange` handlers stabilized with `useCallback`.
 - [ ] (c) Focus/dirty guard on NumericInput and Slider draft sync, applied to the material pack too (or the pack refactored to reuse the base render — flagged either way).
 - [ ] (d) `DesignerClient` reconnect + connection-state updates; pending entry pushed only after `send` succeeds; `rejectNext` drains all pending kinds; `ScriptList` actions `try/catch` with surfaced errors.
@@ -109,6 +109,48 @@ last-update: 2026-07-12 claude [Fable 5]
 - **Honesty discipline.** The Codex log states which bugs got behavior tests vs compile-only verification (all five should get behavior tests), the flush-vs-preserve decision for (a), and the material-pack refactor-vs-duplicate decision for (c).
 
 ## Codex log
+
+### 2026-12-27 23:02 codex [GPT-6]
+
+Preserved edits in memory per project and script across switches. A keyed
+editor waits for its own source and pending writes. Guarded autosave checks
+the exact original source in the store. Designer retains later keystrokes,
+compares changed source and offers explicit resolution. Script commands report
+errors and check dirty destinations. The client registers pending requests
+after sending and routes conditional rejections by ID. Legacy errors use
+send order for loads, saves, reads and user requests.
+
+The switch test reproduced A's editable text under B before the fix. Other
+regressions caught stale conflict actions on deletion, dirty deletion, missing
+read rejection, failure to refresh a clean script and unsupported conditional
+saves. Windows passed 48 Designer, 69 Runtime and 56 protocol tests, type
+checks and builds. Project-store, Rust protocol and gateway project protocol
+tests, targeted formatting and Clippy passed. Cleared stale project-store
+build artifacts and verified normal incremental tests again.
+
+Manual Monaco smoke, reconnect, JSON property editing, input focus races,
+component IDs and full workspace checks remain open. No material pack change.
+
+### 2026-12-27 23:16  codex [GPT-6]
+
+Windows integration covered the five editing areas. Python edits are preserved
+in memory across selection changes. JSON lists retain raw text and commit on
+valid blur. A single typed Button write value survives editing. Screen queues
+retain changes made during an earlier save. Delayed widget imports refuse to
+replace a changed screen. Repeated duplication allocates unique subtree IDs.
+
+Default and Material packs now share numeric and slider renderers. Eight
+focus, drag and cancellation regressions failed before the fix and passed in
+three component suite runs. Designer restores active subscriptions on reconnect,
+rejects pending operations before retry and ignores obsolete socket messages.
+The workbench makes one automatic retry and keeps drafts visible for manual
+recovery. Fake sockets and a mocked workbench tested this path. No manual
+browser, physical input, expired session or running gateway restart check ran.
+
+The coordinator integrated separate connection, control and verification
+assignments. Windows pnpm workspace typecheck and tests passed with 59 Designer,
+69 Runtime, 97 component and 58 protocol tests. All four affected packages
+built. Independent review and manual acceptance remain open.
 
 ## Claude review
 

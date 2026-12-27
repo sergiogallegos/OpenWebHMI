@@ -1,9 +1,14 @@
-//! Offline authoring of simulation-only machine projects.
+//! Offline machine authoring and authenticated gateway screen drafts.
 #![deny(missing_docs)]
+mod gateway;
 mod machine;
+mod merge;
 mod package;
 mod pump;
+mod screens;
+mod serve;
 mod target;
+mod workspace;
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use machine::Machine;
@@ -29,11 +34,16 @@ fn error(code: &str, file: &str, message: impl ToString) -> Value {
 }
 
 fn read(path: &Path, file: &str) -> Result<String> {
+    read_limited(path, file, 1_048_576)
+}
+
+fn read_limited(path: &Path, file: &str, limit: usize) -> Result<String> {
     let failure = |reason: std::io::Error| error("read", file, reason);
-    if !path.symlink_metadata().map_err(failure)?.is_file() {
+    let metadata = path.symlink_metadata().map_err(failure)?;
+    if !metadata.is_file() || workspace::linked(&metadata) {
         return Err(error("read", file, "Expected regular file"));
     }
-    bounded(&File::open(path).map_err(failure)?, file, 1_048_576)
+    bounded(&File::open(path).map_err(failure)?, file, limit)
 }
 
 fn bounded(input: &File, file: &str, limit: usize) -> Result<String> {
@@ -56,7 +66,8 @@ fn check_tree(root: &Path, folder: &str, files: &[&str]) -> Result<()> {
         root.join(folder.trim_end_matches('/'))
     };
     let failure = |reason: std::io::Error| error("read", folder, reason);
-    if !path.symlink_metadata().map_err(failure)?.is_dir() {
+    let metadata = path.symlink_metadata().map_err(failure)?;
+    if !metadata.is_dir() || workspace::linked(&metadata) {
         return Err(error("read", folder, "Expected directory"));
     }
     for item in fs::read_dir(path).map_err(failure)? {
@@ -283,13 +294,103 @@ fn diff(base: &Project, candidate: &Project) -> Result<Value> {
     )
 }
 
+fn commands() -> Value {
+    let mut commands = json!({});
+    for (effect, entries) in [
+        (
+            "read_only",
+            &[
+                ("project catalog", ""),
+                ("project changes", "DRAFT.json"),
+                (
+                    "project plan",
+                    "--spec INPUT.json | --requirements BRIEF.json | --pump INPUT.json",
+                ),
+                ("project inspect", "DIR"),
+                ("project validate", "DIR [--revision EXPECTED]"),
+                (
+                    "project preview",
+                    "DIR [--base BASE] | --spec FILE | --requirements FILE",
+                ),
+                ("project diff", "BASE CANDIDATE"),
+                (
+                    "project review",
+                    "DIR --requirements BRIEF.json --evidence RESULTS.json [--require-passed] [--require-mapped]",
+                ),
+                ("package inspect", "FILE.owhmi"),
+                ("target status", "DIR"),
+                ("target verify", "DIR --revision EXPECTED"),
+                ("target preview", "DIR"),
+                ("target preflight", "DIR (FILE.owhmi | --rollback)"),
+            ][..],
+        ),
+        (
+            "create",
+            &[
+                (
+                    "project init",
+                    "DEST (--spec INPUT.json | --requirements BRIEF.json | --pump INPUT.json)",
+                ),
+                ("project migrate", "DIR --to workspace-v1 --out NEW"),
+                (
+                    "project evidence",
+                    "DIR --requirements BRIEF.json --out RESULTS.json",
+                ),
+                ("project edit", "BASE --patch PATCH.json --out NEW"),
+                ("project merge", "ANCESTOR CURRENT PROPOSED --out NEW"),
+                ("project apply", "BASE CANDIDATE --reviewed ID --out NEW"),
+                ("package export", "DIR --out FILE.owhmi"),
+                ("package import", "FILE.owhmi --out NEW"),
+                ("target init", "DIR --name NAME --capacity-bytes N"),
+            ][..],
+        ),
+        (
+            "gateway_pull",
+            &[("project pull", "PROJECT_ID --out NEW.json")][..],
+        ),
+        (
+            "gateway_read",
+            &[("project reconcile", "DRAFT.json --reviewed ID")][..],
+        ),
+        (
+            "stage_draft",
+            &[("project submit", "DRAFT.json --reviewed ID")][..],
+        ),
+        (
+            "loopback_preview",
+            &[("project serve", "DIR --designer DIST")][..],
+        ),
+        (
+            "update_local_target",
+            &[
+                ("target install", "DIR FILE.owhmi --reviewed ID"),
+                ("target rollback", "DIR --reviewed ID"),
+            ][..],
+        ),
+    ] {
+        for &(command, arguments) in entries {
+            commands[command] = json!({"arguments": arguments, "effect": effect});
+        }
+    }
+    commands
+}
+
 fn run(args: &[String]) -> Result<Value> {
     let palettes: Palettes =
         serde_json::from_str(PALETTES).map_err(|e| error("catalog", "project-palettes.json", e))?;
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
     let load = |path: &str| Project::load(Path::new(path), &palettes);
     match args.as_slice() {
+        ["help" | "--help"] => Ok(json!({
+            "commands": commands(), "exit_codes":{"0":"success","2":"diagnostic"}
+        })),
         ["target", rest @ ..] => target::run(rest, &palettes),
+        ["project", "pull", id, "--out", file] => screens::pull(id, file),
+        ["project", "changes", file] => screens::changes(file),
+        ["project", "submit", file, "--reviewed", reviewed] => screens::submit(file, reviewed),
+        ["project", "reconcile", file, "--reviewed", reviewed] => {
+            screens::reconcile(file, reviewed)
+        }
         ["package", rest @ ..] => package::run(rest, &palettes),
         ["project", "catalog"] => {
             let graphics: Value =
@@ -299,7 +400,7 @@ fn run(args: &[String]) -> Result<Value> {
             let names = palettes.keys().collect::<Vec<_>>();
             schema["properties"]["palette"]["enum"] = json!(names);
             Ok(json!({
-                "pump_schema":pump::schema(),"graphics": graphics, "palettes": names, "machine_schema": schema,
+                "commands":commands(),"pump_schema":pump::schema(),"graphics": graphics, "palettes": names, "machine_schema": schema,
                 "requirements_schema": machine::requirements::schema(&schema),
                 "patch_schema": machine::patch_schema(&schema)
             }))
@@ -314,9 +415,45 @@ fn run(args: &[String]) -> Result<Value> {
             report["pump"] = project.snapshot["pump"].clone();
             Ok(report)
         }
-        ["project", "plan", "--requirements", input] => {
-            let (_, report) = machine::requirements::compile(input, &palettes)?;
+        [
+            "project",
+            operation @ ("plan" | "preview"),
+            "--requirements",
+            input,
+        ] => {
+            let (project, report) = machine::requirements::compile(input, &palettes)?;
+            if *operation == "preview" {
+                return Ok(project.snapshot);
+            }
             Ok(report)
+        }
+        [
+            "project",
+            "evidence",
+            dir,
+            "--requirements",
+            input,
+            "--out",
+            output,
+        ] => {
+            let source = Path::new(dir);
+            let destination = Path::new(output);
+            check_destination(destination, &[source])?;
+            let project = load(dir)?;
+            let (planned, report) = machine::requirements::compile(input, &palettes)?;
+            if project.revision != planned.revision {
+                return Err(error(
+                    "revision_mismatch",
+                    input,
+                    "The brief generates a different project. Compare the plan with the selected draft.",
+                ));
+            }
+            let template = &report["evidence_template"];
+            package::persist(destination, machine::pretty(template)?.as_bytes(), false)?;
+            Ok(
+                json!({"revision":project.revision,"requirements_revision":report["requirements_revision"],
+                "file":output,"simulation":true}),
+            )
         }
         [
             "project",
@@ -326,21 +463,64 @@ fn run(args: &[String]) -> Result<Value> {
             input,
             "--evidence",
             evidence,
+            flags @ ..,
         ] => {
+            let policy = machine::requirements::ReviewPolicy::parse(flags)?;
             let (_, report) = machine::requirements::compile(input, &palettes)?;
-            machine::requirements::review(report, &load(dir)?.revision, evidence)
+            machine::requirements::review(report, &load(dir)?.revision, evidence, policy)
         }
         ["project", "init", dest, "--requirements", input] => {
             let (project, report) = machine::requirements::compile(input, &palettes)?;
             project.write(Path::new(dest), &[])?;
             Ok(report)
         }
-        ["project", "init", dest, "--spec", input] => {
-            let project = Project::generate(load_spec(Path::new(input), input)?, &palettes)?;
-            project.write(Path::new(dest), &[])?;
-            Ok(project.summary())
+        ["project", "plan" | "preview", "--spec", input]
+        | ["project", "init", _, "--spec", input] => {
+            let project = Project::generate(load_spec(Path::new(input), input)?, &palettes)
+                .map_err(|mut reason| {
+                    reason["file"] = json!(input);
+                    reason
+                })?;
+            if let ["project", "preview", ..] = args.as_slice() {
+                return Ok(project.snapshot);
+            }
+            let mut report = project.summary();
+            if let ["project", "init", dest, _, _] = args.as_slice() {
+                project.write(Path::new(dest), &[])?;
+            } else {
+                report["signals"] = project.snapshot["signals"].clone();
+                report["manifest"] = package::manifest(&project)?;
+            }
+            Ok(report)
         }
         ["project", "validate", dir] => Ok(load(dir)?.summary()),
+        ["project", "serve", dir, "--designer", designer] => {
+            workspace::serve(Path::new(dir), Path::new(designer), palettes)
+        }
+        ["project", "validate", dir, "--revision", expected] => {
+            let project = load(dir)?;
+            if project.revision != *expected {
+                let mut reason = error(
+                    "revision_mismatch",
+                    dir,
+                    "Recheck the source and review the current revision",
+                );
+                reason["revision"] = json!(project.revision);
+                return Err(reason);
+            }
+            let mut result = project.summary();
+            result["verified"] = json!(true);
+            Ok(result)
+        }
+        [
+            "project",
+            "migrate",
+            dir,
+            "--to",
+            "workspace-v1",
+            "--out",
+            dest,
+        ] => workspace::migrate(Path::new(dir), Path::new(dest), &palettes),
         ["project", "preview", dir, "--base", original] => {
             let base = load(original)?;
             let mut candidate = load(dir)?;
@@ -376,6 +556,25 @@ fn run(args: &[String]) -> Result<Value> {
             candidate.write(Path::new(output), &[Path::new(dir)])?;
             Ok(report)
         }
+        [
+            "project",
+            "merge",
+            ancestor,
+            current,
+            proposed,
+            "--out",
+            output,
+        ] => {
+            let inputs = [Path::new(ancestor), Path::new(current), Path::new(proposed)];
+            let (candidate, report) = merge::reconcile(
+                &load(ancestor)?,
+                &load(current)?,
+                &load(proposed)?,
+                &palettes,
+            )?;
+            candidate.write(Path::new(output), &inputs)?;
+            Ok(report)
+        }
         ["project", "diff", dir, next] => diff(&load(dir)?, &load(next)?),
         [
             "project",
@@ -403,7 +602,7 @@ fn run(args: &[String]) -> Result<Value> {
         _ => Err(error(
             "usage",
             "",
-            "owhmi package | target | project catalog | plan (--requirements BRIEF.json | --pump INPUT.json) | review DIR --requirements BRIEF.json --evidence RESULTS.json | init DEST (--spec INPUT.json | --pump INPUT.json | --requirements BRIEF.json) | inspect DIR | validate DIR | preview DIR [--base BASE] | edit BASE --patch PATCH.json --out NEW | diff BASE CANDIDATE | apply BASE CANDIDATE --reviewed ID --out NEW",
+            "Run owhmi --help for command arguments and effects, or owhmi project catalog for offline schemas",
         )),
     }
 }

@@ -4,6 +4,8 @@ Start with a text file in your editor. A coding agent can work on the same file 
 
 The CLI supports the assembly example below and a [three-pump transfer simulation](pump-station.md) with automated browser checks, a Python report and local rollback. For process SCADA, use [North Loop](../examples/projects/cooling-plant/README.md) as a worked example of measurements, trends and events. The generator cannot turn an arbitrary plant description into a commissioned system.
 
+For a connected, script-free project, [pull and stage screen text](screen-revisions.md#pull-and-stage-from-the-cli). Back up first because the initial draft blocks ordinary saves. After a lost reply use [read-only reconciliation](screen-revisions.md#recover-an-interrupted-submission) before deciding whether another submission is needed.
+
 ## Make one change by hand
 
 Copy [the assembly brief](../examples/authoring/assembly.requirements.json) to a working directory. Change the feed motor label to “Infeed conveyor” and keep its ID `feed`. The proposed feedback mapping and acceptance check refer to that ID. Preserve the original for comparison.
@@ -16,14 +18,18 @@ cli=target/debug/owhmi
 work=$(mktemp -d)
 cp examples/authoring/assembly.requirements.json "$work/brief.json"
 # Edit the copy before continuing.
+"$cli" --help
 "$cli" project catalog > "$work/catalog.json"
 "$cli" project plan --requirements "$work/brief.json" > "$work/plan.json"
 "$cli" project init "$work/candidate" --requirements "$work/brief.json" > "$work/generated.json"
 "$cli" project validate "$work/candidate"
 "$cli" project preview "$work/candidate" > "$work/preview.json"
+"$cli" project evidence "$work/candidate" --requirements "$work/brief.json" --out "$work/results.json"
 ```
 
 Check each exit code. Inspect the catalog for allowed device kinds and compare the plan with the generated result. The sample leaves seven devices unmapped. Keep them visible for engineering review. Editing the brief and regenerating into a fresh directory preserves the prior candidate. Arbitrary changes to generated files do not flow back into the brief.
+
+For a team checkout, [create a standalone workspace](agent-projects.md#create-a-standalone-workspace). Keep the matching brief with the team after checking it for private controller details. Use [review conditions](requirements.md#review-reported-simulation-results) to stop CI on incomplete observations or missing proposed mappings.
 
 ## Ask an agent to do the same work
 
@@ -31,10 +37,11 @@ Check each exit code. Inspect the catalog for allowed device kinds and compare t
 
 ## Inspect what changed
 
-1. Open the exported snapshot under [Preview project](agent-projects.md#try-the-sample). Confirm that the new label fits on the Loading page. A preview export alone provides no evidence of the rendered layout.
+1. Open the exported snapshot under [Preview project](agent-projects.md#try-the-sample) or [run the browser checker](agent-projects.md#verify-the-rendered-machine) against the reviewed revision. Confirm that the new label fits on the Loading page. A preview export alone provides no evidence of the rendered layout.
 2. In simulation, stop the machine, select Manual and run the feed motor. Check Running feedback. Stop the motor before extending and retracting the clamp. Record the visible results and any discrepancies.
 3. Use [project review](requirements.md#review-reported-simulation-results) with the edited brief, candidate and observations. Inspect the reported outcome even when the command succeeds. Keep screenshots and results with both revision IDs.
 4. For another iteration, use [candidate edits and comparison](agent-edits.md). Review changed permissions, addresses and actions separately from presentation changes.
+5. If the engineer and agent both changed the same starting project, [merge the saved revisions](agent-edits.md#merge-saved-revisions). Review the merged result against the latest engineering revision.
 
 ## Extend a gateway project with Python
 

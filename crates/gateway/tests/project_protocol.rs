@@ -1,3 +1,4 @@
+use std::fs;
 use std::net::SocketAddr;
 use std::time::Duration;
 
@@ -5,13 +6,122 @@ use futures_util::{SinkExt, StreamExt};
 use openwebhmi_auth::{Role, SessionManager, UserStore};
 use openwebhmi_gateway::{project::DriverHandles, server};
 use openwebhmi_project_store::{ArtifactKind, ProjectStore};
-use openwebhmi_protocol::{ClientMessage, ServerMessage, TagValue};
+use openwebhmi_protocol::{ClientMessage, RevisionAction, ServerMessage, TagValue};
 use openwebhmi_tag_engine::TagStore;
 use tempfile::tempdir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::process::Command;
 use tokio::time::timeout;
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
+
+#[tokio::test]
+async fn guarded_view_write_checks_the_selected_screen_before_replacing_it() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    seed_project(&store);
+    save_write_view(&store, "home", "operator", "rockwell-1/value");
+    let artifact = ArtifactKind::View { id: "home".into() };
+    let mut base = store
+        .read_artifact("demo", artifact.clone())
+        .unwrap()
+        .unwrap();
+    base["root"]["props"]["width"] = serde_json::json!(320.0);
+    store
+        .save_artifact("demo", artifact.clone(), base.clone())
+        .unwrap();
+    // Browser JSON.stringify sends an integer for this integral float.
+    base["root"]["props"]["width"] = serde_json::json!(320);
+    save_write_view(&store, "other", "operator", "rockwell-1/value");
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(server::serve_with_project_store(
+        listener,
+        TagStore::new(),
+        store.clone(),
+    ));
+    let (mut ws, _) = connect_async(format!("ws://{addr}")).await.unwrap();
+    for name in ["agent", "local", "duplicate"] {
+        let mut view = base.clone();
+        view["title"] = name.into();
+        let request = serde_json::json!({"kind":"project.save_view","request_id":name,"project_id":"demo",
+            "base":if name=="duplicate" {None}else{Some(&base)},"view":view});
+        ws.send(Message::Text(request.to_string().into()))
+            .await
+            .unwrap();
+        let reply = serde_json::to_value(next(&mut ws).await).unwrap();
+        assert_eq!(reply["request_id"], name);
+        assert_eq!(
+            reply["kind"],
+            if name == "agent" {
+                "project.save_result"
+            } else {
+                "project.save_rejected"
+            }
+        );
+    }
+    assert_eq!(
+        store.read_artifact("demo", artifact).unwrap().unwrap()["title"],
+        "agent"
+    );
+    server.abort();
+}
+
+#[tokio::test]
+async fn script_autosave_rejects_stale_source_by_request_id() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    seed_project(&store);
+    store
+        .save_artifact(
+            "demo",
+            ArtifactKind::Script { id: "flow".into() },
+            serde_json::json!({
+                "id":"flow","path":"flow.py","enabled":false,"triggers":[]
+            }),
+        )
+        .unwrap();
+    let artifact = ArtifactKind::ScriptSource { id: "flow".into() };
+    let version = store
+        .save_artifact(
+            "demo",
+            artifact.clone(),
+            serde_json::json!({"source":"base"}),
+        )
+        .unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = tokio::spawn(server::serve_with_project_store(
+        listener,
+        TagStore::new(),
+        store.clone(),
+    ));
+    let (mut ws, _) = connect_async(format!("ws://{addr}")).await.unwrap();
+    for source in ["agent", "local"] {
+        send(
+            &mut ws,
+            ClientMessage::ProjectSaveArtifact {
+                request_id: Some(source.into()),
+                project_id: "demo".into(),
+                artifact: artifact.clone(),
+                body: serde_json::json!({"base_source":"base","next_source":source}),
+            },
+        )
+        .await;
+        let reply = serde_json::to_value(next(&mut ws).await).unwrap();
+        assert_eq!(reply["request_id"], source);
+        if source == "agent" {
+            assert_eq!(reply["version"], version + 1);
+        } else {
+            assert_eq!(reply["kind"], "project.save_rejected");
+        }
+    }
+    assert_eq!(
+        store.read_artifact("demo", artifact).unwrap().unwrap()["source"],
+        "agent"
+    );
+    server.abort();
+}
 
 #[tokio::test]
 async fn project_protocol_saves_broadcasts_and_loads() {
@@ -486,6 +596,251 @@ async fn http_round_trip(addr: SocketAddr, request: &[u8], expected_status: &str
         "{status}"
     );
     response[split + 4..].to_vec()
+}
+
+#[tokio::test]
+#[ignore = "Requires OWHMI_TEST_CLI pointing to built owhmi"]
+async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
+    let cli = fs::canonicalize(std::env::var_os("OWHMI_TEST_CLI").unwrap()).unwrap();
+    let gateway = tempdir().unwrap();
+    let checkout = tempdir().unwrap();
+    let store = ProjectStore::open(gateway.path()).unwrap();
+    seed_project(&store);
+    store
+        .save_artifact(
+            "demo",
+            ArtifactKind::View { id: "home".into() },
+            serde_json::json!({
+                "id":"home","title":"Original","schema_version":1,
+                "root":{"id":"root","kind":"Label","props":{"text":"Before"},"bindings":[],"children":[]}
+            }),
+        )
+        .unwrap();
+    let original = store.load("demo").unwrap();
+    let users = UserStore::memory().unwrap();
+    let password = "test-only-screen-editor";
+    users
+        .create_user("engineer", password, vec![Role::Designer])
+        .unwrap();
+    let sessions = SessionManager::new(b"cli-revision-test".to_vec(), Duration::from_secs(120));
+    let token = |role| sessions.issue("id", "test", &[role]).unwrap();
+    let admin = token(Role::Administrator);
+    let designer = token(Role::Designer);
+    let operator = token(Role::Operator);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("ws://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(server::serve_with_project_store_driver_handles_and_auth(
+        listener,
+        TagStore::new(),
+        Some(store.clone()),
+        DriverHandles::new(),
+        server::AuthContext::new(users, sessions),
+    ));
+
+    // The password login creates another JWT with the same header and a new payload.
+    let (jwt_header, _) = designer.split_once('.').unwrap();
+    let assert_private = |text: &str| {
+        for secret in [password, jwt_header, &designer, &operator, &admin] {
+            assert!(!text.contains(secret), "Credential exposed by CLI");
+        }
+    };
+    let run = async |args: &[&str], credentials: &[(&str, &str)], status: i32| {
+        let mut command = Command::new(&cli);
+        command
+            .current_dir(checkout.path())
+            .args(args)
+            .env_clear()
+            .kill_on_drop(true);
+        // Windows locates its networking providers relative to SystemRoot.
+        #[cfg(windows)]
+        command.env("SystemRoot", std::env::var_os("SystemRoot").unwrap());
+        if !credentials.is_empty() {
+            command
+                .env("OWHMI_GATEWAY", &endpoint)
+                .envs(credentials.iter().copied());
+        }
+        let result = command.output().await.unwrap();
+        assert_private(&String::from_utf8_lossy(&result.stdout));
+        assert_private(&String::from_utf8_lossy(&result.stderr));
+        let report: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(
+            result.status.code(),
+            Some(status),
+            "{} returned {}",
+            args[1],
+            report["code"]
+        );
+        assert_eq!(report["ok"], status == 0);
+        report
+    };
+    let author = [("OWHMI_TOKEN", designer.as_str())];
+    let denied = [("OWHMI_TOKEN", operator.as_str())];
+    let login = [("OWHMI_USER", "engineer"), ("OWHMI_PASSWORD", password)];
+    let pull = ["project", "pull", "demo", "--out", "draft.json"];
+    run(&pull, &author, 0).await;
+    let file = checkout.path().join("draft.json");
+    let read = |name: &str| {
+        let text = fs::read_to_string(checkout.path().join(name)).unwrap();
+        assert_private(&text);
+        serde_json::from_str::<serde_json::Value>(&text).unwrap()
+    };
+    let mut local = read("draft.json");
+    assert_eq!(local["project_id"], "demo");
+    assert_eq!(local["version"], original.version);
+    assert_eq!(local["generation"], 0);
+    assert_eq!(local["from_draft"], false);
+    assert_eq!(local["base_views"], local["views"]);
+    assert_eq!(local["published_views"], local["views"]);
+    assert_eq!(local["views"][0]["title"], "Original");
+    let changes = ["project", "changes", "draft.json"];
+    assert_eq!(run(&changes, &[], 0).await["changed"], false);
+    for (field, invalid) in [
+        ("/views/0/root/kind", serde_json::json!("Button")),
+        (
+            "/base_views/0/title",
+            serde_json::json!("Modified baseline"),
+        ),
+        ("/generation", serde_json::json!(1)),
+    ] {
+        let mut edited = local.clone();
+        *edited.pointer_mut(field).unwrap() = invalid;
+        fs::write(&file, serde_json::to_vec(&edited).unwrap()).unwrap();
+        assert_eq!(
+            run(&changes, &[], 2).await["code"],
+            "screen_draft",
+            "{field}"
+        );
+    }
+    local["views"][0]["title"] = "Reviewed".into();
+    fs::write(&file, serde_json::to_vec_pretty(&local).unwrap()).unwrap();
+    assert_eq!(run(&pull, &author, 2).await["code"], "create");
+    assert_eq!(read("draft.json"), local);
+    let review = run(&changes, &[], 0).await;
+    assert_eq!(review["changes"][0]["field"], "title");
+    assert_eq!(review["changes"][0]["before"], "Original");
+    assert_eq!(review["changes"][0]["after"], "Reviewed");
+    let submit = [
+        "project",
+        "submit",
+        "draft.json",
+        "--reviewed",
+        review["review_id"].as_str().unwrap(),
+    ];
+    assert_eq!(run(&submit, &denied, 2).await["code"], "gateway_auth");
+    let mut reconcile = submit;
+    reconcile[1] = "reconcile";
+    assert_eq!(run(&reconcile, &denied, 2).await["code"], "gateway_auth");
+    assert_eq!(
+        run(&reconcile, &author, 0).await["status"],
+        "baseline_unchanged"
+    );
+    let receipt = run(&submit, &author, 0).await;
+    assert_eq!(receipt["action"], "stage");
+    assert_eq!(receipt["published"], false);
+    assert_eq!(receipt["version"], original.version);
+    assert_eq!(receipt["generation"], 1);
+    assert_eq!(receipt["review_id"], review["review_id"]);
+    let observed = run(&reconcile, &author, 0).await;
+    assert_eq!(observed["status"], "draft_matches");
+    assert_eq!(observed["generation"], 1);
+    assert_eq!(read("draft.json"), local);
+
+    // A second edit of the original checkout must not replace the pending draft.
+    local["views"][0]["title"] = "Stale".into();
+    fs::write(&file, serde_json::to_vec_pretty(&local).unwrap()).unwrap();
+    assert_eq!(run(&submit, &author, 2).await["code"], "review_mismatch");
+    assert_eq!(run(&reconcile, &author, 2).await["code"], "review_mismatch");
+    let stale = run(&changes, &[], 0).await;
+    assert_ne!(stale["review_id"], review["review_id"]);
+    let rejected = run(
+        &[
+            "project",
+            "submit",
+            "draft.json",
+            "--reviewed",
+            stale["review_id"].as_str().unwrap(),
+        ],
+        &author,
+        2,
+    )
+    .await;
+    assert_eq!(rejected["code"], "revision_conflict");
+    let mut competing = reconcile;
+    competing[4] = stale["review_id"].as_str().unwrap();
+    assert_eq!(run(&competing, &author, 0).await["status"], "diverged");
+    run(
+        &["project", "pull", "demo", "--out", "review.json"],
+        &login,
+        0,
+    )
+    .await;
+    let staged = read("review.json");
+    assert_eq!(staged["from_draft"], true);
+    assert_eq!(staged["views"][0]["title"], "Reviewed");
+    assert_eq!(staged["published_views"][0]["title"], "Original");
+    assert_eq!(staged["base_views"], staged["views"]);
+    assert_eq!(staged["version"], original.version);
+    assert_eq!(staged["generation"], 1);
+    assert_eq!(fs::read_dir(checkout.path()).unwrap().count(), 2);
+    assert_eq!(store.load("demo").unwrap().views, original.views);
+
+    let (mut runtime, _) = connect_async(format!("{endpoint}/?token={operator}"))
+        .await
+        .unwrap();
+    let (mut publisher, _) = connect_async(format!("{endpoint}/?token={admin}"))
+        .await
+        .unwrap();
+    let mut runtime_title = async || {
+        send(
+            &mut runtime,
+            ClientMessage::ViewOpen {
+                project_id: "demo".into(),
+                view_id: "home".into(),
+            },
+        )
+        .await;
+        let ServerMessage::ViewDefinition { view, .. } = next(&mut runtime).await else {
+            panic!("Expected runtime screen")
+        };
+        view.title
+    };
+    assert_eq!(runtime_title().await, "Original");
+    local["views"][0]["title"] = "Reviewed".into();
+    fs::write(&file, serde_json::to_vec(&local).unwrap()).unwrap();
+    let mut version = original.version;
+    let mut generation = 1;
+    for (action, title) in [
+        (RevisionAction::Publish, "Reviewed"),
+        (RevisionAction::Rollback, "Original"),
+    ] {
+        send(
+            &mut publisher,
+            ClientMessage::ProjectRevision {
+                request_id: "admin".into(),
+                project_id: "demo".into(),
+                action,
+                version,
+                generation,
+                views: None,
+            },
+        )
+        .await;
+        let ServerMessage::ProjectRevisionResult {
+            state: Some(state),
+            error: None,
+            ..
+        } = next(&mut publisher).await
+        else {
+            panic!("Expected administrator revision receipt")
+        };
+        version += 1;
+        generation += 1;
+        assert_eq!((state.version, state.generation), (version, generation));
+        assert_eq!(runtime_title().await, title);
+        assert_eq!(run(&reconcile, &author, 0).await["status"], "diverged");
+    }
+    assert_eq!(store.load("demo").unwrap().views, original.views);
+    server.abort();
 }
 
 #[tokio::test]

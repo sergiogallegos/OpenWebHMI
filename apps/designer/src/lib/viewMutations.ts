@@ -68,7 +68,13 @@ export function duplicateComponent(view: View, id: string): View {
     return structuredCloneValue(view);
   }
   const next = structuredCloneValue(view);
-  next.root = duplicateInChildren(next.root, id);
+  const used = new Set<string>();
+  function collect(node: ComponentNode) {
+    used.add(node.id);
+    node.children.forEach(collect);
+  }
+  collect(next.root);
+  next.root = duplicateInChildren(next.root, id, used);
   return next;
 }
 
@@ -172,22 +178,27 @@ function moveInChildren(
   };
 }
 
-function duplicateInChildren(node: ComponentNode, id: string): ComponentNode {
+function duplicateInChildren(node: ComponentNode, id: string, used: Set<string>): ComponentNode {
   const children: ComponentNode[] = [];
   for (const child of node.children) {
-    children.push(duplicateInChildren(child, id));
+    children.push(duplicateInChildren(child, id, used));
     if (child.id === id) {
-      children.push(withFreshIds(child));
+      children.push(withFreshIds(child, used));
     }
   }
   return { ...node, children };
 }
 
-function withFreshIds(node: ComponentNode): ComponentNode {
+function withFreshIds(node: ComponentNode, used: Set<string>): ComponentNode {
+  const base = node.id + "-copy";
+  let id = base;
+  let suffix = 2;
+  while (used.has(id)) id = base + "-" + suffix++;
+  used.add(id);
   return {
     ...structuredCloneValue(node),
-    id: `${node.id}-copy`,
-    children: node.children.map((child) => withFreshIds(child)),
+    id,
+    children: node.children.map((child) => withFreshIds(child, used)),
   };
 }
 

@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-29
-last-update: 2026-12-26 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-EC — Prepare reproducible optional Python project environments
@@ -78,6 +78,12 @@ Three consecutive runs of all eight environment tests passed with a disposable g
 Workspace formatting, build, Clippy, Rust docs, 249 Rust tests (one hardware test ignored), frontend checks and builds, 227 frontend source tests, script typechecking and Pyright passed. The clean source snapshot passes the license self-test. Six local ignored station-diff images still trigger the working-tree license check.
 
 The switch can interrupt handlers and miss samples. Module initialization is trusted code and previous writes remain effective. No external environment support, native package qualification, remote activation, other OS or hardware checks ran.
+
+### 2026-12-27 21:57  codex [GPT-6]
+
+Added [Windows pinned handler preparation and restart-based selection](../../python-environments.md#reproduce-the-windows-test). Four offline tests failed against the Unix environment layout. The preparer now locates the Windows virtual environment interpreter and packages. The gateway sends its embedded verifier through stdin after the command-line version hit WinError 206. Verification remains isolated and subject to the existing timeout.
+
+The Windows fixture uses CPython 3.12.10, pip 26.0.1, a local pure Python wheel and simulated Modbus. Verified a disabled project with a missing interpreter, rejected enabled startup without a release, observed 2468 → 2469 → 2468 across pinned restarts and rejected a missing verifier and tampered source. The fixture terminates Windows gateway processes. Graceful Windows shutdown, native wheels, live publication, production hardware and browser integration remain open. No Linux rerun.
 
 ## Claude review
 

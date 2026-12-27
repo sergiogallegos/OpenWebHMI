@@ -844,7 +844,6 @@ def report(samples):
         )
     }
 
-    #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn history_bounds_search_and_rejects_another_project() {
         let directory = tempfile::tempdir().unwrap();
@@ -910,6 +909,62 @@ def report(samples):
         let moved = directory.path().join("another");
         std::fs::rename(base, &moved).unwrap();
         assert!(History::open(moved).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn restart_distinguishes_queued_cancellation_from_interrupted_work() {
+        let directory = tempfile::tempdir().unwrap();
+        let (mut service, mut user) = fixture();
+        user.roles = vec![Role::Administrator];
+        service.config.application = true;
+        service.config.schedule = None;
+        service.history = Some(History::open(directory.path().into()).await.unwrap());
+        let start = ReportCommand::JobStart {
+            parameters: Inputs::new(),
+            revision: service.revision.clone(),
+        };
+        let first = service
+            .request(&user, "station", start.clone())
+            .await
+            .unwrap();
+        let running = first.jobs[0].id.clone();
+        let cancelled;
+        {
+            let mut worker = pin!(service.worker(|_, _| pending()));
+            assert!(poll!(&mut worker).is_pending());
+            let second = service.request(&user, "station", start).await.unwrap();
+            let resources = second.resources.unwrap();
+            assert_eq!((resources.active, resources.queued), (1, 1));
+            cancelled = second.jobs[0].id.clone();
+            let cancel = ReportCommand::JobCancel {
+                id: cancelled.clone(),
+            };
+            let snapshot = service.request(&user, "station", cancel).await.unwrap();
+            assert_eq!(snapshot.resources.unwrap().queued, 0);
+        }
+        assert_eq!(service.pool.slots.available_permits(), 1);
+        drop(service);
+
+        let (mut reopened, _) = fixture();
+        reopened.config.application = true;
+        reopened.config.schedule = None;
+        reopened.history = Some(History::open(directory.path().into()).await.unwrap());
+        let search = ReportCommand::JobHistory {
+            query: String::new(),
+        };
+        let history = reopened.request(&user, "station", search).await.unwrap();
+        assert_eq!(history.jobs.len(), 2);
+        let interrupted = history.jobs.iter().find(|job| job.id == running).unwrap();
+        assert_eq!(interrupted.state, ReportState::Failed);
+        assert!(
+            interrupted
+                .error
+                .as_deref()
+                .unwrap()
+                .contains("Interrupted")
+        );
+        let stopped = history.jobs.iter().find(|job| job.id == cancelled).unwrap();
+        assert_eq!(stopped.state, ReportState::Cancelled);
     }
 
     #[tokio::test(start_paused = true)]

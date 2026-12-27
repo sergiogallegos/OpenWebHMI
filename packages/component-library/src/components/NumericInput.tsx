@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { ComponentDefinition } from "../types";
+import { useState, type CSSProperties } from "react";
+import type { ComponentDefinition, RenderProps } from "../types";
 import {
   badQualityStyle,
   baseFont,
@@ -35,49 +35,53 @@ export const NumericInput: ComponentDefinition<NumericInputProps> = {
     disabled: { type: "boolean", label: "Disabled", default: false },
   },
   bindableProps: ["value"],
-  Render({ props, bindings, context }) {
-    const bound = bindings.value;
-    const numericValue = tagValueToNumber(bound?.value) ?? props.value ?? 0;
-    const [draft, setDraft] = useState(String(numericValue));
+  Render(model) {
+    return <NumericField key={model.props.tagPath} {...model} />;
+  },
+};
 
-    useEffect(() => {
-      setDraft(String(numericValue));
-    }, [numericValue]);
+export function NumericField({
+  props,
+  bindings,
+  context,
+  style,
+}: RenderProps<NumericInputProps> & { style?: CSSProperties }) {
+  const bound = bindings.value;
+  const feedback = String(tagValueToNumber(bound?.value) ?? props.value ?? 0);
+  const [draft, setDraft] = useState<{ text: string; dirty: boolean }>();
 
-    const commit = () => {
-      if (context.mode !== "runtime" || props.disabled) {
-        return;
-      }
+  const commit = () => {
+    if (!draft?.dirty || context.mode !== "runtime" || props.disabled) return;
+    const parsed = Number(draft.text);
+    if (!draft.text.trim() || !Number.isFinite(parsed)) {
+      setDraft(undefined);
+      return;
+    }
+    const clamped = clamp(parsed, props.min, props.max);
+    context.onWriteTag(props.tagPath || "value", tagValueFromNumber(clamped));
+    setDraft({ text: String(clamped), dirty: false });
+  };
 
-      const parsed = Number(draft);
-      if (!Number.isFinite(parsed)) {
-        setDraft(String(numericValue));
-        return;
-      }
-
-      const clamped = clamp(parsed, props.min, props.max);
-      const path = props.tagPath || "value";
-      context.onWriteTag(path, tagValueFromNumber(clamped));
-      setDraft(String(clamped));
-    };
-
-    return (
-      <input
-        aria-label="Numeric input"
-        disabled={props.disabled}
-        min={props.min}
-        max={props.max}
-        step={props.step}
-        type="number"
-        value={draft}
-        onBlur={commit}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            commit();
-          }
-        }}
-        style={{
+  return (
+    <input
+      aria-label="Numeric input"
+      disabled={props.disabled}
+      min={props.min}
+      max={props.max}
+      step={props.step}
+      type="number"
+      value={draft?.text ?? feedback}
+      onFocus={() => setDraft({ text: feedback, dirty: false })}
+      onBlur={() => {
+        commit();
+        setDraft(undefined);
+      }}
+      onChange={(event) => setDraft({ text: event.currentTarget.value, dirty: true })}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") commit();
+      }}
+      style={{
+        ...(style ?? {
           width: 120,
           minHeight: 34,
           boxSizing: "border-box",
@@ -88,13 +92,13 @@ export const NumericInput: ComponentDefinition<NumericInputProps> = {
           color: "var(--text-primary, #1f2933)",
           fontFamily: baseFont,
           fontVariantNumeric: "tabular-nums",
-          ...badQualityStyle(bound),
-          ...designerStyle(context.mode === "designer" ? context.isSelected : false),
-        }}
-      />
-    );
-  },
-};
+        }),
+        ...badQualityStyle(bound),
+        ...designerStyle(context.mode === "designer" ? context.isSelected : false),
+      }}
+    />
+  );
+}
 
 function clamp(value: number, min: number | undefined, max: number | undefined): number {
   if (min !== undefined && value < min) {

@@ -26,3 +26,19 @@ pub use host::{
 };
 pub use sink::{MemorySink, TagWriteError, TagWriteSink};
 pub use triggers::TriggerRegistration;
+
+/// Open the stable lock target shared by all users of a private storage directory.
+/// Unix maintenance tools lock the directory itself. Windows needs a regular file.
+pub fn storage_lock_file(directory: &std::path::Path) -> std::io::Result<std::fs::File> {
+    #[cfg(windows)]
+    {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(directory.join(".lock"))
+    }
+    #[cfg(not(windows))]
+    std::fs::File::open(directory)
+}

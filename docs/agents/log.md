@@ -514,3 +514,34 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-26 22:33  codex [GPT-6]  CODEX-EB  Verified queue saturation, handler progress and crash recovery in six Linux capacity trials with eight application jobs and a report. Two logical CPUs had little headroom. Sustained site workload testing remains open.
 2026-12-26 22:48  codex [GPT-6]  CODEX-EB  Verified shared calculation slots, worker budgets, queue fairness, administrator diagnostics and rollback across three Linux simulation runs. Scheduled application budgets remain open.
 2026-12-26 23:03  codex [GPT-6]  CODEX-EB  Verified durable scheduled Python attempts, opt-in retries, restart policies, shared worker budgets and owner diagnostics in three Linux simulation runs. Power-cut and sustained site load validation remain open.
+2026-12-27 21:57  codex [GPT-6]  CODEX-EE  Verified SQLite shared and exclusive lock behavior on Windows within three runs of 45 targeted Rust tests. Windows maintenance CLI remains open.
+2026-12-27 21:57  codex [GPT-6]  CODEX-EC  Verified Windows offline wheel preparation and pinned Modbus handler upgrade and rollback (2468 → 2469 → 2468) across three runs of seven Python tests. Live activation remains Linux-only.
+2026-12-27 21:58  codex [GPT-6]  CODEX-EB  Verified Windows journal recovery, queued cancellation, CSV quoting and 24-row PDF layout. Managed report execution and browser downloads were not tested on Windows.
+2026-12-27 22:06  codex [GPT-6]  CODEX-DX  Preserved machine IDs, order and independent field edits in saved simulation projects. Verified pump fields and rejected partial input. Unsaved forms remain open.
+2026-12-27 22:06  codex [GPT-6]  CODEX-DY  Added offline project merge with field conflicts and current-to-candidate review. Three Windows runs passed 18 CLI tests. The assembly rehearsal exported a preview without browser or hardware validation.
+2026-12-27 22:20  codex [GPT-6]  --  Audited 156 task briefs, reconciled the DR board date and grouped open work by phase. No task status changes.
+2026-12-27 22:20  codex [GPT-6]  CODEX-DX  Verified generated machine and pump workspace migration and an independent assembly copy with identical package bytes. General Designer migration remains open.
+2026-12-27 22:20  codex [GPT-6]  CODEX-DY  Added command discovery, machine planning, revision checks, evidence export and optional review conditions. Three Windows runs passed 23 CLI tests. The authenticated browser workflow remains open.
+2026-12-27 22:37  codex [GPT-6]  CODEX-CD  Corrected dark device button contrast after a 1.11 to 1 failure. Windows Chrome checked device labels on all 13 dark assembly palettes.
+2026-12-27 22:37  codex [GPT-6]  CODEX-DY  Fixed palette selection in simulation preview and verified three browser correction runs. The merged eight-page project passed with 18 screenshots. Live workspace synchronization remains open.
+2026-12-27 22:50  codex [GPT-6]  CODEX-DZ  Started read-only file following for offline machine simulations. Three Windows Chrome runs recovered from conflict markers in one tab using an automated picker. Native selection and shared draft conflicts remain open.
+2026-12-27 23:02  codex [GPT-6]  CODEX-CC  Started Designer integrity work. Preserved Python drafts on selection changes, isolated pending loads and surfaced script command errors. Reconnect and non-script fixes remain open.
+2026-12-27 23:02  codex [GPT-6]  CODEX-DZ  Added source-checked Python autosave and explicit conflict review. Verified Windows mock editor behavior and separate gateway WebSocket rejection. Manual two-session testing remains open.
+2026-12-27 23:16  codex [GPT-6]  CODEX-CC  Integrated parallel control, connection and verification work. Windows workspace TypeScript checks and tests passed. Manual browser and live reconnect checks remain open.
+2026-12-27 23:16  codex [GPT-6]  CODEX-DZ  Added guarded screen saves, incomplete JSON recovery and explicit comparison. Three Windows WebSocket runs passed. Two-session browser acceptance remains open.
+2026-12-27 23:18  codex [GPT-6]  --  Updated parallel engineering roles and milestone handoffs for Rust backend and core, frontend and UX, system QA, and architecture and engineering management. Formal task statuses are unchanged.
+2026-12-27 23:26  codex [GPT-6]  CODEX-DY  Implemented authenticated loopback preview for one selected machine. Windows passed 26 CLI tests and three Chrome service runs. Remote submission remains open.
+2026-12-27 23:26  codex [GPT-6]  CODEX-DQ  Started isolated local browser delivery with a private launch link. Offline Monaco and production routing remain open.
+2026-12-27 23:26  codex [GPT-6]  CODEX-DZ  Verified direct CLI rescan, duplicate handling and same-tab recovery from interrupted multi-file changes in Windows Chrome. Concurrent editing remains open.
+2026-12-27 23:35  codex [GPT-6]  CODEX-DY  Added authenticated screen pull, offline change review and reviewed staging. Windows passed 34 CLI tests. Live WSS remains open.
+2026-12-27 23:35  codex [GPT-6]  CODEX-DZ  Added three-way screen text review with explicit overlap choices. Windows passed 65 Designer tests. Two-session browser checks remain open.
+2026-12-27 23:35  codex [GPT-6]  CODEX-DR  Verified authenticated CLI staging and separate administrator publication and rollback in three Windows project protocol runs against a disposable loopback gateway.
+2026-12-27 23:51  codex [GPT-6]  CODEX-BG  Enforced expiry for signed sessions on idle WebSockets and verified token and password paths with a paused clock.
+2026-12-27 23:51  codex [GPT-6]  CODEX-DY  Added read-only reconciliation after interrupted staging. Windows passed 36 CLI tests including isolated WSS trust and identity cases.
+2026-12-27 23:51  codex [GPT-6]  CODEX-DZ  Verified two-session recovery and original-account checks in three Windows Chrome runs. Page reload still loses unsaved text.
+2026-12-27 23:51  codex [GPT-6]  CODEX-DR  Verified unchanged, matching and diverged draft observations across staging, publication and rollback in three Windows protocol runs.
+2026-12-27 23:58  codex [GPT-6]  CODEX-FB  Opened with maintainer approval. Keep live tag snapshots and updates consistent across reconnects.
+2026-12-27 23:58  codex [GPT-6]  CODEX-FC  Opened with maintainer approval. Propagate signal age and quality across acquisition and consumers.
+2026-12-27 23:58  codex [GPT-6]  CODEX-FD  Opened with maintainer approval. Persist alarm occurrence identity and coordinate acknowledgments.
+2026-12-27 23:58  codex [GPT-6]  CODEX-CR  Extended acceptance to competing operators, lost replies and setpoint readback.
+2026-12-27 23:58  codex [GPT-6]  CODEX-FA  Added offline tag impact queries and unresolved reference checks to the approved scope.

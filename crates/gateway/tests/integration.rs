@@ -174,6 +174,60 @@ async fn websocket_subscription_limit_counts_unique_paths_and_project_subscripti
 }
 
 #[tokio::test]
+async fn authenticated_sockets_expire_even_when_idle() {
+    let sessions = SessionManager::new(b"test-secret".to_vec(), Duration::from_secs(60));
+    let token = sessions.issue("id", "engineer", &[Role::Designer]).unwrap();
+    let users = UserStore::memory().unwrap();
+    users
+        .create_user("engineer", "session-test-password", vec![Role::Designer])
+        .unwrap();
+    let (address, shutdown, gateway) = start_limited_gateway(
+        server::WebSocketLimits::default(),
+        TagStore::new(),
+        None,
+        Some(server::AuthContext::new(users, sessions)),
+    )
+    .await;
+    let (mut by_token, _) = connect_async(format!("ws://{address}/?token={token}"))
+        .await
+        .unwrap();
+    let (mut by_login, _) = connect_async(format!("ws://{address}")).await.unwrap();
+    send_client(
+        &mut by_login,
+        ClientMessage::AuthLogin {
+            username: "engineer".into(),
+            password: "session-test-password".into(),
+        },
+    )
+    .await;
+    let limit = Duration::from_secs(5);
+    assert!(matches!(
+        next_message(&mut by_login, limit).await,
+        ServerMessage::AuthResult {
+            session_token: Some(_),
+            ..
+        }
+    ));
+    for socket in [&mut by_token, &mut by_login] {
+        send_client(socket, ClientMessage::Ping).await;
+        assert_eq!(next_message(socket, limit).await, ServerMessage::Pong);
+    }
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(61)).await;
+    tokio::time::resume();
+    for socket in [&mut by_token, &mut by_login] {
+        assert!(
+            matches!(next_message(socket,limit).await,ServerMessage::Error{code,..} if code=="auth.required")
+        );
+        assert!(
+            matches!(timeout(limit,socket.next()).await.unwrap(),Some(Ok(Message::Close(Some(frame)))) if frame.code==CloseCode::Policy)
+        );
+    }
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
+}
+
+#[tokio::test]
 async fn websocket_handshake_deadline_applies_before_and_after_upgrade() {
     let limits = server::WebSocketLimits {
         max_connections: 3,

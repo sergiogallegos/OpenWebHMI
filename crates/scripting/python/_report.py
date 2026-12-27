@@ -5,7 +5,6 @@ import inspect
 import io
 import json
 import math
-import resource
 import runpy
 import sys
 from pathlib import Path
@@ -99,6 +98,8 @@ def calculate(path, title, samples):
 
 
 if __name__ == "__main__":
+    import resource
+
     address_space = int(sys.argv[3]) << 20
     cpu_seconds = int(sys.argv[4])
     resource.setrlimit(resource.RLIMIT_AS, (address_space, address_space))

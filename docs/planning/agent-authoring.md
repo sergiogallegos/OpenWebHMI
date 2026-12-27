@@ -1,6 +1,6 @@
 # Open projects and agent-assisted authoring
 
-The [DX/DY offline prototype](../agent-projects.md) handles a limited simulation scaffold and local snapshot import. Shared editing, migration and publication remain planned.
+The [DX/DY offline prototype](../agent-projects.md) handles simulation scaffolds, migration to standalone workspaces, saved revision merges and local snapshot import. Live shared editing, arbitrary project migration and full project publication remain planned.
 
 Updated 2026-12-26. [Engineering priorities](../roadmap.md#engineering-priorities) make text files, catalogs and CLI operations the primary interface. Every authoring operation needs an editor-independent path with documented inputs, stable diagnostics and repeatable checks. Designer supports visual verification and existing manual edits. Keep CI independent of any model, desktop shell or GUI automation.
 
@@ -117,6 +117,12 @@ MCP adapter can call the same services if a concrete workflow justifies it; no
 provider-specific integration is a v1 dependency.
 
 ## Local and remote authoring
+
+**Implemented on Windows, 2026-12-27.** The [CLI workspace preview](../agent-projects.md#preview-a-workspace-in-designer)
+serves a read-only machine simulation over authenticated loopback WebSockets.
+Designer polls the selected project, checks the last accepted base and retains
+the last good screen on validation failure. For existing script-free projects,
+[gateway screen review](../screen-revisions.md#pull-and-stage-from-the-cli) supports offline comparison and authenticated staging of titles and static labels. Designer resolves overlapping text edits before staging. Shared undo and full workspace synchronization remain open.
 
 - **Local checkout:** a CLI development service serves the browser Designer and
   watches one explicitly selected workspace. Browser filesystem access is not a

@@ -9,13 +9,361 @@ import {
 } from "../lib/agentPreview";
 import preview from "../../../../examples/authoring/assembly.preview.json";
 import { ConnectGateway } from "../modules/ConnectGateway";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProjectExplorer } from "../modules/ProjectExplorer";
-import type { DesignerProject } from "../lib/designerClient";
+import { DesignerClient, type DesignerProject } from "../lib/designerClient";
+import { App } from "../App";
+import { StrictMode } from "react";
+import { AgentPreview } from "../modules/AgentPreview";
+import { workspaceSession } from "../lib/workspacePreview";
 
 afterEach(cleanup);
+
+describe("local machine workspace", () => {
+  const token = "a".repeat(64);
+  const launch = "http://127.0.0.1/?preview&workspace";
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("scrubs invalid sessions and never falls back to login or an importer", () => {
+    for (const href of [
+      launch,
+      launch + "#bad",
+      launch + "#" + token.toUpperCase(),
+      launch.replace("127.0.0.1", "example.org") + "#" + token,
+    ]) {
+      const history = { replaceState: vi.fn() };
+      const session = workspaceSession({ href }, history);
+      expect(history.replaceState).toHaveBeenCalledWith(
+        null,
+        "",
+        "/?preview&workspace",
+      );
+      expect(session).toEqual({});
+    }
+    render(<AgentPreview workspace={{}} />);
+    expect(screen.getByRole("alert").textContent).toContain("workspace link");
+    expect(screen.queryByLabelText("Preview JSON")).toBeNull();
+    expect(screen.queryByText("Back to Designer")).toBeNull();
+  });
+
+  it("checks revisions, preserves the last simulation through errors, and ignores stale replies", async () => {
+    vi.useFakeTimers();
+    const sockets: PreviewSocket[] = [];
+    class PreviewSocket {
+      protocol = "owhmi.preview.v1";
+      send = vi.fn();
+      close = vi.fn();
+      onopen?: () => void;
+      onclose?: () => void;
+      onmessage?: (event: { data: string }) => void;
+      constructor(
+        readonly url: string,
+        readonly protocols: string[],
+      ) {
+        sockets.push(this);
+      }
+    }
+    vi.stubGlobal("WebSocket", PreviewSocket);
+    const history = { replaceState: vi.fn() };
+    const session = workspaceSession({ href: launch + "#" + token }, history)!;
+    expect(history.replaceState).toHaveBeenCalledOnce();
+    expect(history.replaceState).toHaveBeenCalledWith(
+      null,
+      "",
+      "/?preview&workspace",
+    );
+    await act(async () => {
+      render(
+        <StrictMode>
+          <AgentPreview workspace={session} />
+        </StrictMode>,
+      );
+    });
+    expect(sockets).toHaveLength(1);
+    const click = (name: string) =>
+      fireEvent.click(screen.getByRole("button", { name }));
+    const current = () => sockets[sockets.length - 1];
+    const open = (base: string | null) => {
+      const socket = current();
+      expect(socket.url).toBe("ws://127.0.0.1/workspace");
+      expect(socket.protocols).toEqual([
+        "owhmi.preview.v1",
+        "session." + token,
+      ]);
+      act(() => socket.onopen?.());
+      expect(socket.send).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify({ kind: "workspace.preview", base_revision: base }),
+      );
+      return socket;
+    };
+    const frame = (base_revision: string | null, preview: unknown) => ({
+      data: JSON.stringify({
+        kind: "workspace.snapshot",
+        base_revision,
+        preview,
+      }),
+    });
+    const reply = (base: string | null, preview: unknown) =>
+      act(() => current().onmessage?.(frame(base, preview)));
+    open(null);
+    reply(null, preview);
+    expect(screen.getByTitle(preview.revision)).toBeDefined();
+    expect(document.querySelector(".machine-frame")).toBeTruthy();
+    expect(screen.queryByLabelText("Preview JSON")).toBeNull();
+    expect(screen.queryByText("Back to Designer")).toBeNull();
+    click("Start");
+    click("Advance one cycle");
+    act(() => vi.advanceTimersByTime(1500));
+    open(preview.revision);
+    reply(preview.revision, { ok: false, message: "Incomplete project" });
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Incomplete project",
+    );
+    click("Check now");
+    open(preview.revision);
+    reply(preview.revision, preview);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Completed cycles").textContent).toBe("1");
+    const updated = { ...preview, revision: "c".repeat(43) };
+    click("Check now");
+    open(preview.revision);
+    reply(null, updated);
+    expect(screen.getByRole("alert")).toBeTruthy();
+    expect(screen.getByTitle(preview.revision)).toBeTruthy();
+    click("Check now");
+    const old = open(preview.revision);
+    const late = old.onmessage;
+    click("Pause updates");
+    expect(old.close).toHaveBeenCalled();
+    act(() => {
+      vi.advanceTimersByTime(3000);
+      late?.(frame(preview.revision, updated));
+    });
+    expect(current()).toBe(old);
+    expect(screen.getByTitle(preview.revision)).toBeTruthy();
+    await act(async () => {
+      click("Resume updates");
+    });
+    open(preview.revision);
+    act(() => current().onclose?.());
+    expect(screen.getByRole("alert").textContent).toMatch(/retry/i);
+    click("Check now");
+    open(preview.revision);
+    act(() => current().onmessage?.({ data: "x".repeat(1048576 + 1025) }));
+    expect(screen.getByRole("alert").textContent).toContain("1 MiB");
+    click("Check now");
+    const stalled = open(preview.revision);
+    click("Check now");
+    act(() => vi.advanceTimersByTime(14999));
+    expect(current()).toBe(stalled);
+    act(() => vi.advanceTimersByTime(1));
+    expect(stalled.close).toHaveBeenCalledOnce();
+    expect(screen.getByRole("alert").textContent).toMatch(/retry/i);
+    click("Check now");
+    const wrongProtocol = current();
+    wrongProtocol.protocol = "";
+    act(() => wrongProtocol.onopen?.());
+    expect(wrongProtocol.send).not.toHaveBeenCalled();
+    expect(screen.getByTitle(preview.revision)).toBeTruthy();
+    click("Check now");
+    open(preview.revision);
+    reply(preview.revision, updated);
+    expect(screen.getByTitle(updated.revision)).toBeTruthy();
+    expect(screen.getByLabelText("Completed cycles").textContent).toBe("0");
+    expect(document.body.textContent).not.toContain(token);
+  });
+});
+
+it("locks revision text during sign-in and requires review after both kinds of connection loss", async () => {
+  const prototype = DesignerClient.prototype;
+  let notify: (state: string) => void = () => {};
+  const reconnect = vi.fn().mockResolvedValue(undefined);
+  const reauthenticate = vi
+    .fn()
+    .mockRejectedValueOnce(Error("Wrong user"))
+    .mockResolvedValueOnce(undefined);
+  const revise = vi
+    .spyOn(prototype, "revise")
+    .mockResolvedValue({
+      version: project.version,
+      generation: 4,
+      draft: null,
+      previous: null,
+      managed: false,
+    });
+  try {
+    vi.spyOn(prototype, "login").mockResolvedValue();
+    vi.spyOn(prototype, "connect").mockImplementation(async function (
+      this: DesignerClient,
+    ) {
+      Object.assign(this, {
+        reconnect,
+        reauthenticate,
+        onConnectionChange: (listener: typeof notify) => {
+          notify = listener;
+          notify("connected");
+          return () => {};
+        },
+      });
+    });
+    vi.spyOn(prototype, "loadProject").mockResolvedValue(project);
+    vi.spyOn(prototype, "listUsers").mockResolvedValue([]);
+    vi.spyOn(prototype, "subscribeProject").mockReturnValue(() => {});
+    render(<App />);
+    const click = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+    await click("Connect");
+    await click("Screen revisions");
+    await click("Review latest");
+    const title = screen.getByLabelText("Title · home");
+    fireEvent.change(title, { target: { value: "Private draft" } });
+    const stageDisabled = () =>
+      (screen.getByText("Stage draft") as HTMLButtonElement).disabled;
+    await act(async () => notify("disconnected"));
+    expect(stageDisabled()).toBe(true);
+    expect(screen.getByDisplayValue("Private draft")).toBe(title);
+    await click("Review latest");
+    expect(stageDisabled()).toBe(false);
+    await act(async () => notify("authentication-required"));
+    expect(screen.queryByDisplayValue("Private draft")).toBeNull();
+    expect(screen.queryByText("Back to Designer")).toBeNull();
+    expect(reconnect).toHaveBeenCalledTimes(1);
+    for (const password of ["wrong", "right"]) {
+      const input = screen.getByLabelText("Password");
+      fireEvent.change(input, { target: { value: password } });
+      await click("Sign in again");
+      if (password === "wrong")
+        expect(screen.queryByDisplayValue("Private draft")).toBeNull();
+    }
+    expect(reauthenticate).toHaveBeenLastCalledWith("right", true);
+    expect(screen.getByDisplayValue("Private draft")).toBeTruthy();
+    expect(stageDisabled()).toBe(true);
+    expect(revise).toHaveBeenCalledTimes(2);
+    await click("Review latest");
+    expect(stageDisabled()).toBe(false);
+    expect(revise.mock.calls.every(([, action]) => action === "review")).toBe(
+      true,
+    );
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it("keeps incomplete JSON through a failed automatic reconnect and manual retry", async () => {
+  const demo = structuredClone(project);
+  demo.views[0].root.kind = "Dropdown";
+  const prototype = DesignerClient.prototype;
+  let notify: (
+    state: "disconnected" | "connected" | "connecting",
+  ) => void = () => {};
+  const reconnect = vi
+    .fn()
+    .mockRejectedValueOnce(Error("offline"))
+    .mockImplementation(async () => notify("connected"));
+  try {
+    vi.spyOn(prototype, "login").mockResolvedValue();
+    vi.spyOn(prototype, "connect").mockImplementation(async function (
+      this: DesignerClient,
+    ) {
+      Object.assign(this, {
+        reconnect,
+        onConnectionChange: (listener: typeof notify) => {
+          notify = listener;
+          notify("connected");
+          return () => {};
+        },
+      });
+    });
+    vi.spyOn(prototype, "loadProject").mockResolvedValue(demo);
+    vi.spyOn(prototype, "listUsers").mockResolvedValue([]);
+    vi.spyOn(prototype, "subscribeProject").mockReturnValue(() => {});
+    const save = vi.spyOn(prototype, "saveView").mockResolvedValue(2);
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const field = await screen.findByLabelText("Options");
+    fireEvent.change(field, { target: { value: '[{"label":' } });
+    await act(async () => notify("disconnected"));
+    expect(reconnect).toHaveBeenCalledTimes(1);
+    const retry = screen.getByRole("button", { name: "Reconnect" });
+    await act(async () => {
+      fireEvent.click(retry);
+    });
+    expect(reconnect).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
+    expect(screen.getByDisplayValue('[{"label":')).toBe(field);
+    expect(save).not.toHaveBeenCalled();
+  } finally {
+    vi.restoreAllMocks();
+  }
+});
+
+it("follows validated saves, retains simulation on errors and duplicates, and can pin a revision", async () => {
+  const user = userEvent.setup();
+  let source = JSON.stringify(preview);
+  const getFile = vi.fn(async () => new File([source], "live.json"));
+  vi.stubGlobal("showOpenFilePicker", async () => [{ getFile }]);
+  try {
+    render(
+      <ConnectGateway
+        defaultUrl=""
+        error={null}
+        connecting={false}
+        onConnect={vi.fn()}
+      />,
+    );
+    const click = (name: string) =>
+      user.click(screen.getByRole("button", { name }));
+    await click("Preview project");
+    await click("Follow file");
+    await screen.findByTitle(preview.revision);
+    await click("Start");
+    await click("Advance one cycle");
+    source = "<<<<<<< HEAD";
+    await click("Check now");
+    await screen.findByRole("alert");
+    source = JSON.stringify({ ok: false, message: "Incomplete project" });
+    await click("Check now");
+    await screen.findByText(/Incomplete project/);
+    source = JSON.stringify(preview);
+    await click("Check now");
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    expect(screen.getByLabelText("Completed cycles").textContent).toBe("1");
+    await click("Pause updates");
+    const revision = "c".repeat(43);
+    source = JSON.stringify({ ...preview, revision, mode: "dark" });
+    window.dispatchEvent(new Event("focus"));
+    expect(screen.getByTitle(preview.revision)).toBeTruthy();
+    await click("Resume updates");
+    await screen.findByTitle(revision);
+    expect(screen.getByLabelText("Completed cycles").textContent).toBe("0");
+    expect(
+      document.querySelector(".agent-preview")?.getAttribute("data-theme"),
+    ).toBe("dark");
+    source = JSON.stringify(preview);
+    window.dispatchEvent(new Event("focus"));
+    await screen.findByTitle(preview.revision);
+    await click("Stop following");
+    expect(screen.getByLabelText("Preview JSON")).toBeTruthy();
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
 
 describe("ProjectExplorer", () => {
   it("renders a project tree and fires view actions", async () => {
@@ -92,7 +440,12 @@ it("selects an assembly project for gateway login", async () => {
   const connect = vi.fn();
   const user = userEvent.setup();
   render(
-    <ConnectGateway defaultUrl="ws://localhost" error={null} connecting={false} onConnect={connect} />,
+    <ConnectGateway
+      defaultUrl="ws://localhost"
+      error={null}
+      connecting={false}
+      onConnect={connect}
+    />,
   );
   const project = screen.getByLabelText("Project ID");
   expect((project as HTMLInputElement).value).toBe("phase1-demo");
@@ -102,7 +455,12 @@ it("selects an assembly project for gateway login", async () => {
   expect(connect).not.toHaveBeenCalled();
   await user.type(project, " cell1-opcua ");
   await user.click(submit);
-  expect(connect).toHaveBeenCalledWith("ws://localhost", "admin", "", "cell1-opcua");
+  expect(connect).toHaveBeenCalledWith(
+    "ws://localhost",
+    "admin",
+    "",
+    "cell1-opcua",
+  );
 });
 
 it("creates a machine before gateway login without contacting a server", async () => {
@@ -229,6 +587,11 @@ it("runs the CLI fixture offline and stops on a simulated fault", async () => {
   };
   await upload({ ...preview, review });
   await screen.findByText("Assembly Cell");
+  expect(
+    screen.getByRole("heading", { name: "Assembly Cell" }).parentElement
+      ?.tagName,
+  ).toBe("HEADER");
+  expect(screen.getByText("Manual cycle")).toBeTruthy();
   await user.click(screen.getByText("Review changes"));
   expect(screen.getByText("views/machine.json")).toBeTruthy();
   expect(screen.getByText("Loading (load)")).toBeTruthy();
@@ -434,6 +797,175 @@ it("opens an offline package and keeps the last valid preview on a damaged file"
   }
 });
 
+describe("screen draft review", () => {
+  function setup() {
+    const home = project.views[0];
+    const screenView = (id: string, title: string, text: string) => ({
+      ...home,
+      id,
+      title,
+      root: {
+        ...home.root,
+        children: [
+          {
+            ...home.root,
+            id: "caption",
+            kind: "Label",
+            props: { text, color: "#fff" },
+          },
+        ],
+      },
+    });
+    const published = [
+      screenView("home", "Home", "Ready"),
+      screenView("line", "Line", "Off"),
+    ];
+    const original = {
+      version: 1,
+      generation: 4,
+      draft: [
+        screenView("home", "Base title", "Ready"),
+        screenView("line", "Line", "Off"),
+      ],
+      previous: null,
+      managed: false,
+    };
+    const incoming = {
+      ...original,
+      generation: 5,
+      draft: [
+        screenView("home", "Agent title", "Ready"),
+        screenView("line", "Line", "Enabled"),
+      ],
+    };
+    const revise = vi.fn().mockResolvedValueOnce(original);
+    const close = vi.fn();
+    const activated = vi.fn();
+    render(
+      <RevisionPanel
+        project={{ ...project, views: published }}
+        revise={revise}
+        close={close}
+        activated={activated}
+      />,
+    );
+    const click = (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+    const change = (value: string, next: string) =>
+      fireEvent.change(screen.getByDisplayValue(value), {
+        target: { value: next },
+      });
+    return { original, incoming, revise, click, change, close, activated };
+  }
+
+  it("resolves overlapping titles explicitly while retaining unrelated labels in both screens", async () => {
+    const { original, incoming, revise, click, change } = setup();
+    await click("Review latest");
+    change("Base title", "Operator title");
+    change("Ready", "Local text");
+    revise.mockResolvedValueOnce(incoming);
+    await click("Review latest");
+    expect(screen.getByDisplayValue("Operator title")).toBeTruthy();
+    expect(screen.getByText("Base title")).toBeTruthy();
+    expect(screen.getByText("Agent title")).toBeTruthy();
+    expect(screen.getByText("Enabled")).toBeTruthy();
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Apply reviewed edits",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    await click("Use local");
+    await click("Apply reviewed edits");
+    expect(revise).toHaveBeenCalledTimes(2);
+    expect(revise).toHaveBeenLastCalledWith("review", original, null);
+    const merged = structuredClone(incoming.draft);
+    merged[0].title = "Operator title";
+    merged[0].root.children[0].props.text = "Local text";
+    revise.mockResolvedValueOnce({ ...incoming, generation: 6, draft: merged });
+    await click("Stage draft");
+    expect(revise).toHaveBeenLastCalledWith("stage", incoming, merged);
+    expect(incoming.draft[0].title).toBe("Agent title");
+    expect(original.draft[0].title).toBe("Base title");
+  });
+
+  it("preserves edits through repeat review and allows explicit adoption of a later draft", async () => {
+    const { original, incoming, revise, click, change } = setup();
+    await click("Review latest");
+    change("Base title", "Local");
+    revise.mockResolvedValueOnce(original).mockResolvedValueOnce(incoming);
+    await click("Review latest");
+    expect(screen.getByDisplayValue("Local")).toBeTruthy();
+    await click("Review latest");
+    await click("Use latest draft");
+    expect(screen.getByDisplayValue("Agent title")).toBeTruthy();
+    expect(screen.queryByDisplayValue("Local")).toBeNull();
+    expect(revise).toHaveBeenCalledTimes(3);
+    expect(
+      (screen.getByRole("button", { name: "Stage draft" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it("keeps an incoming label without dropping an unrelated local title after a newer review", async () => {
+    const { incoming, revise, click, change } = setup();
+    await click("Review latest");
+    change("Line", "Local title");
+    change("Off", "Local caption");
+    const later = structuredClone(incoming);
+    later.generation++;
+    later.draft[1].root.children[0].props.text = "Latest caption";
+    revise.mockResolvedValueOnce(incoming).mockResolvedValueOnce(later);
+    await click("Review latest");
+    await click("Use local");
+    await click("Review latest");
+    expect(screen.getByText("Latest caption")).toBeTruthy();
+    expect(
+      screen
+        .getByRole("button", { name: "Use local" })
+        .getAttribute("aria-pressed"),
+    ).toBe("false");
+    await click("Use incoming");
+    await click("Apply reviewed edits");
+    expect(screen.getByDisplayValue("Latest caption")).toBeTruthy();
+    expect(screen.getByDisplayValue("Local title")).toBeTruthy();
+    expect(screen.getByDisplayValue("Agent title")).toBeTruthy();
+    expect(revise).toHaveBeenCalledTimes(3);
+  });
+
+  it("blocks further changes on stale counters and retains unsaved text after outside publication", async () => {
+    const { incoming, revise, click, change, activated, close } = setup();
+    await click("Review latest");
+    change("Base title", "Local");
+    revise
+      .mockRejectedValueOnce(Error("Revision conflict"))
+      .mockResolvedValueOnce({ ...incoming, version: 2, draft: null });
+    await click("Stage draft");
+    expect(
+      (screen.getByRole("button", { name: "Stage draft" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    await click("Review latest");
+    expect(screen.getByRole("alert").textContent).toMatch(
+      /published version changed/i,
+    );
+    expect(screen.getByDisplayValue("Local")).toBeTruthy();
+    expect(
+      (screen.getByRole("button", { name: "Stage draft" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    expect(activated).not.toHaveBeenCalled();
+    expect(revise).toHaveBeenCalledTimes(3);
+    await click("Back to Designer");
+    expect(close).not.toHaveBeenCalled();
+    await click("Keep editing");
+    expect(screen.getByDisplayValue("Local")).toBeTruthy();
+  });
+});
+
 it("stages the complete screen set and requires review before activation", async () => {
   const user = userEvent.setup();
   const state = {
@@ -478,5 +1010,8 @@ it("stages the complete screen set and requires review before activation", async
     expect.objectContaining({ generation: 1 }),
     null,
   );
+  expect(
+    (screen.getByText("Publish draft") as HTMLButtonElement).disabled,
+  ).toBe(true);
   expect(project.views[0].title).toBe("Home");
 });

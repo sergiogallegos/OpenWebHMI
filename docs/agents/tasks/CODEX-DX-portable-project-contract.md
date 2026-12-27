@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-27
-last-update: 2026-12-20 codex [GPT-6]
+last-update: 2026-12-27 codex [GPT-6]
 ---
 
 # CODEX-DX — Define portable project source and offline schema contract
@@ -81,6 +81,14 @@ Added optional simulation faceplates to the machine specification. Verified the 
 ### 2026-12-20 20:31  codex [GPT-6]
 
 Added ID-based edits, explicit feedback names, canonical generated revisions and a patch schema. Verified the original assembly mappings and existing station page survive the expansion. Drift and unsupported project trees are rejected. Arbitrary Designer round trips remain open.
+
+### 2026-12-27 22:06  codex [GPT-6]
+
+[Saved revision merge](../../agent-edits.md#merge-saved-revisions) matches machine stations and devices by ID. It preserves independent fields across reordering, treats pump label lists as whole fields and rejects incompatible order, removal versus modification and invalid combined projects. The assembly rehearsal preserved a manual label while adding a station. Three Windows runs passed all 18 CLI tests. This covers generated simulation trees only. Arbitrary source and Designer round trips remain open.
+
+### 2026-12-27 22:20  codex [GPT-6]
+
+Verified [workspace-v1 migration](../../agent-projects.md#create-a-standalone-workspace) for generated assembly and pump trees. The command preserves the canonical project revision and preview, leaves the original intact and omits Git metadata. A separate clean copy of the assembly workspace reproduced the package byte for byte with no SQLite index. Three Windows runs passed all 23 CLI tests. General project schema migration and Designer round trips remain open.
 
 ## Claude review
 

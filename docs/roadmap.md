@@ -33,6 +33,26 @@ Accepted 2026-12-26. Priority indicates where engineering effort goes. [Task sta
 
 Desktop packaging (DV), a standalone IDE, drag-and-drop authoring and expansion of embedded code editors are deferred. Preserve existing installations and file compatibility. The CLI and shared services must cover the workflow without automating Designer. Browser tests still verify what operators see.
 
+## Shared-server pilot
+
+Accepted 2026-12-27 following the [capability review](../output/OpenWebHMI_Capability_Review.md). Exercise one gateway and a loopback controller simulator with two Runtime operators and a read-only observer. Record independent screen state, device request counts, authorization decisions and the audit trail through a stalled browser, reconnect, alarm trip, competing commands and gateway restart. The two-Designer recovery exercise covers engineering drafts only.
+
+| Order | Work | Required evidence |
+|---|---|---|
+| 1 | P0 · FB · Live subscriptions | Force a single change during snapshot handoff, then silence. Both clients converge. Overflow one reader and recover it from a fresh snapshot while the other stays current. |
+| 2 | P0 · FC · Signal freshness | Freeze a periodic source with its connection open. Distinguish zero, unchanged healthy data, stale data and loss across displays, alarms, history and scripts. Test recovery and change-only sources separately. |
+| 3 | P0 · FD · Alarm occurrences after CF | Trip, clear and trip again. Two operators acknowledge the first occurrence. Verify one effective transition with actor, time and note, an independent recurrence and agreement after restart. |
+| 4 | P0 · CR with EM and BT · Command arbitration | Race two stations under a declared authority policy. Reject a stale revision. Lose a reply after dispatch, retain an unknown outcome and reconcile by ID and feedback without replay. Test a typed setpoint separately with units, scaling, range, confirmation and requested, accepted and observed values. |
+| Parallel | P1 · FA with DY · Offline reverse references | Locate a tag's uses in views, bindings, alarms, history, commands, scripts and reports by revision, stable ID and source location. Mark dynamic references unresolved. Prove no script execution, network calls, writes or activation. |
+
+Keep the following work in the existing briefs.
+
+- **Delivery and access.** EY/BV cover clean Windows installation, kiosk and service restart. ED/BE must time a clean-host restore including identity, certificate references, journal and history. Test a draft-only agent account alongside human roles under DX/DY/DZ and DR/ED.
+- **Reusable examples.** Instantiate the same VFD twice under EP. Use the cooling loop for quality gaps and a PackML or inspection cell for machine behavior. CD retains touch, units and accessible status.
+- **History and capacity.** Keep durability in DS, bounded queries in CG and load measurements in DT. Compare actual device requests with one and ten subscribers. Separately trial nine stations with 2,000 synthetic tags at 1,800 scheduled samples/s before filtering and 1, 5 and 20 clients. Measure historian admission independently. These are test inputs.
+
+Full English/Spanish localization stays post-v1 unless a deployment requires it sooner. The pilot leaves canvas expansion, recipes, clustering, distributed failover, ERP, MES, OEE, genealogy, compliance certification and an extension marketplace outside v1.
+
 ## Gateway integration order
 
 [First run and driver delivery](planning/first-run-and-drivers.md) prioritizes Rockwell EtherNet/IP hardware validation, then OPC UA, Modbus TCP/RTU, MQTT and Beckhoff ADS. Native Siemens S7 follows those five as a post-v1 extension. The [gateway routes all five project driver types](gateway-drivers.md). A mixed simulator test covers OPC UA loss while Modbus TCP continues. Local tests cover OPC UA restart recovery and an encrypted client read with mutual certificate trust. The North Loop kit adds a CompactLogix OPC UA bench exercise. Broader server compatibility and sustained hardware qualification remain open.

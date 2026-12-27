@@ -59,6 +59,28 @@ After the engineer reviews the candidate, use the approved HMI `review_id` from 
 
 The output revision should equal `candidate_revision`. The command always creates a new simulation source folder outside both inputs. It leaves the original and candidate untouched. Reopen the original to roll back locally. If an input changed, repeat the diff and simulation before seeking a new review.
 
+## Merge saved revisions
+
+Use three saved, validated projects of the same template. Keep the common starting revision as `ancestor`, the engineer's latest revision as `current`, and the agent's candidate as `proposed`. Confirm the starting revision with both editors. The CLI cannot infer ancestry from the folders.
+
+For example, after the assembly rehearsal above, copy `$base/machine.spec.json` to `$work/manual.json`. Change “Feed motor” to “Infeed conveyor” in the copy. Leave the ID `feed` intact. The agent has already added Final inspection in `$next`.
+
+```sh
+"$cli" project init "$work/current" --spec "$work/manual.json"
+"$cli" project merge "$base" "$work/current" "$next" --out "$work/merged"
+"$cli" project validate "$work/merged"
+"$cli" project diff "$work/current" "$work/merged"
+"$cli" project preview "$work/merged" --base "$work/current" > "$work/merged-preview.json"
+```
+
+Expect the new label, three stations and 12 signals. The merge result includes `ancestor_revision` and `proposed_revision`. Its `base_revision` is the engineer's current version. The `candidate_revision` identifies the merged result. Compare the `review_id` with the fresh diff and preview. Repeat simulation and mapping checks before using `project apply` with **current** and **merged**. Any previous approval applies only to its original revision pair.
+
+Machine stations and devices match by stable ID. Independent fields can change on the same device. Identical edits agree. Changing a label while the other editor deletes that device conflicts. Different changes to the same ID sequence conflict at `@order`. Pump and tank label lists are each treated as one field. Regeneration also checks the combined project for errors such as duplicate feedback tags.
+
+On exit 2, read the JSON diagnosis before proceeding. For `code: "conflict"`, inspect `conflicts` for paths such as `/stations/load/equipment/feed/label`. These paths use IDs instead of array indices. Compare the named fields with `project inspect` on each input, keep both versions, and ask the engineer to resolve the overlap. Regenerate the revised proposal into a fresh folder and retry. Conflicts and invalid inputs create no output directory.
+
+This command combines generated simulation specs only. Preserve the requirements brief separately and reconcile it before regenerating from requirements. Use saved snapshots without active writers. There is no file watcher, unsaved form synchronization or automatic publication.
+
 ## Patch reference
 
 Use `schema_version` 1 and an `operations` array of 1–128 entries. The CLI catalog returns `patch_schema` and `machine_schema`. Operations run in order and each intermediate machine must have valid station and device counts and unique IDs.
@@ -76,4 +98,4 @@ An optional device `feedback_tag` in the machine spec records an explicit propos
 
 Revisions use SHA-256 over canonical generated file contents and paths, encoded as unpadded URL-safe base64. Reformatting the spec or converting LF to CRLF leaves the revision unchanged. The review ID binds the ordered pair of revisions. It does not authenticate an approver or prove a simulation was performed.
 
-This workflow handles generated projects only. It rejects manual drift in generated views, scripts and mappings instead of silently replacing it. Use a trusted workspace without concurrent writers. Live Designer synchronization, merging independent edits, and gateway publication remain separate milestones.
+This workflow rejects manual drift in generated views, scripts and mappings. Keep custom work outside the generated tree and review it separately.

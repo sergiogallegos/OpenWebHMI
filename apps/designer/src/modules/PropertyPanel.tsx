@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
+import { isTagValue } from "@openwebhmi/protocol";
 import { componentRegistry } from "@openwebhmi/component-library";
 import type { BindingSource, ComponentNode, View } from "@openwebhmi/protocol";
-import {
-  bindingFor,
-  clearBinding,
-  findNode,
-  setBinding,
-  setProp,
-} from "../lib/viewMutations";
+import { bindingFor, clearBinding, findNode, setBinding, setProp } from "../lib/viewMutations";
 
 /** Props for the selected component property editor. */
 export type PropertyPanelProps = {
@@ -16,6 +11,8 @@ export type PropertyPanelProps = {
   selectedTag: string | null;
   tagPaths: string[];
   debounceMs?: number;
+  jsonDrafts?: Map<string, string>;
+  onDraftChange?: () => void;
   onChange: (view: View) => void;
 };
 
@@ -26,30 +23,30 @@ export function PropertyPanel({
   selectedTag,
   tagPaths,
   debounceMs = 300,
+  jsonDrafts,
+  onDraftChange,
   onChange,
 }: PropertyPanelProps) {
-  const [draftView, setDraftView] = useState<View | null>(view);
-  const activeView = draftView ?? view;
-  const node =
-    activeView && selectedComponentId ? findNode(activeView, selectedComponentId) : null;
+  const [localDrafts] = useState(() => new Map<string, string>());
+  const [draftView, setDraftView] = useState<View | null>(null);
+  const activeView = draftView && draftView.id === view?.id ? draftView : view;
+  const node = activeView && selectedComponentId ? findNode(activeView, selectedComponentId) : null;
   const definition = node ? componentRegistry[node.kind] : null;
   const props = useMemo(() => recordProps(node?.props), [node]);
 
   useEffect(() => {
-    setDraftView(view);
-  }, [view, selectedComponentId]);
+    setDraftView(null);
+  }, [view?.id, selectedComponentId]);
 
   useEffect(() => {
-    if (!draftView || draftView === view) {
-      return;
-    }
-    if (debounceMs === 0) {
-      onChange(draftView);
-      return;
-    }
+    setDraftView((current) => (current === view ? null : current));
+  }, [view]);
+
+  useEffect(() => {
+    if (!draftView || debounceMs === 0) return;
     const timer = setTimeout(() => onChange(draftView), debounceMs);
     return () => clearTimeout(timer);
-  }, [debounceMs, draftView, onChange, view]);
+  }, [debounceMs, draftView, onChange]);
 
   if (!view || !node || !definition) {
     return (
@@ -60,7 +57,10 @@ export function PropertyPanel({
     );
   }
 
-  const updateDraft = (next: View) => setDraftView(next);
+  const updateDraft = (next: View) => {
+    setDraftView(next);
+    if (debounceMs === 0) onChange(next);
+  };
   const sourceTag = selectedTag ?? tagPaths[0] ?? "";
 
   return (
@@ -74,9 +74,13 @@ export function PropertyPanel({
       <section style={styles.section}>
         <h3 style={styles.sectionTitle}>Props</h3>
         {Object.entries(definition.propsSchema).map(([prop, schema]) => (
-          <label key={prop} style={styles.field}>
+          <label key={JSON.stringify([view.id, node.id, prop])} style={styles.field}>
             {schema.label ?? prop}
             <PropInput
+              draftKey={JSON.stringify([view.id, node.id, prop])}
+              drafts={jsonDrafts ?? localDrafts}
+              onDraftChange={onDraftChange}
+              writeValue={node.kind === "Button" && prop === "writeValue"}
               type={schema.type}
               options={schema.options}
               value={props[prop] ?? schema.default ?? ""}
@@ -130,11 +134,11 @@ export function PropertyPanel({
                   onClick={() =>
                     activeView &&
                     updateDraft(
-                        setBinding(activeView, node.id, prop, {
-                          kind: "tag",
-                          path: sourceTag,
-                        }),
-                      )
+                      setBinding(activeView, node.id, prop, {
+                        kind: "tag",
+                        path: sourceTag,
+                      }),
+                    )
                   }
                   style={styles.button}
                 >
@@ -150,16 +154,26 @@ export function PropertyPanel({
 }
 
 function PropInput({
+  draftKey,
+  drafts,
+  onDraftChange,
+  writeValue,
   type,
   options,
   value,
   onChange,
 }: {
+  draftKey: string;
+  drafts: Map<string, string>;
+  onDraftChange?: () => void;
+  writeValue: boolean;
   type: string;
   options?: string[];
   value: unknown;
   onChange: (value: unknown) => void;
 }) {
+  const [text, setText] = useState(() => drafts.get(draftKey));
+  const [invalid, setInvalid] = useState(() => drafts.has(draftKey));
   if (type === "boolean") {
     return (
       <input
@@ -201,19 +215,60 @@ function PropInput({
     );
   }
   if (type === "objectList") {
+    const reset = () => {
+      drafts.delete(draftKey);
+      setText(undefined);
+      setInvalid(false);
+      onDraftChange?.();
+    };
     return (
-      <textarea
-        value={JSON.stringify(value ?? [], null, 2)}
-        onChange={(event) => {
-          try {
-            const parsed = JSON.parse(event.currentTarget.value);
-            onChange(Array.isArray(parsed) ? parsed : []);
-          } catch {
-            onChange(value);
-          }
-        }}
-        style={{ ...styles.input, minHeight: 110, resize: "vertical", fontFamily: "monospace" }}
-      />
+      <>
+        <textarea
+          aria-invalid={invalid}
+          value={text ?? JSON.stringify(value ?? [], null, 2)}
+          onChange={(event) => {
+            const raw = event.currentTarget.value;
+            drafts.set(draftKey, raw);
+            setText(raw);
+            setInvalid(false);
+            onDraftChange?.();
+          }}
+          onBlur={() => {
+            if (text === undefined) return;
+            let parsed: unknown;
+            try {
+              parsed = JSON.parse(text);
+            } catch {
+              setInvalid(true);
+              return;
+            }
+            if (
+              writeValue
+                ? !(
+                    isTagValue(parsed) ||
+                    (Array.isArray(parsed) && parsed.length && parsed.every(isTagValue))
+                  )
+                : !Array.isArray(parsed)
+            ) {
+              setInvalid(true);
+              return;
+            }
+            reset();
+            onChange(parsed);
+          }}
+          style={{ ...styles.input, minHeight: 110, resize: "vertical", fontFamily: "monospace" }}
+        />
+        {invalid && (
+          <span role="alert">
+            {writeValue
+              ? "Enter a typed tag value or a list of tag values."
+              : "Enter a JSON array."}{" "}
+            <button type="button" onClick={reset}>
+              Discard text
+            </button>
+          </span>
+        )}
+      </>
     );
   }
   return (
