@@ -363,7 +363,7 @@ PLC ─ EtherNet/IP ─▶ driver-rockwell ─▶ TagStore.publish(path, value, 
 
 The diagram shows the raw write path. With machine commands enabled, the gateway blocks raw tag writes. A named action uses a single-use offer scoped to a socket, authorization checks, an audit record and a driver connection with a deadline. Driver acceptance alone cannot establish the physical outcome. Each offer captures a generation for each eligible equipment prefix. Claiming a dispatch invalidates competing offers for that equipment. Authorized stations follow retained decisions with `command.watch` and resolve a specific ID with `command.lookup`. Both paths are read-only. Actual state comes from a separate tag subscription. See [machine commands](machine-commands.md).
 
-CR will define how two authorized stations compete for the same asset. If a reply is lost after dispatch, Runtime must show an unknown outcome until the request ID and controller feedback resolve it. Automatic replay is prohibited. BT separately covers queued raw writes across driver reconnects. Controller interlocks and sequencing stay in the PLC.
+Each live subscription owns a [bounded raw write queue](gateway-drivers.md#raw-writes-across-reconnects). Disconnect discards pending entries. The gateway reports a failed audit result for a discarded write and reports uncertainty if dispatch started before the driver reply was lost. Controller interlocks and sequencing stay in the PLC.
 
 ```
 Click ─▶ tag.write WS message ─▶ Gateway authorizes (role + ACL)

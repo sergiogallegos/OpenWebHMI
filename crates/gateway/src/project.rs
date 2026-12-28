@@ -10,7 +10,7 @@ use futures_util::{FutureExt, StreamExt};
 use openwebhmi_alarm_engine::{AlarmCondition, AlarmDefinition};
 use openwebhmi_driver_ads::AdsDriver;
 use openwebhmi_driver_api::{
-    Driver, DriverEvent, DriverUpdate, TagAddress,
+    Driver, DriverError, DriverEvent, DriverUpdate, TagAddress,
     supervisor::{INITIAL_BACKOFF, sleep_backoff},
 };
 use openwebhmi_driver_modbus::{ModbusAddress, ModbusConfig, ModbusDriver};
@@ -37,8 +37,30 @@ pub type DriverHandles = HashMap<DriverId, DriverHandle>;
 /// Lightweight command handle for a running project driver.
 #[derive(Debug, Clone)]
 pub struct DriverHandle {
-    tx: mpsc::Sender<WriteCommand>,
-    online: watch::Receiver<Option<mpsc::Sender<Dispatch>>>,
+    online: watch::Receiver<Option<Connection>>,
+}
+
+#[derive(Debug)]
+struct Connection {
+    commands: mpsc::Sender<Dispatch>,
+    writes: mpsc::Sender<PendingWrite>,
+    runtime: tokio::runtime::Handle,
+}
+
+impl Connection {
+    fn new(commands: mpsc::Sender<Dispatch>, writes: mpsc::Sender<PendingWrite>) -> Self {
+        Self {
+            commands,
+            writes,
+            runtime: tokio::runtime::Handle::current(),
+        }
+    }
+}
+
+struct PendingWrite {
+    command: WriteCommand,
+    started: Arc<AtomicBool>,
+    reply: oneshot::Sender<Result<(), &'static str>>,
 }
 
 #[derive(Clone)]
@@ -142,7 +164,7 @@ pub struct WriteCommand {
 pub enum WriteEnqueueError {
     /// The per-driver queue is full.
     Busy,
-    /// The driver task has stopped.
+    /// The driver has no active subscription.
     Closed,
 }
 
@@ -153,7 +175,11 @@ impl DriverHandle {
         &self,
         write: MachineWrite,
     ) -> impl Future<Output = &'static str> + use<> {
-        let connection = self.online.borrow().clone();
+        let connection = self
+            .online
+            .borrow()
+            .as_ref()
+            .map(|active| active.commands.clone());
         let deadline = time::Instant::now() + write.timeout;
         async move {
             let Some(sender) = connection else {
@@ -186,10 +212,45 @@ impl DriverHandle {
 
     /// Try to enqueue a write without blocking the websocket handler.
     pub fn try_write(&self, command: WriteCommand) -> Result<(), WriteEnqueueError> {
-        self.tx.try_send(command).map_err(|err| match err {
-            mpsc::error::TrySendError::Full(_) => WriteEnqueueError::Busy,
-            mpsc::error::TrySendError::Closed(_) => WriteEnqueueError::Closed,
+        self.try_write_reporting(command, |result| {
+            if let Err(reason) = result {
+                warn!(reason, "raw write did not complete");
+            }
         })
+    }
+
+    pub(crate) fn try_write_reporting(
+        &self,
+        command: WriteCommand,
+        report: impl FnOnce(Result<(), &'static str>) + Send + 'static,
+    ) -> Result<(), WriteEnqueueError> {
+        let active = self.online.borrow();
+        let connection = active.as_ref().ok_or(WriteEnqueueError::Closed)?;
+        let (reply, response) = oneshot::channel();
+        let started = Arc::new(AtomicBool::new(false));
+        connection
+            .writes
+            .try_send(PendingWrite {
+                command,
+                started: started.clone(),
+                reply,
+            })
+            .map_err(|err| match err {
+                mpsc::error::TrySendError::Full(_) => WriteEnqueueError::Busy,
+                mpsc::error::TrySendError::Closed(_) => WriteEnqueueError::Closed,
+            })?;
+        // Script callers may be outside Tokio. Follow the owning subscription's
+        // runtime so a dropped receiver also produces a terminal audit result.
+        connection.runtime.spawn(async move {
+            report(response.await.unwrap_or_else(|_| {
+                if started.load(Ordering::Acquire) {
+                    Err("connection lost during dispatch, outcome unknown")
+                } else {
+                    Err("connection lost before dispatch, write discarded")
+                }
+            }));
+        });
+        Ok(())
     }
 }
 
@@ -306,13 +367,12 @@ pub fn input_monitor(
             let [driver] = project.drivers.as_slice() else {
                 return;
             };
-            let (_writes, receiver) = mpsc::channel(1);
+
             let (connection, _online) = watch::channel(None);
             let running = run_driver(
                 driver.clone(),
                 project.tags.clone(),
                 store.clone(),
-                receiver,
                 connection,
             );
             tokio::pin!(running);
@@ -380,12 +440,11 @@ pub fn spawn_project(project: Project, store: TagStore) -> anyhow::Result<Driver
             continue;
         }
 
-        let (tx, rx) = mpsc::channel(WRITE_QUEUE_CAPACITY);
         let (connection, online) = watch::channel(None);
-        handles.insert(driver_id, DriverHandle { tx, online });
+        handles.insert(driver_id, DriverHandle { online });
         let store = store.clone();
         tokio::spawn(async move {
-            run_driver(driver, tags, store, rx, connection).await;
+            run_driver(driver, tags, store, connection).await;
         });
     }
 
@@ -466,8 +525,7 @@ async fn run_driver(
     driver: DriverConfig,
     tags: Vec<TagConfig>,
     store: TagStore,
-    mut write_rx: mpsc::Receiver<WriteCommand>,
-    connection: watch::Sender<Option<mpsc::Sender<Dispatch>>>,
+    connection: watch::Sender<Option<Connection>>,
 ) {
     let status_path = status_path(&driver.id);
     let mut backoff = INITIAL_BACKOFF;
@@ -490,7 +548,6 @@ async fn run_driver(
                 &tags,
                 &store,
                 device.as_ref(),
-                &mut write_rx,
                 &connection,
                 &mut backoff,
             )
@@ -512,9 +569,6 @@ async fn run_driver(
         publish_bad_for_tags(&tags, &store, "disconnected".to_string());
         let _ = AssertUnwindSafe(device.disconnect()).catch_unwind().await;
         drop(device);
-        if write_rx.is_closed() {
-            return;
-        }
         tokio::select! {
             _ = connection.closed() => return,
             _ = sleep_backoff(&mut backoff) => {}
@@ -544,6 +598,19 @@ struct Signals<'a> {
 }
 
 impl Signals<'_> {
+    fn write_failed(&self, address: &TagAddress, error: &DriverError) {
+        // Even a transient Connecting error ends this write attempt.
+        let diagnostic = error.to_string();
+        if let Some(destinations) = self.paths.get(address.raw.as_str()) {
+            for path in destinations {
+                self.store.invalidate(*path, Quality::Bad, &diagnostic);
+            }
+        } else {
+            self.store
+                .invalidate(&address.raw, Quality::Bad, &diagnostic);
+        }
+    }
+
     fn observe(&mut self, update: DriverUpdate) {
         let Some((&address, destinations)) = self.paths.get_key_value(update.address.raw.as_str())
         else {
@@ -597,16 +664,14 @@ impl Signals<'_> {
     }
 }
 
-/// Cancel-safe: the subscription stream and write queue receive arms can be
-/// dropped without losing accepted writes; an in-flight driver write may still
-/// complete or fail inside the driver after the task is cancelled.
+/// A dropped subscription discards pending writes. An in-flight write
+/// may still complete at the device after cancellation.
 async fn run_subscription_until_disconnect(
     configuration: &DriverConfig,
     tags: &[TagConfig],
     store: &TagStore,
     driver: &dyn Driver,
-    write_rx: &mut mpsc::Receiver<WriteCommand>,
-    connection: &watch::Sender<Option<mpsc::Sender<Dispatch>>>,
+    connection: &watch::Sender<Option<Connection>>,
     backoff: &mut Duration,
 ) -> openwebhmi_driver_api::DriverResult<()> {
     let driver_id = &configuration.id;
@@ -628,11 +693,12 @@ async fn run_subscription_until_disconnect(
     };
     let mut stream = driver.subscribe_events(addresses).await?;
     info!(%driver_id,"driver subscribed");
-    publish_status(store, &status_path(driver_id), "connected");
 
     // A new receiver per subscription prevents queued actions crossing a reconnect.
     let (sender, mut commands) = mpsc::channel(1);
-    connection.send_replace(Some(sender));
+    let (writes, mut write_rx) = mpsc::channel(WRITE_QUEUE_CAPACITY);
+    connection.send_replace(Some(Connection::new(sender, writes)));
+    publish_status(store, &status_path(driver_id), "connected");
     loop {
         tokio::select! {
             Some(command) = commands.recv() => signals.watch(command.run(driver)).await,
@@ -641,22 +707,20 @@ async fn run_subscription_until_disconnect(
                 if update.quality == Quality::Good { *backoff = INITIAL_BACKOFF; }
                 signals.observe(update);
             }
-            command = write_rx.recv() => {
-                let Some(command) = command else { return Ok(()); };
-                if let Err(err) = signals.watch(driver.write(&command.address, command.value)).await {
+            Some(PendingWrite { command, started, reply }) = write_rx.recv() => {
+                started.store(true, Ordering::Release);
+                let result = signals.watch(driver.write(&command.address, command.value)).await;
+                if let Err(err) = result {
                     warn!(
                         %driver_id,
                         address = %command.address.raw,
                         error = %err,
                         "driver write failed"
                     );
-                    if let Some(destinations) = signals.paths.get(command.address.raw.as_str()) {
-                        for path in destinations {
-                            store.invalidate(*path, err.into_quality(), &err.to_string());
-                        }
-                    } else {
-                        store.invalidate(&command.address.raw, err.into_quality(), &err.to_string());
-                    }
+                    signals.write_failed(&command.address, &err);
+                    let _ = reply.send(Err("driver write failed, outcome unknown"));
+                } else {
+                    let _ = reply.send(Ok(()));
                 }
             }
         }
@@ -680,6 +744,7 @@ fn status_path(driver_id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::script_writes::GatewayTagWriteSink;
     use crate::server::{AuthContext, serve_with_project_store_driver_handles_and_auth};
     use futures_util::SinkExt;
     use openwebhmi_audit_log::{AuditEvent, AuditLog};
@@ -688,12 +753,150 @@ mod tests {
     use openwebhmi_driver_api::MockDriver;
     use openwebhmi_project_store::RevisionAction;
     use openwebhmi_protocol::{CommandOutcome, ServerMessage};
+    use openwebhmi_scripting::TagWriteSink;
     use serde_json::json;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpStream;
     use tokio_tungstenite::{connect_async, tungstenite::Message};
 
     use openwebhmi_project_store::store::validate_project;
+
+    #[cfg(feature = "sim-tests")]
+    #[tokio::test]
+    async fn raw_writes_do_not_cross_modbus_reconnect() {
+        let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+        let store = TagStore::new();
+        let mut status = store.subscribe(status_path("mb"));
+        let mut fresh = store.subscribe("mb/fresh");
+        let project = Project {
+            id: "test".into(),
+            schema_version: 1,
+            name: "test".into(),
+            version: 0,
+            drivers: vec![DriverConfig {
+                id: "mb".into(),
+                driver_type: "modbus".into(),
+                config: json!({
+                    "transport": "tcp", "host": endpoint.ip().to_string(),
+                    "port": endpoint.port(), "poll_rate_ms": 50
+                }),
+            }],
+            tags: [("mb/stale", "1/coils/1"), ("mb/fresh", "1/coils/2")]
+                .map(|(path, address)| TagConfig {
+                    path: path.into(),
+                    driver: "mb".into(),
+                    address: address.into(),
+                    history: None,
+                })
+                .into(),
+            views: vec![],
+            alarms: vec![],
+            theme: None,
+            scripts: vec![],
+        };
+        let handles = spawn_project(project, store).unwrap();
+        let handle = &handles[&DriverId::from("mb")];
+        let set = |address| WriteCommand {
+            address: TagAddress::new(address),
+            value: TagValue::Bool(true),
+        };
+        time::timeout(Duration::from_secs(5), async {
+            let (socket, _) = listener.accept().await.unwrap();
+            socket.readable().await.unwrap();
+            drop(socket);
+            while status.recv().await.unwrap().value != TagValue::String("disconnected".into()) {}
+            let offline = handle.try_write(set("1/coils/1"));
+            let state = sim_modbus::default_state();
+            let server = tokio::spawn(sim_modbus::serve(listener, state.clone()));
+            while fresh.recv().await.unwrap().quality != Quality::Good {}
+            handle.try_write(set("1/coils/2")).unwrap();
+            // Seeing the later write establishes a FIFO barrier for any replay.
+            while fresh.recv().await.unwrap().value != TagValue::Bool(true) {}
+            server.abort();
+            assert_eq!(state.lock().await.coil(1).await, Some(false));
+            assert_eq!(offline, Err(WriteEnqueueError::Closed));
+        })
+        .await
+        .unwrap();
+    }
+
+    #[tokio::test]
+    async fn raw_write_socket_reports_busy_then_discarded_and_offline() {
+        let (writes, pending) = mpsc::channel(1);
+        let (connection, online) =
+            watch::channel(Some(Connection::new(mpsc::channel(1).0, writes)));
+        let handles = HashMap::from([(DriverId::from("cell"), DriverHandle { online })]);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let gateway = tokio::spawn(crate::server::serve_with_driver_handles(
+            listener,
+            TagStore::new(),
+            handles,
+        ));
+        let (mut socket, _) = connect_async(format!("ws://{address}")).await.unwrap();
+        let write = |path: &str| {
+            Message::Text(
+                serde_json::to_string(&openwebhmi_protocol::ClientMessage::TagWrite {
+                    path: TagPath::new(path),
+                    value: TagValue::Real(17.0),
+                })
+                .unwrap()
+                .into(),
+            )
+        };
+        macro_rules! expect_failure {
+            ($code:literal, $path:literal, $reason:literal) => {{
+                let frame = time::timeout(Duration::from_secs(5), socket.next())
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .unwrap()
+                    .into_text()
+                    .unwrap();
+                let ServerMessage::Error { code, message } = serde_json::from_str(&frame).unwrap()
+                else {
+                    panic!("expected write failure, received {frame}");
+                };
+                assert_eq!(code, $code);
+                assert!(
+                    message.contains($path) && message.contains($reason),
+                    "{message}"
+                );
+            }};
+        }
+
+        socket.send(write("cell/queued")).await.unwrap();
+        socket.send(write("cell/full")).await.unwrap();
+        expect_failure!("tag.write.busy", "cell/full", "full");
+        connection.send_replace(None);
+        drop(pending);
+        expect_failure!("tag.write.failed", "cell/queued", "before dispatch");
+        socket.send(write("cell/offline")).await.unwrap();
+        expect_failure!("tag.write.failed", "cell/offline", "offline");
+        gateway.abort();
+    }
+
+    #[tokio::test]
+    async fn raw_write_dropped_before_dispatch_is_audited_as_failed() {
+        let (writes, pending) = mpsc::channel(1);
+        let (_connection, online) =
+            watch::channel(Some(Connection::new(mpsc::channel(1).0, writes)));
+        let handles = HashMap::from([(DriverId::from("cell"), DriverHandle { online })]);
+        let audit = AuditLog::memory().unwrap();
+        let mut events = audit.subscribe();
+        let sink = GatewayTagWriteSink::with_audit_log(handles, TagStore::new(), Some(audit));
+        let path = TagPath::new("cell/speed");
+        sink.enqueue(&path, TagValue::Real(17.0)).unwrap();
+        drop(pending);
+        let entry = time::timeout(Duration::from_secs(5), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(matches!(entry.kind, AuditEvent::TagWrite {
+            path: recorded, success: false, error: Some(reason), ..
+        } if recorded == path && reason.contains("before dispatch")));
+        assert!(events.is_empty());
+    }
 
     #[test]
     fn validates_driver_references_and_path_prefixes() {
@@ -882,6 +1085,44 @@ mod tests {
     }
 
     #[test]
+    fn rejected_write_and_disconnect_keep_last_numeric_sample_for_every_alias() {
+        let store = TagStore::new();
+        let paths = ["mock/speed", "mock/speedAlias"];
+        let tags = paths.map(|path| TagConfig {
+            path: path.into(),
+            driver: "mock".into(),
+            address: "speed".into(),
+            history: None,
+        });
+        let mut signals = Signals {
+            store: &store,
+            paths: HashMap::from([("speed", paths.to_vec())]),
+            timeout: None,
+            pending: HashMap::new(),
+            deadlines: BTreeSet::new(),
+        };
+        let address = TagAddress::new("speed");
+        signals.observe(DriverUpdate {
+            address: address.clone(),
+            value: TagValue::Real(13.5),
+            quality: Quality::Good,
+            ts_ms: 123,
+        });
+        let check_fault = || {
+            for path in paths {
+                let sample = store.get(path).unwrap();
+                assert_eq!(sample.value, TagValue::Real(13.5));
+                assert_eq!(sample.driver_ts_ms, Some(123));
+                assert_eq!(sample.quality, Quality::Bad);
+            }
+        };
+        signals.write_failed(&address, &DriverError::Connecting);
+        check_fault();
+        publish_bad_for_tags(&tags, &store, "disconnected".into());
+        check_fault();
+    }
+
+    #[test]
     fn freshness_disconnect_preserves_typed_value_once() {
         let store = TagStore::new();
         let tags = [TagConfig {
@@ -977,7 +1218,7 @@ mod tests {
                 address: "sensor".into(),
                 history: None,
             });
-            let (_writes, mut receiver) = mpsc::channel(1);
+
             let (connection, _online) = watch::channel(None);
             let mut backoff = INITIAL_BACKOFF;
             let run = run_subscription_until_disconnect(
@@ -985,7 +1226,6 @@ mod tests {
                 &tags,
                 &store,
                 &driver,
-                &mut receiver,
                 &connection,
                 &mut backoff,
             );
@@ -1042,12 +1282,11 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn machine_dispatch_expires_and_does_not_cross_connections() {
-        let (tx, _raw) = mpsc::channel(1);
         let (connection, online) = watch::channel(None);
-        let handle = DriverHandle { tx, online };
+        let handle = DriverHandle { online };
         assert_eq!(handle.dispatch(signals()).await, "offline");
         let (sender, mut pending) = mpsc::channel(1);
-        connection.send_replace(Some(sender));
+        connection.send_replace(Some(Connection::new(sender, mpsc::channel(1).0)));
         let driver = boolean_driver();
         assert_eq!(handle.dispatch(signals()).await, "timeout");
         pending.recv().await.unwrap().run(&driver).await;
@@ -1062,7 +1301,7 @@ mod tests {
         let (replacement, mut next) = mpsc::channel(1);
         let (outcome, ()) = tokio::join!(handle.dispatch(signals()), async {
             let old = pending.recv().await.unwrap();
-            connection.send_replace(Some(replacement));
+            connection.send_replace(Some(Connection::new(replacement, mpsc::channel(1).0)));
             drop(old);
         });
         assert_eq!(outcome, "offline");
@@ -1280,9 +1519,9 @@ mod tests {
             ..signals()
         };
         let (sender, mut pending) = mpsc::channel::<Dispatch>(1);
-        let (_connection, online) = watch::channel(Some(sender));
-        let (tx, _raw) = mpsc::channel(1);
-        let handle = DriverHandle { tx, online };
+        let (_connection, online) =
+            watch::channel(Some(Connection::new(sender, mpsc::channel(1).0)));
+        let handle = DriverHandle { online };
         let worker = async {
             let dispatch = pending.recv().await.unwrap();
             if interrupt {
@@ -1372,10 +1611,10 @@ mod tests {
         let auth = auth
             .with_machine_commands(&project, policy, audit.clone())
             .unwrap();
-        let (tx, _raw) = mpsc::channel(1);
         let (sender, mut commands) = mpsc::channel::<Dispatch>(1);
-        let (_connection, online) = watch::channel(Some(sender));
-        let handles = HashMap::from([(DriverId::from("cell"), DriverHandle { tx, online })]);
+        let (_connection, online) =
+            watch::channel(Some(Connection::new(sender, mpsc::channel(1).0)));
+        let handles = HashMap::from([(DriverId::from("cell"), DriverHandle { online })]);
         let driver = MockDriver::new(HashMap::from([
             (signals().request, TagValue::Bool(false)),
             (signals().feedback, TagValue::Bool(false)),
@@ -1578,7 +1817,7 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn unsupported_driver_exits_without_retry() {
         let store = TagStore::new();
-        let (_tx, rx) = mpsc::channel(1);
+
         let (connection, _online) = watch::channel(None);
         let config = DriverConfig {
             id: "unknown".into(),
@@ -1587,7 +1826,7 @@ mod tests {
         };
         time::timeout(
             Duration::from_secs(1),
-            run_driver(config, vec![], store.clone(), rx, connection),
+            run_driver(config, vec![], store.clone(), connection),
         )
         .await
         .unwrap();
@@ -1602,7 +1841,7 @@ mod tests {
         let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
         let store = TagStore::new();
         let mut ready = store.subscribe("mb/ready");
-        let (_sender, receiver) = mpsc::channel(1);
+
         let (connection, _online) = watch::channel(None);
         let driver = DriverConfig {
             id: "mb".into(),
@@ -1618,7 +1857,7 @@ mod tests {
             address: "1/coils/0".into(),
             history: None,
         };
-        let task = tokio::spawn(run_driver(driver, vec![tag], store, receiver, connection));
+        let task = tokio::spawn(run_driver(driver, vec![tag], store, connection));
         time::timeout(Duration::from_secs(5), async {
             // Keep the first socket open without responding. Only a new connection
             // can reach the simulator, so a successful update proves resubscription.

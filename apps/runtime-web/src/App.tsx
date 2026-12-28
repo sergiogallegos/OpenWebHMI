@@ -105,7 +105,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
     const offError = client.onError((error) => {
       if (error.code === "auth.required") {
         logout();
-      } else if (error.code === "auth.forbidden" ||
+      } else if (error.code === "auth.forbidden" || error.code.startsWith("tag.write.") ||
         (error.code.startsWith("alarm.") && error.code !== "alarm.resync_required")) {
         setOperatorError(error.message);
       }

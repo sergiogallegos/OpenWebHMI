@@ -467,10 +467,26 @@ export class GatewayClient {
   }
 
   writeTag(path: string, value: TagValue) {
-    if (this.currentState !== "connected") return;
+    if (this.currentState !== "connected" || this.ws?.readyState !== OPEN) {
+      this.reportUnsentWrite(path, "Gateway disconnected.");
+      return;
+    }
     // Write-only commands are independent of the quality of other feedback paths.
-    if (this.callbacks.has(path) && this.lastTagUpdates.get(path)?.quality !== "good") return;
+    if (this.callbacks.has(path) && this.lastTagUpdates.get(path)?.quality !== "good") {
+      this.reportUnsentWrite(path, "No good reading is available.");
+      return;
+    }
     this.send({ kind: "tag.write", path, value });
+  }
+
+  private reportUnsentWrite(path: string, reason: string) {
+    for (const callback of this.errorCallbacks) {
+      callback({
+        kind: "error",
+        code: "tag.write.failed",
+        message: `Write to ${path} was not sent. ${reason} Check feedback before submitting a new write.`,
+      });
+    }
   }
 
   subscribeAlarms(
@@ -665,7 +681,8 @@ export class GatewayClient {
       case "error":
         if (parsed.code === "alarm.resync_required" || parsed.code === "command.resync_required")
           this.scheduleReconnect();
-        else if (!parsed.code.startsWith("alarm.") && !parsed.code.startsWith("command."))
+        else if (!parsed.code.startsWith("alarm.") && !parsed.code.startsWith("command.") &&
+          !parsed.code.startsWith("tag.write."))
           this.rejectOldestHistory(parsed);
         for (const callback of this.errorCallbacks) {
           callback(parsed);

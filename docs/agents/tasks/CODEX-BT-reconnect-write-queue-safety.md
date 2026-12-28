@@ -3,9 +3,9 @@ id: CODEX-BT
 title: Reconnect write-queue safety — don't replay stale operator setpoints after reconnect
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BT — Reconnect write-queue safety
@@ -89,6 +89,16 @@ Operator commands issued while a driver is disconnected are **not** silently rep
 - **`if let` chains, top-level imports, full variable names** per CLAUDE.md Rust discipline.
 
 ## Codex log
+
+### 2026-12-28 01:36  codex [GPT-6]
+
+Each live subscription owns a 64-entry FIFO. Dropping its receiver discards all pending writes. Even a short disconnect can invalidate operator intent, so no age threshold grants permission to replay. Offline and full queues reject immediately. The public WriteCommand stays unchanged. A private completion channel distinguishes a discard before dispatch from loss during dispatch. WebSocket errors include the path. Script admission remains synchronous and configured audits follow the driver result. BS owns unknown driver routing and distinct audit stages.
+
+The earlier brief predates FC. TagStore already retained a last sampled numeric value on disconnect. The remaining regression was a rejected write with DriverError::Connecting marking aliases Uncertain. It now marks both Bad and preserves the REAL value and source timestamp. An unsampled path still lacks a last value to preserve.
+
+On Windows the original Modbus test observed a stale coil set after reconnect, the script audit tests recorded success for discarded writes, and the WebSocket test lacked the target path. After the fix the [Modbus and audit regressions](../../gateway-drivers.md#raw-writes-across-reconnects) passed three consecutive runs. The socket test verified busy, discarded and offline failures. Runtime tests caught silent unsent writes and unrelated request rejection before the fix. Workspace TypeScript checks, 333 tests and builds passed using local pnpm and Python launchers. No physical PLC run.
+
+The first workspace run exposed a Windows simulator lookup failure. Commit `2e847ae` fixed executable discovery and cleanup. The Rockwell driver test then passed three isolated runs. This is separate from CR's earlier concurrent timeout. A second workspace run hit a scripting database timeout. That test passed three isolated runs without changing its budget. The final serial all-feature workspace run passed 339 tests with simulator checks enabled. The ignored authenticated CLI test passed separately. The isolated Automated Cell 1 hardware test remains unrun. Workspace Rust build, docs, formatting and strict Clippy passed.
 
 ## Claude review
 

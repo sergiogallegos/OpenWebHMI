@@ -36,8 +36,14 @@ impl GatewayTagWriteSink {
         }
     }
 
-    fn audit(&self, path: &TagPath, value: TagValue, success: bool, error: Option<String>) {
-        let Some(audit_log) = &self.audit_log else {
+    fn audit(
+        audit_log: Option<&AuditLog>,
+        path: &TagPath,
+        value: TagValue,
+        success: bool,
+        error: Option<String>,
+    ) {
+        let Some(audit_log) = audit_log else {
             return;
         };
         if let Err(err) = audit_log.append(
@@ -61,30 +67,53 @@ impl TagWriteSink for GatewayTagWriteSink {
     fn enqueue(&self, path: &TagPath, value: TagValue) -> Result<(), TagWriteError> {
         let Some((driver_id, address)) = split_tag_path(path) else {
             self.store.publish(path, value.clone(), Quality::Good);
-            self.audit(path, value, true, None);
+            Self::audit(self.audit_log.as_ref(), path, value, true, None);
             return Ok(());
         };
 
         let Some(driver) = self.driver_handles.get(driver_id) else {
             self.store.publish(path, value.clone(), Quality::Good);
-            self.audit(path, value, true, None);
+            Self::audit(self.audit_log.as_ref(), path, value, true, None);
             return Ok(());
         };
 
-        match driver.try_write(WriteCommand {
-            address: TagAddress::new(address.to_string()),
-            value: value.clone(),
-        }) {
-            Ok(()) => {
-                self.audit(path, value, true, None);
-                Ok(())
-            }
+        let audit = self.audit_log.clone();
+        let target = path.clone();
+        let requested = value.clone();
+        match driver.try_write_reporting(
+            WriteCommand {
+                address: TagAddress::new(address.to_string()),
+                value: value.clone(),
+            },
+            move |result| {
+                if let Some(audit) = audit {
+                    tokio::task::spawn_blocking(move || {
+                        Self::audit(
+                            Some(&audit),
+                            &target,
+                            requested,
+                            result.is_ok(),
+                            result.err().map(String::from),
+                        );
+                    });
+                } else if let Err(reason) = result {
+                    warn!(%target, reason, "script write did not complete");
+                }
+            },
+        ) {
+            Ok(()) => Ok(()),
             Err(err) => {
                 let write_error = match err {
                     WriteEnqueueError::Busy => TagWriteError::Busy(path.to_string()),
                     WriteEnqueueError::Closed => TagWriteError::Closed(path.to_string()),
                 };
-                self.audit(path, value, false, Some(write_error.to_string()));
+                Self::audit(
+                    self.audit_log.as_ref(),
+                    path,
+                    value,
+                    false,
+                    Some(write_error.to_string()),
+                );
                 Err(write_error)
             }
         }
@@ -99,6 +128,44 @@ fn split_tag_path(path: &str) -> Option<(&str, &str)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::project;
+
+    #[test]
+    fn offline_script_write_is_rejected_and_audited() {
+        let project = project::load(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../examples/projects/phase1-demo/project.toml"
+        ))
+        .unwrap();
+        // Enter without polling the runtime so the driver cannot connect.
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap();
+        let _guard = runtime.enter();
+        let store = TagStore::new();
+        let handles = project::spawn_project(project, store.clone()).unwrap();
+        let audit = AuditLog::memory().unwrap();
+        let sink = GatewayTagWriteSink::with_audit_log(handles, store.clone(), Some(audit.clone()));
+        let target = TagPath::new("rockwell-1/Pressure");
+        let result = sink.enqueue(&target, TagValue::Real(42.0));
+
+        let (entries, total) = audit
+            .query(&openwebhmi_audit_log::AuditQuery::default())
+            .unwrap();
+        assert_eq!(total, 1);
+        assert!(matches!(
+            &entries[0].kind,
+            AuditEvent::TagWrite {
+                source: WriteSource::Script,
+                success: false,
+                path,
+                value: TagValue::Real(42.0),
+                error: Some(reason),
+            } if path == &target && !reason.is_empty()
+        ));
+        assert!(matches!(result, Err(TagWriteError::Closed(_))));
+        assert!(store.get(&target).is_none());
+    }
 
     #[test]
     fn memory_paths_publish_to_store() {

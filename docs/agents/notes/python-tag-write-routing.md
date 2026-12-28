@@ -5,8 +5,10 @@
 When Python scripts call `system.tag.write(path, value)` from a scripting subprocess, the write does **not** call `TagStore::publish` directly. It routes through `GatewayTagWriteSink`, which:
 
 1. Inspects the tag path prefix.
-2. **Driver-prefixed paths** (e.g. `rockwell/MyTag`, `modbus/Coils[5]`) — dispatch to the corresponding driver's write mpsc queue. The driver owns the actual wire write; backpressure and ordering are per-driver.
+2. **Known driver prefixes** (e.g. `rockwell/MyTag`) — dispatch to the [live subscription queue](../../gateway-drivers.md#raw-writes-across-reconnects). A successful enqueue only signals admission. The driver owns the wire write and the audit result follows completion or discard.
 3. **Memory-tag paths** (no driver prefix) — call `TagStore::publish` directly. Memory tags are in-process state and don't need driver-side write coordination.
+
+Unknown driver prefixes still fall through to in-memory publication in the script sink. BS tracks requiring an explicit memory namespace. Check the project driver IDs when testing writes.
 
 ## Why this matters
 

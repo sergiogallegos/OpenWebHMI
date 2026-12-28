@@ -10,6 +10,36 @@ The gateway reads each project's `[[drivers]]` entry, selects by `type`, and pas
 | `mqtt` | MQTT and Sparkplug B | [Cell 1 loopback demo](../examples/projects/cell1-mqtt/README.md) covers 53 JSON fields and TCP recovery. Broker loss degrades all cached values. Invalid payloads affect individual mappings. |
 | `ads` | TwinCAT ADS | [Cell 1](../examples/projects/cell1-ads/README.md#validation) verified 56 tags, Start, Stop, Reset alarm and three process recoveries with the Windows router and Usermode Runtime. Physical Cell 1 hardware remains untested. |
 
+## Raw writes across reconnects
+
+A known driver accepts raw writes only while its subscription is live. Each
+subscription has its own 64-entry FIFO. A full queue returns `tag.write.busy`.
+An offline driver returns `tag.write.failed`. Disconnect discards the old
+queue, even for a brief interruption. Runtime displays the path and reason.
+Check current feedback before issuing a fresh write.
+
+With auditing enabled, the gateway records a failed write for an offline
+request or an entry discarded before dispatch. For a dispatched write, success
+means the driver returned success. The PLC may have received a write even
+when the reply was lost. Check feedback if the outcome is unknown. A script's
+enqueue return only indicates admission. The audit result arrives separately.
+Last sampled numeric values retain their type when quality goes Bad.
+
+These rules apply to raw writes to known drivers. The
+[machine command profile](machine-commands.md) disables raw WebSocket writes.
+
+Run the loopback regression from the repository root.
+
+```powershell
+cargo test --locked -p openwebhmi-gateway --all-features --lib raw_write
+cargo test --locked -p openwebhmi-gateway --all-features --lib offline_script_write
+cargo test --locked -p openwebhmi-gateway --all-features --lib rejected_write_and_disconnect
+```
+
+The Modbus test drops a TCP connection and tries to set a coil while offline.
+It waits for a different coil to change after reconnect before verifying
+that the first coil stayed clear. No plant address is required.
+
 ## Monitor signal freshness
 
 For a periodic driver, set `freshness_timeout_ms` under its existing `[drivers.config]`. This example expects a poll every 250 ms and tolerates 1.5 seconds of silence. Choose a margin above the longest normal scan including retries and shared requests.

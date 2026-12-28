@@ -6,17 +6,19 @@ import { GatewayClient } from "../gatewayClient";
 import { DEFAULT_THEME } from "@openwebhmi/protocol";
 import { App, applyRuntimeTheme, removeRuntimeTheme } from "../App";
 
-it("shows alarm rejections without dismissing the operator's session", () => {
+it("shows alarm and raw write errors without dismissing the operator's session", () => {
   localStorage.setItem("openwebhmi.sessionToken", "test-session");
   vi.spyOn(GatewayClient.prototype, "connect").mockImplementation(() => {});
   const errors = vi.spyOn(GatewayClient.prototype, "onError");
   try {
     render(<App />);
-    for (const code of ["alarm.stale", "alarm.journal", "alarm.unavailable"]) {
+    for (const code of ["alarm.stale", "alarm.journal", "alarm.unavailable",
+      "tag.write.failed", "tag.write.busy", "tag.write.unknown_driver"]) {
+      const message = code.startsWith("tag.write.") ? "Check cell/speed" : "Review alarms";
       act(() => {
-        for (const [notify] of errors.mock.calls) notify({ kind: "error", code, message: "Review alarms" });
+        for (const [notify] of errors.mock.calls) notify({ kind: "error", code, message });
       });
-      expect(screen.getByRole("alert").textContent).toContain("Review alarms");
+      expect(screen.getByRole("alert").textContent).toContain(message);
       fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
       expect(screen.queryByRole("alert")).toBeNull();
       expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();

@@ -39,7 +39,7 @@ use tokio_util::sync::CancellationToken;
 use tokio_util::task::AbortOnDropHandle;
 use tracing::{debug, info, warn};
 
-use crate::project::{DriverHandle, DriverHandles, WriteCommand, WriteEnqueueError};
+use crate::project::{DriverHandles, WriteCommand, WriteEnqueueError};
 
 mod commands;
 mod limits;
@@ -2041,48 +2041,56 @@ fn handle_tag_write(
         return;
     };
 
-    match try_write(driver, address, value.clone()) {
-        Ok(()) => append_audit(
+    let target = path.clone();
+    let requested = value.clone();
+    let actor = session.cloned();
+    let output = out_tx.downgrade();
+    let command = WriteCommand {
+        address: openwebhmi_driver_api::TagAddress::new(address.to_string()),
+        value: value.clone(),
+    };
+    let result = driver.try_write_reporting(command, move |outcome| {
+        let error = outcome.err().map(|reason| format!("{target}: {reason}"));
+        if let Some(message) = &error
+            && let Some(output) = output.upgrade()
+        {
+            send_error(&output, "tag.write.failed", message.clone());
+        }
+        append_audit(
+            actor.as_ref(),
+            peer_addr,
+            AuditEvent::TagWrite {
+                path: target,
+                value: requested,
+                success: outcome.is_ok(),
+                source: WriteSource::WebSocket,
+                error,
+            },
+        );
+    });
+    if let Err(reason) = result {
+        let (code, error) = match reason {
+            WriteEnqueueError::Busy => (
+                "tag.write.busy",
+                format!("{path}: driver write queue is full"),
+            ),
+            WriteEnqueueError::Closed => (
+                "tag.write.failed",
+                format!("{path}: driver offline, write not sent"),
+            ),
+        };
+        append_audit(
             session,
             peer_addr,
             AuditEvent::TagWrite {
                 path,
                 value,
-                success: true,
+                success: false,
                 source: WriteSource::WebSocket,
-                error: None,
+                error: Some(error.clone()),
             },
-        ),
-        Err(WriteEnqueueError::Busy) => {
-            let error = format!("driver '{driver_id}' write queue is full");
-            append_audit(
-                session,
-                peer_addr,
-                AuditEvent::TagWrite {
-                    path,
-                    value,
-                    success: false,
-                    source: WriteSource::WebSocket,
-                    error: Some(error.clone()),
-                },
-            );
-            send_error(out_tx, "tag.write.busy", error)
-        }
-        Err(WriteEnqueueError::Closed) => {
-            let error = format!("driver '{driver_id}' write channel is closed");
-            append_audit(
-                session,
-                peer_addr,
-                AuditEvent::TagWrite {
-                    path,
-                    value,
-                    success: false,
-                    source: WriteSource::WebSocket,
-                    error: Some(error.clone()),
-                },
-            );
-            send_error(out_tx, "tag.write.failed", error)
-        }
+        );
+        send_error(out_tx, code, error);
     }
 }
 
@@ -2719,17 +2727,6 @@ fn query_token(query: Option<&str>) -> Option<&str> {
     query?.split('&').find_map(|pair| {
         let (key, value) = pair.split_once('=')?;
         (key == "token" && !value.is_empty()).then_some(value)
-    })
-}
-
-fn try_write(
-    driver: &DriverHandle,
-    address: &str,
-    value: openwebhmi_protocol::TagValue,
-) -> Result<(), WriteEnqueueError> {
-    driver.try_write(WriteCommand {
-        address: openwebhmi_driver_api::TagAddress::new(address.to_string()),
-        value,
     })
 }
 

@@ -375,6 +375,36 @@ describe("GatewayClient", () => {
     client.disconnect();
   });
 
+  it("reports unsent raw writes during transport loss and recovery without replay", () => {
+    const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
+    const notify = vi.fn();
+    client.onError(notify);
+    client.subscribe("cell/speed", vi.fn());
+    client.connect();
+    const first = MockWebSocket.instances.at(-1)!;
+    first.open();
+    reading(first, "cell/speed");
+    first.readyState = 2;
+    const write = () => client.writeTag("cell/speed", { type: "int", value: 8 });
+    write();
+    first.close();
+    write();
+    client.connect();
+    const second = MockWebSocket.instances.at(-1)!;
+    second.open();
+    write();
+    reading(second, "cell/speed");
+    expect(second.sent.some((frame) => frame.includes("tag.write"))).toBe(false);
+    write();
+    expect(second.sent.filter((frame) => frame.includes("tag.write"))).toHaveLength(1);
+    expect(notify).toHaveBeenCalledTimes(3);
+    for (const [error] of notify.mock.calls) {
+      expect(error.code).toBe("tag.write.failed");
+      expect(error.message).toContain("cell/speed");
+    }
+    client.disconnect();
+  });
+
   it("sends tag.write frames", () => {
     MockWebSocket.instances = [];
 
@@ -396,7 +426,7 @@ describe("GatewayClient", () => {
     client.disconnect();
   });
 
-  it("sends history.read and resolves matching history.result", async () => {
+  it("resolves a matching history.result even after an unrelated write failed", async () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
     MockWebSocket.instances = [];
 
@@ -426,6 +456,9 @@ describe("GatewayClient", () => {
       max_points: 100,
     });
 
+    socket.onmessage?.(new MessageEvent("message", {
+      data: JSON.stringify({ kind: "error", code: "tag.write.failed", message: "Check cell/speed" }),
+    }));
     socket.onmessage?.({
       data: JSON.stringify({
         kind: "history.result",
