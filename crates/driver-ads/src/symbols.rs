@@ -203,8 +203,16 @@ pub fn decode_ads_value(data_type: AdsDataType, bytes: &[u8]) -> DriverResult<Ta
             .map(|b| TagValue::Int(u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as i64)),
         AdsDataType::Lint => require(bytes, 8)
             .map(|b| TagValue::Int(i64::from_le_bytes(b[..8].try_into().expect("len")))),
-        AdsDataType::Ulint => require(bytes, 8)
-            .map(|b| TagValue::Int(u64::from_le_bytes(b[..8].try_into().expect("len")) as i64)),
+        AdsDataType::Ulint => {
+            let raw = bytes
+                .first_chunk::<8>()
+                .ok_or_else(|| short_read(bytes, 8))?;
+            i64::try_from(u64::from_le_bytes(*raw))
+                .map(TagValue::Int)
+                .map_err(|_| DriverError::UnsupportedType {
+                    device_type: "ULINT value exceeds OpenWebHMI signed integer range".to_string(),
+                })
+        }
         AdsDataType::Real => require(bytes, 4)
             .map(|b| TagValue::Real(f32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64)),
         AdsDataType::Lreal => require(bytes, 8)
@@ -232,14 +240,28 @@ pub fn encode_ads_value(
 ) -> DriverResult<Vec<u8>> {
     let bytes = match (data_type, value) {
         (AdsDataType::Bool, TagValue::Bool(value)) => vec![u8::from(value)],
-        (AdsDataType::Sint, TagValue::Int(value)) => vec![(value as i8) as u8],
-        (AdsDataType::Usint, TagValue::Int(value)) => vec![value as u8],
-        (AdsDataType::Int, TagValue::Int(value)) => (value as i16).to_le_bytes().to_vec(),
-        (AdsDataType::Uint, TagValue::Int(value)) => (value as u16).to_le_bytes().to_vec(),
-        (AdsDataType::Dint, TagValue::Int(value)) => (value as i32).to_le_bytes().to_vec(),
-        (AdsDataType::Udint, TagValue::Int(value)) => (value as u32).to_le_bytes().to_vec(),
+        (AdsDataType::Sint, TagValue::Int(value)) => {
+            checked_integer(value, "SINT", i8::to_le_bytes)?
+        }
+        (AdsDataType::Usint, TagValue::Int(value)) => {
+            checked_integer(value, "USINT", u8::to_le_bytes)?
+        }
+        (AdsDataType::Int, TagValue::Int(value)) => {
+            checked_integer(value, "INT", i16::to_le_bytes)?
+        }
+        (AdsDataType::Uint, TagValue::Int(value)) => {
+            checked_integer(value, "UINT", u16::to_le_bytes)?
+        }
+        (AdsDataType::Dint, TagValue::Int(value)) => {
+            checked_integer(value, "DINT", i32::to_le_bytes)?
+        }
+        (AdsDataType::Udint, TagValue::Int(value)) => {
+            checked_integer(value, "UDINT", u32::to_le_bytes)?
+        }
         (AdsDataType::Lint, TagValue::Int(value)) => value.to_le_bytes().to_vec(),
-        (AdsDataType::Ulint, TagValue::Int(value)) => (value as u64).to_le_bytes().to_vec(),
+        (AdsDataType::Ulint, TagValue::Int(value)) => {
+            checked_integer(value, "ULINT", u64::to_le_bytes)?
+        }
         (AdsDataType::Real, TagValue::Real(value)) => (value as f32).to_le_bytes().to_vec(),
         (AdsDataType::Lreal, TagValue::Real(value)) => value.to_le_bytes().to_vec(),
         (AdsDataType::String, TagValue::String(value)) => {
@@ -264,12 +286,28 @@ pub fn encode_ads_value(
     Ok(bytes)
 }
 
+fn checked_integer<T: TryFrom<i64>, const WIDTH: usize>(
+    value: i64,
+    target_type: &str,
+    encode: fn(T) -> [u8; WIDTH],
+) -> DriverResult<Vec<u8>> {
+    T::try_from(value)
+        .map(|integer| encode(integer).to_vec())
+        .map_err(|_| DriverError::UnsupportedType {
+            device_type: format!("value {value} out of range for ADS {target_type}"),
+        })
+}
+
+fn short_read(bytes: &[u8], len: usize) -> DriverError {
+    DriverError::RemoteFault {
+        code: "ads-short-read".to_string(),
+        message: format!("expected {len} bytes, got {}", bytes.len()),
+    }
+}
+
 fn require(bytes: &[u8], len: usize) -> DriverResult<&[u8]> {
     if bytes.len() < len {
-        return Err(DriverError::RemoteFault {
-            code: "ads-short-read".to_string(),
-            message: format!("expected {len} bytes, got {}", bytes.len()),
-        });
+        return Err(short_read(bytes, len));
     }
     Ok(bytes)
 }
@@ -328,6 +366,11 @@ mod tests {
 
     #[test]
     fn decodes_primitives() {
+        assert!(matches!(
+            decode_ads_value(AdsDataType::Ulint, &[0; 7]),
+            Err(DriverError::RemoteFault { code, message })
+                if code == "ads-short-read" && message == "expected 8 bytes, got 7"
+        ));
         assert_eq!(
             decode_ads_value(AdsDataType::Bool, &[1]).unwrap(),
             TagValue::Bool(true)
@@ -356,6 +399,85 @@ mod tests {
             encode_ads_value(AdsDataType::Dint, TagValue::Int(42), 4).unwrap(),
             42_i32.to_le_bytes()
         );
+        for (kind, value, expected) in [
+            (AdsDataType::Sint, -128, vec![0x80]),
+            (AdsDataType::Sint, 127, vec![0x7f]),
+            (AdsDataType::Usint, 0, vec![0]),
+            (AdsDataType::Usint, 255, vec![0xff]),
+            (AdsDataType::Int, -32_768, vec![0, 0x80]),
+            (AdsDataType::Int, 32_767, vec![0xff, 0x7f]),
+            (AdsDataType::Uint, 0, vec![0; 2]),
+            (AdsDataType::Uint, 65_535, vec![0xff; 2]),
+            (AdsDataType::Dint, i64::from(i32::MIN), vec![0, 0, 0, 0x80]),
+            (
+                AdsDataType::Dint,
+                i64::from(i32::MAX),
+                vec![0xff, 0xff, 0xff, 0x7f],
+            ),
+            (AdsDataType::Udint, 0, vec![0; 4]),
+            (AdsDataType::Udint, i64::from(u32::MAX), vec![0xff; 4]),
+            (AdsDataType::Lint, i64::MIN, i64::MIN.to_le_bytes().to_vec()),
+            (AdsDataType::Lint, i64::MAX, i64::MAX.to_le_bytes().to_vec()),
+            (AdsDataType::Ulint, 0, vec![0; 8]),
+            (
+                AdsDataType::Ulint,
+                i64::MAX,
+                i64::MAX.to_le_bytes().to_vec(),
+            ),
+        ] {
+            let encoded = encode_ads_value(kind, TagValue::Int(value), expected.len());
+            assert_eq!(
+                encoded.as_deref().ok(),
+                Some(expected.as_slice()),
+                "{kind:?} {value}"
+            );
+            assert_eq!(
+                decode_ads_value(kind, &expected).ok(),
+                Some(TagValue::Int(value))
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_out_of_range_integer_writes() {
+        let cases = [
+            (AdsDataType::Sint, "SINT", 1, -129),
+            (AdsDataType::Sint, "SINT", 1, 128),
+            (AdsDataType::Usint, "USINT", 1, -1),
+            (AdsDataType::Usint, "USINT", 1, 256),
+            (AdsDataType::Int, "INT", 2, -32_769),
+            (AdsDataType::Int, "INT", 2, 32_768),
+            (AdsDataType::Int, "INT", 2, 70_000),
+            (AdsDataType::Uint, "UINT", 2, -1),
+            (AdsDataType::Uint, "UINT", 2, 65_536),
+            (AdsDataType::Dint, "DINT", 4, i64::from(i32::MIN) - 1),
+            (AdsDataType::Dint, "DINT", 4, i64::from(i32::MAX) + 1),
+            (AdsDataType::Udint, "UDINT", 4, -1),
+            (AdsDataType::Udint, "UDINT", 4, i64::from(u32::MAX) + 1),
+            (AdsDataType::Ulint, "ULINT", 8, -1),
+        ];
+        let mut failures = Vec::new();
+        for (kind, name, size, value) in cases {
+            let result = encode_ads_value(kind, TagValue::Int(value), size);
+            if !matches!(&result, Err(DriverError::UnsupportedType { device_type })
+                if device_type == &format!("value {value} out of range for ADS {name}"))
+            {
+                failures.push((name, value, result));
+            }
+        }
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+
+    #[test]
+    fn rejects_unrepresentable_ulint_reads() {
+        for value in [1_u64 << 63, u64::MAX] {
+            let result = decode_ads_value(AdsDataType::Ulint, &value.to_le_bytes());
+            assert!(
+                matches!(&result, Err(DriverError::UnsupportedType { device_type })
+                if device_type == "ULINT value exceeds OpenWebHMI signed integer range"),
+                "{result:?}"
+            );
+        }
     }
 
     #[test]

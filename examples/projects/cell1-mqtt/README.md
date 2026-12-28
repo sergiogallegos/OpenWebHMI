@@ -14,7 +14,7 @@ cargo build --locked -p openwebhmi-gateway -p sim-mqtt
 target/debug/sim-mqtt.exe --assembly --bind 127.0.0.1:1883
 ```
 
-In the second terminal create a private workspace. The project name must match the folder. Only the gateway configuration and view are needed.
+In the second terminal create a private workspace. The project name must match the folder. Only the gateway configuration and view are needed. Keep `--data-dir .` in the command below. Changing the working directory alone leaves the gateway using the default account and audit databases.
 
 Provision `OPENWEBHMI_AUDIT_HMAC_KEY` in the gateway terminal from a private secret store. Use a separate random 64-character hexadecimal key and keep it for every restart of this database.
 
@@ -62,3 +62,7 @@ Three consecutive runs passed on Windows with the debug gateway and a Viewer acc
 - Paho MQTT 2.2.0 published two retained QoS 1 snapshots with synthetic counters and part IDs. All 53 gateway values matched each snapshot. The same Chrome session displayed AC-000020 then AC-000021 without a reload or another sign-in.
 
 This check covered plaintext MQTT on loopback and the Overview page. TLS, broker access controls, hardware, publisher-only outages and endurance remain unverified.
+
+## Broker recovery retest · 2026-12-28
+
+Three consecutive Windows runs repeated the same loopback broker swap with an isolated gateway data directory, audit key and Chrome profile per run. Each Viewer saw **Data unavailable** during the outage, then AC-000020 and AC-000021 without signing in again. All 53 tags changed from Good to Bad and back to Good. The recovered values matched both retained snapshots. The same test limits apply.

@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-07-12
-last-update: 2026-12-26 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BL — MQTT driver event-loop resilience
@@ -98,6 +98,29 @@ Three consecutive [Chrome Viewer checks](../../../examples/projects/cell1-mqtt/R
 ### 2026-12-26 18:22  codex [GPT-6]
 
 Reconciled the December 22 implementation in `232850f` with the brief. The [broker recovery test](../../../crates/driver-mqtt/tests/integration.rs) runs on an unpaused Tokio clock and waits through the [worker](../../../crates/driver-mqtt/src/driver.rs) retry delay. Deterministic retry timing remains outstanding before submission. The earlier results stand as recorded. No broker or browser tests were rerun during reconciliation.
+
+### 2026-12-28 21:49  codex [GPT-6]
+
+The MQTT worker now waits inside the poll result handler after broadcasting
+Bad. The timer assertion failed against the former helper, which returned
+before the outer worker waited. This moves the same one-second retry delay
+into the tested path. The paused-clock test observes Bad immediately, verifies
+that retry is still pending at 999 ms and checks readiness at 1,000 ms.
+The relay test advances Tokio time after loss and resumes before network I/O.
+The generic TCP and WebSocket checks use an echo after the subscription
+requests. The simulator waits for QoS 1 acknowledgments, including Sparkplug
+birth before data. Tokio test utilities are enabled only for development.
+
+The rumqttc 0.25.1 poll type remains Result<Event, ConnectionError>.
+Initial handshake errors propagate. RequestsDone ends the worker. Other
+post-connect errors retry because broker access and availability can change.
+Twelve unit and three broker tests passed three times on Windows, followed
+by ten consecutive integration runs. The first legacy browser harness
+omitted --data-dir and created a disposable default profile. Its four new
+files were isolated after checksum checks. The temporary key was not retained.
+Three subsequent isolated Viewer runs used explicit data directories. All
+53 signals went Good to Bad to Good across loopback broker swaps, and both
+Paho snapshots matched. TLS, hardware and endurance were not exercised.
 
 ## Claude review
 

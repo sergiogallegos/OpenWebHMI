@@ -106,12 +106,8 @@ impl Driver for MqttDriver {
                             )));
                     }
                 }
-                let failed = event.is_err();
                 if !process_event(event, &mappings, &cache, &worker_tx, &mut sparkplug).await {
                     break;
-                }
-                if failed {
-                    tokio::time::sleep(Duration::from_secs(1)).await;
                 }
             }
         });
@@ -290,6 +286,7 @@ async fn process_event(
                 return false;
             }
             tracing::warn!(%err, "MQTT connection lost, retrying in one second");
+            tokio::time::sleep(Duration::from_secs(1)).await;
         }
     }
 
@@ -616,8 +613,9 @@ fn now_ms() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use futures_util::FutureExt;
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn loss_degrades_reads_and_stream_until_fresh_publish() {
         let mut driver = MqttDriver::new();
         let (sender, _) = broadcast::channel(8);
@@ -650,20 +648,32 @@ mod tests {
             .await
         );
         assert_eq!(stream.next().await.unwrap().quality, Quality::Good);
-        let resume = process_event(
-            Err(rumqttc::ConnectionError::NetworkTimeout),
-            &mappings,
-            &driver.cache,
-            &sender,
-            &mut sparkplug,
-        )
-        .await;
-        assert_eq!(stream.next().await.unwrap().quality, Quality::Bad);
-        assert!(resume);
-        assert_eq!(
-            driver.read(&address).await.unwrap_err().into_quality(),
-            Quality::Bad
-        );
+        {
+            let retry = process_event(
+                Err(ConnectionError::NetworkTimeout),
+                &mappings,
+                &driver.cache,
+                &sender,
+                &mut sparkplug,
+            );
+            tokio::pin!(retry);
+            assert!(futures_util::poll!(&mut retry).is_pending());
+            assert_eq!(
+                stream.next().now_or_never().unwrap().unwrap().quality,
+                Quality::Bad
+            );
+            assert_eq!(
+                driver.read(&address).await.unwrap_err().into_quality(),
+                Quality::Bad
+            );
+            tokio::time::advance(Duration::from_millis(999)).await;
+            assert!(futures_util::poll!(&mut retry).is_pending());
+            tokio::time::advance(Duration::from_millis(1)).await;
+            assert!(matches!(
+                futures_util::poll!(&mut retry),
+                std::task::Poll::Ready(true)
+            ));
+        }
         assert!(
             process_event(
                 Ok(sample(2)),

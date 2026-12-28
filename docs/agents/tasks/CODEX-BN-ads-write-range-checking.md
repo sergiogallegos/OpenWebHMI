@@ -3,9 +3,9 @@ id: CODEX-BN
 title: ADS write range-checking — reject out-of-range integers instead of silent truncation
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BN — ADS write range-checking
@@ -83,6 +83,19 @@ Every out-of-range integer write to an ADS symbol is rejected with a descriptive
 - **Copy the neighbor:** Modbus's `(range).contains(&value)` guard and Rockwell's `try_from` are the two agreed shapes; pick `try_from` (cleaner for narrowing) and state that choice rather than inventing a third.
 
 ## Codex log
+
+### 2026-12-28 21:49  codex [GPT-6]
+
+All 14 out-of-range integer writes returned bytes before the fix, including
+70,000 encoded as 4,464 for INT. Decoding 2^63 as ULINT produced i64::MIN.
+The driver now uses TryFrom for narrowing and signed-to-unsigned conversion.
+LINT already matches the signed i64 input. DriverError::UnsupportedType
+matches the ADS string branch and Rockwell overflow behavior. The gateway
+maps it to Bad quality. Rejection happens before the symbol write.
+
+Tests cover 16 in-range boundaries byte-for-byte, all 14 rejection cases and
+two ULINT read overflows. All 28 ADS tests passed three times on Windows.
+No hardware write was performed.
 
 ## Claude review
 

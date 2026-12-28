@@ -55,8 +55,16 @@ cargo test --locked -p openwebhmi-gateway --all-features --lib known_script_writ
 A known driver accepts raw writes only while its subscription is live. Each
 subscription has its own 64-entry FIFO. A full queue returns `tag.write.busy`.
 An offline driver returns `tag.write.failed`. Disconnect discards the old
-queue, even for a brief interruption. Runtime displays the path and reason.
-Check current feedback before issuing a fresh write.
+queue when the driver subscription ends, even for a brief interruption.
+An [MQTT broker reconnect](#mqtt-broker-recovery) can keep that subscription
+alive. Check current feedback before issuing a fresh write.
+
+Runtime shows a dismissible alert with the path and reason. If the browser
+loses its gateway connection, Runtime declines the write locally. For a path
+the browser subscribes to, it also rejects writes until that path has a
+Good reading. An update on another path cannot clear this condition.
+Write-only paths have no such feedback check. Runtime never replays the
+rejected request.
 
 With auditing enabled, the gateway records a failed write for an offline
 request or an entry discarded before dispatch. For a dispatched write, success
@@ -107,6 +115,72 @@ To reproduce a silent interval on an open TCP connection, run the following simu
 
 ```sh
 cargo test --locked -p openwebhmi-gateway --features sim-tests --test phase1_e2e modbus_freshness
+```
+
+## MQTT broker recovery
+
+After an established broker connection fails, the MQTT driver marks cached
+readings Bad and retries after one second. The gateway subscription can
+remain `connected` during this interval. Check each signal's quality in
+Runtime. The Cell 1 Overview shows **Data unavailable** during broker loss.
+A bound Value Display shows `UNAVAILABLE` before its first sample and
+`BAD` for a failed reading. A Good zero is displayed as a number.
+
+The driver subscribes again after the broker handshake. Each mapping needs
+a valid publication to return to Good. A retained message can supply that
+publication, so check the source timestamp or heartbeat if freshness matters.
+If only one field remains Bad, check its payload type and JSON path. After
+reconnect, Sparkplug aliases require a new birth message.
+
+An accepted MQTT write can still be queued in the client during broker loss
+and reach the broker later. Check independent device feedback before retrying.
+
+The [Cell 1 test](../examples/projects/cell1-mqtt/README.md) checks recovery
+of 53 mappings over loopback TCP. It requires no external broker.
+
+```sh
+cargo test --locked -p openwebhmi-driver-mqtt --features sim-tests --test integration cell1_recovers_all_signals_after_tcp_loss
+```
+
+## ADS notifications and integer limits
+
+With `backend = "ads_rs_tcp"`, one receiver per ADS client routes notifications
+by handle. Overlapping subscriptions can receive their own updates while an
+old subscription is being replaced. On Windows, `auto` prefers the local
+TwinCAT router when available. That backend uses separate DLL callbacks.
+The [Cell 1 router checks](../examples/projects/cell1-ads/README.md#validation)
+cover a different path from the TCP receiver tests.
+
+If the gateway reports `duplicate active ADS notification handle`, check
+whether multiple runtime ports share the TCP client. The client receives
+the handle without the source port. An ambiguous registration stops all
+notifications on that client until it reconnects.
+Configure separate driver IDs for the conflicting ports and update their
+tag mappings.
+
+Check the symbol type before entering a setpoint. The ADS driver accepts
+these integer ranges on both backends.
+
+| Width | Signed | Unsigned |
+|---|---|---|
+| 8 bits | `SINT` −128 to 127 | `USINT` 0 to 255 |
+| 16 bits | `INT` −32,768 to 32,767 | `UINT` 0 to 65,535 |
+| 32 bits | `DINT` −2,147,483,648 to 2,147,483,647 | `UDINT` 0 to 4,294,967,295 |
+| 64 bits | `LINT` −2⁶³ to 2⁶³ − 1 | `ULINT` 0 to 2⁶³ − 1 |
+
+The gateway represents integers as signed 64-bit values. A larger `ULINT`
+reading produces Bad quality. Browser controls use JavaScript numbers.
+Keep exact integer inputs within ±9,007,199,254,740,991.
+
+For example, the driver rejects 70,000 for an `INT` before sending a symbol
+write. The gateway marks the mapped feedback Bad. Runtime can show the
+generic `driver write failed, outcome unknown` alert. Check the gateway's
+`driver write failed` warning for the address, requested value and target type. Confirm
+the range error and wait for Good feedback before submitting a correction.
+
+```sh
+cargo test --locked -p openwebhmi-driver-ads notification_
+cargo test --locked -p openwebhmi-driver-ads symbols::tests
 ```
 
 ## Verify shared Modbus reads

@@ -128,74 +128,49 @@ impl SimHandle {
                 serde_json::to_vec(&payload)?,
             )
             .await?;
-        loop {
-            if let rumqttc::Event::Incoming(rumqttc::Packet::PubAck(_)) = events.poll().await? {
-                return Ok(());
-            }
-        }
+        wait_for_publish_ack(&mut events).await
     }
 
     /// Publish the deterministic generic and Sparkplug values.
     pub async fn publish_once(&self) -> Result<()> {
         let mut options = MqttOptions::new("sim-mqtt-publisher", self.host(), self.port());
         options.set_keep_alive(Duration::from_secs(5));
-        let (client, mut event_loop) = AsyncClient::new(options, 10);
-        let event_task = tokio::spawn(async move { while event_loop.poll().await.is_ok() {} });
-
-        client
-            .publish(
-                "factory/line1/temperature",
-                QoS::AtLeastOnce,
-                false,
-                12.5_f64.to_be_bytes().to_vec(),
-            )
-            .await?;
-        client
-            .publish(
-                "factory/line1/count",
-                QoS::AtLeastOnce,
-                false,
-                42_i64.to_be_bytes().to_vec(),
-            )
-            .await?;
-        client
-            .publish(
-                "factory/line1/json",
-                QoS::AtLeastOnce,
-                false,
-                br#"{"outer":{"inner":77},"ok":true}"#.to_vec(),
-            )
-            .await?;
+        let (client, mut event_loop) = AsyncClient::new(options, 1);
         let birth = encode_payload(vec![Metric {
             name: Some("Pressure".to_string()),
             alias: Some(1),
             value: Some(metric::Value::DoubleValue(10.0)),
             ..Default::default()
         }]);
-        client
-            .publish(
-                "spB/v1.0/group/DBIRTH/edge/device",
-                QoS::AtLeastOnce,
-                false,
-                birth,
-            )
-            .await?;
         let data = encode_payload(vec![Metric {
             alias: Some(1),
             value: Some(metric::Value::DoubleValue(42.25)),
             ..Default::default()
         }]);
-        client
-            .publish(
-                "spB/v1.0/group/DDATA/edge/device",
-                QoS::AtLeastOnce,
-                false,
-                data,
-            )
-            .await?;
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        event_task.abort();
+        for (topic, payload) in [
+            ("factory/line1/temperature", 12.5_f64.to_be_bytes().to_vec()),
+            ("factory/line1/count", 42_i64.to_be_bytes().to_vec()),
+            (
+                "factory/line1/json",
+                br#"{"outer":{"inner":77},"ok":true}"#.to_vec(),
+            ),
+            ("spB/v1.0/group/DBIRTH/edge/device", birth),
+            ("spB/v1.0/group/DDATA/edge/device", data),
+        ] {
+            client
+                .publish(topic, QoS::AtLeastOnce, false, payload)
+                .await?;
+            wait_for_publish_ack(&mut event_loop).await?;
+        }
         Ok(())
+    }
+}
+
+async fn wait_for_publish_ack(events: &mut rumqttc::EventLoop) -> Result<()> {
+    loop {
+        if let rumqttc::Event::Incoming(rumqttc::Packet::PubAck(_)) = events.poll().await? {
+            return Ok(());
+        }
     }
 }
 

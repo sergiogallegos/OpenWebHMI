@@ -3,9 +3,9 @@ id: CODEX-BM
 title: ADS notification fan-out fix — stop MPMC sample theft across subscriptions
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BM — ADS notification fan-out fix
@@ -80,6 +80,25 @@ All notification samples for every live ADS subscription reach their subscriber.
 - **Copy the neighbor:** the OPC UA `SubscriptionForwarder` already models "one notification source → per-subscription mpsc sink". Match that shape rather than inventing a new synchronization scheme.
 
 ## Codex log
+
+### 2026-12-28 21:49  codex [GPT-6]
+
+Confirmed ads 0.4.4 client.rs creates one unbounded MPMC channel and
+get_notification_channel clones its receiver. A single packet containing
+samples for two subscriptions reproduced the loss before the change. The
+second stream received no samples instead of 2.0 and 4.0.
+
+One receiver now routes by notification handle per ads-rs client. Registration
+holds delivery until the add response installs the route. Dropping a guard
+removes its routes and schedules notification deletion. AdsClientLike is
+unchanged. SubscriptionGuard::backend now wraps the TCP registration as well
+as native and mock guards. The client reference is weak so a live stream
+cannot keep a disconnected client alive. Samples omit source port, so an
+ambiguous active handle closes all routes until reconnect.
+
+All 28 Windows ADS tests passed three times, including the loopback TCP
+packet, overlap, stale handle and collision cases. Existing TwinCAT callback
+tests also passed. No live router or PLC acceptance is claimed.
 
 ## Claude review
 

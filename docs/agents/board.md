@@ -6,7 +6,7 @@
 
 Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the board. Results below come from bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**159 briefs** · 57 merged · 16 submitted · 46 in progress · 39 open · 1 rejected (AP). The open count includes superseded BB.
+**159 briefs** · 57 merged · 16 submitted · 48 in progress · 37 open · 1 rejected (AP). The open count includes superseded BB.
 
 **[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
@@ -24,8 +24,8 @@ Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the boar
 | Deferred | EtherNet/IP qualification · DA, CR | Controller power cycle, interrupted request recovery and the [24-hour continuous hardware run](../../VISION.md#v10-commitments--implementation-and-validation-required) remain pending by maintainer choice. Keep the release gate and distribution review open. |
 | P0 | Modbus TCP · BO | **Read-only hardware validation complete.** [Loopback checks](../gateway-drivers.md#reproduce-modbus-tcp-recovery) passed hostname resolution, short responses and recovery after a silent socket. [Cell 1](../../examples/projects/cell1-modbus/README.md) passed 53 signals, word-order checks and three simulator recoveries. The private 5069-L330ERM/A project passed the same 53 read-only mappings and both word orders over TCP. After a listener failure the revised bench project recovered on three A1 cable pulls. |
 | Deferred | Modbus qualification | Hardware writes, power cycle, 24-hour endurance and serial RTU remain untested. |
-| P0 | MQTT · BL | [Cell 1](../../examples/projects/cell1-mqtt/README.md) recovered all 53 signals from Good through Bad to Good in three plaintext loopback broker swaps. Retry and cache fixes landed in `232850f`. Remove the recovery test’s dependence on real retry time before submission. TLS, hardware and endurance remain unverified for this demo. |
-| P0 | ADS · BM, BN | TwinCAT simulation passed [Cell 1](../../examples/projects/cell1-ads/README.md) monitoring (53 tags) and Stop, Start and Reset alarm. [PackML](../../examples/projects/packml-ads/README.md) showed 21 good signals and four accepted cartons in five cycles. Both briefs remain open. The [ADS client](../../crates/driver-ads/src/driver.rs) still gets a receiver per subscription and [integer conversions](../../crates/driver-ads/src/symbols.rs) still use unchecked casts. |
+| P0 | MQTT · BL | [Cell 1](../../examples/projects/cell1-mqtt/README.md) recovered all 53 signals from Good through Bad to Good in three plaintext loopback broker swaps. The [retry checks](../gateway-drivers.md#mqtt-broker-recovery) now use virtual time. Three isolated Chrome runs matched all signals against independent snapshots before and after broker replacement. TLS, hardware and endurance remain unverified for this demo. |
+| P0 | ADS · BM, BN | TwinCAT simulation passed [Cell 1](../../examples/projects/cell1-ads/README.md) monitoring (53 tags) and Stop, Start and Reset alarm. [PackML](../../examples/projects/packml-ads/README.md) showed 21 good signals and four accepted cartons in five cycles. [TCP notification routing and checked integer conversions](../gateway-drivers.md#ads-notifications-and-integer-limits) passed 28 tests three times. The new TCP path used loopback fixtures. Physical validation remains open. |
 | P0 | Gateway hardening · BC–BH | Local Windows acceptance passed after the JWT startup fix in `6410770`. Three runs each covered HTTPS restore, Operator readback on a simulator and packaged Chrome recovery. [Audit checkpoints](../deployment/gateway-data.md#verify-audit-history) identified an older snapshot. Native Linux migration and independent review remain open. BD retains historical text matches. |
 | P1 | OPC UA kits · BP | [North Loop](../../examples/projects/cooling-plant/README.md) recorded 13 read-only measurements and a temperature excursion and recovery on CompactLogix with simulated equipment. [Orbit CNC](../../examples/projects/cnc-opcua/README.md) verified seven nodes and authenticated encrypted reads on CODESYS Control Win. Source loss was tested on a separate simulator. |
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
@@ -51,7 +51,7 @@ The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leav
 | Scope | Open | In progress | Submitted | Merged | Rejected |
 |---|---:|---:|---:|---:|---:|
 | Phases 0–3 | 0 | 0 | 0 | 22 | 0 |
-| Phase 4 | 25 | 30 | 12 | 35 | 1 |
+| Phase 4 | 23 | 32 | 12 | 35 | 1 |
 | Phase 5 | 14 | 16 | 4 | 0 | 0 |
 
 **Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. Reuse EP for a two-drive template, the cooling loop and machine examples. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
@@ -64,10 +64,10 @@ review remain in the task rows below.
 
 | Role | Ongoing responsibilities | Next assignment |
 |---|---|---|
-| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate BL retry timing and BM and BN acceptance with separate simulator and hardware evidence |
-| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Make MQTT retry tests deterministic, then review ADS notification delivery and integer bounds |
-| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Check how Runtime distinguishes lost signals, recovery and rejected writes |
-| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Repeat simulated broker recovery and verify independent ADS subscribers and range checks |
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate FC browser and process restart acceptance with separate evidence for change-only signals |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Check FC cold acquisition and restart behavior against the periodic source contract |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Verify FC display states for zero, expiry, unchanged recovery and change-only silence |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Reproduce FC with a connected silent source, late reader and gateway restart |
 
 **Milestone handoff.** The architect assigns distinct files and identifies shared
 contracts before parallel work begins. Backend and frontend engineers pair Rust
@@ -83,7 +83,7 @@ Record simulator, browser and hardware evidence separately.
 2. **Prove source fidelity with DX, CC and EF.** Round-trip a project through files and existing Designer forms. Preserve Python source, IDs and unrelated settings. Run the binding and clipping scenarios against the resulting revision. Current migration covers generated machine and pump layouts only.
 3. **Prove submission with DR and ED.** Use the existing authenticated revision protocol. Reject stale or denied drafts, verify the active revision and rehearse rollback. A local simulation package or successful review grants no publication authority.
 
-Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN retain retry, subscription and integer-range work. Track the existing briefs before opening another milestone for these tasks.
+Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. Next verify FC browser behavior and process restart. Track the existing briefs before opening another milestone for these tasks.
 
 ## Phase 4 — 1.0 release (in progress)
 
@@ -172,9 +172,9 @@ See ED and DR for deployment progress.
 | CODEX-BI | Gateway driver dispatch — route driver_type to the correct driver and adopt DriverSupervisor | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BI-gateway-driver-dispatch.md`](tasks/CODEX-BI-gateway-driver-dispatch.md) |
 | CODEX-BJ | DriverUpdate connection-state signal — distinguish one bad tag from a lost connection | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BJ-driverupdate-connection-state.md`](tasks/CODEX-BJ-driverupdate-connection-state.md) |
 | CODEX-BK | Rockwell rust-ethernet-ip 0.7 → 1.2 upgrade + target-type-aware writes | codex | submitted | 2026-08-25 codex [gpt-5] | [`CODEX-BK-rockwell-ethernet-ip-1.2-typed-writes.md`](tasks/CODEX-BK-rockwell-ethernet-ip-1.2-typed-writes.md) |
-| CODEX-BL | MQTT driver event-loop resilience — survive broker hiccups, propagate Bad on loss | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-BL-mqtt-eventloop-resilience.md`](tasks/CODEX-BL-mqtt-eventloop-resilience.md) |
-| CODEX-BM | ADS notification fan-out fix — stop MPMC sample theft across subscriptions | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BM-ads-notification-fanout.md`](tasks/CODEX-BM-ads-notification-fanout.md) |
-| CODEX-BN | ADS write range-checking — reject out-of-range integers instead of silent truncation | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BN-ads-write-range-checking.md`](tasks/CODEX-BN-ads-write-range-checking.md) |
+| CODEX-BL | MQTT driver event-loop resilience — survive broker hiccups, propagate Bad on loss | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-BL-mqtt-eventloop-resilience.md`](tasks/CODEX-BL-mqtt-eventloop-resilience.md) |
+| CODEX-BM | ADS notification fan-out fix — stop MPMC sample theft across subscriptions | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-BM-ads-notification-fanout.md`](tasks/CODEX-BM-ads-notification-fanout.md) |
+| CODEX-BN | ADS write range-checking — reject out-of-range integers instead of silent truncation | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-BN-ads-write-range-checking.md`](tasks/CODEX-BN-ads-write-range-checking.md) |
 | CODEX-BO | Modbus robustness — hostname/DNS, per-request timeouts, bounds-checked decode | codex | submitted | 2026-12-21 codex [GPT-6] | [`CODEX-BO-modbus-hostname-timeout-bounds.md`](tasks/CODEX-BO-modbus-hostname-timeout-bounds.md) |
 | CODEX-BP | OPC UA driver correctness + security — dead-session detect, subscription cleanup, security config, addressing | codex | submitted | 2026-12-21 codex [GPT-6] | [`CODEX-BP-opcua-correctness-security.md`](tasks/CODEX-BP-opcua-correctness-security.md) |
 | CODEX-BQ | Sparkplug B conformance — signed-int datatype decode, DEATH stale-marking, command writes | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BQ-sparkplug-conformance.md`](tasks/CODEX-BQ-sparkplug-conformance.md) |

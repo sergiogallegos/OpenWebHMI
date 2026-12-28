@@ -3,14 +3,29 @@
 use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::time::Duration;
-use tokio::net::{TcpListener, TcpStream};
-use tokio::task::JoinHandle;
 
 use futures_util::StreamExt;
 use openwebhmi_driver_api::{Driver, TagAddress};
 use openwebhmi_driver_mqtt::MqttDriver;
 use openwebhmi_protocol::{Quality, TagValue};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::task::JoinHandle;
 use tokio::time::timeout;
+
+const READY_TOPIC: &str = "test/ready";
+
+async fn wait_for_subscriptions(driver: &MqttDriver) {
+    // The broker processes this echo after all SUBSCRIBEs on the same connection.
+    let topic = TagAddress::new(READY_TOPIC);
+    let mut stream = driver.subscribe(vec![topic.clone()]).await.unwrap();
+    let marker = TagValue::String("ready".into());
+    driver.write(&topic, marker.clone()).await.unwrap();
+    let echo = timeout(Duration::from_secs(3), stream.next())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(echo.value, marker);
+}
 
 #[tokio::test]
 async fn sim_publishes_generic_and_sparkplug_updates() {
@@ -22,6 +37,7 @@ async fn sim_publishes_generic_and_sparkplug_updates() {
             "port": sim.port(),
             "client_id": "openwebhmi-mqtt-test",
             "topics": [
+                { "address": READY_TOPIC },
                 {
                     "address": "factory/line1/temperature",
                     "payload_type": "raw_float_be"
@@ -52,7 +68,7 @@ async fn sim_publishes_generic_and_sparkplug_updates() {
         .await
         .unwrap();
 
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    wait_for_subscriptions(&driver).await;
     sim.publish_once().await.unwrap();
     let first = timeout(Duration::from_secs(3), stream.next())
         .await
@@ -105,6 +121,7 @@ async fn sim_accepts_websocket_transport() {
             "client_id": "openwebhmi-mqtt-ws-test",
             "transport": "websocket",
             "topics": [
+                { "address": READY_TOPIC },
                 {
                     "address": "factory/line1/temperature",
                     "payload_type": "raw_float_be"
@@ -118,7 +135,7 @@ async fn sim_accepts_websocket_transport() {
         .await
         .unwrap();
 
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    wait_for_subscriptions(&driver).await;
     sim.publish_once().await.unwrap();
     let update = timeout(Duration::from_secs(3), stream.next())
         .await
@@ -186,6 +203,10 @@ async fn cell1_recovers_all_signals_after_tcp_loss() {
                         Quality::Bad
                     );
                 }
+                // Only advance the retry timer. Paused time can outrun real socket I/O.
+                tokio::time::pause();
+                tokio::time::advance(Duration::from_secs(1)).await;
+                tokio::time::resume();
                 sim.publish_assembly(720).await.unwrap();
                 connection = Some(relay(&listener, sim.addr()).await);
             } else if driver.read(&heartbeat).await.unwrap() == TagValue::Int(60) {
@@ -202,7 +223,9 @@ async fn cell1_recovers_all_signals_after_tcp_loss() {
             TagValue::Int(101)
         );
         driver.disconnect().await.unwrap();
-        connection.unwrap().abort();
+        let connection = connection.unwrap();
+        connection.abort();
+        let _ = connection.await;
     })
     .await
     .unwrap();

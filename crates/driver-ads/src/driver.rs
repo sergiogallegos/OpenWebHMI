@@ -1,7 +1,7 @@
 //! ADS driver implementation.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex as StdMutex};
+use std::sync::{Arc, Mutex as StdMutex, Weak};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
@@ -40,6 +40,7 @@ pub(crate) trait AdsClientLike: Send + Sync {
 struct RealAdsClient {
     client: Arc<StdMutex<ads::Client>>,
     target_net_id: ads::AmsNetId,
+    notifications: Arc<NotificationRegistry>,
 }
 
 impl RealAdsClient {
@@ -49,9 +50,30 @@ impl RealAdsClient {
         let timeouts = ads::Timeouts::new(Duration::from_millis(config.timeout_ms));
         let endpoint = (config.host.as_str(), config.tcp_port);
         let client = ads::Client::new(endpoint, timeouts, source).map_err(map_ads_error)?;
+        // ads-rs clones one competing receiver. Only this thread consumes it.
+        // It owns no client reference, so closing the socket ends the loop.
+        let receiver = client.get_notification_channel();
+        let notifications = Arc::new(NotificationRegistry::default());
+        let registry = notifications.clone();
+        std::thread::Builder::new()
+            .name("ads-notifications".into())
+            .spawn(move || {
+                while let Ok(notification) = receiver.recv() {
+                    for sample in notification.samples() {
+                        registry.route(sample.handle, sample.data);
+                    }
+                }
+                if let Ok(_registration) = registry.registration.lock()
+                    && let Ok(mut state) = registry.state.lock()
+                {
+                    state.close();
+                }
+            })
+            .map_err(|error| DriverError::Other(error.into()))?;
         Ok(Self {
             client: Arc::new(StdMutex::new(client)),
             target_net_id,
+            notifications,
         })
     }
 
@@ -135,15 +157,19 @@ impl AdsClientLike for RealAdsClient {
     ) -> DriverResult<SubscriptionGuard> {
         let client = self.client.clone();
         let target_net_id = self.target_net_id;
+        let notifications = self.notifications.clone();
         spawn_blocking_driver(move || {
-            let mut entry_map = BTreeMap::new();
-            let mut handles = Vec::new();
-            let receiver = {
-                let guard = client.lock().map_err(|_| {
-                    DriverError::Other(anyhow::anyhow!("ADS client mutex poisoned"))
-                })?;
-                let receiver = guard.get_notification_channel();
-                for entry in &entries {
+            let mut subscription = TcpSubscription {
+                client: Arc::downgrade(&client),
+                target_net_id,
+                notifications,
+                handles: Vec::with_capacity(entries.len()),
+            };
+            let guard = client
+                .lock()
+                .map_err(|_| DriverError::Other(anyhow::anyhow!("ADS client mutex poisoned")))?;
+            for entry in entries {
+                subscription.register(entry, &updates, |entry| {
                     let device = guard.device(ads::AmsAddr::new(target_net_id, entry.port));
                     let attributes = ads::notif::Attributes::new(
                         entry.size,
@@ -151,36 +177,12 @@ impl AdsClientLike for RealAdsClient {
                         Duration::from_millis(poll_rate_ms),
                         Duration::from_millis(poll_rate_ms),
                     );
-                    let handle = device
+                    device
                         .add_notification(entry.index_group, entry.index_offset, &attributes)
-                        .map_err(map_ads_error)?;
-                    handles.push((entry.port, handle));
-                    entry_map.insert(handle, entry.clone());
-                }
-                receiver
-            };
-
-            std::thread::spawn(move || {
-                while let Ok(notification) = receiver.recv() {
-                    for sample in notification.samples() {
-                        let Some(entry) = entry_map.get(&sample.handle) else {
-                            continue;
-                        };
-                        let result = decode_ads_value(entry.data_type, sample.data);
-                        let update = update_from_result(entry.raw.clone(), result, now_ms());
-                        if updates.send(update).is_err() {
-                            return;
-                        }
-                    }
-                }
-            });
-
-            Ok(SubscriptionGuard {
-                client: Some(client),
-                target_net_id,
-                handles,
-                backend_guard: None,
-            })
+                        .map_err(map_ads_error)
+                })?;
+            }
+            Ok(SubscriptionGuard::backend(subscription))
         })
         .await
     }
@@ -351,12 +353,16 @@ impl Driver for AdsDriver {
             client.clone().ensure_running(port).await?;
         }
         let guard = client.subscribe_symbols(entries, poll_rate_ms, tx).await?;
+        let client = Arc::downgrade(&client);
         // On-change callbacks can stay silent indefinitely, including after PLC STOP.
         // Ending the stream lets the gateway invalidate all tags and re-browse symbols.
         let lost = async move {
             loop {
                 for &port in &ports {
-                    if let Err(error) = client.clone().ensure_running(port).await {
+                    let Some(client) = client.upgrade() else {
+                        return;
+                    };
+                    if let Err(error) = client.ensure_running(port).await {
                         tracing::warn!(port, %error, "ADS runtime unavailable or not running");
                         return;
                     }
@@ -385,28 +391,128 @@ pub(crate) struct SubscriptionEntry {
 }
 
 pub(crate) struct SubscriptionGuard {
-    client: Option<Arc<StdMutex<ads::Client>>>,
-    target_net_id: ads::AmsNetId,
-    handles: Vec<(u16, ads::notif::Handle)>,
-    backend_guard: Option<Box<dyn Send + Sync>>,
+    _backend: Box<dyn Send + Sync>,
 }
 
 impl SubscriptionGuard {
-    #[cfg(windows)]
     pub(crate) fn backend(guard: impl Send + Sync + 'static) -> Self {
         Self {
-            client: None,
-            target_net_id: ads::AmsNetId([0; 6]),
-            handles: Vec::new(),
-            backend_guard: Some(Box::new(guard)),
+            _backend: Box::new(guard),
         }
     }
 }
 
-impl Drop for SubscriptionGuard {
+struct NotificationRoute {
+    entry: SubscriptionEntry,
+    updates: mpsc::UnboundedSender<DriverUpdate>,
+}
+
+#[derive(Default)]
+struct NotificationRegistry {
+    // The first sample can precede the add reply. Only the blocking receiver
+    // waits for that reply; stream Drop never waits for network I/O.
+    registration: StdMutex<()>,
+    state: StdMutex<NotificationState>,
+}
+
+#[derive(Default)]
+struct NotificationState {
+    closed: bool,
+    routes: BTreeMap<ads::notif::Handle, Arc<NotificationRoute>>,
+}
+
+impl NotificationState {
+    fn close(&mut self) {
+        self.closed = true;
+        self.routes.clear();
+    }
+}
+
+impl NotificationRegistry {
+    fn route(&self, handle: ads::notif::Handle, data: &[u8]) {
+        let route = {
+            let Ok(_registration) = self.registration.lock() else {
+                return;
+            };
+            let Ok(state) = self.state.lock() else {
+                return;
+            };
+            state.routes.get(&handle).cloned()
+        };
+        let Some(route) = route else {
+            tracing::debug!(handle, "ignoring unregistered ADS notification");
+            return;
+        };
+        let result = decode_ads_value(route.entry.data_type, data);
+        let _ = route.updates.send(update_from_result(
+            route.entry.raw.clone(),
+            result,
+            now_ms(),
+        ));
+    }
+}
+
+struct TcpSubscription {
+    client: Weak<StdMutex<ads::Client>>,
+    target_net_id: ads::AmsNetId,
+    notifications: Arc<NotificationRegistry>,
+    handles: Vec<(u16, ads::notif::Handle)>,
+}
+
+impl TcpSubscription {
+    fn register(
+        &mut self,
+        entry: SubscriptionEntry,
+        updates: &mpsc::UnboundedSender<DriverUpdate>,
+        add: impl FnOnce(&SubscriptionEntry) -> DriverResult<ads::notif::Handle>,
+    ) -> DriverResult<()> {
+        let _registration =
+            self.notifications.registration.lock().map_err(|_| {
+                DriverError::Other(anyhow::anyhow!("ADS registration mutex poisoned"))
+            })?;
+        let state = || {
+            self.notifications
+                .state
+                .lock()
+                .map_err(|_| DriverError::Other(anyhow::anyhow!("ADS routes mutex poisoned")))
+        };
+        if state()?.closed {
+            return Err(DriverError::NotConnected);
+        }
+        let handle = add(&entry)?;
+        let mut state = state()?;
+        // ads-rs samples omit the source port. A duplicate handle cannot
+        // unambiguously identify a route across two runtimes.
+        if let Some(active) = state.routes.get(&handle) {
+            if active.entry.port != entry.port {
+                self.handles.push((entry.port, handle));
+            }
+            state.close();
+            return Err(DriverError::Other(anyhow::anyhow!(
+                "duplicate active ADS notification handle {handle} on port {}; reconnect required",
+                entry.port
+            )));
+        }
+        self.handles.push((entry.port, handle));
+        state.routes.insert(
+            handle,
+            Arc::new(NotificationRoute {
+                entry,
+                updates: updates.clone(),
+            }),
+        );
+        Ok(())
+    }
+}
+
+impl Drop for TcpSubscription {
     fn drop(&mut self) {
-        let _ = self.backend_guard.take();
-        let Some(client) = self.client.take() else {
+        if let Ok(mut state) = self.notifications.state.lock() {
+            for &(_, handle) in &self.handles {
+                state.routes.remove(&handle);
+            }
+        }
+        let Some(client) = self.client.upgrade() else {
             return;
         };
         let target_net_id = self.target_net_id;
@@ -557,9 +663,185 @@ mod tests {
     use futures_util::FutureExt;
     use openwebhmi_driver_api::DriverEvent;
     use std::collections::VecDeque;
+    use std::io::{Read, Write};
+    use std::net::{TcpListener, TcpStream};
     use std::sync::atomic::{AtomicBool, Ordering};
 
     use super::*;
+
+    fn notification_entry(name: &str) -> SubscriptionEntry {
+        SubscriptionEntry {
+            raw: TagAddress::new(name),
+            port: 851,
+            index_group: 0x4020,
+            index_offset: 0,
+            size: 4,
+            data_type: AdsDataType::Real,
+        }
+    }
+
+    fn subscription(registry: &Arc<NotificationRegistry>) -> TcpSubscription {
+        TcpSubscription {
+            client: Weak::new(),
+            target_net_id: ads::AmsNetId([0; 6]),
+            notifications: registry.clone(),
+            handles: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn notification_handover_keeps_both_routes_live() {
+        let registry = Arc::new(NotificationRegistry::default());
+        let mut original = subscription(&registry);
+        let mut replacement = subscription(&registry);
+        let (first, mut old) = mpsc::unbounded_channel();
+        let (second, mut new) = mpsc::unbounded_channel();
+        original
+            .register(notification_entry("speed"), &first, |_| Ok(11))
+            .unwrap();
+        let original = SubscriptionGuard::backend(original);
+        std::thread::scope(|scope| {
+            replacement
+                .register(notification_entry("speed"), &second, |_| {
+                    let (started, waiting) = std::sync::mpsc::channel();
+                    let receiver = registry.clone();
+                    scope.spawn(move || {
+                        started.send(()).unwrap();
+                        receiver.route(11, &1_f32.to_le_bytes());
+                        receiver.route(22, &2_f32.to_le_bytes());
+                    });
+                    waiting.recv().unwrap();
+                    Ok(22)
+                })
+                .unwrap();
+        });
+        drop(original);
+        registry.route(22, &3_f32.to_le_bytes());
+        assert_eq!(old.try_recv().unwrap().value, TagValue::Real(1.));
+        assert_eq!(new.try_recv().unwrap().value, TagValue::Real(2.));
+        assert_eq!(new.try_recv().unwrap().value, TagValue::Real(3.));
+    }
+
+    #[test]
+    fn notification_drop_removes_only_its_routes() {
+        let registry = Arc::new(NotificationRegistry::default());
+        let mut original = subscription(&registry);
+        let mut survivor = subscription(&registry);
+        let (first, mut old) = mpsc::unbounded_channel();
+        let (second, mut live) = mpsc::unbounded_channel();
+        original
+            .register(notification_entry("old"), &first, |_| Ok(11))
+            .unwrap();
+        survivor
+            .register(notification_entry("live"), &second, |_| Ok(22))
+            .unwrap();
+        drop(SubscriptionGuard::backend(original));
+        registry.route(11, &1_f32.to_le_bytes());
+        registry.route(22, &2_f32.to_le_bytes());
+        assert!(old.try_recv().is_err());
+        assert_eq!(live.try_recv().unwrap().value, TagValue::Real(2.));
+        assert!(live.try_recv().is_err());
+    }
+
+    #[test]
+    fn notification_duplicate_port_handle_closes_all_routes_until_reconnect() {
+        let registry = Arc::new(NotificationRegistry::default());
+        let mut original = subscription(&registry);
+        let mut rejected = subscription(&registry);
+        let (first, mut live) = mpsc::unbounded_channel();
+        let (second, mut other) = mpsc::unbounded_channel();
+        original
+            .register(notification_entry("live"), &first, |_| Ok(11))
+            .unwrap();
+        rejected
+            .register(notification_entry("partial"), &second, |_| Ok(22))
+            .unwrap();
+        let mut entry = notification_entry("duplicate");
+        entry.port = 852;
+        assert!(rejected.register(entry, &second, |_| Ok(11)).is_err());
+        drop(rejected);
+        registry.route(11, &1_f32.to_le_bytes());
+        registry.route(22, &2_f32.to_le_bytes());
+        assert!(other.try_recv().is_err());
+        assert!(live.try_recv().is_err());
+        assert!(matches!(
+            original.register(notification_entry("retry"), &first, |_| Ok(33)),
+            Err(DriverError::NotConnected)
+        ));
+    }
+
+    // Exercise the real ads-rs channel. A single packet is indivisible even when
+    // two competing receiver threads are both waiting for their own handles.
+    fn reply_to_registration(socket: &mut TcpStream, handle: u32) -> [u8; 38] {
+        let mut header = [0; 38];
+        socket.read_exact(&mut header).unwrap();
+        assert_eq!(header[22..24], 6_u16.to_le_bytes());
+        socket.read_exact(&mut [0; 40]).unwrap();
+        header[6..22].rotate_left(8);
+        header[2..6].copy_from_slice(&40_u32.to_le_bytes());
+        header[24..26].copy_from_slice(&5_u16.to_le_bytes());
+        header[26..30].copy_from_slice(&8_u32.to_le_bytes());
+        socket.write_all(&header).unwrap();
+        socket.write_all(&[0; 4]).unwrap();
+        socket.write_all(&handle.to_le_bytes()).unwrap();
+        header
+    }
+
+    #[tokio::test]
+    async fn notification_fan_out_delivers_every_sample() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let config = AdsConfig {
+            tcp_port: listener.local_addr().unwrap().port(),
+            source: SourceAms::Auto,
+            ..AdsConfig::default()
+        };
+        let server = std::thread::spawn(move || {
+            let (mut socket, _) = listener.accept().unwrap();
+            reply_to_registration(&mut socket, 11);
+            let mut header = reply_to_registration(&mut socket, 22);
+            let samples = [(11_u32, 1_f32), (22, 2.), (11, 3.), (22, 4.)];
+            let mut payload = Vec::new();
+            payload.extend(1_u32.to_le_bytes());
+            payload.extend(0_u64.to_le_bytes());
+            payload.extend((samples.len() as u32).to_le_bytes());
+            for (handle, value) in samples {
+                payload.extend(handle.to_le_bytes());
+                payload.extend(4_u32.to_le_bytes());
+                payload.extend(value.to_le_bytes());
+            }
+            let length = payload.len() as u32;
+            header[2..6].copy_from_slice(&(36 + length).to_le_bytes());
+            header[22..24].copy_from_slice(&8_u16.to_le_bytes());
+            header[24..26].copy_from_slice(&4_u16.to_le_bytes());
+            header[26..30].copy_from_slice(&(4 + length).to_le_bytes());
+            socket.write_all(&header).unwrap();
+            socket.write_all(&length.to_le_bytes()).unwrap();
+            socket.write_all(&payload).unwrap();
+        });
+        let client = RealAdsClient::connect(config).unwrap();
+        let (first, mut first_updates) = mpsc::unbounded_channel();
+        let (second, mut second_updates) = mpsc::unbounded_channel();
+        let _first = client
+            .subscribe_symbols(vec![notification_entry("first")], 50, first)
+            .await
+            .unwrap();
+        let _second = client
+            .subscribe_symbols(vec![notification_entry("second")], 50, second)
+            .await
+            .unwrap();
+        server.join().unwrap();
+        for (name, updates, expected) in [
+            ("first", &mut first_updates, [1., 3.]),
+            ("second", &mut second_updates, [2., 4.]),
+        ] {
+            let mut received = Vec::new();
+            while let Some(update) = updates.recv().await {
+                assert_eq!(update.address.raw, name);
+                received.push(update.value);
+            }
+            assert_eq!(received, expected.map(TagValue::Real));
+        }
+    }
 
     #[derive(Default)]
     struct MockAdsClient {
@@ -614,12 +896,7 @@ mod tests {
                     now_ms(),
                 ));
             }
-            Ok(SubscriptionGuard {
-                client: None,
-                target_net_id: ads::AmsNetId([0; 6]),
-                handles: Vec::new(),
-                backend_guard: None,
-            })
+            Ok(SubscriptionGuard::backend(()))
         }
     }
 
