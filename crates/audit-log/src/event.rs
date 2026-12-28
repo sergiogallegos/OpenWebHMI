@@ -168,6 +168,13 @@ pub enum UserAdminAction {
         /// New primary role.
         to: Role,
     },
+    /// A role change involving multiple assignments.
+    RolesChanged {
+        /// All previous roles in assignment order.
+        from: Vec<Role>,
+        /// All replacement roles in assignment order.
+        to: Vec<Role>,
+    },
     /// Password changed.
     PasswordChanged,
 }

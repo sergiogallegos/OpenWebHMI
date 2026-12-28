@@ -231,15 +231,21 @@ impl AuthContext {
         self
     }
 
-    async fn report_session(&self, token: &str) -> Option<VerifiedSession> {
-        let session = self.sessions.verify(token).ok()?;
+    async fn verified_session(
+        &self,
+        token: &str,
+    ) -> Option<(VerifiedSession, TokioInstant, CancellationToken)> {
+        let (session, remaining) = self.sessions.verify_with_lifetime(token).ok()?;
+        let expires = TokioInstant::now().checked_add(remaining)?;
         let users = self.users.clone();
-        let name = session.username.clone();
-        let user = tokio::task::spawn_blocking(move || users.find_by_username(&name))
-            .await
-            .ok()?
-            .ok()??;
-        (user.id == session.user_id && user.roles == session.roles).then_some(session)
+        let (session, revoked) = tokio::task::spawn_blocking(move || {
+            let revoked = users.session_guard(&session).ok()??;
+            Some((session, revoked))
+        })
+        .await
+        .ok()??;
+        (expires > TokioInstant::now() && !revoked.is_cancelled())
+            .then_some((session, expires, revoked))
     }
 
     /// Create a websocket auth context.
@@ -696,8 +702,11 @@ where
     let (mut sink, mut incoming) = ws.split();
     let (out_tx, mut out_rx) = mpsc::channel::<ServerMessage>(OUTBOUND_CAPACITY);
     let (close_tx, close_rx) = oneshot::channel::<(CloseFrame, Option<ServerMessage>)>();
-    let (activity, mut expiry) =
-        tokio::sync::watch::channel((TokioInstant::now() + IDLE_TIMEOUT, None::<TokioInstant>));
+    let (activity, mut expiry) = tokio::sync::watch::channel((
+        TokioInstant::now() + IDLE_TIMEOUT,
+        None::<TokioInstant>,
+        CancellationToken::new(),
+    ));
 
     let writer_shutdown = shutdown.clone();
     let mut writer = AbortOnDropHandle::new(tokio::spawn(async move {
@@ -730,9 +739,10 @@ where
         // out_rx releases readers and forwarders waiting for outbound capacity.
         let watchdog = async {
             loop {
-                let (end, session_expiry) = *expiry.borrow_and_update();
+                let (end, session_expiry, revoked) = expiry.borrow_and_update().clone();
                 tokio::select! {
                     biased;
+                    _ = revoked.cancelled() => break true,
                     changed = expiry.changed() => if changed.is_err() { break false },
                     _ = tokio::time::sleep_until(end) => break session_expiry.is_some_and(|expires| expires <= TokioInstant::now()),
                 }
@@ -770,48 +780,54 @@ where
     }
     let authentication_deadline = tokio::time::sleep_until(deadline);
     tokio::pin!(authentication_deadline);
+    let mut revoked = CancellationToken::new();
     let mut session = match (&auth, token.as_deref()) {
-        (Some(auth), Some(token)) => match auth.sessions.verify_with_lifetime(token) {
-            Ok((session, lifetime)) => {
-                let expires = TokioInstant::now()
-                    .checked_add(lifetime)
-                    .context("invalid session lifetime")?;
-                authentication_deadline.as_mut().reset(expires);
-                Some(session)
+        (Some(auth), Some(token)) => {
+            match tokio::time::timeout_at(deadline, auth.verified_session(token)).await {
+                Ok(Some((session, expires, guard))) => {
+                    revoked = guard;
+                    authentication_deadline.as_mut().reset(expires);
+                    Some(session)
+                }
+                _ => {
+                    debug!("websocket session token rejected");
+                    send_message(
+                        &out_tx,
+                        ServerMessage::Error {
+                            code: "auth.required".to_string(),
+                            message: "session token is invalid or expired".to_string(),
+                        },
+                    )
+                    .await;
+                    drop(out_tx);
+                    let _ = tokio::time::timeout_at(deadline, &mut writer).await;
+                    return Ok(());
+                }
             }
-            Err(err) => {
-                debug!(error = %err, "websocket session token rejected");
-                send_message(
-                    &out_tx,
-                    ServerMessage::Error {
-                        code: "auth.required".to_string(),
-                        message: "session token is invalid or expired".to_string(),
-                    },
-                )
-                .await;
-                drop(out_tx);
-                let _ = tokio::time::timeout_at(deadline, &mut writer).await;
-                return Ok(());
-            }
-        },
+        }
         _ => None,
     };
-    let refresh_idle = |authentication: TokioInstant, signed_in: bool| {
-        let idle = TokioInstant::now() + IDLE_TIMEOUT;
-        // Allow the reader to send its session-expired notice first. A stalled
-        // reply must not hold this connection past the close grace period.
-        let end = if auth.is_some() {
-            idle.min(
-                authentication
-                    .checked_add(CLOSE_TIMEOUT)
-                    .unwrap_or(authentication),
-            )
-        } else {
-            idle
+    let refresh_idle =
+        |authentication: TokioInstant, signed_in: bool, revoked: &CancellationToken| {
+            let idle = TokioInstant::now() + IDLE_TIMEOUT;
+            // Allow the reader to send its session-expired notice first. A stalled
+            // reply must not hold this connection past the close grace period.
+            let end = if auth.is_some() {
+                idle.min(
+                    authentication
+                        .checked_add(CLOSE_TIMEOUT)
+                        .unwrap_or(authentication),
+                )
+            } else {
+                idle
+            };
+            activity.send_replace((end, signed_in.then_some(authentication), revoked.clone()));
         };
-        activity.send_replace((end, signed_in.then_some(authentication)));
-    };
-    refresh_idle(authentication_deadline.deadline(), session.is_some());
+    refresh_idle(
+        authentication_deadline.deadline(),
+        session.is_some(),
+        &revoked,
+    );
     let mut command_token = token;
     let mut command_offer = None;
     let mut open_views: Option<OpenProjectViews> = None;
@@ -824,6 +840,12 @@ where
             biased;
             _ = shutdown.cancelled() => {
                 shutdown_requested = true;
+                break;
+            }
+            _ = revoked.cancelled() => {
+                let (frame, notice) = expired_session_close();
+                close_notice = notice;
+                close_frame = Some(frame);
                 break;
             }
             _ = &mut authentication_deadline, if auth.is_some() => {
@@ -840,7 +862,11 @@ where
         let Some(item) = item else {
             break;
         };
-        refresh_idle(authentication_deadline.deadline(), session.is_some());
+        refresh_idle(
+            authentication_deadline.deadline(),
+            session.is_some(),
+            &revoked,
+        );
         let message = match item {
             Ok(message) => message,
             Err(err) => {
@@ -996,21 +1022,17 @@ where
                 };
                 match auth_result {
                     Ok(Some(user)) => {
-                        let issued = auth
-                            .sessions
-                            .issue(&user.id, &user.username, &user.roles)
-                            .and_then(|token| {
-                                auth.sessions
-                                    .verify_with_lifetime(&token)
-                                    .map(|(session, lifetime)| (token, session, lifetime))
-                            });
-                        match issued {
-                            Ok((token, verified, lifetime)) => {
-                                let expires = TokioInstant::now()
-                                    .checked_add(lifetime)
-                                    .context("invalid session lifetime")?;
+                        let token = auth.sessions.issue_user(&user)?;
+                        match tokio::time::timeout_at(
+                            authentication_deadline.deadline(),
+                            auth.verified_session(&token),
+                        )
+                        .await
+                        {
+                            Ok(Some((verified, expires, guard))) => {
+                                revoked = guard;
                                 authentication_deadline.as_mut().reset(expires);
-                                refresh_idle(expires, true);
+                                refresh_idle(expires, true, &revoked);
                                 let roles = user
                                     .roles
                                     .iter()
@@ -1041,7 +1063,9 @@ where
                                 )
                                 .await;
                             }
-                            Err(err) => send_error(&out_tx, "auth.session", err.to_string()).await,
+                            _ => {
+                                send_error(&out_tx, "auth.required", "session expired".into()).await
+                            }
                         }
                     }
                     Ok(None) => {
@@ -1062,7 +1086,8 @@ where
                     authentication_deadline
                         .as_mut()
                         .reset(TokioInstant::now() + limits.handshake_timeout());
-                    refresh_idle(authentication_deadline.deadline(), false);
+                    revoked = CancellationToken::new();
+                    refresh_idle(authentication_deadline.deadline(), false, &revoked);
                 }
                 command_token = None;
                 command_offer = None;
@@ -1187,7 +1212,9 @@ where
                     .await;
                     continue;
                 };
+                let guard = revoked.clone();
                 let ack_result = tokio::task::spawn_blocking(move || match engine.lock() {
+                    Ok(_) if guard.is_cancelled() => Err(AckError::Stale),
                     Ok(engine) => engine.ack_occurrence(&alarm_id, &occurrence_id, &who, note),
                     Err(_) => Err(AckError::Journal),
                 })
@@ -1315,8 +1342,8 @@ where
                     let denied = "Report access denied";
                     let context = auth.as_ref().ok_or(denied)?;
 
-                    let caller = context
-                        .report_session(command_token.as_deref().ok_or(denied)?)
+                    let (caller, _, _) = context
+                        .verified_session(command_token.as_deref().ok_or(denied)?)
                         .await
                         .ok_or(denied)?;
                     let selection;
@@ -1371,6 +1398,7 @@ where
                     auth,
                     session: session.as_ref(),
                     token: command_token.as_deref(),
+                    revoked: &revoked,
                     peer: peer_addr,
                     store: project_store.as_ref(),
                     drivers: &driver_handles,
@@ -1425,6 +1453,9 @@ where
                 )
                 .await
                 {
+                    continue;
+                }
+                if revoked.is_cancelled() {
                     continue;
                 }
                 handle_tag_write(
@@ -2181,25 +2212,57 @@ where
                     }
                 };
                 let target_user = username.clone();
-                match auth.users.upsert_user(UserPatch {
-                    username,
-                    password,
-                    roles,
-                }) {
-                    Ok(_) => {
+                let password_changed = password.is_some();
+                let users = auth.users.clone();
+                let guard = revoked.clone();
+                let expires = authentication_deadline.deadline();
+                let change = tokio::task::spawn_blocking(move || {
+                    users.upsert_user_if(
+                        UserPatch {
+                            username,
+                            password,
+                            roles,
+                        },
+                        || !guard.is_cancelled() && TokioInstant::now() < expires,
+                    )
+                })
+                .await?;
+                match change {
+                    Ok((user, previous)) => {
                         let actor = session
                             .as_ref()
                             .map(|session| session.username.clone())
                             .unwrap_or_else(|| "unknown".into());
-                        append_audit(
-                            session.as_ref(),
-                            peer_addr,
-                            AuditEvent::UserAdmin {
-                                actor,
-                                action: UserAdminAction::Created,
-                                target_user,
-                            },
-                        );
+                        let record = |action| {
+                            append_audit(
+                                session.as_ref(),
+                                peer_addr,
+                                AuditEvent::UserAdmin {
+                                    actor: actor.clone(),
+                                    action,
+                                    target_user: target_user.clone(),
+                                },
+                            )
+                        };
+                        if let Some(previous) = previous {
+                            if previous.roles != user.roles {
+                                record(match (previous.roles.as_slice(), user.roles.as_slice()) {
+                                    ([from], [to]) => UserAdminAction::RoleChanged {
+                                        from: *from,
+                                        to: *to,
+                                    },
+                                    _ => UserAdminAction::RolesChanged {
+                                        from: previous.roles,
+                                        to: user.roles,
+                                    },
+                                });
+                            }
+                            if password_changed {
+                                record(UserAdminAction::PasswordChanged);
+                            }
+                        } else {
+                            record(UserAdminAction::Created);
+                        }
                         send_user_list(&out_tx, auth).await
                     }
                     Err(err) => send_error(&out_tx, "user.upsert", err.to_string()).await,
@@ -2220,7 +2283,10 @@ where
                 {
                     continue;
                 }
-                match auth.users.delete_user(&user_id) {
+                match auth.users.delete_user_if(&user_id, || {
+                    !revoked.is_cancelled()
+                        && TokioInstant::now() < authentication_deadline.deadline()
+                }) {
                     Ok(()) => {
                         let actor = session
                             .as_ref()
@@ -2731,7 +2797,7 @@ where
         write_http_response(stream, 404, "Not Found", "text/plain", b"not found").await;
         return Ok(());
     };
-    let Some(session) = bearer_session(&auth, &request) else {
+    let Some(session) = bearer_session(&auth, &request).await else {
         write_http_response(
             stream,
             401,
@@ -2964,10 +3030,10 @@ fn parse_backup_restore_path(path: &str) -> Option<&str> {
     (!project_id.is_empty()).then_some(project_id)
 }
 
-fn bearer_session(auth: &AuthContext, request: &HttpRequest) -> Option<VerifiedSession> {
+async fn bearer_session(auth: &AuthContext, request: &HttpRequest) -> Option<VerifiedSession> {
     let header = request.headers.get("authorization")?;
     let token = header.strip_prefix("Bearer ")?;
-    auth.sessions.verify(token).ok()
+    Some(auth.verified_session(token).await?.0)
 }
 
 struct OpenProjectViews {

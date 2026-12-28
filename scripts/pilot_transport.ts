@@ -50,6 +50,12 @@ export async function pilotTransport(simulatorPort: number, signal: AbortSignal)
   const counts = { reads: 0, writes: 0, connections: 0, groupReads: 0 };
   const permittedWrite = Buffer.from([5, 0, 1, 255, 0]);
   let invalidRequest: Error | undefined;
+  let gate: ReturnType<typeof Promise.withResolvers<() => void>> | undefined;
+  function holdPermissive() {
+    assert(!gate);
+    gate = Promise.withResolvers<() => void>();
+    return gate.promise;
+  }
   function snapshot() {
     if (invalidRequest) throw invalidRequest;
     return { ...counts };
@@ -69,6 +75,12 @@ export async function pilotTransport(simulatorPort: number, signal: AbortSignal)
       if (frame[7] === 1) {
         counts.reads++;
         if (frame.readUInt16BE(8) === 0 && frame.readUInt16BE(10) >= 3) counts.groupReads++;
+        // Only the final preflight read addresses coil zero alone. Group polls pass through.
+        if (gate && frame.readUInt16BE(8) === 0 && frame.readUInt16BE(10) === 1) {
+          gate.resolve(() => { simulator.write(frame); });
+          gate = undefined;
+          return;
+        }
       } else {
         counts.writes++;
       }
@@ -108,7 +120,7 @@ export async function pilotTransport(simulatorPort: number, signal: AbortSignal)
   try {
     const modbusPort = await listen(modbus, signal);
     const url = "ws://" + host + ":" + await listen(web, signal);
-    return { modbusPort, url, route, disconnect, snapshot, close };
+    return { modbusPort, url, route, disconnect, snapshot, close, holdPermissive };
   } catch (error) {
     close();
     throw error;

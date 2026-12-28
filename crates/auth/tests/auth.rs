@@ -1,8 +1,78 @@
 use std::time::Duration;
 
+use jsonwebtoken::{EncodingKey, Header, encode};
 use openwebhmi_auth::{
-    Permission, Role, SessionManager, UserPatch, UserStore, ViewAcl, can_write_in_view,
+    Permission, Role, SessionManager, UserError, UserPatch, UserStore, ViewAcl, can_write_in_view,
 };
+use rusqlite::Connection;
+use tempfile::tempdir;
+
+#[test]
+fn password_reset_revokes_legacy_sessions_across_restart() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("users.sqlite");
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch(
+            r#"CREATE TABLE users (
+            id TEXT PRIMARY KEY, username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL, roles TEXT NOT NULL
+        );
+        INSERT INTO users VALUES ('legacy-id', 'alice', 'unused', '["Operator"]');"#,
+        )
+        .unwrap();
+    let users = UserStore::open(&path).unwrap();
+    let secret = b"fixture-only";
+    let sessions = SessionManager::new(secret.to_vec(), Duration::from_secs(60));
+    let legacy = encode(&Header::default(), &serde_json::json!({
+        "sub":"legacy-id", "username":"alice", "roles":["Operator"], "iat":1, "exp":4102444800_u64,
+    }), &EncodingKey::from_secret(secret)).unwrap();
+    let old = sessions.verify(&legacy).unwrap();
+    let sockets = [
+        users.session_guard(&old).unwrap().unwrap(),
+        users.session_guard(&old).unwrap().unwrap(),
+    ];
+    let mut patch = UserPatch {
+        username: "alice".into(),
+        password: None,
+        roles: vec![Role::Operator],
+    };
+    users.upsert_user(patch.clone()).unwrap();
+    assert!(sockets.iter().all(|token| !token.is_cancelled()));
+    patch.password = Some("new-test-password".into());
+    users.upsert_user(patch).unwrap();
+    assert!(sockets.iter().all(|token| token.is_cancelled()));
+    drop(users);
+
+    let users = UserStore::open(&path).unwrap();
+    assert!(users.session_guard(&old).unwrap().is_none());
+    let current = users
+        .authenticate("alice", "new-test-password")
+        .unwrap()
+        .unwrap();
+    let issued = sessions.issue_user(&current).unwrap();
+    let verified = sessions.verify(&issued).unwrap();
+    let socket = users.session_guard(&verified).unwrap().unwrap();
+    let stale = || !sockets[0].is_cancelled();
+    let update = UserPatch {
+        username: current.username.clone(),
+        password: None,
+        roles: vec![Role::Viewer],
+    };
+    assert!(matches!(
+        users.upsert_user_if(update, stale),
+        Err(UserError::Revoked)
+    ));
+    assert!(matches!(
+        users.delete_user_if(&current.id, stale),
+        Err(UserError::Revoked)
+    ));
+    assert_eq!(users.find_by_username("alice").unwrap().unwrap(), current);
+    assert!(!socket.is_cancelled());
+    users.delete_user(&current.id).unwrap();
+    assert!(socket.is_cancelled());
+    assert!(users.session_guard(&verified).unwrap().is_none());
+}
 
 #[test]
 fn bcrypt_round_trip_accepts_right_password_and_rejects_wrong_password() {

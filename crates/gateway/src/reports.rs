@@ -867,6 +867,7 @@ def report(samples):
                 ready: Notify::new(),
             },
             VerifiedSession {
+                session_revision: 0,
                 user_id: "one".into(),
                 username: "alice".into(),
                 roles: vec![Role::Operator],

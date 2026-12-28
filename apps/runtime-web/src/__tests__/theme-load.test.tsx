@@ -5,6 +5,33 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { GatewayClient } from "../gatewayClient";
 import { DEFAULT_THEME } from "@openwebhmi/protocol";
 import { App, applyRuntimeTheme, removeRuntimeTheme } from "../App";
+import { GatewayCell } from "../packml/GatewayCell";
+import { GatewayPlant } from "../cooling/GatewayPlant";
+import { Viewer } from "../cnc/Viewer";
+
+it.each([
+  ["PackML", GatewayCell], ["Cooling", GatewayPlant], ["CNC", Viewer],
+] as const)("returns the connected %s to sign-in after revocation", async (_, Monitor) => {
+  vi.spyOn(GatewayClient.prototype, "connect").mockImplementation(() => {});
+  const errors = vi.spyOn(GatewayClient.prototype, "onError");
+  vi.spyOn(GatewayClient.prototype, "login").mockResolvedValue({
+    kind: "auth.result", session_token: "temporary", user_id: "viewer", roles: ["Viewer"], error: null,
+  });
+  try {
+    render(<Monitor url="ws://localhost" />);
+    await act(async () => { fireEvent.submit(screen.getByLabelText("Password").closest("form")!); });
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    act(() => {
+      for (const [notify] of errors.mock.calls)
+        notify({ kind: "error", code: "auth.required", message: "Session revoked" });
+    });
+    expect(screen.queryByLabelText("Password")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Session revoked");
+  } finally {
+    cleanup();
+    vi.restoreAllMocks();
+  }
+});
 
 it("shows alarm and raw write errors without dismissing the operator's session", () => {
   localStorage.setItem("openwebhmi.sessionToken", "test-session");
@@ -66,6 +93,58 @@ it("pins the portable runtime to the local simulator and keeps login in memory",
     localStorage.clear();
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  }
+});
+
+it("explains session expiry and accepts a fresh Viewer login without reusing the operator identity", async () => {
+  localStorage.setItem("openwebhmi.sessionToken", "previous");
+  localStorage.setItem("openwebhmi.identity", JSON.stringify({ name: "alex", roles: ["Operator"] }));
+  vi.spyOn(GatewayClient.prototype, "connect").mockImplementation(() => {});
+  const errors = vi.spyOn(GatewayClient.prototype, "onError");
+  vi.spyOn(GatewayClient.prototype, "login")
+    .mockRejectedValueOnce(new Error("Invalid password"))
+    .mockResolvedValueOnce({
+      kind: "auth.result", session_token: "fresh", user_id: "alex", roles: ["Viewer"], error: null,
+    });
+  try {
+    render(<App />);
+    const [notify] = errors.mock.calls[0]!;
+    act(() => notify({ kind: "error", code: "auth.required", message: "Session expired" }));
+    expect(localStorage.getItem("openwebhmi.sessionToken")).toBeNull();
+    expect(localStorage.getItem("openwebhmi.identity")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Session ended. Sign in again.");
+    expect(screen.getByRole("alert").textContent).toContain("Session expired");
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "alex" } });
+    const form = screen.getByLabelText("Password").closest("form")!;
+    await act(async () => { fireEvent.submit(form); });
+    expect(screen.getByRole("alert").textContent).toBe("Invalid password");
+    await act(async () => { fireEvent.submit(form); });
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(localStorage.getItem("openwebhmi.sessionToken")).toBe("fresh");
+    expect(JSON.parse(localStorage.getItem("openwebhmi.identity")!)).toEqual({ name: "alex", roles: ["Viewer"] });
+  } finally {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  }
+});
+
+it("does not erase a newer session from another tab when the previous socket expires", () => {
+  localStorage.setItem("openwebhmi.sessionToken", "previous");
+  vi.spyOn(GatewayClient.prototype, "connect").mockImplementation(() => {});
+  const errors = vi.spyOn(GatewayClient.prototype, "onError");
+  try {
+    render(<App />);
+    const [notify] = errors.mock.calls[0]!;
+    localStorage.setItem("openwebhmi.sessionToken", "newer");
+    localStorage.setItem("openwebhmi.identity", JSON.stringify({ name: "sam", roles: ["Viewer"] }));
+    act(() => notify({ kind: "error", code: "auth.required", message: "Session expired" }));
+    expect(localStorage.getItem("openwebhmi.sessionToken")).toBe("newer");
+    expect(screen.getByText(/sam/)).toBeTruthy();
+  } finally {
+    cleanup();
+    localStorage.clear();
     vi.restoreAllMocks();
   }
 });

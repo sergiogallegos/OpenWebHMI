@@ -16,6 +16,7 @@ rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio-util = { version = "0.7.20", default-features = false, features = ["rt"] }
 uuid.workspace = true
 
 [dev-dependencies]

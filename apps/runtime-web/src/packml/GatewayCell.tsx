@@ -9,6 +9,7 @@ export function GatewayCell({ url }: { url: string }) {
     null,
   );
   const [source, setSource] = useState("Connecting");
+  const [sessionError, setSessionError] = useState<string>();
   const [frame, show] = useState<Frame | null>(null);
   const client = useMemo(
     () =>
@@ -33,7 +34,13 @@ export function GatewayCell({ url }: { url: string }) {
       if (state !== "connected")
         reset(state === "connecting" ? "Connecting" : "Disconnected");
     });
-    const error = client.onError(() => reset("Gateway error"));
+    const error = client.onError(({ code, message }) => {
+      if (code === "auth.required") {
+        reset("Connecting");
+        setSessionError(message);
+        login(null);
+      } else reset("Gateway error");
+    });
     client.openView("packml-ads", "overview", () => {
       reset(
         document.querySelector('meta[name="simulation"]')
@@ -80,6 +87,7 @@ export function GatewayCell({ url }: { url: string }) {
       <Login
         client={client}
         initialUser="viewer"
+        sessionError={sessionError}
         onAuthenticated={(token, user) => login({ token, name: user.name })}
       />
     );
@@ -90,6 +98,7 @@ export function GatewayCell({ url }: { url: string }) {
       user={session.name}
       logout={() => {
         client.logout();
+        setSessionError(undefined);
         login(null);
         show(null);
         setSource("Connecting");

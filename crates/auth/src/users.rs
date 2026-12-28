@@ -1,5 +1,6 @@
 //! SQLite-backed local user store.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
@@ -8,9 +9,11 @@ use base64::Engine;
 use bcrypt::{DEFAULT_COST, hash, verify};
 use rand::Rng;
 use rusqlite::{Connection, OptionalExtension, params};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::roles::Role;
+use crate::sessions::VerifiedSession;
 
 /// User returned by the local user store.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -21,6 +24,9 @@ pub struct User {
     pub username: String,
     /// Assigned roles.
     pub roles: Vec<Role>,
+    /// Persistent revision invalidating tokens after an account change.
+    #[serde(default)]
+    pub session_revision: i64,
 }
 
 /// User mutation payload.
@@ -46,28 +52,23 @@ pub struct BootstrapAdmin {
 /// SQLite-backed local user store.
 #[derive(Clone)]
 pub struct UserStore {
-    conn: Arc<Mutex<Connection>>,
+    state: Arc<Mutex<StoreState>>,
+}
+
+struct StoreState {
+    conn: Connection,
+    sessions: HashMap<String, CancellationToken>,
 }
 
 impl UserStore {
     /// Open or create a user store at `path`.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, UserError> {
-        let conn = Connection::open(path)?;
-        let store = Self {
-            conn: Arc::new(Mutex::new(conn)),
-        };
-        store.init()?;
-        Ok(store)
+        Self::init(Connection::open(path)?)
     }
 
     /// Open an in-memory user store.
     pub fn memory() -> Result<Self, UserError> {
-        let conn = Connection::open_in_memory()?;
-        let store = Self {
-            conn: Arc::new(Mutex::new(conn)),
-        };
-        store.init()?;
-        Ok(store)
+        Self::init(Connection::open_in_memory()?)
     }
 
     /// Create a first-run admin if no users exist.
@@ -104,10 +105,19 @@ impl UserStore {
     ) -> Result<User, UserError> {
         validate_username(username)?;
         validate_roles(&roles)?;
-        let id = Uuid::new_v4().to_string();
         let password_hash = hash(password, DEFAULT_COST)?;
+        Self::insert(&self.lock()?.conn, username, password_hash, roles)
+    }
+
+    fn insert(
+        conn: &Connection,
+        username: &str,
+        password_hash: String,
+        roles: Vec<Role>,
+    ) -> Result<User, UserError> {
+        let id = Uuid::new_v4().to_string();
         let roles_json = serde_json::to_string(&roles)?;
-        self.lock()?.execute(
+        conn.execute(
             "INSERT INTO users (id, username, password_hash, roles)
              VALUES (?1, ?2, ?3, ?4)",
             params![id, username, password_hash, roles_json],
@@ -116,50 +126,111 @@ impl UserStore {
             id,
             username: username.to_string(),
             roles,
+            session_revision: 0,
         })
     }
 
     /// Upsert a user by username.
     pub fn upsert_user(&self, patch: UserPatch) -> Result<User, UserError> {
+        self.upsert_user_if(patch, || true).map(|(user, _)| user)
+    }
+
+    /// Check authority after hashing, then return the saved and previous accounts for audit.
+    /// The predicate runs under the store lock and must not reenter this store.
+    pub fn upsert_user_if(
+        &self,
+        patch: UserPatch,
+        authorized: impl FnOnce() -> bool,
+    ) -> Result<(User, Option<User>), UserError> {
         validate_username(&patch.username)?;
         validate_roles(&patch.roles)?;
-        if let Some(existing) = self.find_by_username(&patch.username)? {
-            let roles_json = serde_json::to_string(&patch.roles)?;
-            if let Some(password) = patch.password {
-                let password_hash = hash(password, DEFAULT_COST)?;
-                self.lock()?.execute(
-                    "UPDATE users SET password_hash = ?1, roles = ?2 WHERE id = ?3",
-                    params![password_hash, roles_json, existing.id],
-                )?;
-            } else {
-                self.lock()?.execute(
-                    "UPDATE users SET roles = ?1 WHERE id = ?2",
-                    params![roles_json, existing.id],
-                )?;
-            }
-            Ok(User {
-                roles: patch.roles,
-                ..existing
-            })
-        } else {
-            let Some(password) = patch.password else {
-                return Err(UserError::PasswordRequired);
-            };
-            self.create_user(&patch.username, &password, patch.roles)
+        let password_hash = patch
+            .password
+            .map(|password| hash(password, DEFAULT_COST))
+            .transpose()?;
+        let mut state = self.lock()?;
+        if !authorized() {
+            return Err(UserError::Revoked);
         }
+        let Some((existing, _)) = Self::find_with_hash(&state.conn, &patch.username)? else {
+            let password_hash = password_hash.ok_or(UserError::PasswordRequired)?;
+            return Self::insert(&state.conn, &patch.username, password_hash, patch.roles)
+                .map(|user| (user, None));
+        };
+        if password_hash.is_none() && patch.roles == existing.roles {
+            return Ok((existing.clone(), Some(existing)));
+        }
+        let roles_json = serde_json::to_string(&patch.roles)?;
+        let session_revision = state.conn.query_row(
+            "UPDATE users SET password_hash = COALESCE(?1, password_hash), roles = ?2,
+                session_revision = session_revision + 1 WHERE id = ?3 RETURNING session_revision",
+            params![password_hash, roles_json, existing.id],
+            |row| row.get(0),
+        )?;
+        if let Some(token) = state.sessions.remove(&existing.id) {
+            token.cancel();
+        }
+        Ok((
+            User {
+                roles: patch.roles,
+                session_revision,
+                ..existing.clone()
+            },
+            Some(existing),
+        ))
     }
 
     /// Delete a user by id.
     pub fn delete_user(&self, user_id: &str) -> Result<(), UserError> {
-        self.lock()?
+        self.delete_user_if(user_id, || true)
+    }
+
+    /// Recheck the caller's authority under the store lock before deleting an account.
+    /// The predicate must not reenter this store.
+    pub fn delete_user_if(
+        &self,
+        user_id: &str,
+        authorized: impl FnOnce() -> bool,
+    ) -> Result<(), UserError> {
+        let mut state = self.lock()?;
+        if !authorized() {
+            return Err(UserError::Revoked);
+        }
+        state
+            .conn
             .execute("DELETE FROM users WHERE id = ?1", params![user_id])?;
+        if let Some(token) = state.sessions.remove(user_id) {
+            token.cancel();
+        }
         Ok(())
+    }
+
+    /// Check the signed identity and register for revocation under the same lock.
+    pub fn session_guard(
+        &self,
+        session: &VerifiedSession,
+    ) -> Result<Option<CancellationToken>, UserError> {
+        let mut state = self.lock()?;
+        let Some((user, _)) = Self::find_with_hash(&state.conn, &session.username)? else {
+            return Ok(None);
+        };
+        if user.id != session.user_id
+            || user.roles != session.roles
+            || user.session_revision != session.session_revision
+        {
+            return Ok(None);
+        }
+        Ok(Some(
+            state.sessions.entry(user.id).or_default().child_token(),
+        ))
     }
 
     /// List users ordered by username.
     pub fn list_users(&self) -> Result<Vec<User>, UserError> {
-        let conn = self.lock()?;
-        let mut stmt = conn.prepare("SELECT id, username, roles FROM users ORDER BY username")?;
+        let state = self.lock()?;
+        let mut stmt = state
+            .conn
+            .prepare("SELECT id, username, roles, session_revision FROM users ORDER BY username")?;
         let rows = stmt.query_map([], |row| {
             let roles_json: String = row.get(2)?;
             let roles = parse_roles_json(&roles_json)?;
@@ -167,6 +238,7 @@ impl UserStore {
                 id: row.get(0)?,
                 username: row.get(1)?,
                 roles,
+                session_revision: row.get(3)?,
             })
         })?;
         rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
@@ -174,7 +246,8 @@ impl UserStore {
 
     /// Authenticate a username and password.
     pub fn authenticate(&self, username: &str, password: &str) -> Result<Option<User>, UserError> {
-        let Some((user, password_hash)) = self.find_with_hash(username)? else {
+        let found = Self::find_with_hash(&self.lock()?.conn, username)?;
+        let Some((user, password_hash)) = found else {
             return Ok(None);
         };
         if verify(password, &password_hash)? {
@@ -186,33 +259,54 @@ impl UserStore {
 
     /// Find a user by username.
     pub fn find_by_username(&self, username: &str) -> Result<Option<User>, UserError> {
-        self.find_with_hash(username)
-            .map(|user| user.map(|(user, _)| user))
+        Self::find_with_hash(&self.lock()?.conn, username).map(|user| user.map(|(user, _)| user))
     }
 
-    fn init(&self) -> Result<(), UserError> {
-        self.lock()?.execute_batch(
+    fn init(mut conn: Connection) -> Result<Self, UserError> {
+        let transaction =
+            conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        transaction.execute_batch(
             "CREATE TABLE IF NOT EXISTS users (
                 id TEXT PRIMARY KEY,
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
-                roles TEXT NOT NULL
+                roles TEXT NOT NULL,
+                session_revision INTEGER NOT NULL DEFAULT 0
             );",
         )?;
-        Ok(())
+        if !transaction
+            .prepare("SELECT * FROM users LIMIT 0")?
+            .column_names()
+            .contains(&"session_revision")
+        {
+            transaction.execute_batch(
+                "ALTER TABLE users ADD COLUMN session_revision INTEGER NOT NULL DEFAULT 0",
+            )?;
+        }
+        transaction.commit()?;
+        Ok(Self {
+            state: Arc::new(Mutex::new(StoreState {
+                conn,
+                sessions: HashMap::new(),
+            })),
+        })
     }
 
     fn user_count(&self) -> Result<u64, UserError> {
         let count: i64 = self
             .lock()?
+            .conn
             .query_row("SELECT COUNT(*) FROM users", [], |row| row.get(0))?;
         Ok(count.max(0) as u64)
     }
 
-    fn find_with_hash(&self, username: &str) -> Result<Option<(User, String)>, UserError> {
-        self.lock()?
+    fn find_with_hash(
+        conn: &Connection,
+        username: &str,
+    ) -> Result<Option<(User, String)>, UserError> {
+        conn
             .query_row(
-                "SELECT id, username, password_hash, roles FROM users WHERE username = ?1",
+                "SELECT id, username, password_hash, roles, session_revision FROM users WHERE username = ?1",
                 params![username],
                 |row| {
                     let roles_json: String = row.get(3)?;
@@ -222,6 +316,7 @@ impl UserStore {
                             id: row.get(0)?,
                             username: row.get(1)?,
                             roles,
+                            session_revision: row.get(4)?,
                         },
                         row.get(2)?,
                     ))
@@ -231,8 +326,8 @@ impl UserStore {
             .map_err(Into::into)
     }
 
-    fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>, UserError> {
-        self.conn.lock().map_err(|_| UserError::Poisoned)
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, StoreState>, UserError> {
+        self.state.lock().map_err(|_| UserError::Poisoned)
     }
 }
 
@@ -240,6 +335,9 @@ impl UserStore {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum UserError {
+    /// The actor is no longer authorized to make this change.
+    #[error("session revoked")]
+    Revoked,
     /// SQLite error.
     #[error(transparent)]
     Sqlite(#[from] rusqlite::Error),

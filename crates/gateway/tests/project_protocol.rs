@@ -200,13 +200,11 @@ async fn project_backup_exports_downloads_restores_over_http_side_channel() {
     seed_project(&source_store);
 
     let users = UserStore::memory().unwrap();
-    users
+    let admin = users
         .create_user("admin", "admin-pass", vec![Role::Administrator])
         .unwrap();
     let sessions = SessionManager::new(b"backup-test-secret".to_vec(), Duration::from_secs(60));
-    let token = sessions
-        .issue("admin-id", "admin", &[Role::Administrator])
-        .unwrap();
+    let token = sessions.issue_user(&admin).unwrap();
     let auth = server::AuthContext::new(users, sessions);
 
     let ws_listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -321,6 +319,13 @@ async fn backup_restore_rejects_bodies_over_the_configured_limit() {
     server.abort();
 }
 
+fn role_token(users: &UserStore, sessions: &SessionManager, role: Role) -> String {
+    let user = users
+        .create_user(role.as_str(), "fixture-only", vec![role])
+        .unwrap();
+    sessions.issue_user(&user).unwrap()
+}
+
 #[tokio::test]
 async fn backup_restore_checks_authorization_before_requiring_a_body() {
     let dir = tempdir().unwrap();
@@ -328,10 +333,9 @@ async fn backup_restore_checks_authorization_before_requiring_a_body() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let sessions = SessionManager::new(b"backup-test-secret".to_vec(), Duration::from_secs(60));
-    let operator = sessions
-        .issue("operator-id", "operator", &[Role::Operator])
-        .unwrap();
-    let auth = server::AuthContext::new(UserStore::memory().unwrap(), sessions);
+    let users = UserStore::memory().unwrap();
+    let operator = role_token(&users, &sessions, Role::Operator);
+    let auth = server::AuthContext::new(users, sessions);
     let server = tokio::spawn(server::serve_backup_http(listener, store, auth, None, 4));
 
     for (authorization, status, message) in [
@@ -373,11 +377,9 @@ async fn authenticated_tag_writes_require_a_current_open_view_grant() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let sessions = SessionManager::new(b"view-test-secret".to_vec(), Duration::from_secs(60));
-    let token = sessions
-        .issue("operator-id", "operator", &[Role::Operator])
-        .unwrap();
-    let auth = server::AuthContext::new(UserStore::memory().unwrap(), sessions)
-        .with_write_project("demo".into());
+    let users = UserStore::memory().unwrap();
+    let token = role_token(&users, &sessions, Role::Operator);
+    let auth = server::AuthContext::new(users, sessions).with_write_project("demo".into());
     let gateway = tokio::spawn(server::serve_with_project_store_driver_handles_and_auth(
         listener,
         TagStore::new(),
@@ -623,7 +625,7 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
         .create_user("engineer", password, vec![Role::Designer])
         .unwrap();
     let sessions = SessionManager::new(b"cli-revision-test".to_vec(), Duration::from_secs(120));
-    let token = |role| sessions.issue("id", "test", &[role]).unwrap();
+    let token = |role| role_token(&users, &sessions, role);
     let admin = token(Role::Administrator);
     let designer = token(Role::Designer);
     let operator = token(Role::Operator);
@@ -886,7 +888,8 @@ async fn authenticated_view_revisions_isolate_drafts_and_reject_stale_publish() 
         view.root.props["text"] = serde_json::json!("After");
     }
     let sessions = SessionManager::new(b"revision-test".to_vec(), Duration::from_secs(60));
-    let token = |role| sessions.issue("id", "test", &[role]).unwrap();
+    let users = UserStore::memory().unwrap();
+    let token = |role| role_token(&users, &sessions, role);
     let admin = token(Role::Administrator);
     let designer = token(Role::Designer);
     let operator = token(Role::Operator);
@@ -897,7 +900,7 @@ async fn authenticated_view_revisions_isolate_drafts_and_reject_stale_publish() 
         TagStore::new(),
         Some(store.clone()),
         DriverHandles::new(),
-        server::AuthContext::new(UserStore::memory().unwrap(), sessions),
+        server::AuthContext::new(users, sessions),
     ));
     let connect = |token: String| connect_async(format!("ws://{addr}/?token={token}"));
     let (mut author, _) = connect(designer).await.unwrap();

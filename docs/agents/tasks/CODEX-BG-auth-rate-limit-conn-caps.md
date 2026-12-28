@@ -119,6 +119,19 @@ tests including lockout, handshake deadline, socket reuse, message and
 subscription limits and session expiry. Immediate role revocation remains
 a separate question.
 
+### 2026-12-28 22:54  codex [GPT-6]
+
+The old gateway accepted an acknowledgment from a demoted Operator and
+allowed reconnect with the original token. Persisted account revisions
+now invalidate older tokens after role edits and password resets. Account
+deletion also ends live sessions. Tests covered migration, reopen, stale
+administrator edits and role restoration. External database edits do not
+notify live sockets. Three consecutive Windows runs of
+`node scripts/verify_shared_pilot.ts --revocation` checked two live
+sockets, old token rejection, read-only Viewer access and the full audit
+record for a secondary role change. An earlier audit read hit a SQLite
+lock. The read-only verifier now uses a bounded busy timeout. No PLC test.
+
 ## Claude review
 
 ## Verdict

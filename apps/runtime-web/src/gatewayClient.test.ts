@@ -747,6 +747,42 @@ it("keeps a gateway interruption distinct from a receipt across reconnect and wa
   viewer.client.disconnect();
 });
 
+it.each(["auth.required", "policy close"])("ends a revoked session on %s without reconnecting or carrying a pending request into Viewer access", (cause) => {
+  vi.useFakeTimers();
+  const { client, first, open, definition, ready, decision, state } = commandSession();
+  try {
+    const error = vi.fn();
+    client.onError(error);
+    first.deliver(ready);
+    first.deliver(definition);
+    const oldRequest = state()!.request;
+    oldRequest(15.5, true);
+    expect(state()?.result).toBe("pending");
+    const revoked = { kind: "error", code: "auth.required", message: "Session expired" };
+    if (cause === "auth.required") first.deliver(revoked);
+    else first.socket.onclose?.({ code: 1008, reason: revoked.message } as CloseEvent);
+    expect(error).toHaveBeenCalledWith(revoked);
+    expect(client.state).toBe("closed");
+    expect(state()).toBeUndefined();
+    first.socket.close();
+    vi.runAllTimers();
+    expect(MockWebSocket.instances.at(-1)).toBe(first.socket);
+
+    const viewer = open();
+    viewer.deliver(definition);
+    first.deliver(ready);
+    first.deliver(decision);
+    oldRequest(15.5, true);
+    state()!.request(15.5, true);
+    expect(state()?.unavailable).toBe("Read only");
+    expect(state()?.result).toBeUndefined();
+    expect(viewer.frames().map(frame => frame.kind)).toEqual(["view.open", "command.watch"]);
+  } finally {
+    client.disconnect();
+    vi.useRealTimers();
+  }
+});
+
 it("looks up only the interrupted request on a fresh offer without replaying it", () => {
   const { client, first, open, definition, ready, decision, action, state } = commandSession();
   first.deliver(ready);

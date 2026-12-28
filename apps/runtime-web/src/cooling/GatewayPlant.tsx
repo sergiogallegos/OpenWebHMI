@@ -7,6 +7,7 @@ import { Plant } from "./Plant";
 export function GatewayPlant({ url }: { url: string }) {
   const [token, authorize] = useState<string | null>(null);
   const [status, setStatus] = useState("Connecting");
+  const [sessionError, setSessionError] = useState<string>();
   const [state, update] = useState(() => initial(false, Date.now()));
   const client = useMemo(
     () => new GatewayClient({ url, tokenProvider: () => token }),
@@ -29,9 +30,14 @@ export function GatewayPlant({ url }: { url: string }) {
         setStatus(connection === "connecting" ? "Connecting" : "Disconnected");
       }
     });
-    const error = client.onError(() => {
+    const error = client.onError(({ code, message }) => {
       reset();
-      setStatus("Gateway error");
+      if (code === "auth.required") {
+        setSessionError(message);
+        authorize(null);
+        update(initial(false, Date.now()));
+        setStatus("Connecting");
+      } else setStatus("Gateway error");
     });
     client.openView("cooling-plant", "overview", () => {
       reset();
@@ -67,7 +73,7 @@ export function GatewayPlant({ url }: { url: string }) {
   }, [client, token]);
   if (!token)
     return (
-      <Login client={client} initialUser="viewer" onAuthenticated={authorize} />
+      <Login client={client} initialUser="viewer" sessionError={sessionError} onAuthenticated={authorize} />
     );
   return (
     <Plant
@@ -77,6 +83,7 @@ export function GatewayPlant({ url }: { url: string }) {
         <button
           onClick={() => {
             client.logout();
+            setSessionError(undefined);
             authorize(null);
             update(initial(false, Date.now()));
             setStatus("Connecting");

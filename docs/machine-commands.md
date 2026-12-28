@@ -205,6 +205,32 @@ The losing request can finish last, so a screen can show **Observed rejected**
 while the winning request remains latched. Match each result to its request
 ID and use the independent feedback to determine whether the machine is running.
 
+### Change an Operator to a Viewer
+
+Run both checks with the same prerequisites as the shared gateway pilot.
+
+```sh
+node scripts/verify_shared_pilot.ts --revocation
+node scripts/verify_shared_pilot.ts --revocation-browser
+```
+
+The first check opens two sockets for one Operator. An administrator changes
+the account to Viewer while a Start offer and an unacknowledged alarm are
+visible. Both sockets must end and the old token must fail on reconnect.
+Signing in again with the same password must allow inspection of the same
+occurrence while denying Start and acknowledgment.
+
+The Chrome check pauses the final Modbus permissive read after Start is
+pending. The administrator changes the role before the relay releases the
+read. Runtime must return to sign-in and clear the old credentials. After
+sign-in the controls must be read-only. The audit log must link the original
+request to an allowed authorization and a rejected result with reason
+`authorization_changed`, and attribute the role change to the administrator.
+Both checks require zero Modbus writes.
+
+Changing a role cannot recall a write already sent to the device. Check the
+command result and independent machine feedback before deciding what to do next.
+
 ## Display components
 
 SignalChip binds one Boolean `value` and offers custom true and false text.

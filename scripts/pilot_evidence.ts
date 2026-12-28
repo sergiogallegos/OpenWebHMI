@@ -8,11 +8,24 @@ const alarm = "request-latched";
 
 type Decision = { request_id: string; action: string; reason: string; outcome: "accepted" | "rejected" };
 
+export function verifyRoleChange(work: string, username: string, expected: object) {
+  const audit = new DatabaseSync(join(work, "data", "openwebhmi-audit.sqlite"), { readOnly: true, timeout: 5000 });
+  try {
+    const change = audit.prepare("SELECT payload FROM audit_log WHERE kind='UserAdmin' ORDER BY id DESC LIMIT 1").get();
+    const record = JSON.parse(String(change?.payload));
+    assert.equal(record.actor, "admin");
+    assert.equal(record.target_user, username);
+    assert.deepEqual(record.action, expected);
+  } finally {
+    audit.close();
+  }
+}
+
 export function verifyEvidence(work: string, occurrenceId: string, winner: string): Decision[] {
   const actors = ["operator", "peer"];
   const decisions: Decision[] = [];
   assert(actors.includes(winner));
-  const audit = new DatabaseSync(join(work, "data", "openwebhmi-audit.sqlite"), { readOnly: true });
+  const audit = new DatabaseSync(join(work, "data", "openwebhmi-audit.sqlite"), { readOnly: true, timeout: 5000 });
   try {
     // The two requests may interleave. Each must have exactly one complete audit trail.
     const rows = audit.prepare("SELECT user, payload FROM audit_log WHERE kind='MachineCommand' ORDER BY id").all();
@@ -44,7 +57,7 @@ export function verifyEvidence(work: string, occurrenceId: string, winner: strin
   }
 
   assert(occurrenceId);
-  const journal = new DatabaseSync(join(work, "data", "openwebhmi-alarms.sqlite"), { readOnly: true });
+  const journal = new DatabaseSync(join(work, "data", "openwebhmi-alarms.sqlite"), { readOnly: true, timeout: 5000 });
   try {
     const rows = journal.prepare(
       "SELECT project_id, alarm_id, occurrence_id, from_state, to_state, who, ts_ms FROM alarm_journal ORDER BY rowid",

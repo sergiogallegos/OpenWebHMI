@@ -112,6 +112,17 @@ audited script sink. Three Windows runs used an Operator account to open the
 phase1-demo home view and read back a Setpoint change from 0 to 42.5 on the
 loopback Rockwell simulator. No physical controller was connected.
 
+### 2026-12-28 22:54  codex [GPT-6]
+
+The old gateway accepted Start when an administrator changed the Operator
+to Viewer during the last Modbus permissive read. The dispatch guard now
+rechecks the session after the read. Three Windows Chrome runs of
+`node scripts/verify_shared_pilot.ts --revocation-browser` recorded zero
+writes, initial authorization and a retained rejection with reason
+`authorization_changed`. The same account signed back in as Viewer and
+saw the original alarm with Start and acknowledgment disabled. A write
+already sent to a device cannot be recalled. No physical controller test.
+
 ## Claude review
 
 ## Verdict

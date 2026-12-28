@@ -6,14 +6,17 @@ import type { GatewayClient } from "../gatewayClient";
 type LoginProps = {
   client: GatewayClient;
   initialUser?: string;
+  sessionError?: string;
   portable?: boolean;
   onAuthenticated(token: string, identity: SessionIdentity): void;
 };
 
-export function Login({ client, onAuthenticated, initialUser = "admin", portable }: LoginProps) {
+export function Login({ client, onAuthenticated, initialUser = "admin", portable, sessionError }: LoginProps) {
   const [username, setUsername] = useState(initialUser);
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(
+    sessionError === undefined ? null : `Session ended. Sign in again. ${sessionError}`.trim(),
+  );
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent) => {

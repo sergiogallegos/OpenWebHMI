@@ -5,12 +5,16 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runBrowser } from "./check_shared_pilot.ts";
+import { runRevocation } from "./check_revocation.ts";
 import { loopbackFixture } from "./loopback_fixture.ts";
-import { verifyEvidence } from "./pilot_evidence.ts";
+import { verifyEvidence, verifyRoleChange } from "./pilot_evidence.ts";
 import { pilotTransport } from "./pilot_transport.ts";
 
 const project = "shared-pilot";
 const view = "home";
+const mode = process.argv[2];
+assert(process.argv.length === 2 || (process.argv.length === 3 &&
+  (mode === "--revocation" || mode === "--revocation-browser")));
 const work = mkdtempSync(join(tmpdir(), "openwebhmi-pilot-"));
 const root = join(work, "projects", project);
 const policy = join(work, "policy.json");
@@ -55,7 +59,8 @@ address = "1/coils/${coil}"
   }));
   // A request latches on this simulator. A separate coil is the only actual-state signal.
   writeFileSync(join(root, "alarms", "alarms.json"), JSON.stringify([{
-    id: "request-latched", label: "Request latched", priority: 2, tag_path: "cell/request",
+    id: "request-latched", label: mode ? "Permission present" : "Request latched",
+    priority: 2, tag_path: mode ? "cell/allowed" : "cell/request",
     condition: { kind: "equals", value: { type: "bool", value: true } },
     message: "Check independent feedback", enabled: true, require_ack: true,
   }]));
@@ -89,6 +94,29 @@ async function run() {
       const role = username === "viewer" ? "Viewer" : "Operator";
       admin.send({ kind: "user.upsert", username, password, roles: [role] });
       assert.equal((await admin.next()).kind, "user.list");
+    }
+    if (mode) {
+      const demote = async () => {
+        admin.send({ kind: "user.upsert", username: "operator", roles: ["Viewer"] });
+        assert.equal((await admin.next()).kind, "user.list");
+      };
+      const fixture = {
+        url: relay.url, project, view, password, signal: deadline, demote, snapshot: relay.snapshot,
+      };
+      if (mode === "--revocation-browser") {
+        const { checkBrowserRevocation } = await import("./check_browser_revocation.ts");
+        await checkBrowserRevocation({ ...fixture, work, holdPermissive: relay.holdPermissive });
+      } else {
+        await runRevocation(fixture);
+        admin.send({ kind: "user.upsert", username: "peer", roles: ["Operator", "Viewer"] });
+        assert.equal((await admin.next()).kind, "user.list");
+        verifyRoleChange(work, "peer", {
+          type: "RolesChanged", from: ["Operator"], to: ["Operator", "Viewer"],
+        });
+      }
+      assert.equal(relay.snapshot().writes, 0);
+      console.log(JSON.stringify({ phase: mode.slice(2), ...relay.snapshot() }));
+      return;
     }
   } finally {
     admin.close();

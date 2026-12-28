@@ -31,7 +31,9 @@ interface AppProps {
 export function App({ portable = false }: AppProps) {
   // Remount the subscriptions and cached tag values when the operator changes.
   const [generation, setGeneration] = useState(0);
-  const reset = useCallback(() => {
+  const [sessionError, setSessionError] = useState<string>();
+  const reset = useCallback((reason?: string) => {
+    setSessionError(reason);
     removeRuntimeTheme();
     setGeneration((current) => current + 1);
   }, []);
@@ -53,7 +55,7 @@ export function App({ portable = false }: AppProps) {
         </a>
       </aside>
     )}
-    <RuntimeSession key={generation} reset={reset} portable={portable} />
+    <RuntimeSession key={generation} reset={reset} portable={portable} sessionError={sessionError} />
   </>;
 }
 
@@ -74,11 +76,12 @@ function restoredIdentity(): SessionIdentity | undefined {
 }
 
 interface RuntimeSessionProps {
-  reset(): void;
+  reset(reason?: string): void;
+  sessionError?: string;
   portable: boolean;
 }
 
-function RuntimeSession({ reset, portable }: RuntimeSessionProps) {
+function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) {
   const PROJECT_ID = portable ? "portable-demo"
     : params.get("project") ?? import.meta.env.VITE_PROJECT_ID ?? "phase1-demo";
   const INITIAL_VIEW = portable ? "home"
@@ -110,19 +113,20 @@ function RuntimeSession({ reset, portable }: RuntimeSessionProps) {
   const [operatorError, setOperatorError] = useState<string>();
   const [packId, setPackId] = useState<string | null>(null);
   const [projectTheme, setProjectTheme] = useState<string>();
-  const logout = useCallback(() => {
+  const endSession = useCallback((reason?: string) => {
     try {
-      client.logout();
+      if (reason === undefined) client.logout();
     } finally {
       if (portable) {
         portableToken.current = null;
-      } else {
+      } else if (window.localStorage.getItem("openwebhmi.sessionToken") === sessionToken) {
         window.localStorage.removeItem("openwebhmi.identity");
         window.localStorage.removeItem("openwebhmi.sessionToken");
       }
-      reset();
+      reset(reason);
     }
-  }, [client, reset, portable]);
+  }, [client, reset, portable, sessionToken]);
+  const logout = useCallback(() => endSession(), [endSession]);
 
   useEffect(() => {
     if (!sessionToken) {
@@ -131,7 +135,7 @@ function RuntimeSession({ reset, portable }: RuntimeSessionProps) {
     const offState = client.onStateChange(setConnectionState);
     const offError = client.onError((error) => {
       if (error.code === "auth.required") {
-        logout();
+        endSession(error.message);
       } else if (error.code === "auth.forbidden" || error.code.startsWith("tag.write.") ||
         (error.code.startsWith("alarm.") && error.code !== "alarm.resync_required")) {
         setOperatorError(error.message);
@@ -143,7 +147,7 @@ function RuntimeSession({ reset, portable }: RuntimeSessionProps) {
       offError();
       client.disconnect();
     };
-  }, [client, logout, sessionToken]);
+  }, [client, endSession, sessionToken]);
 
   useEffect(() => {
     if (!sessionToken || connectionState !== "connected") {
@@ -214,6 +218,7 @@ function RuntimeSession({ reset, portable }: RuntimeSessionProps) {
         )}
         <Login
           client={client}
+          sessionError={sessionError}
           portable={portable}
           initialUser={PROJECT_ID === "cell1-station" ? "viewer" : undefined}
           onAuthenticated={(token, identity) => {

@@ -6,6 +6,7 @@ use jsonwebtoken::{Algorithm, DecodingKey, EncodingKey, Header, Validation, deco
 use serde::{Deserialize, Serialize};
 
 use crate::roles::Role;
+use crate::users::User;
 
 /// JWT claims used by OpenWebHMI sessions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -16,6 +17,9 @@ pub struct SessionClaims {
     pub username: String,
     /// Role names.
     pub roles: Vec<Role>,
+    /// Account revision when authenticated. Older accounts and tokens start at zero.
+    #[serde(default)]
+    pub session_revision: i64,
     /// Issued-at Unix epoch seconds.
     pub iat: u64,
     /// Expiration Unix epoch seconds.
@@ -31,6 +35,8 @@ pub struct VerifiedSession {
     pub username: String,
     /// Roles assigned to this session.
     pub roles: Vec<Role>,
+    /// Revision that must still match the stored account.
+    pub session_revision: i64,
 }
 
 /// JWT issue/verify helper.
@@ -49,18 +55,29 @@ impl SessionManager {
         }
     }
 
-    /// Issue a signed JWT for a user.
+    /// Issue a signed JWT for an initial, unmodified account.
     pub fn issue(
         &self,
         user_id: &str,
         username: &str,
         roles: &[Role],
     ) -> Result<String, SessionError> {
+        self.issue_user(&User {
+            id: user_id.to_owned(),
+            username: username.to_owned(),
+            roles: roles.to_vec(),
+            session_revision: 0,
+        })
+    }
+
+    /// Issue a JWT bound to the account revision that passed authentication.
+    pub fn issue_user(&self, user: &User) -> Result<String, SessionError> {
         let iat = now_epoch_seconds();
         let claims = SessionClaims {
-            sub: user_id.to_string(),
-            username: username.to_string(),
-            roles: roles.to_vec(),
+            sub: user.id.clone(),
+            username: user.username.clone(),
+            roles: user.roles.clone(),
+            session_revision: user.session_revision,
             iat,
             exp: iat.saturating_add(self.ttl.as_secs()),
         };
@@ -98,6 +115,7 @@ impl SessionManager {
                 user_id: data.claims.sub,
                 username: data.claims.username,
                 roles: data.claims.roles,
+                session_revision: data.claims.session_revision,
             },
             lifetime,
         ))

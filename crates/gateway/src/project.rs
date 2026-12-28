@@ -1817,9 +1817,10 @@ def route(tag):
         let token = sessions
             .issue(&operator.id, &operator.username, &operator.roles)
             .unwrap();
-        let viewer = sessions
-            .issue("observer", "observer", &[Role::Viewer])
+        let observer = users
+            .create_user("observer", "simulation-only", vec![Role::Viewer])
             .unwrap();
+        let viewer = sessions.issue_user(&observer).unwrap();
         let policy =
             include_str!("../../../examples/projects/automated-cell-1/commands.example.json");
         let auth = AuthContext::new(users.clone(), sessions);
@@ -1991,10 +1992,7 @@ def route(tag):
         let last = ready!();
         assert!(matches!(receive!(), ServerMessage::ViewDefinition { .. }));
         users.delete_user(&operator.id).unwrap();
-        send!(request(&last, "machine.start"));
-        assert!(
-            matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="authorization_changed")
-        );
+        assert!(matches!(receive!(), ServerMessage::Error { code, .. } if code == "auth.required"));
         drop(socket);
         let (new_socket, _) = connect_async(format!("ws://{address}/?token={viewer}"))
             .await
@@ -2014,12 +2012,12 @@ def route(tag):
         assert!(
             matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_authorized")
         );
-        for attempt in 0..9 {
+        for attempt in 0..8 {
             for expected in ["request", "authorization", "result"] {
                 let entry = entries.try_recv().unwrap();
                 assert_eq!(
                     entry.user.as_deref(),
-                    Some(if attempt == 8 { "observer" } else { "operator" })
+                    Some(if attempt == 7 { "observer" } else { "operator" })
                 );
                 let AuditEvent::MachineCommand {
                     stage,

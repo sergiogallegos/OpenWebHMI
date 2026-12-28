@@ -17,6 +17,7 @@ use openwebhmi_protocol::{
 };
 use serde::Deserialize;
 use tokio::sync::broadcast;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::{AuthContext, Forwarder, OutboundTx, send_error, send_message, view_allows_roles};
@@ -383,6 +384,7 @@ pub(super) struct Connection<'a> {
     pub auth: &'a AuthContext,
     pub session: Option<&'a VerifiedSession>,
     pub token: Option<&'a str>,
+    pub revoked: &'a CancellationToken,
     pub peer: SocketAddr,
     pub store: Option<&'a ProjectStore>,
     pub drivers: &'a DriverHandles,
@@ -641,6 +643,7 @@ impl Connection<'_> {
             let revision = grant.map(|offer| offer.revision);
             let sessions = self.auth.sessions.clone();
             let token = self.token.map(str::to_owned);
+            let revoked = self.revoked.clone();
             write.guard = Some(Arc::new(move || {
                 store
                     .as_ref()
@@ -648,6 +651,7 @@ impl Connection<'_> {
                     && token
                         .as_ref()
                         .is_some_and(|token| sessions.verify(token).is_ok())
+                    && !revoked.is_cancelled()
             }));
             self.drivers
                 .get(&action.driver)
@@ -720,9 +724,11 @@ impl Connection<'_> {
     }
 
     fn current(&self, offer: Option<&Offer>) -> bool {
-        self.store
-            .zip(offer)
-            .is_some_and(|(store, current)| store.artifact_revision() == current.revision)
+        !self.revoked.is_cancelled()
+            && self
+                .store
+                .zip(offer)
+                .is_some_and(|(store, current)| store.artifact_revision() == current.revision)
             && self
                 .token
                 .is_some_and(|token| self.auth.sessions.verify(token).is_ok())
@@ -747,5 +753,5 @@ impl Connection<'_> {
 async fn identity_matches(users: openwebhmi_auth::UserStore, session: VerifiedSession) -> bool {
     let name = session.username;
     matches!(tokio::task::spawn_blocking(move || users.find_by_username(&name)).await,
-        Ok(Ok(Some(user))) if user.id == session.user_id && user.roles == session.roles)
+        Ok(Ok(Some(user))) if user.id == session.user_id && user.roles == session.roles && user.session_revision == session.session_revision)
 }

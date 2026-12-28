@@ -16,7 +16,10 @@ type RuntimeFixture = {
 /** Build the production Runtime against a temporary loopback gateway and sign in. */
 export async function withRuntime(
   fixture: RuntimeFixture,
-  checks: (page: Page & { until(condition: string, description: string): Promise<void> }) => Promise<void>,
+  checks: (page: Page & {
+    until(condition: string, description: string): Promise<void>;
+    signIn(): Promise<void>;
+  }) => Promise<void>,
 ) {
   const { url } = fixture;
   assert.match(url, /^ws:\/\/127\.0\.0\.1:\d+$/);
@@ -56,19 +59,21 @@ export async function withRuntime(
           };
           check();
         })`);
-      await until("document.querySelector('form input[type=password]')", "Missing sign-in form");
-      const credentials = JSON.stringify([fixture.username, fixture.password]);
-      await evaluate(`(() => {
-        const form = document.querySelector("form");
-        const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-        form.querySelectorAll("input").forEach((field, index) => {
-          set.call(field, ${credentials}[index]);
-          field.dispatchEvent(new Event("input", { bubbles: true }));
-        });
-        form.requestSubmit();
-      })()`);
-
-      await checks({ ...page, until });
+      async function signIn() {
+        await until("document.querySelector('form input[type=password]')", "Missing sign-in form");
+        const credentials = JSON.stringify([fixture.username, fixture.password]);
+        await evaluate(`(() => {
+          const form = document.querySelector("form");
+          const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+          form.querySelectorAll("input").forEach((field, index) => {
+            set.call(field, ${credentials}[index]);
+            field.dispatchEvent(new Event("input", { bubbles: true }));
+          });
+          form.requestSubmit();
+        })()`);
+      }
+      await signIn();
+      await checks({ ...page, until, signIn });
     });
   } finally {
     await server.close();

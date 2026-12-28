@@ -7,7 +7,7 @@ use std::time::Duration;
 use futures_util::{SinkExt, StreamExt};
 use openwebhmi_alarm_engine::{AlarmCondition, AlarmDefinition, AlarmJournal, spawn_alarm_engine};
 use openwebhmi_audit_log::{AuditEvent, AuditLog};
-use openwebhmi_auth::{Role, SessionManager, UserStore};
+use openwebhmi_auth::{Role, SessionManager, UserPatch, UserStore};
 use openwebhmi_gateway::{server, sim_provider};
 use openwebhmi_project_store::{ProjectStore, ScriptConfig, ScriptTriggerConfig};
 use openwebhmi_protocol::{
@@ -383,13 +383,69 @@ async fn websocket_subscription_limit_counts_unique_paths_and_project_subscripti
 }
 
 #[tokio::test]
+async fn role_regrant_does_not_revive_subscriptions_or_old_tokens() {
+    let users = UserStore::memory().unwrap();
+    let operator = users
+        .create_user("operator", "test-only", vec![Role::Operator])
+        .unwrap();
+    let sessions = SessionManager::new(b"test-secret".to_vec(), Duration::from_secs(60));
+    let token = sessions
+        .issue(&operator.id, &operator.username, &operator.roles)
+        .unwrap();
+    let store = TagStore::new();
+    store.publish("level", TagValue::Real(5.0), Quality::Good);
+    let (address, shutdown, gateway) = start_limited_gateway(
+        server::WebSocketLimits::default(),
+        store.clone(),
+        None,
+        Some(server::AuthContext::new(users.clone(), sessions)),
+    )
+    .await;
+    let url = format!("ws://{address}/?token={token}");
+    let (mut socket, _) = connect_async(&url).await.unwrap();
+    let subscribe = || ClientMessage::TagSubscribe {
+        paths: vec![TagPath::new("level")],
+    };
+    let limit = Duration::from_secs(3);
+    send_client(&mut socket, subscribe()).await;
+    assert!(matches!(
+        next_message(&mut socket, limit).await,
+        ServerMessage::TagUpdate { .. }
+    ));
+    for role in [Role::Viewer, Role::Operator] {
+        users
+            .upsert_user(UserPatch {
+                username: operator.username.clone(),
+                password: None,
+                roles: vec![role],
+            })
+            .unwrap();
+    }
+    store.publish("level", TagValue::Real(10.0), Quality::Good);
+    let (mut reconnect, _) = connect_async(&url).await.unwrap();
+    // Refusal is unsolicited. Writing after rejection can reset the connection on Windows.
+    let live = next_message(&mut socket, limit).await;
+    let resumed = next_message(&mut reconnect, limit).await;
+    let rejected = |message: &ServerMessage| matches!(message, ServerMessage::Error { code, .. } if code == "auth.required");
+    assert!(
+        rejected(&live) && rejected(&resumed),
+        "{live:?}, {resumed:?}"
+    );
+    assert!(
+        matches!(next_non_ping(&mut socket, limit).await, Some(Ok(Message::Close(Some(frame)))) if frame.code == CloseCode::Policy)
+    );
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
+}
+
+#[tokio::test]
 async fn authenticated_sockets_expire_even_when_idle() {
     let sessions = SessionManager::new(b"test-secret".to_vec(), Duration::from_secs(60));
-    let token = sessions.issue("id", "engineer", &[Role::Designer]).unwrap();
     let users = UserStore::memory().unwrap();
-    users
+    let engineer = users
         .create_user("engineer", "session-test-password", vec![Role::Designer])
         .unwrap();
+    let token = sessions.issue_user(&engineer).unwrap();
     let (address, shutdown, gateway) = start_limited_gateway(
         server::WebSocketLimits::default(),
         TagStore::new(),
@@ -470,10 +526,12 @@ async fn websocket_handshake_deadline_applies_before_and_after_upgrade() {
         ..server::WebSocketLimits::default()
     };
     let sessions = SessionManager::new(b"test-secret".to_vec(), Duration::from_secs(60));
-    let token = sessions
-        .issue("operator-id", "operator", &[Role::Operator])
+    let users = UserStore::memory().unwrap();
+    let operator = users
+        .create_user("operator", "test-only", vec![Role::Operator])
         .unwrap();
-    let auth = server::AuthContext::new(UserStore::memory().unwrap(), sessions);
+    let token = sessions.issue_user(&operator).unwrap();
+    let auth = server::AuthContext::new(users, sessions);
     let (address, shutdown, gateway) =
         start_limited_gateway(limits, TagStore::new(), None, Some(auth)).await;
 
@@ -482,11 +540,14 @@ async fn websocket_handshake_deadline_applies_before_and_after_upgrade() {
     let (mut authenticated, _) = connect_async(format!("ws://{address}/?token={token}"))
         .await
         .unwrap();
-    send_client(&mut anonymous, ClientMessage::Ping).await;
-    assert_eq!(
-        next_message(&mut anonymous, Duration::from_secs(2)).await,
-        ServerMessage::Pong
-    );
+    // The upgrade completes before the token's account lookup.
+    for socket in [&mut anonymous, &mut authenticated] {
+        send_client(socket, ClientMessage::Ping).await;
+        assert_eq!(
+            next_message(socket, Duration::from_secs(2)).await,
+            ServerMessage::Pong
+        );
+    }
 
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(11)).await;
@@ -1026,13 +1087,11 @@ async fn websocket_gateway_requires_auth_and_accepts_valid_session() {
     let store = TagStore::new();
     tokio::spawn(sim_provider::run(store.clone()));
     let users = UserStore::memory().unwrap();
-    users
+    let admin = users
         .create_user("admin", "admin-pass", vec![Role::Administrator])
         .unwrap();
     let sessions = SessionManager::new(b"test-secret".to_vec(), Duration::from_secs(60));
-    let token = sessions
-        .issue("test-admin", "admin", &[Role::Administrator])
-        .unwrap();
+    let token = sessions.issue_user(&admin).unwrap();
     let auth = server::AuthContext::new(users, sessions);
 
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();

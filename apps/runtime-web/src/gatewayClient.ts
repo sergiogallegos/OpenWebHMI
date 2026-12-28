@@ -175,7 +175,13 @@ export class GatewayClient {
       if (this.ws === ws && this.currentState === "connected")
         this.handleMessage(event.data);
     };
-    ws.onclose = ws.onerror = () => {
+    ws.onclose = (event) => {
+      if (this.ws !== ws) return;
+      if (event.code === 1008) {
+        this.endSession({ kind: "error", code: "auth.required", message: event.reason });
+      } else this.scheduleReconnect();
+    };
+    ws.onerror = () => {
       if (this.ws === ws) this.scheduleReconnect();
     };
   }
@@ -679,6 +685,10 @@ export class GatewayClient {
         this.dispatchAlarmEvent(parsed);
         break;
       case "error":
+        if (parsed.code === "auth.required") {
+          this.endSession(parsed);
+          break;
+        }
         if (parsed.code === "alarm.resync_required" || parsed.code === "command.resync_required")
           this.scheduleReconnect();
         else if (!parsed.code.startsWith("alarm.") && !parsed.code.startsWith("command.") &&
@@ -691,6 +701,11 @@ export class GatewayClient {
       default:
         break;
     }
+  }
+
+  private endSession(error: GatewayError) {
+    this.disconnect();
+    for (const callback of this.errorCallbacks) callback(error);
   }
 
   private dispatchTagUpdate(parsed: Extract<ServerMessage, { kind: "tag.update" }>) {
