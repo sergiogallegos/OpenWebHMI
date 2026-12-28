@@ -1,6 +1,10 @@
 use std::time::Duration;
 
-use openwebhmi_historian::{Aggregation, HistorianStore, HistoryTagConfig, spawn_recorder};
+use openwebhmi_historian::{
+    Aggregation, HistorianStore, HistoryPoint, HistoryTagConfig,
+    aggregations::{AggregationError, aggregate},
+    spawn_recorder,
+};
 use openwebhmi_protocol::{Quality, TagValue};
 use openwebhmi_tag_engine::TagStore;
 use tokio::time::{sleep, timeout};
@@ -99,6 +103,171 @@ fn merge_from_path_appends_and_ignores_duplicate_samples() {
         values(target.read("b", 0, 10, Aggregation::Raw, 10).unwrap()),
         vec![4.0]
     );
+}
+
+#[test]
+fn store_matches_aggregate_for_dense_sparse_and_fractional_ranges() {
+    let store = HistorianStore::memory().unwrap();
+    let start = 1_700_000_000_003;
+    let samples: Vec<_> = (0..=480)
+        .filter(|offset| !(100..180).contains(offset))
+        .map(|offset| HistoryPoint {
+            ts_ms: start + offset,
+            value: match offset {
+                // Preserve the oracle's in-order sum even under severe cancellation.
+                30 => TagValue::Real(1.0e16),
+                31 => TagValue::Int(1),
+                32 => TagValue::Real(-1.0e16),
+                33 => TagValue::Real(-0.0),
+                _ if offset % 3 == 0 => TagValue::Int(offset as i64 - 240),
+                _ => TagValue::Real((offset % 17) as f64 * 0.25 - 1.5),
+            },
+            quality: [
+                Quality::Good,
+                Quality::Uncertain,
+                Quality::Stale,
+                Quality::Bad,
+            ][offset as usize % 4],
+        })
+        .collect();
+    // Storage must return timestamp order even if acquisition backfills earlier samples.
+    for sample in samples.iter().rev() {
+        store
+            .write_sample("flow", sample.ts_ms, &sample.value, sample.quality)
+            .unwrap();
+    }
+    store
+        .write_sample("other", start, &TagValue::Bool(true), Quality::Bad)
+        .unwrap();
+    for (first, last, limit) in [
+        (0, 480, 0),
+        (0, 480, 1),
+        (0, 480, 16),
+        (0, 480, 37),
+        (0, 18, 14),
+        (30, 32, 1),
+        (3, 479, 600),
+        (99, 180, 7),
+        (100, 179, 3),
+        (200, 200, 5),
+    ] {
+        let from = start + first;
+        let to = start + last;
+        let range: Vec<_> = samples
+            .iter()
+            .filter(|point| (from..=to).contains(&point.ts_ms))
+            .cloned()
+            .collect();
+        for mode in [
+            Aggregation::Raw,
+            Aggregation::Avg,
+            Aggregation::Count,
+            Aggregation::Sum,
+            Aggregation::Min,
+            Aggregation::Max,
+            Aggregation::First,
+            Aggregation::Last,
+        ] {
+            let expected = aggregate(&range, from, to, mode, limit).unwrap();
+            let actual = store.read("flow", from, to, mode, limit).unwrap();
+            assert_eq!(actual, expected, "{mode:?} {first}..={last} limit {limit}");
+            for (actual, expected) in actual.iter().zip(&expected) {
+                if let (TagValue::Real(left), TagValue::Real(right)) =
+                    (&actual.value, &expected.value)
+                {
+                    assert_eq!(left.to_bits(), right.to_bits());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn bucket_boundaries_include_end_skip_empty_and_preserve_selected_qualities() {
+    let store = HistorianStore::memory().unwrap();
+    for (ts, quality) in [
+        (100, Quality::Uncertain),
+        (101, Quality::Good),
+        (106, Quality::Uncertain),
+        (108, Quality::Stale),
+        (109, Quality::Good),
+        (117, Quality::Bad),
+        (118, Quality::Good),
+    ] {
+        store
+            .write_sample("flow", ts, &TagValue::Int(ts as i64), quality)
+            .unwrap();
+    }
+    let buckets = |mode, limit| {
+        store
+            .read("flow", 100, 118, mode, limit)
+            .unwrap()
+            .into_iter()
+            .map(|point| (point.ts_ms, point.value, point.quality))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        buckets(Aggregation::Count, 3),
+        [
+            (100, TagValue::Int(2), Quality::Uncertain),
+            (106, TagValue::Int(3), Quality::Stale),
+            (112, TagValue::Int(2), Quality::Bad),
+        ]
+    );
+    // At offset 9 the historical floating formula selects bucket 6, while
+    // integer division (9 * 14 / 18) selects bucket 7 and splits 108 from 109.
+    assert_eq!(
+        buckets(Aggregation::First, 14),
+        [
+            (100, TagValue::Int(100), Quality::Uncertain),
+            (105, TagValue::Int(106), Quality::Uncertain),
+            (107, TagValue::Int(108), Quality::Stale),
+            (116, TagValue::Int(117), Quality::Bad),
+        ]
+    );
+    assert_eq!(
+        buckets(Aggregation::Last, 14),
+        [
+            (100, TagValue::Int(101), Quality::Good),
+            (105, TagValue::Int(106), Quality::Uncertain),
+            (107, TagValue::Int(109), Quality::Good),
+            (116, TagValue::Int(118), Quality::Good),
+        ]
+    );
+}
+
+#[test]
+fn nonnumeric_values_preserve_types_and_reject_numeric_summaries() {
+    let store = HistorianStore::memory().unwrap();
+    for value in [TagValue::String("12.5".into()), TagValue::Bool(false)] {
+        store
+            .write_sample("state", 10, &TagValue::Int(1), Quality::Stale)
+            .unwrap();
+        store
+            .write_sample("state", 20, &value, Quality::Good)
+            .unwrap();
+        let samples = store.read("state", 10, 20, Aggregation::Raw, 2).unwrap();
+        assert_eq!(samples[1].value, value);
+        for mode in [Aggregation::First, Aggregation::Last, Aggregation::Count] {
+            assert_eq!(
+                store.read("state", 10, 20, mode, 1).unwrap(),
+                aggregate(&samples, 10, 20, mode, 1).unwrap()
+            );
+        }
+        for mode in [
+            Aggregation::Avg,
+            Aggregation::Min,
+            Aggregation::Max,
+            Aggregation::Sum,
+        ] {
+            let error = store.read("state", 10, 20, mode, 1).unwrap_err();
+            assert_eq!(
+                error.downcast_ref::<AggregationError>(),
+                Some(&AggregationError::NonNumeric)
+            );
+            assert!(store.read("state", 10, 20, mode, 0).unwrap().is_empty());
+        }
+    }
 }
 
 #[test]
@@ -324,7 +493,7 @@ async fn recorder_hot_reload_restarts_changed_config() {
     assert_eq!(values(points), vec![1.0, 2.0, 3.0]);
 }
 
-fn values(points: Vec<openwebhmi_historian::HistoryPoint>) -> Vec<f64> {
+fn values(points: Vec<HistoryPoint>) -> Vec<f64> {
     points
         .into_iter()
         .map(|point| match point.value {

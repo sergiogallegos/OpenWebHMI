@@ -51,7 +51,7 @@ The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leav
 | Scope | Open | In progress | Submitted | Merged | Rejected |
 |---|---:|---:|---:|---:|---:|
 | Phases 0–3 | 0 | 0 | 0 | 22 | 0 |
-| Phase 4 | 22 | 33 | 12 | 35 | 1 |
+| Phase 4 | 21 | 34 | 12 | 35 | 1 |
 | Phase 5 | 14 | 16 | 4 | 0 | 0 |
 
 **Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. EP verified [two generated drives](../agent-projects.md#simulate-two-variable-frequency-drives) in three Windows Chrome runs at two panel sizes. Use the cooling loop for quality gaps and machine examples for operating behavior. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
@@ -64,10 +64,10 @@ review remain in the task rows below.
 
 | Role | Ongoing responsibilities | Next assignment |
 |---|---|---|
-| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate a month-sized trend query baseline under CG and DT |
-| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Seed a month of 1 Hz samples and measure query time and memory for a 500-point trend |
-| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Verify the Runtime trend shows bucket timestamps and quality gaps |
-| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Check returned buckets against the existing aggregation oracle, including range endpoints and mixed quality |
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Compare bounded SQL downsampling against the CG and DT baseline |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Bound historian rows returned to Rust and preserve the existing aggregation contract |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Replay the SQL results through Trend and check the same timestamps and gaps |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Verify materialized row counts, parity for every mode and the month benchmark before and after |
 
 **Milestone handoff.** The architect assigns distinct files and identifies shared
 contracts before parallel work begins. Backend and frontend engineers pair Rust
@@ -83,7 +83,7 @@ Record simulator, browser and hardware evidence separately.
 2. **Prove source fidelity with DX, CC and EF.** Round-trip a project through files and existing Designer forms. Preserve Python source, IDs and unrelated settings. Run the binding and clipping scenarios against the resulting revision. Current migration covers generated machine and pump layouts only.
 3. **Prove submission with DR and ED.** Use the existing authenticated revision protocol. Reject stale or denied drafts, verify the active revision and rehearse rollback. A local simulation package or successful review grants no publication authority.
 
-Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. The [nine-station baseline](../planning/nine-station-capacity.md) measured complete delivery for one, five and twenty subscribers on Windows. Startup queue pressure and clock limitations are recorded. Next measure a month-sized trend query before changing aggregation under CG. Track the existing briefs before opening another milestone for these tasks.
+Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. The [nine-station baseline](../planning/nine-station-capacity.md) measured complete delivery for one, five and twenty subscribers on Windows. Startup queue pressure and clock limitations are recorded. The [month baseline](../planning/month-trend.md) verifies 500 averages from 2,592,000 samples. Next implement bounded SQL reads under CG and compare memory, time and returned rows. Track the existing briefs before opening another milestone for these tasks.
 
 ## Phase 4 — 1.0 release (in progress)
 
@@ -193,7 +193,7 @@ See ED and DR for deployment progress.
 | CODEX-CD | Component theming + accessibility — CSS-variable adoption, configurable labels, keyboard/switch semantics | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-CD-component-theming-accessibility.md`](tasks/CODEX-CD-component-theming-accessibility.md) |
 | CODEX-CE | Alarm deadband/hysteresis + on/off delay — stop analog-alarm chattering | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CE-alarm-deadband-delay.md`](tasks/CODEX-CE-alarm-deadband-delay.md) |
 | CODEX-CF | Alarm ack state-machine fix — ack re-evaluates, no stuck-active on a stalled tag, no spurious transitions | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-CF-alarm-ack-state-machine.md`](tasks/CODEX-CF-alarm-ack-state-machine.md) |
-| CODEX-CG | Historian read-path SQL downsampling — bucket server-side instead of loading all raw rows | codex | open | 2026-12-28 codex [GPT-6] | [`CODEX-CG-historian-sql-downsampling.md`](tasks/CODEX-CG-historian-sql-downsampling.md) |
+| CODEX-CG | Historian read-path SQL downsampling — bucket server-side instead of loading all raw rows | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-CG-historian-sql-downsampling.md`](tasks/CODEX-CG-historian-sql-downsampling.md) |
 | CODEX-CH | Audit query SQL pushdown — filter/paginate in SQL using the existing indexes | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CH-audit-query-sql-pushdown.md`](tasks/CODEX-CH-audit-query-sql-pushdown.md) |
 | CODEX-CI | Docs-vs-code reconciliation — make architecture.md / README / feature-matrix match the shipped surface | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-CI-docs-code-reconciliation.md`](tasks/CODEX-CI-docs-code-reconciliation.md) |
 | CODEX-CJ | Gateway observability — /health + /metrics endpoints and optional structured logging | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-CJ-gateway-observability.md`](tasks/CODEX-CJ-gateway-observability.md) |

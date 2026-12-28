@@ -3,7 +3,7 @@ id: CODEX-CG
 title: Historian read-path SQL downsampling — bucket server-side instead of loading all raw rows
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
 last-update: 2026-12-28 codex [GPT-6]
 ---
@@ -103,6 +103,22 @@ Three Viewer runs compared raw supply and standby pump history to live
 transitions. Unchanged quality is rate limited, so a Bad value can differ
 from the previous recorded Good value. SQL downsampling and capacity work
 remain open.
+
+### 2026-12-28 23:55  codex [GPT-6]
+
+The [month baseline](../../planning/month-trend.md) returned 500 averages
+from one 1 Hz tag over 30 days. Three Windows debug reads matched every
+expected timestamp, value and quality. The median read took 9.04 seconds
+and peak working set reached 167.46 MiB. Chrome verified both interruptions
+in an isolated Trend replay. The component still requests raw history.
+
+The brief's proposed integer bucket assignment changes behavior for a
+range of 18 ms split into 14 buckets. Offset 9 belongs to bucket 6 under the
+current floating formula and bucket 7 under integer division. An isolated
+integer mutation failed both the explicit boundary check and the broader
+aggregation comparison. Preserve the current assignment and quality rules.
+All 14 store tests passed three consecutive runs. Production still loads
+all raw rows. SQL row bounds and concurrent ingestion remain unverified.
 
 ## Claude review
 

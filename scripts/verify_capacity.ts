@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { cpus, release, tmpdir, totalmem } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { withCapacityBrowser } from "./capacity_browser.ts";
+import { resources } from "./capacity_resources.ts";
 import { capacityClients } from "./capacity_clients.ts";
 
 const windows = process.platform === "win32";
@@ -24,17 +25,6 @@ function configure(work: string) {
     id: "overview", title: "Station 1", schema_version: 1,
     root: { id: "root", kind: "Container", props: { direction: "column", gap: 8 }, bindings: [], children },
   }));
-}
-
-function resources(pid: number) {
-  if (!windows) return null;
-  return JSON.parse(execFileSync("pwsh.exe", ["-NoProfile", "-NonInteractive", "-Command",
-    "$p = Get-Process -Id " + pid + " -ErrorAction Stop; " +
-    "[pscustomobject]@{cpuMs=$p.TotalProcessorTime.TotalMilliseconds;rssBytes=$p.WorkingSet64;" +
-    "peakRssBytes=$p.PeakWorkingSet64;privateBytes=$p.PrivateMemorySize64} | ConvertTo-Json -Compress",
-  ], { windowsHide: true, encoding: "utf8" })) as {
-    cpuMs: number; rssBytes: number; peakRssBytes: number; privateBytes: number;
-  };
 }
 
 async function trial(clients: number, browser: boolean) {

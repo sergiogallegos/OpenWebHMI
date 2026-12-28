@@ -74,6 +74,15 @@ DT remains in progress. The next CG comparison needs a month-sized query
 baseline. Profile fixtures, alarms, commands, hardware, native Linux, storage
 recovery, burst and endurance evidence remain open.
 
+### 2026-12-28 23:55  codex [GPT-6]
+
+Added a reproducible [one-tag month fixture](../../planning/month-trend.md)
+under CG. A separate process bulk-loaded 2,592,000 SQLite rows. Three fresh
+query processes returned the same 500 verified averages. Both example tests
+and the browser trace controls passed. Cache state was uncontrolled. This
+does not cover the eight-pen Medium workload, concurrent ingestion, native
+Linux, physical devices, retention or endurance.
+
 ## Claude review
 
 ## Verdict
