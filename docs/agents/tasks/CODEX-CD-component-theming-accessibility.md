@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-07-12
-last-update: 2026-12-20 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-CD — Component theming + accessibility
@@ -77,14 +77,14 @@ last-update: 2026-12-20 codex [GPT-6]
 
 ### Acceptance criteria
 
-- [ ] Default-pack components consume the theme CSS variables (`--surface`/`--text-primary`/`--primary-color`/… per `toCssVariables`) with hex fallbacks; unthemed rendering is unchanged.
-- [ ] Configurable accessible label on NumericInput/Slider/ToggleSwitch/Button/Dropdown, generic fallback preserved, prop added to schema.
-- [ ] `ToggleSwitch` has `role="switch"` + `aria-checked`; `AlarmTable` has a valid role structure (no `button[role="row"]` with non-cell children).
-- [ ] `Slider` commits on `onKeyUp`/`onBlur` as well as pointer release; keyboard operation writes the tag; no redundant double-writes.
-- [ ] `|| "value"` fallback replaced with a skip-the-write (no-op) when no target is resolvable; optional designer-mode config warning.
-- [ ] Fixes applied to the material pack (or the pack refactored to reuse base renders — flagged either way).
-- [ ] Each fix has a test that fails without the fix; theming/label/role/keyboard/no-op all covered for base and material; typecheck + test + build clean.
-- [ ] Codex log states the token-mapping decisions (which hex → which variable), the `baseFont`→`--font-family` decision, and the material refactor-vs-duplicate choice.
+- [x] Default-pack components consume the theme CSS variables (`--surface`/`--text-primary`/`--primary-color`/… per `toCssVariables`) with hex fallbacks; unthemed rendering is unchanged.
+- [x] Configurable accessible label on NumericInput/Slider/ToggleSwitch/Button/Dropdown, generic fallback preserved, prop added to schema.
+- [x] `ToggleSwitch` has `role="switch"` + `aria-checked`; `AlarmTable` has a valid role structure (no `button[role="row"]` with non-cell children).
+- [x] `Slider` commits on `onKeyUp`/`onBlur` as well as pointer release; keyboard operation writes the tag; no redundant double-writes.
+- [x] `|| "value"` fallback replaced with a skip-the-write (no-op) when no target is resolvable; optional designer-mode config warning.
+- [x] Fixes applied to the material pack (or the pack refactored to reuse base renders — flagged either way).
+- [x] Each fix has a test that fails without the fix; theming/label/role/keyboard/no-op all covered for base and material; typecheck + test + build clean.
+- [x] Codex log states the token-mapping decisions (which hex → which variable), the `baseFont`→`--font-family` decision, and the material refactor-vs-duplicate choice.
 
 ### Out of scope
 
@@ -115,6 +115,41 @@ The palette diff applies theme variables to core graphics. Remaining work includ
 ### 2026-12-27 22:37  codex [GPT-6]
 
 The shared device button inherited a white background while its label used the dark palette's light text. The [browser check](../../agent-projects.md#verify-the-rendered-machine) failed at 1.11 to 1 on the Fern overview. Enabled the existing themed button rule for device buttons. All 13 dark assembly palettes passed the device-label check at 4.5 to 1 or better in Windows Chrome. This covers opaque device label surfaces only. General accessibility, keyboard and alternate pack acceptance remain open.
+
+### 2026-12-28 04:40  codex [GPT-6]
+
+The [operator control guide](../../widget-packs.md#name-and-bind-operator-controls)
+documents `accessibleLabel`, fallback names and explicit destinations. Both
+packs share ActionButton, ToggleField, DropdownField, NumericField and SliderField.
+Material supplies styling and retains default fallback for alarms. ToggleSwitch
+uses the feedback state for aria-checked. A button in the Alarm cell supports
+keyboard selection. The row still accepts clicks. Selection does not acknowledge.
+The existing Slider draft guard survives changing feedback. Releasing a key,
+pointer or focus commits only a pending edit, including a throttled live tail.
+Both phase1-demo and material-demo supplied explicit write destinations.
+
+Palette decisions keep original colors as fallback values and use the existing
+theme contract. Shared baseFont now uses --font-family with the old Inter stack.
+
+| Area | Mapping |
+|---|---|
+| NumericInput, Slider, Dropdown, Container, ValueDisplay, Image, Divider, DataGrid, Tabs, Spinner, MultiState and Trend | Neutral borders, axes and tracks #9aa5b1, #cbd2d9, #d9e2ec, #e5e7eb, #eef2f7 and #d1d5db use --secondary-color. Slider accent uses --primary-color with the former browser default. |
+| Button, ToggleSwitch and shared feedback | Original #16a34a and #9aa5b1 default switch tracks use --primary-color and --secondary-color. Material #6750a4 and #e7e0ec use --primary-color and --surface. Foregrounds use the matching on-color tokens. Bad feedback #d64545 and #7b8794 uses --error and --text-secondary. Selection #2563eb uses --primary-color. |
+| AlarmTable, AlarmBanner, Card and Modal | Critical #fee2e2 uses --error and --on-error. Information #dbeafe uses --primary-color and --on-primary. Warning #fef3c7 uses --surface with --text-primary and a --warning edge. Interactive borders also use --text-secondary. |
+| ProgressBar, Stepper, Indicator, Gauge, BarChart and PieChart | #1f4e79 default progress and current markers use --primary-color. #eef2f7 track uses --background. #1f2933 labels use --text-primary. Bad indicator #d64545 and gauge #dc2626 use --error. Gauge #f59e0b uses --warning. Chart axes and degraded bars use neutral tokens. Retained configured colors, series palettes, white pie text and normal green where no success token exists. |
+| Industrial KPI and SignalChip | Default #2872da uses --accent beneath the KPI override. #8997a6 and #52647a use --text-secondary. Chip surfaces #def6ec and #fff0dc use --surface with separate --accent and --warning edges. |
+
+Windows regression tests failed before the changes for labels, keyboard commits,
+missing destinations, switch and alarm semantics, and hardcoded palette values.
+An additional test caught indistinguishable chip states on a shared surface.
+Pinned pnpm 12.14.0 workspace typecheck, builds and 404 test executions passed,
+including compiled protocol copies. All 167 component tests passed three times.
+Three headless Chrome runs with a temporary shared renderer fixture checked
+both packs, five accessible names, blank-target suppression, one pressure
+write on Arrow Right followed by blur, Space switch operation and Enter alarm
+selection without acknowledgment. The fixture used callbacks and synthetic
+events. No physical controller, screen reader, non-Windows or full WCAG audit
+was exercised. No Rust or protocol changes.
 
 ## Claude review
 

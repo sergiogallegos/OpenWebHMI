@@ -1,9 +1,10 @@
 /* @vitest-environment jsdom */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AlarmTable } from "../AlarmTable";
 import { AlarmBanner } from "../AlarmBanner";
+import { getComponentDefinition } from "../../registry";
 import type { AlarmEvent, RuntimeContext } from "../../types";
 
 const runtimeContext: RuntimeContext = {
@@ -16,6 +17,67 @@ afterEach(() => {
 });
 
 describe("AlarmTable", () => {
+  it.each(["default", "material"])("exposes operable cells without acknowledging on selection in %s", async (pack) => {
+    const user = userEvent.setup();
+    const onAck = vi.fn();
+    const table = getComponentDefinition("AlarmTable", pack);
+    expect(table).toBe(AlarmTable);
+    render(
+      <AlarmTable.Render
+        props={{ ...AlarmTable.defaultProps, events, onAck }}
+        bindings={{}}
+        context={{ ...runtimeContext, operatorSession: { name: "Reader", roles: ["Viewer"] } }}
+      />,
+    );
+    const rows = within(screen.getByRole("table", { name: "Alarms" })).getAllByRole("row");
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getAllByRole("columnheader").map(cell => cell.textContent))
+      .toEqual(["Pri", "Alarm", "Value", "State", "Time"]);
+    for (const row of rows.slice(1)) {
+      expect(row.tagName).not.toBe("BUTTON");
+      expect(within(row).getAllByRole("cell")).toHaveLength(5);
+    }
+    const high = within(rows[1]).getByRole("button", { name: /High pressure.*trip-1/ });
+    const low = within(rows[2]).getByRole("button", { name: /Low flow/ });
+    high.focus();
+    await user.keyboard("{Enter}");
+    expect(high.getAttribute("aria-pressed")).toBe("true");
+    const ack = screen.getByRole<HTMLButtonElement>("button", { name: "Ack" });
+    expect(ack.disabled).toBe(true);
+    fireEvent.submit(ack.form!);
+    await user.tab();
+    expect(document.activeElement).toBe(low);
+    await user.keyboard(" ");
+    expect(high.getAttribute("aria-pressed")).toBe("false");
+    expect(low.getAttribute("aria-pressed")).toBe("true");
+    await user.click(within(rows[1]).getByRole("cell", { name: "active" }));
+    expect(high.getAttribute("aria-pressed")).toBe("true");
+    expect(onAck).not.toHaveBeenCalled();
+  });
+
+  it.each(["default", "material"])("uses the shared alarm color tokens in %s", async (pack) => {
+    const user = userEvent.setup();
+    expect(getComponentDefinition("AlarmBanner", pack)).toBe(AlarmBanner);
+    expect(getComponentDefinition("AlarmTable", pack)).toBe(AlarmTable);
+    const alarms = [...events, event({ label: "Level" })];
+    render(
+      <div style={{ "--surface": "#131826", "--error": "#b42325", "--warning": "#efaa36" } as React.CSSProperties}>
+        <AlarmTable.Render props={{ ...AlarmTable.defaultProps, events: alarms, onAck: vi.fn() }}
+          bindings={{}} context={runtimeContext} />
+        <AlarmBanner.Render props={{ ...AlarmBanner.defaultProps, events: alarms }}
+          bindings={{}} context={runtimeContext} />
+      </div>,
+    );
+    for (const [band, token] of [["critical", "--error"], ["warning", "--warning"], ["info", "--primary-color"]]) {
+      expect(screen.getByRole("button", { name: band + " alarms" }).style.cssText).toContain(token);
+    }
+    expect(screen.getByTitle("Quality: bad").style.cssText).toContain("--warning");
+    const row = screen.getByRole("row", { name: /High pressure/ });
+    expect(within(row).getByText("1").style.cssText).toContain("--error");
+    await user.click(row);
+    expect(screen.getByLabelText("Ack note").style.cssText).toContain("--surface");
+  });
+
   it("targets the selected trip across a recurrence without reusing another note", () => {
     const listeners = new Set<(value: AlarmEvent) => void>();
     const onSubscribeAlarms = vi.fn<NonNullable<RuntimeContext["onSubscribeAlarms"]>>((_, callback) => {
@@ -155,8 +217,14 @@ describe("AlarmTable", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "info" }));
+    const priorities = screen.getByRole("button", { name: "All priorities", pressed: true });
+    const states = screen.getByRole("button", { name: "All states", pressed: true });
+    await user.click(screen.getByRole("button", { name: "info", pressed: false }));
 
+    expect(priorities.getAttribute("aria-pressed")).toBe("false");
+    expect(states.getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Sort: time", pressed: false }));
+    expect(screen.getByRole("button", { name: "Sort: time", pressed: true })).toBeTruthy();
     expect(screen.queryByText("High pressure")).toBeNull();
     expect(screen.getByText("Low flow")).toBeTruthy();
   });

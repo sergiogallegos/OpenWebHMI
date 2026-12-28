@@ -54,8 +54,8 @@ export const BarChart: ComponentDefinition<BarChartProps> = {
       >
         {data.length === 0 ? <div style={styles.empty}>No data</div> : (
           <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label="Bar chart graphic" style={styles.svg}>
-            <line x1={PAD} x2={WIDTH - 12} y1={HEIGHT - PAD} y2={HEIGHT - PAD} stroke="#9aa5b1" />
-            <line x1={PAD} x2={PAD} y1={12} y2={HEIGHT - PAD} stroke="#9aa5b1" />
+            <line x1={PAD} x2={WIDTH - 12} y1={HEIGHT - PAD} y2={HEIGHT - PAD} stroke="var(--secondary-color, #9aa5b1)" />
+            <line x1={PAD} x2={PAD} y1={12} y2={HEIGHT - PAD} stroke="var(--secondary-color, #9aa5b1)" />
             {props.orientation === "vertical"
               ? data.map((item, index) => {
                   const width = (WIDTH - PAD - 24) / data.length - 8;
@@ -64,7 +64,7 @@ export const BarChart: ComponentDefinition<BarChartProps> = {
                   const y = HEIGHT - PAD - height;
                   return (
                     <g key={item.label}>
-                      <rect x={x} y={y} width={width} height={height} fill={bad ? "#9aa5b1" : item.color ?? chartPalette[index % chartPalette.length]} stroke={bad ? "#697586" : undefined} strokeDasharray={bad ? "4 3" : undefined} />
+                      <rect x={x} y={y} width={width} height={height} fill={bad ? "var(--secondary-color, #9aa5b1)" : item.color ?? chartPalette[index % chartPalette.length]} stroke={bad ? "var(--text-secondary, #697586)" : undefined} strokeDasharray={bad ? "4 3" : undefined} />
                       <text x={x + width / 2} y={HEIGHT - 12} textAnchor="middle" fontSize="11" fill="var(--text-secondary, #52606d)">{item.label}</text>
                       {props.showValues ? <text x={x + width / 2} y={y - 4} textAnchor="middle" fontSize="11" fill="var(--text-primary, #1f2933)">{item.value}</text> : null}
                     </g>
@@ -77,7 +77,7 @@ export const BarChart: ComponentDefinition<BarChartProps> = {
                   return (
                     <g key={item.label}>
                       <text x="4" y={y + height / 2 + 4} fontSize="11" fill="var(--text-secondary, #52606d)">{item.label}</text>
-                      <rect x={PAD} y={y} width={width} height={height} fill={bad ? "#9aa5b1" : item.color ?? chartPalette[index % chartPalette.length]} stroke={bad ? "#697586" : undefined} strokeDasharray={bad ? "4 3" : undefined} />
+                      <rect x={PAD} y={y} width={width} height={height} fill={bad ? "var(--secondary-color, #9aa5b1)" : item.color ?? chartPalette[index % chartPalette.length]} stroke={bad ? "var(--text-secondary, #697586)" : undefined} strokeDasharray={bad ? "4 3" : undefined} />
                       {props.showValues ? <text x={PAD + width + 4} y={y + height / 2 + 4} fontSize="11" fill="var(--text-primary, #1f2933)">{item.value}</text> : null}
                     </g>
                   );
@@ -107,7 +107,7 @@ export function dataFromBound(value: unknown): ChartDatum[] | null {
 }
 
 const styles = {
-  shell: { minWidth: 260, padding: 8, border: "1px solid #cbd2d9", borderRadius: 8, background: "var(--surface, #ffffff)", fontFamily: baseFont },
+  shell: { minWidth: 260, padding: 8, border: "1px solid var(--secondary-color, #cbd2d9)", borderRadius: 8, background: "var(--surface, #ffffff)", fontFamily: baseFont },
   svg: { width: "100%", height: "auto", display: "block" },
   empty: { color: "var(--text-secondary, #697586)", fontSize: 13 },
 };

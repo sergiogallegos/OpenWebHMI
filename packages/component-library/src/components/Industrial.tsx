@@ -65,11 +65,12 @@ export const KpiCard: ComponentDefinition<KpiProps> = {
       typeof value === "number" && Number.isFinite(value)
         ? value.toFixed(Math.min(8, Math.max(0, props.decimals)))
         : undefined;
+    const accent = props.accent === "#2872da" ? "var(--accent, #2872da)" : props.accent;
     return (
       <div
         className="ow-kpi"
         data-quality={bindings.value?.quality}
-        style={{ borderTopColor: number ? "var(--kpi-line, " + props.accent + ")" : "#8997a6" }}
+        style={{ borderTopColor: number ? `var(--kpi-line, ${accent})` : "var(--text-secondary, #8997a6)" }}
       >
         <span>{props.label}</span>
         <output aria-label={props.label}>

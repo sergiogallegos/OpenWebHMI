@@ -131,11 +131,23 @@ function labelForBand(band: Band): string {
 function bandStyle(band: Band) {
   switch (band) {
     case "critical":
-      return { color: "#7f1d1d", background: "#fee2e2", borderColor: "#fecaca" };
+      return {
+        color: "var(--on-error, #7f1d1d)",
+        background: "var(--error, #fee2e2)",
+        borderColor: "var(--error, #fecaca)",
+      };
     case "warning":
-      return { color: "#78350f", background: "#fef3c7", borderColor: "#fde68a" };
+      return {
+        color: "var(--text-primary, #78350f)",
+        background: "var(--surface, #fef3c7)",
+        borderColor: "var(--warning, #fde68a)",
+      };
     case "info":
-      return { color: "#1e3a8a", background: "#dbeafe", borderColor: "#bfdbfe" };
+      return {
+        color: "var(--on-primary, #1e3a8a)",
+        background: "var(--primary-color, #dbeafe)",
+        borderColor: "var(--primary-color, #bfdbfe)",
+      };
   }
 }
 
@@ -147,7 +159,7 @@ const styles = {
     minHeight: 38,
     alignItems: "center",
     padding: 8,
-    border: "1px solid #cbd2d9",
+    border: "1px solid var(--secondary-color, #cbd2d9)",
     borderRadius: 8,
     background: "var(--surface, #ffffff)",
     fontFamily: baseFont,

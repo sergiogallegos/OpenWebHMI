@@ -40,10 +40,19 @@ export const SignalChip: ComponentDefinition<SignalProps> = {
         : state
           ? props.active
           : props.inactive;
-    const color =
-      state === undefined ? "#52647a" : state ? "#08674e" : "#92430d";
-    const background =
-      state === undefined ? "#edf1f5" : state ? "#def6ec" : "#fff0dc";
+    const appearance = state === undefined
+      ? { color: "var(--text-secondary, #52647a)", background: "var(--background, #edf1f5)" }
+      : state
+        ? {
+            color: "var(--text-primary, #08674e)",
+            background: "var(--surface, #def6ec)",
+            boxShadow: "inset 4px 0 var(--accent, transparent)",
+          }
+        : {
+            color: "var(--text-primary, #92430d)",
+            background: "var(--surface, #fff0dc)",
+            boxShadow: "inset 4px 0 var(--warning, transparent)",
+          };
     return (
       <span
         style={{
@@ -51,8 +60,7 @@ export const SignalChip: ComponentDefinition<SignalProps> = {
           alignItems: "center",
           gap: 10,
           fontFamily: baseFont,
-          color,
-          background,
+          ...appearance,
           padding: "9px 14px",
           borderRadius: 8,
         }}

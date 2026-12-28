@@ -28,6 +28,7 @@
             "kind": "Button",
             "props": {
               "target": "demo/Run",
+              "accessibleLabel": "Start demo pump",
               "label": "Start",
               "writeValue": { "type": "bool", "value": true },
               "style": "primary"
@@ -41,6 +42,7 @@
             "props": {
               "value": true,
               "tagPath": "demo/Run",
+              "accessibleLabel": "Demo pump run command",
               "onLabel": "Run",
               "offLabel": "Stop",
               "onColor": "#6750a4",
@@ -53,6 +55,7 @@
             "id": "numeric",
             "kind": "NumericInput",
             "props": {
+              "accessibleLabel": "Pressure setpoint in psi",
               "value": 42,
               "tagPath": "demo/Pressure",
               "min": 0,
@@ -67,6 +70,7 @@
             "id": "slider",
             "kind": "Slider",
             "props": {
+              "accessibleLabel": "Adjust pressure in psi",
               "value": 42,
               "tagPath": "demo/Pressure",
               "min": 0,
@@ -82,6 +86,7 @@
             "id": "dropdown",
             "kind": "Dropdown",
             "props": {
+              "accessibleLabel": "Pump operating mode",
               "value": "auto",
               "tagPath": "demo/Mode",
               "placeholder": "Mode",

@@ -172,14 +172,14 @@ export const Trend: ComponentDefinition<TrendProps> = {
           <rect x="0" y="0" width={WIDTH} height={HEIGHT} fill="var(--surface, #ffffff)" />
           {gridLines(domain).map((line) => (
             <g key={line.y}>
-              <line x1={PADDING.left} x2={WIDTH - PADDING.right} y1={line.y} y2={line.y} stroke="#e5e7eb" />
+              <line x1={PADDING.left} x2={WIDTH - PADDING.right} y1={line.y} y2={line.y} stroke="var(--secondary-color, #e5e7eb)" />
               <text x="8" y={line.y + 4} fill="var(--text-secondary, #52606d)" fontSize="11">
                 {line.label}
               </text>
             </g>
           ))}
-          <line x1={PADDING.left} x2={WIDTH - PADDING.right} y1={HEIGHT - PADDING.bottom} y2={HEIGHT - PADDING.bottom} stroke="#9aa5b1" />
-          <line x1={PADDING.left} x2={PADDING.left} y1={PADDING.top} y2={HEIGHT - PADDING.bottom} stroke="#9aa5b1" />
+          <line x1={PADDING.left} x2={WIDTH - PADDING.right} y1={HEIGHT - PADDING.bottom} y2={HEIGHT - PADDING.bottom} stroke="var(--secondary-color, #9aa5b1)" />
+          <line x1={PADDING.left} x2={PADDING.left} y1={PADDING.top} y2={HEIGHT - PADDING.bottom} stroke="var(--secondary-color, #9aa5b1)" />
           <text x={PADDING.left} y={HEIGHT - 8} fill="var(--text-secondary, #52606d)" fontSize="11">
             {formatAxisTime(domain.xMin)}
           </text>
@@ -345,7 +345,7 @@ const styles = {
     gap: 10,
     minWidth: 0,
     padding: 12,
-    border: "1px solid #cbd2d9",
+    border: "1px solid var(--secondary-color, #cbd2d9)",
     borderRadius: 8,
     background: "var(--surface, #ffffff)",
     color: "var(--text-primary, #1f2933)",
@@ -358,7 +358,7 @@ const styles = {
   svg: {
     width: "100%",
     minHeight: 180,
-    border: "1px solid #e5e7eb",
+    border: "1px solid var(--secondary-color, #e5e7eb)",
     borderRadius: 6,
   },
   legend: {
@@ -372,7 +372,7 @@ const styles = {
     gap: 6,
     minHeight: 30,
     padding: "4px 8px",
-    border: "1px solid #d9e2ec",
+    border: "1px solid var(--secondary-color, #d9e2ec)",
     borderRadius: 6,
     background: "var(--surface, #ffffff)",
     color: "var(--text-primary, #1f2933)",

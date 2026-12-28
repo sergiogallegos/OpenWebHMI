@@ -55,7 +55,7 @@ export const Gauge: ComponentDefinition<GaugeProps> = {
         }}
       >
         <svg viewBox="0 0 200 150" role="img" aria-label="Gauge chart" style={styles.svg}>
-          <path d={arcPath(100, 100, 70, START, START + SWEEP)} fill="none" stroke="#d1d5db" strokeWidth="14" strokeLinecap="round" />
+          <path d={arcPath(100, 100, 70, START, START + SWEEP)} fill="none" stroke="var(--secondary-color, #d1d5db)" strokeWidth="14" strokeLinecap="round" />
           {segments(props, min, max).map((segment) => (
             <path
               key={`${segment.color}-${segment.start}-${segment.end}`}
@@ -71,12 +71,12 @@ export const Gauge: ComponentDefinition<GaugeProps> = {
             y1="100"
             x2={needle.x}
             y2={needle.y}
-            stroke={bad ? "#7b8794" : "var(--text-primary, #1f2933)"}
+            stroke={bad ? "var(--text-secondary, #7b8794)" : "var(--text-primary, #1f2933)"}
             strokeWidth="4"
             strokeDasharray={bad ? "5 4" : undefined}
             strokeLinecap="round"
           />
-          <circle cx="100" cy="100" r="6" fill={bad ? "#7b8794" : "var(--text-primary, #1f2933)"} />
+          <circle cx="100" cy="100" r="6" fill={bad ? "var(--text-secondary, #7b8794)" : "var(--text-primary, #1f2933)"} />
           <text x="100" y="128" textAnchor="middle" fill="var(--text-primary, #1f2933)" fontSize="20" fontWeight="700">
             {formatNumber(value)}
           </text>
@@ -96,7 +96,7 @@ function segments(props: GaugeProps, min: number, max: number) {
     [props.highWarn, false],
   ] as const) {
     if (threshold !== undefined) {
-      result.push(low ? { start: min, end: threshold, color: "#f59e0b" } : { start: threshold, end: max, color: "#f59e0b" });
+      result.push(low ? { start: min, end: threshold, color: "var(--warning, #f59e0b)" } : { start: threshold, end: max, color: "var(--warning, #f59e0b)" });
     }
   }
   for (const [threshold, low] of [
@@ -104,7 +104,7 @@ function segments(props: GaugeProps, min: number, max: number) {
     [props.highAlarm, false],
   ] as const) {
     if (threshold !== undefined) {
-      result.push(low ? { start: min, end: threshold, color: "#dc2626" } : { start: threshold, end: max, color: "#dc2626" });
+      result.push(low ? { start: min, end: threshold, color: "var(--error, #dc2626)" } : { start: threshold, end: max, color: "var(--error, #dc2626)" });
     }
   }
   return result
@@ -145,7 +145,7 @@ const styles = {
     minWidth: 180,
     padding: 8,
     boxSizing: "border-box" as const,
-    border: "1px solid #cbd2d9",
+    border: "1px solid var(--secondary-color, #cbd2d9)",
     borderRadius: 8,
     background: "var(--surface, #ffffff)",
     fontFamily: baseFont,

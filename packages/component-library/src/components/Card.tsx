@@ -47,11 +47,11 @@ export const Card: ComponentDefinition<CardProps> = {
 function headerStyle(style: CardProps["headerStyle"]) {
   switch (style) {
     case "primary":
-      return { background: "#dbeafe", color: "#1e3a8a" };
+      return { background: "var(--primary-color, #dbeafe)", color: "var(--on-primary, #1e3a8a)" };
     case "warning":
-      return { background: "#fef3c7", color: "#78350f" };
+      return { background: "var(--surface, #fef3c7)", color: "var(--text-primary, #78350f)", boxShadow: "inset 4px 0 var(--warning, transparent)" };
     case "danger":
-      return { background: "#fee2e2", color: "#7f1d1d" };
+      return { background: "var(--error, #fee2e2)", color: "var(--on-error, #7f1d1d)" };
     default:
       return { background: "var(--background, #f8fafc)", color: "var(--text-primary, #1f2933)" };
   }
@@ -62,12 +62,12 @@ const styles = {
     display: "grid",
     overflow: "hidden",
     minWidth: 180,
-    border: "1px solid #cbd2d9",
+    border: "1px solid var(--secondary-color, #cbd2d9)",
     borderRadius: 8,
     background: "var(--surface, #ffffff)",
     fontFamily: baseFont,
   },
-  header: { display: "grid", gap: 2, padding: "10px 12px", borderBottom: "1px solid #e5e7eb" },
+  header: { display: "grid", gap: 2, padding: "10px 12px", borderBottom: "1px solid var(--secondary-color, #e5e7eb)" },
   subtitle: { fontSize: 12, opacity: 0.8 },
   body: { padding: 12 },
 };

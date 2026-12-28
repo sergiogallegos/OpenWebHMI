@@ -3,7 +3,7 @@ import type { BoundValue, DesignerContext, RuntimeContext } from "../types";
 import type { TagValue } from "@openwebhmi/protocol";
 
 export const baseFont =
-  'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  'var(--font-family, Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)';
 
 export const chartPalette = [
   "#2563eb",
@@ -15,6 +15,14 @@ export const chartPalette = [
   "#4f46e5",
   "#be123c",
 ];
+
+export function accessibleName(input: unknown, fallback: string): string {
+  return typeof input === "string" && input.trim() ? input.trim() : fallback;
+}
+
+export function writeTarget(input: unknown): input is string {
+  return typeof input === "string" && input.trim().length > 0;
+}
 
 export function isBadQuality(bound: BoundValue | undefined): boolean {
   return bound !== undefined && bound.quality !== "good";
@@ -41,8 +49,8 @@ export function badQualityStyle(bound: BoundValue | undefined): CSSProperties {
   }
 
   return {
-    border: "1px solid #d64545",
-    color: "#7b8794",
+    border: "1px solid var(--error, #d64545)",
+    color: "var(--text-secondary, #7b8794)",
   };
 }
 
@@ -52,7 +60,7 @@ export function designerStyle(isSelected: boolean | undefined): CSSProperties {
   }
 
   return {
-    outline: "2px solid #2563eb",
+    outline: "2px solid var(--primary-color, #2563eb)",
     outlineOffset: 2,
   };
 }

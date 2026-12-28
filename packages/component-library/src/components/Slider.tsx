@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ComponentDefinition, RenderProps } from "../types";
 import {
+  accessibleName,
   badQualityStyle,
   baseFont,
   clampNumber,
@@ -8,9 +9,11 @@ import {
   entryDisabled,
   tagValueFromNumber,
   tagValueToNumber,
+  writeTarget,
 } from "./shared";
 
 export type SliderProps = {
+  accessibleLabel?: string;
   value?: number;
   tagPath?: string;
   min: number;
@@ -24,6 +27,7 @@ export type SliderProps = {
 export const Slider: ComponentDefinition<SliderProps> = {
   kind: "Slider",
   defaultProps: {
+    accessibleLabel: "",
     value: 50,
     tagPath: "",
     min: 0,
@@ -33,6 +37,7 @@ export const Slider: ComponentDefinition<SliderProps> = {
     units: "",
   },
   propsSchema: {
+    accessibleLabel: { type: "string", label: "Accessible label", default: "" },
     value: { type: "number", label: "Value", default: 50 },
     tagPath: { type: "string", label: "Write tag path", default: "" },
     min: { type: "number", label: "Minimum", default: 0 },
@@ -59,6 +64,10 @@ interface SliderAppearance {
   value: CSSProperties;
 }
 
+const adjustmentKeys = new Set([
+  "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown",
+]);
+
 export function SliderField({
   props,
   bindings,
@@ -73,23 +82,26 @@ export function SliderField({
     max,
   );
   const [draft, setDraft] = useState<{ value: number; dirty: boolean }>();
-  const lastLiveWrite = useRef(0);
+  const lastLiveWrite = useRef<{ time: number; value: number } | undefined>(undefined);
   const disabled = entryDisabled(context, bindings, "number");
   const value = draft?.value ?? feedback;
 
+  const cancel = () => {
+    lastLiveWrite.current = undefined;
+    setDraft(undefined);
+  };
   useEffect(() => {
-    if (disabled) setDraft(undefined);
+    if (disabled) cancel();
   }, [disabled]);
 
   const commit = (next: number) => {
-    if (context.mode !== "runtime" || disabled) return;
+    if (context.mode !== "runtime" || disabled || !writeTarget(props.tagPath)) return;
     context.onWriteTag(
-      props.tagPath || "value",
+      props.tagPath,
       tagValueFromNumber(clampNumber(next, props.min, max)),
     );
   };
   const begin = () => setDraft((current) => current ?? { value: feedback, dirty: false });
-  const cancel = () => setDraft(undefined);
   const release = () => {
     if (draft?.dirty) commit(draft.value);
     cancel();
@@ -106,7 +118,7 @@ export function SliderField({
       }}
     >
       <input
-        aria-label="Slider input"
+        aria-label={accessibleName(props.accessibleLabel, "Slider input")}
         type="range"
         min={props.min}
         max={max}
@@ -115,14 +127,16 @@ export function SliderField({
         disabled={disabled}
         onChange={(event) => {
           const next = Number(event.currentTarget.value);
-          setDraft({ value: next, dirty: true });
           if (props.commitMode === "live") {
             const now = Date.now();
-            if (now - lastLiveWrite.current >= 33) {
-              lastLiveWrite.current = now;
+            const last = lastLiveWrite.current;
+            if (!last || (last.value !== next && now - last.time >= 33)) {
+              lastLiveWrite.current = { time: now, value: next };
               commit(next);
             }
           }
+          // Flush the throttled tail on release, never a value already sent during this edit.
+          setDraft({ value: next, dirty: next !== lastLiveWrite.current?.value });
         }}
         onPointerDown={begin}
         onMouseDown={begin}
@@ -132,7 +146,10 @@ export function SliderField({
         onTouchEnd={release}
         onPointerCancel={cancel}
         onTouchCancel={cancel}
-        onBlur={cancel}
+        onKeyUp={(event) => {
+          if (adjustmentKeys.has(event.key)) release();
+        }}
+        onBlur={release}
         style={appearance.input}
       />
       <span style={appearance.value}>
@@ -155,12 +172,13 @@ const styles = {
     alignItems: "center",
     minWidth: 220,
     padding: 8,
-    border: "1px solid #cbd2d9",
+    border: "1px solid var(--secondary-color, #cbd2d9)",
     borderRadius: 8,
     background: "var(--surface, #ffffff)",
     fontFamily: baseFont,
   },
   input: {
+    accentColor: "var(--primary-color, auto)",
     width: "100%",
   },
   value: {

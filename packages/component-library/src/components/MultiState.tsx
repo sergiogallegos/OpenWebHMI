@@ -60,8 +60,8 @@ export const MultiState: ComponentDefinition<MultiStateProps> = {
           ...styles.chip,
           color: match?.color ?? (props.defaultColor === "#697586" ? "var(--text-secondary, #697586)" : props.defaultColor),
           background: match?.bgColor ?? "var(--surface, #ffffff)",
-          borderStyle: bad ? "dashed" : "solid",
           ...badQualityStyle(bound),
+          border: bad ? "1px dashed var(--error, #d64545)" : styles.chip.border,
           ...designerStyle(context.mode === "designer" ? context.isSelected : false),
         }}
       >
@@ -91,7 +91,7 @@ const styles = {
     minHeight: 32,
     minWidth: 88,
     padding: "6px 10px",
-    border: "1px solid #cbd2d9",
+    border: "1px solid var(--secondary-color, #cbd2d9)",
     borderRadius: 6,
     fontFamily: baseFont,
     fontWeight: 700,

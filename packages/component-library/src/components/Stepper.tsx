@@ -55,6 +55,9 @@ export const Stepper: ComponentDefinition<StepperProps> = {
     const current = tagValueToText(bound?.value) || props.currentStep || steps[0]?.id;
     const currentIndex = Math.max(0, steps.findIndex((step) => step.id === current));
     const vertical = props.orientation === "vertical";
+    const themeCurrent = props.currentColor === "#1f4e79";
+    const currentColor = themeCurrent ? "var(--primary-color, #1f4e79)" : props.currentColor;
+    const pendingColor = props.pendingColor === "#9aa5b1" ? "var(--text-secondary, #9aa5b1)" : props.pendingColor;
     return (
       <ol
         aria-label="Stepper"
@@ -66,10 +69,16 @@ export const Stepper: ComponentDefinition<StepperProps> = {
         }}
       >
         {steps.map((step, index) => {
-          const color = index < currentIndex ? props.completedColor : index === currentIndex ? props.currentColor : props.pendingColor;
+          const color = index < currentIndex ? props.completedColor : index === currentIndex ? currentColor : pendingColor;
+          const foreground = index === currentIndex && themeCurrent ? "var(--on-primary, #ffffff)" : "#ffffff";
           return (
             <li key={step.id} style={styles.item}>
-              <span data-testid={`step-${step.id}`} style={{ ...styles.marker, borderColor: color, background: index <= currentIndex ? color : "#ffffff", color: index <= currentIndex ? "#ffffff" : color }}>
+              <span data-testid={`step-${step.id}`} style={{
+                ...styles.marker,
+                borderColor: color,
+                background: index <= currentIndex ? color : "var(--surface, #ffffff)",
+                color: index <= currentIndex ? foreground : color,
+              }}>
                 {index + 1}
               </span>
               <span style={{ color }}>{step.label}</span>

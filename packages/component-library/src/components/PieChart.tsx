@@ -55,7 +55,7 @@ export const PieChart: ComponentDefinition<PieChartProps> = {
               cursor += sweep;
               return (
                 <g key={item.label}>
-                  <path d={path} fill={bad ? "#9aa5b1" : item.color ?? chartPalette[index % chartPalette.length]} stroke="#ffffff" strokeWidth="2" strokeDasharray={bad ? "4 3" : undefined} />
+                  <path d={path} fill={bad ? "var(--secondary-color, #9aa5b1)" : item.color ?? chartPalette[index % chartPalette.length]} stroke="var(--surface, #ffffff)" strokeWidth="2" strokeDasharray={bad ? "4 3" : undefined} />
                   {props.showPercentages && sweep > 22 ? <text x={label.x} y={label.y} textAnchor="middle" fontSize="11" fill="#ffffff">{Math.round((item.value / total) * 100)}%</text> : null}
                 </g>
               );
@@ -92,7 +92,7 @@ function polar(cx: number, cy: number, radius: number, angle: number) {
 }
 
 const styles = {
-  shell: { minWidth: 260, padding: 8, border: "1px solid #cbd2d9", borderRadius: 8, background: "var(--surface, #ffffff)", fontFamily: baseFont },
+  shell: { minWidth: 260, padding: 8, border: "1px solid var(--secondary-color, #cbd2d9)", borderRadius: 8, background: "var(--surface, #ffffff)", fontFamily: baseFont },
   svg: { width: "100%", height: "auto", display: "block" },
   empty: { color: "var(--text-secondary, #697586)", fontSize: 13 },
 };

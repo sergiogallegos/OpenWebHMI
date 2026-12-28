@@ -41,7 +41,7 @@ export const Container: ComponentDefinition<ContainerProps> = {
           minHeight: 80,
           boxSizing: "border-box",
           padding: props.padding,
-          border: "1px dashed #9aa5b1",
+          border: "1px dashed var(--secondary-color, #9aa5b1)",
           borderRadius: 6,
           background: props.background === "#ffffff" ? "var(--surface, #ffffff)" : props.background,
           color: "var(--text-primary, #1f2933)",

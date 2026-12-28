@@ -57,6 +57,6 @@ const styles = {
     minHeight: 120,
     minWidth: 24,
   },
-  line: { display: "block", alignSelf: "stretch", background: "#cbd2d9" },
+  line: { display: "block", alignSelf: "stretch", background: "var(--secondary-color, #cbd2d9)" },
   label: { color: "var(--text-secondary, #697586)", fontSize: 12 },
 };

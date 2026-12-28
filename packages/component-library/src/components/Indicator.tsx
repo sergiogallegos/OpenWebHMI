@@ -41,7 +41,7 @@ export const Indicator: ComponentDefinition<IndicatorProps> = {
           gap: 8,
           minHeight: 28,
           padding: "4px 8px",
-          border: "1px solid #cbd2d9",
+          border: "1px solid var(--secondary-color, #cbd2d9)",
           borderRadius: 999,
           background: "var(--surface, #ffffff)",
           color: "var(--text-primary, #1f2933)",
@@ -56,7 +56,7 @@ export const Indicator: ComponentDefinition<IndicatorProps> = {
             width: 12,
             height: 12,
             borderRadius: "50%",
-            background: bound && bound.quality !== "good" ? "#d64545" : color,
+            background: bound && bound.quality !== "good" ? "var(--error, #d64545)" : color,
             boxShadow: `0 0 0 2px ${color}22`,
           }}
         />

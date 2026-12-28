@@ -34,7 +34,7 @@ export const Spinner: ComponentDefinition<SpinnerProps> = {
         }}
       >
         <svg width={px} height={px} viewBox="0 0 50 50" role="img" aria-label="Loading spinner">
-          <circle cx="25" cy="25" r="18" fill="none" stroke="#d1d5db" strokeWidth="6" />
+          <circle cx="25" cy="25" r="18" fill="none" stroke="var(--secondary-color, #d1d5db)" strokeWidth="6" />
           <g>
             <animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="1s" repeatCount="indefinite" />
             <path d="M25 7 A18 18 0 0 1 43 25" fill="none" stroke="var(--primary-color, #1f4e79)" strokeWidth="6" strokeLinecap="round" />

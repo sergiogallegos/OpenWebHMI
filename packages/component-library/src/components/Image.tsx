@@ -46,7 +46,7 @@ export const Image: ComponentDefinition<ImageProps> = {
           height: props.height,
           overflow: "hidden",
           boxSizing: "border-box",
-          border: "1px solid #cbd2d9",
+          border: "1px solid var(--secondary-color, #cbd2d9)",
           borderRadius: 6,
           background: "var(--background, #f5f7fa)",
           color: "var(--text-secondary, #52606d)",

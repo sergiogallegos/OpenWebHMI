@@ -1,10 +1,10 @@
 import type { ComponentDefinition } from "../../types";
 import type { ButtonProps } from "../../components/Button";
-import { Button } from "../../components/Button";
+import { ActionButton, Button } from "../../components/Button";
 import type { CardProps } from "../../components/Card";
 import { Card } from "../../components/Card";
 import type { DropdownProps } from "../../components/Dropdown";
-import { Dropdown } from "../../components/Dropdown";
+import { Dropdown, DropdownField } from "../../components/Dropdown";
 import type { GaugeProps } from "../../components/Gauge";
 import { Gauge } from "../../components/Gauge";
 import type { ModalProps } from "../../components/Modal";
@@ -14,90 +14,43 @@ import { NumericInput, NumericField } from "../../components/NumericInput";
 import type { SliderProps } from "../../components/Slider";
 import { Slider, SliderField } from "../../components/Slider";
 import type { ToggleSwitchProps } from "../../components/ToggleSwitch";
-import { ToggleSwitch } from "../../components/ToggleSwitch";
-import {
-  badQualityStyle,
-  baseFont,
-  designerStyle,
-  entryDisabled,
-  primitiveToTagValue,
-  tagValueToPrimitive,
-} from "../../components/shared";
+import { ToggleField, ToggleSwitch } from "../../components/ToggleSwitch";
+import { baseFont, designerStyle } from "../../components/shared";
 
 const materialButton: ComponentDefinition<ButtonProps> = {
   ...Button,
-  Render({ props, bindings, context }) {
-    const bound = bindings.target;
-    const boundTarget = tagValueToPrimitive(bound?.value);
-    const target = typeof boundTarget === "string" ? boundTarget : props.target ?? "";
-    const disabled = context.mode === "designer" || context.connected === false ||
-      !target || ("target" in bindings && bound?.quality !== "good");
-    const writeValue = Array.isArray(props.writeValue)
-      ? props.writeValue[0] ?? { type: "bool", value: true }
-      : props.writeValue;
+  Render(model) {
     return (
-      <button
+      <ActionButton
+        {...model}
         className="mdc-button"
-        aria-label="Button"
-        type="button"
-        disabled={disabled}
-        onClick={() => {
-          if (context.mode === "runtime" && !disabled) {
-            if (props.confirmPrompt && !window.confirm(props.confirmPrompt)) {
-              return;
-            }
-            context.onWriteTag(target, writeValue);
-          }
-        }}
-        style={{
-          ...mdStyles.button,
-          ...mdButtonStyle(props.style),
-          opacity: disabled ? 0.55 : 1,
-          ...badQualityStyle(bound),
-          ...designerStyle(context.mode === "designer" ? context.isSelected : false),
-        }}
-      >
-        <span style={mdStyles.ripple} />
-        {props.label}
-      </button>
+        style={{ ...mdStyles.button, ...mdButtonStyle(model.props.style) }}
+        decoration={<span style={mdStyles.ripple} />}
+      />
     );
   },
 };
 
 const materialToggleSwitch: ComponentDefinition<ToggleSwitchProps> = {
   ...ToggleSwitch,
-  Render({ props, bindings, context }) {
-    const bound = bindings.value;
-    const value = bound?.value.type === "bool" ? bound.value.value : props.value ?? false;
-    const disabled = entryDisabled(context, bindings, "boolean");
+  Render(model) {
     return (
-      <button
-        className="mdc-switch"
-        aria-label="Toggle switch"
-        type="button"
-        disabled={disabled}
-        onClick={() => {
-          if (context.mode === "runtime" && !disabled) {
-            context.onWriteTag(props.tagPath || "value", { type: "bool", value: !value });
-          }
-        }}
-        style={{
-          ...mdStyles.switch,
-          background: value ? "var(--primary-color, #6750a4)" : "#e7e0ec",
-          opacity: disabled ? 0.55 : 1,
-          ...badQualityStyle(bound),
-          ...designerStyle(context.mode === "designer" ? context.isSelected : false),
-        }}
-      >
-        <span
-          style={{
-            ...mdStyles.switchHandle,
+      <ToggleField
+        {...model}
+        appearance={{
+          className: "mdc-switch",
+          button: mdStyles.switch,
+          knob: mdStyles.switchHandle,
+          label: mdStyles.switchLabel,
+          track: (value) => value
+            ? { background: "var(--primary-color, #6750a4)", color: "var(--on-primary, #1d1b20)" }
+            : { background: "var(--surface, #e7e0ec)", color: "var(--text-primary, #1d1b20)" },
+          handle: (value) => ({
             transform: value ? "translateX(28px)" : "translateX(4px)",
-            background: value ? "#ffffff" : "#79747e",
-          }}
-        />
-        <span style={mdStyles.switchLabel}>{value ? props.onLabel : props.offLabel}</span>
-      </button>
+            background: value ? "var(--on-primary, #ffffff)" : "var(--text-secondary, #79747e)",
+          }),
+        }}
+      />
     );
   },
 };
@@ -158,39 +111,8 @@ const materialCard: ComponentDefinition<CardProps> = {
 
 const materialDropdown: ComponentDefinition<DropdownProps> = {
   ...Dropdown,
-  Render({ props, bindings, context }) {
-    const bound = bindings.value;
-    const options = Array.isArray(props.options) ? props.options : [];
-    const current = tagValueToPrimitive(bound?.value) ?? props.value ?? "";
-    const selected = options.find((option) => option.value === current);
-    const disabled = entryDisabled(context, bindings, "option");
-    return (
-      <select
-        className="mdc-select"
-        aria-label="Dropdown"
-        disabled={disabled}
-        value={selected ? encodeValue(selected.value) : ""}
-        onChange={(event) => {
-          if (context.mode !== "runtime" || disabled) {
-            return;
-          }
-          const option = options.find((item) => encodeValue(item.value) === event.currentTarget.value);
-          if (option) {
-            context.onWriteTag(props.tagPath || "value", primitiveToTagValue(option.value));
-          }
-        }}
-        style={{
-          ...mdStyles.select,
-          ...badQualityStyle(bound),
-          ...designerStyle(context.mode === "designer" ? context.isSelected : false),
-        }}
-      >
-        <option value="" disabled>{props.placeholder}</option>
-        {options.map((option) => (
-          <option key={encodeValue(option.value)} value={encodeValue(option.value)}>{option.label}</option>
-        ))}
-      </select>
-    );
+  Render(model) {
+    return <DropdownField {...model} className="mdc-select" style={mdStyles.select} />;
   },
 };
 
@@ -218,16 +140,12 @@ const materialModal: ComponentDefinition<ModalProps> = {
 
 function mdButtonStyle(style: ButtonProps["style"]) {
   if (style === "danger") {
-    return { background: "var(--error, #b3261e)", color: "#ffffff" };
+    return { background: "var(--error, #b3261e)", color: "var(--on-error, #ffffff)" };
   }
   if (style === "secondary") {
     return { background: "transparent", color: "var(--primary-color, #6750a4)", boxShadow: "none" };
   }
-  return { background: "var(--primary-color, #6750a4)", color: "#ffffff" };
-}
-
-function encodeValue(value: string | number | boolean): string {
-  return `${typeof value}:${String(value)}`;
+  return { background: "var(--primary-color, #6750a4)", color: "var(--on-primary, #ffffff)" };
 }
 
 const mdStyles = {
@@ -274,7 +192,7 @@ const mdStyles = {
     boxShadow: "0 1px 3px rgba(0,0,0,0.24)",
     transition: "transform 180ms ease",
   },
-  switchLabel: { marginLeft: 4, color: "var(--text-primary, #1d1b20)" },
+  switchLabel: { marginLeft: 4 },
   field: { display: "grid", gap: 2, fontFamily: baseFont },
   floatingLabel: { fontSize: 11, color: "var(--primary-color, #6750a4)", paddingLeft: 12 },
   input: {

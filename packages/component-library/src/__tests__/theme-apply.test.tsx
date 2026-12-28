@@ -10,6 +10,66 @@ import { NumericInput } from "../components/NumericInput";
 import { DEFAULT_THEME, themeProperties } from "@openwebhmi/protocol";
 import { graphicsCatalog, projectPalettes } from "../catalog";
 import { Button } from "../components/Button";
+import { Card } from "../components/Card";
+import { Gauge } from "../components/Gauge";
+import { ProgressBar } from "../components/ProgressBar";
+import { SignalChip } from "../components/SignalChip";
+
+describe("display component palette", () => {
+  const context = { mode: "designer", isSelected: false } as const;
+  it("distinguishes both chip states even when they share a themed surface", () => {
+    const chip = (value: boolean) => (
+      <SignalChip.Render props={SignalChip.defaultProps}
+        bindings={{ value: { value: { type: "bool", value }, quality: "good", ts: 1 } }}
+        context={{ mode: "runtime", onWriteTag: vi.fn() }} />
+    );
+    const { container, rerender, unmount } = render(chip(true));
+    expect(container.firstElementChild?.getAttribute("style")).toContain("var(--accent");
+    rerender(chip(false));
+    expect(container.firstElementChild?.getAttribute("style")).toContain("var(--warning");
+    expect(container.textContent).toContain("Off");
+    unmount();
+  });
+  it("themes the track, default fill and font while retaining configured fill colors", () => {
+    const bar = (fillColor: string) => (
+      <div style={themeProperties(DEFAULT_THEME.dark)}>
+        <ProgressBar.Render props={{ ...ProgressBar.defaultProps, fillColor }} bindings={{}} context={context} />
+      </div>
+    );
+    const { getByTestId, rerender, unmount } = render(bar(ProgressBar.defaultProps.fillColor));
+    const fill = getByTestId("progress-fill");
+    expect(fill.style.background).toBe("var(--primary-color, #1f4e79)");
+    expect(fill.parentElement?.style.background).toBe("var(--background, #eef2f7)");
+    expect(fill.parentElement?.parentElement?.style.fontFamily).toContain("var(--font-family");
+    rerender(bar("#123456"));
+    expect(fill.style.background).toBe("rgb(18, 52, 86)");
+    unmount();
+  });
+
+  it("keeps the warning, danger and primary header treatments distinct", () => {
+    for (const [headerStyle, token] of [
+      ["warning", "--warning"], ["danger", "--error"], ["primary", "--primary-color"],
+    ] as const) {
+      const { container, unmount } = render(
+        <Card.Render props={{ ...Card.defaultProps, headerStyle }} bindings={{}} context={context} />,
+      );
+      expect(container.querySelector("header")?.getAttribute("style")).toContain(token);
+      expect(container.querySelector("section")?.getAttribute("style")).toContain("var(--secondary-color, #cbd2d9)");
+      unmount();
+    }
+  });
+
+  it("uses the selected theme for the gauge track and thresholds", () => {
+    const { container, unmount } = render(
+      <Gauge.Render props={{ ...Gauge.defaultProps, highWarn: 65, highAlarm: 85 }} bindings={{}} context={context} />,
+    );
+    const strokes = [...container.querySelectorAll("path")].map(path => path.getAttribute("stroke"));
+    expect(strokes).toContain("var(--secondary-color, #d1d5db)");
+    expect(strokes).toContain("var(--warning, #f59e0b)");
+    expect(strokes).toContain("var(--error, #dc2626)");
+    unmount();
+  });
+});
 
 describe("trusted pressure badge", () => {
   const props = { packageVersion: "1.0.0", label: "Header pressure", value: 12 };

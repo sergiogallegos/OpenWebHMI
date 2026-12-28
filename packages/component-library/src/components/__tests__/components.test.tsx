@@ -200,7 +200,7 @@ describe("Divider", () => {
 describe("Stepper", () => {
   it("highlights current step from binding", () => {
     render(<Stepper.Render props={Stepper.defaultProps} bindings={{ currentStep: bound({ type: "string", value: "hold" }, "good") }} context={runtimeContext} />);
-    expect(screen.getByTestId("step-hold").style.background).toContain("31, 78, 121");
+    expect(screen.getByTestId("step-hold").style.background).toBe("var(--primary-color, #1f4e79)");
   });
 });
 
@@ -264,10 +264,10 @@ describe.each(["default", "material"])("%s operator edits", (pack) => {
     },
   );
 
-  function control(kind: "NumericInput" | "Slider") {
+  function control(kind: "NumericInput" | "Slider", overrides: Record<string, unknown> = {}) {
     const definition = getComponentDefinition(kind, pack)!;
     const onWriteTag = vi.fn();
-    const props = { ...definition.defaultProps, tagPath: "tank/level" };
+    const props = { ...definition.defaultProps, tagPath: "tank/level", ...overrides };
     const widget = (value: number) => (
       <definition.Render
         props={props}
@@ -279,6 +279,122 @@ describe.each(["default", "material"])("%s operator edits", (pack) => {
     const input = screen.getByRole<HTMLInputElement>(kind === "Slider" ? "slider" : "spinbutton");
     return { input, onWriteTag, publish: (value: number) => rerender(widget(value)) };
   }
+
+  it.each(["Slider", "NumericInput"] as const)("exposes a configurable name on %s", (kind) => {
+    const definition = getComponentDefinition(kind, pack)!;
+    const role = kind === "Slider" ? "slider" : "spinbutton";
+    const generic = kind === "Slider" ? "Slider input" : "Numeric input";
+    const field = (accessibleLabel?: string) => (
+      <definition.Render
+        props={{ ...definition.defaultProps, accessibleLabel }}
+        bindings={{}}
+        context={runtimeContext}
+      />
+    );
+    const { rerender } = render(field());
+    expect(screen.getByRole(role, { name: generic })).toBeTruthy();
+    rerender(field("Tank 3 setpoint"));
+    expect(screen.getByRole(role, { name: "Tank 3 setpoint" })).toBeTruthy();
+    expect(definition.propsSchema.accessibleLabel.type).toBe("string");
+    expect(definition.defaultProps.accessibleLabel).toBe("");
+  });
+
+  it.each(["Slider", "NumericInput"] as const)("skips writes from %s without an explicit path", (kind) => {
+    const definition = getComponentDefinition(kind, pack)!;
+    const onWriteTag = vi.fn();
+    for (const tagPath of [undefined, "", "  "]) {
+      const { unmount } = render(
+        <definition.Render
+          props={{ ...definition.defaultProps, tagPath }}
+          bindings={{}}
+          context={{ mode: "runtime", onWriteTag }}
+        />,
+      );
+      const input = screen.getByRole(kind === "Slider" ? "slider" : "spinbutton");
+      fireEvent.change(input, { target: { value: "25" } });
+      fireEvent.mouseUp(input);
+      fireEvent.blur(input);
+      unmount();
+    }
+    expect(onWriteTag).not.toHaveBeenCalled();
+  });
+
+  it.each(["ArrowRight", "ArrowDown", "Home", "End", "PageUp", "PageDown"])(
+    "commits once on slider %s release, even if followed by blur",
+    (key) => {
+      const { input, onWriteTag, publish } = control("Slider");
+      fireEvent.keyDown(input, { key });
+      fireEvent.change(input, { target: { value: "25" } });
+      publish(12);
+      expect(onWriteTag).not.toHaveBeenCalled();
+      fireEvent.keyUp(input, { key });
+      expect(onWriteTag).toHaveBeenCalledExactlyOnceWith("tank/level", { type: "int", value: 25 });
+      fireEvent.blur(input);
+      expect(onWriteTag).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("commits a pending slider change on blur but ignores unrelated keys", () => {
+    const { input, onWriteTag } = control("Slider");
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.keyUp(input, { key: "Shift" });
+    expect(onWriteTag).not.toHaveBeenCalled();
+    fireEvent.blur(input);
+    expect(onWriteTag).toHaveBeenCalledExactlyOnceWith("tank/level", { type: "int", value: 25 });
+  });
+
+  it("only flushes unsent live slider values on release", () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+    try {
+      const { input, onWriteTag } = control("Slider", { commitMode: "live" });
+      fireEvent.change(input, { target: { value: "25" } });
+      fireEvent.pointerUp(input);
+      fireEvent.mouseUp(input);
+      fireEvent.blur(input);
+      expect(onWriteTag).toHaveBeenCalledExactlyOnceWith("tank/level", { type: "int", value: 25 });
+      clock.mockReturnValue(1100);
+      fireEvent.change(input, { target: { value: "30" } });
+      fireEvent.change(input, { target: { value: "35" } });
+      expect(onWriteTag).toHaveBeenCalledTimes(2);
+      fireEvent.keyUp(input, { key: "ArrowUp" });
+      fireEvent.blur(input);
+      expect(onWriteTag).toHaveBeenCalledTimes(3);
+      expect(onWriteTag).toHaveBeenLastCalledWith("tank/level", { type: "int", value: 35 });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("cancels pending slider edits on lost feedback and never writes in Designer", () => {
+    const definition = getComponentDefinition("Slider", pack)!;
+    const onWriteTag = vi.fn();
+    const field = (context: DesignerContext | RuntimeContext, value: BoundValue) => (
+      <definition.Render
+        props={{ ...definition.defaultProps, tagPath: "tank/level" }}
+        bindings={{ value }}
+        context={context}
+      />
+    );
+    const runtime = { ...runtimeContext, onWriteTag };
+    const { rerender } = render(field(runtime, goodNumber));
+    const input = screen.getByRole<HTMLInputElement>("slider");
+    fireEvent.change(input, { target: { value: "25" } });
+    rerender(field(runtime, badNumber));
+    expect(input.disabled).toBe(true);
+    fireEvent.blur(input);
+    rerender(field(runtime, goodNumber));
+    fireEvent.keyUp(input, { key: "ArrowUp" });
+    expect(onWriteTag).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: "25" } });
+    fireEvent.keyUp(input, { key: "ArrowUp" });
+    expect(onWriteTag).toHaveBeenCalledExactlyOnceWith("tank/level", { type: "int", value: 25 });
+    const designer = { ...designerContext, onWriteTag };
+    rerender(field(designer, goodNumber));
+    fireEvent.change(input, { target: { value: "30" } });
+    fireEvent.keyUp(input, { key: "ArrowUp" });
+    fireEvent.blur(input);
+    expect(onWriteTag).toHaveBeenCalledTimes(1);
+  });
 
   it("keeps a focused numeric draft and restores latest feedback after committing", () => {
     const { input, onWriteTag, publish } = control("NumericInput");
@@ -337,13 +453,22 @@ describe.each(["default", "material"])("%s operator edits", (pack) => {
 });
 
 describe("Slider", () => {
+  it("themes the default slider and numeric borders", () => {
+    render(<div style={{ "--secondary-color": "#446688" } as React.CSSProperties}>
+      <Slider.Render props={Slider.defaultProps} bindings={{}} context={runtimeContext} />
+      <NumericInput.Render props={NumericInput.defaultProps} bindings={{}} context={runtimeContext} />
+    </div>);
+    expect(screen.getByRole("slider").parentElement?.style.border).toContain("var(--secondary-color");
+    expect(screen.getByRole("spinbutton").style.border).toContain("var(--secondary-color");
+  });
+
   it("writes on release in runtime mode", async () => {
     const onWriteTag = vi.fn();
-    render(<Slider.Render props={Slider.defaultProps} bindings={{}} context={{ mode: "runtime", onWriteTag }} />);
+    render(<Slider.Render props={{ ...Slider.defaultProps, tagPath: "tank/speed" }} bindings={{}} context={{ mode: "runtime", onWriteTag }} />);
     const input = screen.getByLabelText("Slider input");
     fireEvent.change(input, { target: { value: "75" } });
     fireEvent.mouseUp(input);
-    expect(onWriteTag).toHaveBeenCalledWith("value", { type: "int", value: 75 });
+    expect(onWriteTag).toHaveBeenCalledWith("tank/speed", { type: "int", value: 75 });
   });
 
   it("does not write in designer mode", async () => {
@@ -359,9 +484,9 @@ describe("Dropdown", () => {
   it("writes selected option in runtime mode", async () => {
     const user = userEvent.setup();
     const onWriteTag = vi.fn();
-    render(<Dropdown.Render props={Dropdown.defaultProps} bindings={{}} context={{ mode: "runtime", onWriteTag }} />);
+    render(<Dropdown.Render props={{ ...Dropdown.defaultProps, tagPath: "pump/mode" }} bindings={{}} context={{ mode: "runtime", onWriteTag }} />);
     await user.selectOptions(screen.getByLabelText("Dropdown"), "string:manual");
-    expect(onWriteTag).toHaveBeenCalledWith("value", { type: "string", value: "manual" });
+    expect(onWriteTag).toHaveBeenCalledWith("pump/mode", { type: "string", value: "manual" });
   });
 
   it("renders bad quality", () => {
@@ -374,9 +499,9 @@ describe("ToggleSwitch", () => {
   it("writes inverse boolean in runtime mode", async () => {
     const user = userEvent.setup();
     const onWriteTag = vi.fn();
-    render(<ToggleSwitch.Render props={ToggleSwitch.defaultProps} bindings={{ value: goodBool }} context={{ mode: "runtime", onWriteTag }} />);
+    render(<ToggleSwitch.Render props={{ ...ToggleSwitch.defaultProps, tagPath: "pump/run" }} bindings={{ value: goodBool }} context={{ mode: "runtime", onWriteTag }} />);
     await user.click(screen.getByLabelText("Toggle switch"));
-    expect(onWriteTag).toHaveBeenCalledWith("value", { type: "bool", value: false });
+    expect(onWriteTag).toHaveBeenCalledWith("pump/run", { type: "bool", value: false });
   });
 
   it("does not write in designer mode", async () => {
@@ -781,7 +906,7 @@ function alarmEvent(overrides: Partial<AlarmEvent>): AlarmEvent {
 }
 
 function expectBadQuality(element: HTMLElement) {
-  expect(element.style.borderColor).toBe("rgb(214, 69, 69)");
+  expect(element.style.border).toContain("var(--error, #d64545)");
 }
 
 describe("Machine controls", () => {

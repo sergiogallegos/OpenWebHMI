@@ -48,7 +48,7 @@ export const ValueDisplay: ComponentDefinition<ValueDisplayProps> = {
           gap: 6,
           minWidth: 80,
           padding: "6px 8px",
-          border: "1px solid #cbd2d9",
+          border: "1px solid var(--secondary-color, #cbd2d9)",
           borderRadius: 6,
           background: "var(--surface, #ffffff)",
           color: "var(--text-primary, #1f2933)",

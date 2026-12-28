@@ -41,6 +41,7 @@ export const ProgressBar: ComponentDefinition<ProgressBarProps> = {
     const value = clampNumber(tagValueToNumber(bound?.value) ?? props.value ?? props.min, props.min, max);
     const pct = ((value - props.min) / (max - props.min)) * 100;
     const bad = bound !== undefined && bound.quality !== "good";
+    const fill = props.fillColor === "#1f4e79" ? "var(--primary-color, #1f4e79)" : props.fillColor;
     const vertical = props.orientation === "vertical";
 
     return (
@@ -58,7 +59,7 @@ export const ProgressBar: ComponentDefinition<ProgressBarProps> = {
             data-testid="progress-fill"
             style={{
               ...styles.fill,
-              background: bad ? "#9aa5b1" : props.fillColor,
+              background: bad ? "var(--secondary-color, #9aa5b1)" : fill,
               ...(vertical ? { height: `${pct}%`, width: "100%", bottom: 0 } : { width: `${pct}%`, height: "100%" }),
             }}
           />
@@ -88,9 +89,9 @@ const styles = {
     position: "relative" as const,
     height: 22,
     overflow: "hidden",
-    border: "1px solid #9aa5b1",
+    border: "1px solid var(--secondary-color, #9aa5b1)",
     borderRadius: 6,
-    background: "#eef2f7",
+    background: "var(--background, #eef2f7)",
   },
   trackVertical: {
     width: 36,
@@ -101,7 +102,7 @@ const styles = {
     left: 0,
   },
   label: {
-    color: "#1f2933",
+    color: "var(--text-primary, #1f2933)",
     fontSize: 13,
     fontVariantNumeric: "tabular-nums" as const,
   },

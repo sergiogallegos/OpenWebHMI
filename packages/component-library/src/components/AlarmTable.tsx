@@ -155,11 +155,13 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
             <h3 style={styles.title}>{props.title}</h3>
             <div style={styles.meta}>{visible.length} visible</div>
           </div>
-          <div style={styles.filters} aria-label="Alarm filters">
+          <div style={styles.filters} role="group" aria-label="Alarm filters">
             {(["all", "critical", "warning", "info"] as const).map((band) => (
               <button
                 key={band}
                 type="button"
+                aria-label={band === "all" ? "All priorities" : undefined}
+                aria-pressed={priorityBand === band}
                 style={{
                   ...styles.chip,
                   ...(priorityBand === band ? styles.chipActive : null),
@@ -173,6 +175,8 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
               <button
                 key={state}
                 type="button"
+                aria-label={state === "all" ? "All states" : undefined}
+                aria-pressed={stateFilter === state}
                 style={{
                   ...styles.chip,
                   ...(stateFilter === state ? styles.chipActive : null),
@@ -190,6 +194,7 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
             <button
               key={key}
               type="button"
+              aria-pressed={sortKey === key}
               style={{
                 ...styles.sortButton,
                 ...(sortKey === key ? styles.sortActive : null),
@@ -201,19 +206,18 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
           ))}
         </div>
 
-        <div role="table" style={styles.table}>
+        <div role="table" aria-label={props.title} style={styles.table}>
           <div role="row" style={{ ...styles.row, ...styles.headRow }}>
-            <span>Pri</span>
-            <span>Alarm</span>
-            <span>Value</span>
-            <span>State</span>
-            <span>Time</span>
+            <span role="columnheader">Pri</span>
+            <span role="columnheader">Alarm</span>
+            <span role="columnheader">Value</span>
+            <span role="columnheader">State</span>
+            <span role="columnheader">Time</span>
           </div>
           {visible.map((event) => (
-            <button
+            <div
               key={alarmEventKey(event)}
               data-occurrence-id={event.occurrence_id}
-              type="button"
               role="row"
               onClick={() => {
                 const key = alarmEventKey(event);
@@ -222,19 +226,26 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
               }}
               style={{
                 ...styles.row,
+                cursor: "pointer",
                 ...(event.state === "cleared" ? styles.cleared : null),
                 ...(selectedId === alarmEventKey(event) ? styles.selected : null),
               }}
             >
-              <span style={priorityStyle(event.priority)}>{event.priority}</span>
-              <span>
-                <strong>{event.label}</strong>
-                <small style={styles.path}>{event.tag_path}</small>
-                {event.occurrence_id && (
-                  <small style={styles.path}>Trip {event.occurrence_id}</small>
-                )}
+              <span role="cell" style={priorityStyle(event.priority)}>{event.priority}</span>
+              <span role="cell">
+                <button
+                  type="button"
+                  aria-pressed={selectedId === alarmEventKey(event)}
+                  style={styles.selectAlarm}
+                >
+                  <strong>{event.label}</strong>
+                  <small style={styles.path}>{event.tag_path}</small>
+                  {event.occurrence_id && (
+                    <small style={styles.path}>Trip {event.occurrence_id}</small>
+                  )}
+                </button>
               </span>
-              <span style={styles.value}>
+              <span role="cell" style={styles.value}>
                 {formatValue(event.value)}
                 {event.quality !== "good" ? (
                   <span title={`Quality: ${event.quality}`} style={styles.quality}>
@@ -242,10 +253,10 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
                   </span>
                 ) : null}
               </span>
-              <span>{event.state === "active" && event.cleared_at_ms != null
+              <span role="cell">{event.state === "active" && event.cleared_at_ms != null
                 ? "Normal · needs ack" : event.state}</span>
-              <span>{formatTime(event.transitioned_at_ms)}</span>
-            </button>
+              <span role="cell">{formatTime(event.transitioned_at_ms)}</span>
+            </div>
           ))}
         </div>
 
@@ -358,16 +369,18 @@ function inPriorityBand(priority: number, band: AlarmTableProps["priorityBand"])
 }
 
 function priorityStyle(priority: number): React.CSSProperties {
-  const color = priority <= 2 ? "#991b1b" : priority === 3 ? "#92400e" : "#1f4e79";
-  const background = priority <= 2 ? "#fee2e2" : priority === 3 ? "#fef3c7" : "#dbeafe";
+  const band = priority <= 2
+    ? { color: "var(--on-error, #991b1b)", background: "var(--error, #fee2e2)" }
+    : priority === 3
+      ? warningStyle
+      : { color: "var(--on-primary, #1f4e79)", background: "var(--primary-color, #dbeafe)" };
   return {
     display: "inline-flex",
     justifyContent: "center",
     width: 24,
     padding: "2px 0",
     borderRadius: 999,
-    background,
-    color,
+    ...band,
     fontWeight: 700,
   };
 }
@@ -383,13 +396,20 @@ function formatTime(ts: number): string {
   return new Date(ts).toLocaleTimeString();
 }
 
+// The theme has no on-warning foreground. Keep text on a known background.
+const warningStyle = {
+  background: "var(--surface, #fef3c7)",
+  color: "var(--text-primary, #92400e)",
+  boxShadow: "inset 0 0 0 2px var(--warning, transparent)",
+};
+
 const styles = {
   shell: {
     display: "grid",
     gap: 10,
     minWidth: 0,
     padding: 12,
-    border: "1px solid #cbd2d9",
+    border: "1px solid var(--secondary-color, #cbd2d9)",
     borderRadius: 8,
     background: "var(--surface, #ffffff)",
     color: "var(--text-primary, #1f2933)",
@@ -422,7 +442,7 @@ const styles = {
     padding: "4px 8px",
     borderStyle: "solid",
     borderWidth: 1,
-    borderColor: "#cbd2d9",
+    borderColor: "var(--text-secondary, #cbd2d9)",
     borderRadius: 999,
     background: "var(--surface, #ffffff)",
     color: "var(--text-secondary, #52606d)",
@@ -430,9 +450,9 @@ const styles = {
     fontSize: 12,
   },
   chipActive: {
-    borderColor: "#1f4e79",
-    background: "#e0f2fe",
-    color: "#1f4e79",
+    borderColor: "var(--primary-color, #1f4e79)",
+    background: "var(--primary-color, #e0f2fe)",
+    color: "var(--on-primary, #1f4e79)",
   },
   sortBar: {
     display: "flex",
@@ -444,7 +464,7 @@ const styles = {
     padding: "4px 8px",
     borderStyle: "solid",
     borderWidth: 1,
-    borderColor: "#d9e2ec",
+    borderColor: "var(--text-secondary, #d9e2ec)",
     borderRadius: 6,
     background: "var(--surface, #ffffff)",
     color: "var(--text-secondary, #52606d)",
@@ -466,7 +486,7 @@ const styles = {
     minWidth: 620,
     padding: "8px 10px",
     border: 0,
-    borderTop: "1px solid #eef2f7",
+    borderTop: "1px solid var(--secondary-color, #eef2f7)",
     background: "var(--surface, #ffffff)",
     color: "inherit",
     textAlign: "left" as const,
@@ -482,6 +502,16 @@ const styles = {
   },
   selected: {
     background: "var(--background, #eef6ff)",
+  },
+  selectAlarm: {
+    padding: 0,
+    border: 0,
+    width: "100%",
+    font: "inherit",
+    color: "inherit",
+    textAlign: "left" as const,
+    background: "transparent",
+    cursor: "pointer",
   },
   cleared: {
     opacity: 0.58,
@@ -508,13 +538,12 @@ const styles = {
     alignItems: "center",
     height: 18,
     borderRadius: 999,
-    background: "#fef3c7",
-    color: "#92400e",
+    ...warningStyle,
     fontWeight: 700,
   },
   empty: {
     padding: 18,
-    border: "1px dashed #cbd2d9",
+    border: "1px dashed var(--secondary-color, #cbd2d9)",
     borderRadius: 6,
     color: "var(--text-secondary, #697586)",
     textAlign: "center" as const,
@@ -525,20 +554,22 @@ const styles = {
     gap: 8,
     alignItems: "center",
     padding: 10,
-    border: "1px solid #d9e2ec",
+    border: "1px solid var(--secondary-color, #d9e2ec)",
     borderRadius: 6,
     background: "var(--background, #f8fafc)",
   },
   note: {
     minHeight: 32,
-    border: "1px solid #9aa5b1",
+    border: "1px solid var(--text-secondary, #9aa5b1)",
+    background: "var(--surface, #ffffff)",
+    color: "var(--text-primary, #1f2933)",
     borderRadius: 6,
     padding: "4px 8px",
   },
   ack: {
     minHeight: 32,
     padding: "4px 10px",
-    border: "1px solid #1f4e79",
+    border: "1px solid var(--primary-color, #1f4e79)",
     borderRadius: 6,
     background: "var(--button-primary, var(--primary-color, #1f4e79))",
     color: "var(--on-button-primary, var(--on-primary, #ffffff))",
@@ -547,7 +578,8 @@ const styles = {
   secondary: {
     minHeight: 32,
     padding: "4px 10px",
-    border: "1px solid #cbd2d9",
+    border: "1px solid var(--text-secondary, #cbd2d9)",
+    color: "var(--text-primary, #1f2933)",
     borderRadius: 6,
     background: "var(--surface, #ffffff)",
   },
