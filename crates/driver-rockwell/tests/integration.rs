@@ -186,6 +186,7 @@ async fn spawn_sim(port: u16) -> Child {
         .arg(port.to_string())
         .arg("--config")
         .arg("does-not-exist.toml")
+        .kill_on_drop(true)
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
@@ -195,13 +196,21 @@ async fn spawn_sim(port: u16) -> Child {
 }
 
 fn sim_binary_path() -> Option<PathBuf> {
-    let mut path = std::env::current_exe().ok()?;
-    path.pop();
-    if path.file_name().and_then(|name| name.to_str()) == Some("deps") {
-        path.pop();
-    }
-    path.push("sim-rockwell");
-    path.exists().then_some(path)
+    // Cargo can place integration binaries under deps/ or build/<crate>/<hash>/out/.
+    let test = std::env::current_exe().ok()?;
+    let directory = test.parent()?;
+    let profile = directory
+        .ancestors()
+        .find(|path| {
+            matches!(
+                path.file_name().and_then(|name| name.to_str()),
+                Some("deps" | "build")
+            )
+        })
+        .and_then(|path| path.parent())
+        .unwrap_or(directory);
+    let binary = profile.join(format!("sim-rockwell{}", std::env::consts::EXE_SUFFIX));
+    binary.is_file().then_some(binary)
 }
 
 async fn wait_for_port(port: u16) {
