@@ -28,6 +28,22 @@ export function isBadQuality(bound: BoundValue | undefined): boolean {
   return bound !== undefined && bound.quality !== "good";
 }
 
+/** An explicitly bound display must never present its static default while awaiting data. */
+export function displayFeedback(
+  context: DesignerContext | RuntimeContext,
+  bindings: Record<string, BoundValue | undefined>,
+  property: "value" | "state",
+) {
+  const reading = bindings[property];
+  let quality: BoundValue["quality"] | "unavailable" | undefined = reading?.quality;
+  if (!reading && context.mode === "runtime" && property in bindings) quality = "unavailable";
+  if (reading?.quality === "good" && property === "value" && !Number.isFinite(reading.value.value)) {
+    quality = "unavailable";
+  }
+  const issue = quality && quality !== "good" ? quality.toUpperCase() : undefined;
+  return { quality, issue };
+}
+
 /** An absent binding permits write-only controls. A configured binding needs live feedback. */
 export function entryDisabled(
   context: DesignerContext | RuntimeContext,

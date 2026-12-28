@@ -13,8 +13,8 @@ use tokio::sync::mpsc;
 
 use crate::connection::{AdsConfig, parse_ams_net_id};
 use crate::driver::{
-    AdsClientLike, SubscriptionEntry, SubscriptionGuard, now_ms, spawn_blocking_driver,
-    update_from_result,
+    AdsClientLike, SubscriptionEntry, SubscriptionGuard, invalid_notification_size,
+    notification_update, spawn_blocking_driver,
 };
 use crate::symbols::{AdsDataType, SymbolEntry, SymbolTable};
 
@@ -503,15 +503,9 @@ unsafe fn dispatch_notification_for_user(user: u32, notification: *const AdsNoti
     let header = unsafe { std::ptr::read_unaligned(notification) };
     let length = header.sample_size as usize;
     if length != context.entry.size {
-        let error = DriverError::RemoteFault {
-            code: "ads-notification-size".into(),
-            message: format!("expected {} bytes, received {length}", context.entry.size),
-        };
-        let _ = context.updates.send(update_from_result(
-            context.entry.raw.clone(),
-            Err(error),
-            now_ms(),
-        ));
+        let _ = context
+            .updates
+            .send(invalid_notification_size(&context.entry, length));
         return;
     }
     // SAFETY: TcAdsDll provides the packed header followed by the sample for
@@ -524,12 +518,11 @@ unsafe fn dispatch_notification_for_user(user: u32, notification: *const AdsNoti
             length,
         )
     };
-    dispatch_notification(&context, payload);
+    dispatch_notification(&context, payload, header.timestamp as u64);
 }
 
-fn dispatch_notification(context: &NotificationContext, payload: &[u8]) {
-    let result = crate::symbols::decode_ads_value(context.entry.data_type, payload);
-    let update = update_from_result(context.entry.raw.clone(), result, now_ms());
+fn dispatch_notification(context: &NotificationContext, payload: &[u8], filetime: u64) {
+    let update = notification_update(&context.entry, payload, filetime);
     tracing::trace!(
         address = %update.address.raw,
         quality = ?update.quality,
@@ -822,17 +815,21 @@ mod tests {
         let id = next_notification_id();
         insert_notification_context(id, context).unwrap();
         let mut bytes = [0_u8; 28];
+        bytes[4..12].copy_from_slice(&125_911_584_001_239_999_i64.to_le_bytes());
         bytes[12..16].copy_from_slice(&4_u32.to_le_bytes());
         bytes[16..20].copy_from_slice(&4_i32.to_le_bytes());
         unsafe { ads_notification_trampoline(std::ptr::null(), bytes.as_ptr().cast(), id) };
         let sample = receiver.try_recv().unwrap();
         assert_eq!(sample.value, TagValue::Int(4));
         assert_eq!(sample.quality, Quality::Good);
+        assert_eq!(sample.ts_ms, 946_684_800_123);
 
         for length in [0_u32, 3, 5] {
             bytes[12..16].copy_from_slice(&length.to_le_bytes());
             unsafe { ads_notification_trampoline(std::ptr::null(), bytes.as_ptr().cast(), id) };
-            assert_eq!(receiver.try_recv().unwrap().quality, Quality::Bad);
+            let failed = receiver.try_recv().unwrap();
+            assert_eq!(failed.quality, Quality::Bad);
+            assert_ne!(failed.ts_ms, sample.ts_ms);
         }
         remove_notification_context(id);
     }
@@ -841,7 +838,7 @@ mod tests {
     fn notification_dispatch_decodes_payload() {
         let (context, mut rx) = test_notification_context(AdsDataType::Real);
 
-        dispatch_notification(&context, &12.5_f32.to_le_bytes());
+        dispatch_notification(&context, &12.5_f32.to_le_bytes(), 0);
 
         let update = rx.try_recv().unwrap();
         assert_eq!(update.address.raw, "851:MAIN.Speed");

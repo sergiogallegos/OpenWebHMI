@@ -204,6 +204,51 @@ describe("Stepper", () => {
   });
 });
 
+describe.each(["default", "material"])("%s process feedback", (pack) => {
+  it.each(["Gauge", "ProgressBar", "Indicator"])(
+    "distinguishes absent, expired and disconnected %s readings from a recovered zero",
+    (kind) => {
+      const definition = getComponentDefinition(kind, pack)!;
+      const property = kind === "Indicator" ? "state" : "value";
+      const display = (sample?: BoundValue) => (
+        <definition.Render
+          props={definition.defaultProps}
+          bindings={{ [property]: sample }}
+          context={runtimeContext}
+        />
+      );
+      const { container, rerender } = render(display());
+      const zero = bound({ type: "int", value: 0 }, "good");
+      const check = (text: string, quality: string) => {
+        expect(container.textContent).toBe(text);
+        expect(container.querySelector("[data-quality]")?.getAttribute("data-quality")).toBe(quality);
+        if (kind === "Indicator") {
+          expect(screen.getByRole("status", { name: `Indicator ${text}` })).toBeTruthy();
+        }
+        if (quality !== "good") {
+          expect(container.querySelector("line, [data-testid=progress-fill]")).toBeNull();
+        }
+      };
+      check("UNAVAILABLE", "unavailable");
+      const value = kind === "ProgressBar" ? "0%" : "0";
+      rerender(display(zero));
+      check(value, "good");
+      for (const quality of ["stale", "bad", "uncertain"] as const) {
+        rerender(display({ ...zero, quality }));
+        check(quality.toUpperCase(), quality);
+      }
+      rerender(display(bound({ type: "string", value: "" }, "bad")));
+      check("BAD", "bad");
+      if (kind !== "Indicator") {
+        rerender(display(goodString));
+        check("UNAVAILABLE", "unavailable");
+      }
+      rerender(display(zero));
+      check(value, "good");
+    },
+  );
+});
+
 describe("Gauge", () => {
   it("renders with default props and a bound value", () => {
     render(<Gauge.Render props={Gauge.defaultProps} bindings={{ value: goodNumber }} context={runtimeContext} />);
@@ -784,15 +829,15 @@ describe("Indicator", () => {
         context={runtimeContext}
       />,
     );
-    expectBadQuality(screen.getByRole("status", { name: "Indicator false" }));
-    expect(screen.getByText("?")).toBeTruthy();
+    expectBadQuality(screen.getByRole("status", { name: "Indicator BAD" }));
+    expect(screen.getByText("BAD")).toBeTruthy();
   });
 
-  it("renders correctly when the binding is missing", () => {
+  it("renders a configured static state without a binding", () => {
     render(
       <Indicator.Render
         props={{ ...Indicator.defaultProps, state: "RUN", mapping: { RUN: "#2563eb" } }}
-        bindings={{ state: undefined }}
+        bindings={{}}
         context={runtimeContext}
       />,
     );

@@ -1,5 +1,5 @@
 import type { ComponentDefinition } from "../types";
-import { badQualityStyle, baseFont, clampNumber, designerStyle, tagValueToNumber } from "./shared";
+import { badQualityStyle, baseFont, clampNumber, designerStyle, displayFeedback, tagValueToNumber } from "./shared";
 
 export type GaugeProps = {
   value?: number;
@@ -43,18 +43,19 @@ export const Gauge: ComponentDefinition<GaugeProps> = {
     const percent = (value - min) / (max - min);
     const angle = START + percent * SWEEP;
     const needle = polar(100, 100, 58, angle);
-    const bad = bound !== undefined && bound.quality !== "good";
+    const { quality, issue } = displayFeedback(context, bindings, "value");
 
     return (
       <section
         aria-label="Gauge"
+        data-quality={quality}
         style={{
           ...styles.shell,
           ...badQualityStyle(bound),
           ...designerStyle(context.mode === "designer" ? context.isSelected : false),
         }}
       >
-        <svg viewBox="0 0 200 150" role="img" aria-label="Gauge chart" style={styles.svg}>
+        <svg viewBox="0 0 200 150" role="img" aria-label={issue ? `Gauge chart ${issue}` : "Gauge chart"} style={styles.svg}>
           <path d={arcPath(100, 100, 70, START, START + SWEEP)} fill="none" stroke="var(--secondary-color, #d1d5db)" strokeWidth="14" strokeLinecap="round" />
           {segments(props, min, max).map((segment) => (
             <path
@@ -66,19 +67,18 @@ export const Gauge: ComponentDefinition<GaugeProps> = {
               strokeLinecap="round"
             />
           ))}
-          <line
+          {!issue && <line
             x1="100"
             y1="100"
             x2={needle.x}
             y2={needle.y}
-            stroke={bad ? "var(--text-secondary, #7b8794)" : "var(--text-primary, #1f2933)"}
+            stroke="var(--text-primary, #1f2933)"
             strokeWidth="4"
-            strokeDasharray={bad ? "5 4" : undefined}
             strokeLinecap="round"
-          />
-          <circle cx="100" cy="100" r="6" fill={bad ? "var(--text-secondary, #7b8794)" : "var(--text-primary, #1f2933)"} />
-          <text x="100" y="128" textAnchor="middle" fill="var(--text-primary, #1f2933)" fontSize="20" fontWeight="700">
-            {formatNumber(value)}
+          />}
+          {!issue && <circle cx="100" cy="100" r="6" fill="var(--text-primary, #1f2933)" />}
+          <text x="100" y={issue ? 98 : 128} textAnchor="middle" fill="var(--text-primary, #1f2933)" fontSize={issue ? 14 : 20} fontWeight="700">
+            {issue ?? formatNumber(value)}
           </text>
           <text x="100" y="143" textAnchor="middle" fill="var(--text-secondary, #697586)" fontSize="12">
             {props.units}

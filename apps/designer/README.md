@@ -147,6 +147,8 @@ the build-script change alone does not prove offline editor operation.
 
 91. From **Preview project**, open [the pressure package](../../examples/authoring/pressure-badge.owhmi) and check that **Header pressure** shows **320.0 kPa** and **Good** with fixed simulation values. Verify no live inspection or cycle controls appear. In a disposable authenticated project, open a Container and select **Add child** → **PressureBadge**. Bind **value** to an existing numeric pressure tag. Change the label, wait for the save, reopen the view and verify its ID, package version and binding are unchanged. Check the same label and feedback in Runtime. A blank label must keep the edit unsaved until corrected.
 
+92. Repeat the [signal freshness check](../../docs/gateway-drivers.md#monitor-signal-freshness) with Gauge and ProgressBar bound through `value` and Indicator bound through `state`. With both widget packs, verify that bound displays show **UNAVAILABLE** until the first sample. Confirm zero, **STALE** on expiry, **BAD** on disconnect, then zero again after recovery. Check that the needle and fill disappear during loss, the Indicator's accessible name matches the visible status and unbound controls keep their configured values.
+
 ## Resolve screen edits
 
 In editable projects Designer keeps a separate save queue for each screen.

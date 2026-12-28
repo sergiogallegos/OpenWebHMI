@@ -111,11 +111,25 @@ Omitting the option disables expiry. Supply a positive integer in milliseconds w
 - Silence produces one `stale` transition. A failed read or lost connection produces `bad`. Both retain the last typed observation and driver timestamp when available. Before the first observation a failure can carry a diagnostic string. Always check quality before using the value.
 - A good sample restores quality, even at zero. Ending the acquisition subscription drops its timers. After gateway restart the live cache starts empty. Driver clock skew cannot move a deadline. PLC interlocks remain responsible for machine safety.
 
+In a WebSocket tag update, `ts` records the gateway observation in Unix milliseconds. The optional `driver_ts_ms` identifies the driver's observation. ADS notifications use the [device timestamp](https://infosys.beckhoff.com/content/1033/tcadsdll2/12444778123.html) when valid and local driver time otherwise. A missing BOOL payload or a mismatched notification size produces Bad quality. An explicit zero byte is a valid false reading.
+
+Before a bound signal arrives, the Runtime shows `UNAVAILABLE`. A Value Display can show the last number alongside `STALE` or `BAD`. Gauge, Progress Bar and Indicator replace the reading with the quality label until a good sample arrives.
+
 To reproduce a silent interval on an open TCP connection, run the following simulator test. It advances virtual time between polls. An existing browser protocol client and a late subscriber both see the same false coil go stale and recover.
 
 ```sh
 cargo test --locked -p openwebhmi-gateway --features sim-tests --test phase1_e2e modbus_freshness
 ```
+
+For process restart and history checks, use Node 24 from the repository root. The optional browser run repeats the process checks and requires Chrome and the installed Runtime workspace dependencies.
+
+```sh
+cargo build --locked --bin openwebhmi-gateway --bin sim-modbus
+node scripts/verify_freshness.ts
+node scripts/verify_freshness.ts --browser
+```
+
+The fixture uses temporary gateway data, generated credentials and loopback ports. It holds replies for two Modbus connections while both remain open. Only the driver with expiry enabled should go stale. The reference driver demonstrates the default policy for silence. Both drivers poll a simulator. The browser run also stops the simulator and checks that both readings become Bad.
 
 ## MQTT broker recovery
 

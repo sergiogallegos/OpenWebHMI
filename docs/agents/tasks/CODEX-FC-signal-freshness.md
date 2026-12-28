@@ -40,6 +40,14 @@ Windows validation covered the seven affected Rust packages with all features an
 
 Browser smoke, process-level restart and physical PLC validation remain open. History retains one sample per gateway millisecond per tag. A repeating source can mask a frozen PLC. CF still owns acknowledgment transitions and FD owns occurrence identity.
 
+### 2026-12-28 22:01  codex [GPT-6]
+
+Seven frontend regressions exposed misleading default or invalid readings. Gauge, ProgressBar and Indicator now identify unavailable, stale and bad feedback. Four ADS regressions caught lost notification timestamps and empty BOOL samples decoded as false. Both ADS transports preserve valid device times and reject malformed sizes. All 30 ADS tests passed three times with fixtures.
+
+The [Windows simulator checks](../../gateway-drivers.md#monitor-signal-freshness) passed three consecutive process runs and three consecutive Chrome runs after correcting an overly strict timestamp assertion. Catch-up polls can share a scan millisecond. The check requires a later gateway recovery time and a subsequent advancing driver time. Two boots per process check verified cold subscriptions, late readers, unchanged zero recovery and six raw history points. Enabling expiry on the reference driver deliberately failed the check. Both connections use periodic Modbus. Change-only behavior has separate unit coverage. Chrome also checked a cold restart and source loss.
+
+Windows passed 401 Rust workspace tests, the separately enabled CLI publication and rollback test, 410 frontend and protocol tests, builds, type checks, formatting, strict Clippy and Rust documentation. Physical PLC timing and the Automated Cell 1 bench remain unverified.
+
 ## Claude review
 
 ## Verdict

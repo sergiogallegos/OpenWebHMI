@@ -60,7 +60,7 @@ impl RealAdsClient {
             .spawn(move || {
                 while let Ok(notification) = receiver.recv() {
                     for sample in notification.samples() {
-                        registry.route(sample.handle, sample.data);
+                        registry.route(sample.handle, sample.data, sample.timestamp);
                     }
                 }
                 if let Ok(_registration) = registry.registration.lock()
@@ -429,7 +429,7 @@ impl NotificationState {
 }
 
 impl NotificationRegistry {
-    fn route(&self, handle: ads::notif::Handle, data: &[u8]) {
+    fn route(&self, handle: ads::notif::Handle, data: &[u8], filetime: u64) {
         let route = {
             let Ok(_registration) = self.registration.lock() else {
                 return;
@@ -443,12 +443,9 @@ impl NotificationRegistry {
             tracing::debug!(handle, "ignoring unregistered ADS notification");
             return;
         };
-        let result = decode_ads_value(route.entry.data_type, data);
-        let _ = route.updates.send(update_from_result(
-            route.entry.raw.clone(),
-            result,
-            now_ms(),
-        ));
+        let _ = route
+            .updates
+            .send(notification_update(&route.entry, data, filetime));
     }
 }
 
@@ -630,7 +627,41 @@ fn map_ads_error(error: ads::Error) -> DriverError {
     }
 }
 
-pub(crate) fn update_from_result(
+// Both ADS transports carry Windows FILETIME (100 ns ticks since 1601 UTC).
+// ads-rs exposes the raw stamp even though its Sample comment says nanoseconds.
+fn filetime_unix_ms(filetime: u64) -> Option<u64> {
+    const UNIX_EPOCH_TICKS: u64 = 116_444_736_000_000_000;
+    if filetime > i64::MAX as u64 {
+        return None;
+    }
+    Some(filetime.checked_sub(UNIX_EPOCH_TICKS)? / 10_000)
+}
+
+pub(crate) fn notification_update(
+    entry: &SubscriptionEntry,
+    data: &[u8],
+    filetime: u64,
+) -> DriverUpdate {
+    if data.is_empty() || data.len() != entry.size {
+        return invalid_notification_size(entry, data.len());
+    }
+    let result = decode_ads_value(entry.data_type, data);
+    let observed = match &result {
+        Ok(_) => filetime_unix_ms(filetime).unwrap_or_else(now_ms),
+        Err(_) => now_ms(),
+    };
+    update_from_result(entry.raw.clone(), result, observed)
+}
+
+pub(crate) fn invalid_notification_size(entry: &SubscriptionEntry, length: usize) -> DriverUpdate {
+    let error = DriverError::RemoteFault {
+        code: "ads-notification-size".into(),
+        message: format!("expected {} bytes, received {length}", entry.size),
+    };
+    update_from_result(entry.raw.clone(), Err(error), now_ms())
+}
+
+fn update_from_result(
     address: TagAddress,
     result: DriverResult<TagValue>,
     ts_ms: u64,
@@ -651,7 +682,7 @@ pub(crate) fn update_from_result(
     }
 }
 
-pub(crate) fn now_ms() -> u64 {
+fn now_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_millis() as u64)
@@ -678,6 +709,32 @@ mod tests {
             size: 4,
             data_type: AdsDataType::Real,
         }
+    }
+
+    #[test]
+    fn missing_ads_sample_is_bad_and_an_explicit_zero_recovers() {
+        let mut entry = notification_entry("running");
+        entry.data_type = AdsDataType::Bool;
+        entry.size = 1;
+        let filetime = 125_911_584_001_239_999;
+        for malformed in [&[][..], &[0, 0][..]] {
+            let invalid = notification_update(&entry, malformed, filetime);
+            assert_eq!(invalid.quality, Quality::Bad, "{invalid:?}");
+            assert_ne!(invalid.value, TagValue::Bool(false));
+        }
+        let recovered = notification_update(&entry, &[0], filetime);
+        assert_eq!(recovered.quality, Quality::Good);
+        assert_eq!(recovered.value, TagValue::Bool(false));
+        assert_eq!(recovered.ts_ms, 946_684_800_123);
+    }
+
+    #[test]
+    fn ads_filetime_distinguishes_missing_and_pre_epoch_stamps_from_unix_zero() {
+        for unavailable in [0, 116_444_735_999_999_999, u64::MAX] {
+            assert_eq!(filetime_unix_ms(unavailable), None);
+        }
+        assert_eq!(filetime_unix_ms(116_444_736_000_000_000), Some(0));
+        assert_eq!(filetime_unix_ms(116_444_736_000_019_999), Some(1));
     }
 
     fn subscription(registry: &Arc<NotificationRegistry>) -> TcpSubscription {
@@ -707,8 +764,8 @@ mod tests {
                     let receiver = registry.clone();
                     scope.spawn(move || {
                         started.send(()).unwrap();
-                        receiver.route(11, &1_f32.to_le_bytes());
-                        receiver.route(22, &2_f32.to_le_bytes());
+                        receiver.route(11, &1_f32.to_le_bytes(), 0);
+                        receiver.route(22, &2_f32.to_le_bytes(), 0);
                     });
                     waiting.recv().unwrap();
                     Ok(22)
@@ -716,7 +773,7 @@ mod tests {
                 .unwrap();
         });
         drop(original);
-        registry.route(22, &3_f32.to_le_bytes());
+        registry.route(22, &3_f32.to_le_bytes(), 0);
         assert_eq!(old.try_recv().unwrap().value, TagValue::Real(1.));
         assert_eq!(new.try_recv().unwrap().value, TagValue::Real(2.));
         assert_eq!(new.try_recv().unwrap().value, TagValue::Real(3.));
@@ -736,8 +793,8 @@ mod tests {
             .register(notification_entry("live"), &second, |_| Ok(22))
             .unwrap();
         drop(SubscriptionGuard::backend(original));
-        registry.route(11, &1_f32.to_le_bytes());
-        registry.route(22, &2_f32.to_le_bytes());
+        registry.route(11, &1_f32.to_le_bytes(), 0);
+        registry.route(22, &2_f32.to_le_bytes(), 0);
         assert!(old.try_recv().is_err());
         assert_eq!(live.try_recv().unwrap().value, TagValue::Real(2.));
         assert!(live.try_recv().is_err());
@@ -760,8 +817,8 @@ mod tests {
         entry.port = 852;
         assert!(rejected.register(entry, &second, |_| Ok(11)).is_err());
         drop(rejected);
-        registry.route(11, &1_f32.to_le_bytes());
-        registry.route(22, &2_f32.to_le_bytes());
+        registry.route(11, &1_f32.to_le_bytes(), 0);
+        registry.route(22, &2_f32.to_le_bytes(), 0);
         assert!(other.try_recv().is_err());
         assert!(live.try_recv().is_err());
         assert!(matches!(
@@ -802,7 +859,7 @@ mod tests {
             let samples = [(11_u32, 1_f32), (22, 2.), (11, 3.), (22, 4.)];
             let mut payload = Vec::new();
             payload.extend(1_u32.to_le_bytes());
-            payload.extend(0_u64.to_le_bytes());
+            payload.extend(125_911_584_001_239_999_u64.to_le_bytes());
             payload.extend((samples.len() as u32).to_le_bytes());
             for (handle, value) in samples {
                 payload.extend(handle.to_le_bytes());
@@ -837,6 +894,7 @@ mod tests {
             let mut received = Vec::new();
             while let Some(update) = updates.recv().await {
                 assert_eq!(update.address.raw, name);
+                assert_eq!(update.ts_ms, 946_684_800_123);
                 received.push(update.value);
             }
             assert_eq!(received, expected.map(TagValue::Real));

@@ -186,7 +186,7 @@ pub fn table_from_ads(symbols: Vec<ads::symbol::Symbol>) -> SymbolTable {
 /// Decode raw ADS bytes into an OpenWebHMI tag value.
 pub fn decode_ads_value(data_type: AdsDataType, bytes: &[u8]) -> DriverResult<TagValue> {
     match data_type {
-        AdsDataType::Bool => Ok(TagValue::Bool(bytes.first().copied().unwrap_or(0) != 0)),
+        AdsDataType::Bool => require(bytes, 1).map(|value| TagValue::Bool(value[0] != 0)),
         AdsDataType::Sint => {
             require(bytes, 1).map(|b| TagValue::Int(i8::from_le_bytes([b[0]]) as i64))
         }
@@ -366,6 +366,10 @@ mod tests {
 
     #[test]
     fn decodes_primitives() {
+        assert!(matches!(
+            decode_ads_value(AdsDataType::Bool, &[]),
+            Err(DriverError::RemoteFault { code, .. }) if code == "ads-short-read"
+        ));
         assert!(matches!(
             decode_ads_value(AdsDataType::Ulint, &[0; 7]),
             Err(DriverError::RemoteFault { code, message })

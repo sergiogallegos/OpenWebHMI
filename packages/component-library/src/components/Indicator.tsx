@@ -1,5 +1,5 @@
 import type { ComponentDefinition } from "../types";
-import { badQualityStyle, baseFont, designerStyle, tagValueToText } from "./shared";
+import { badQualityStyle, baseFont, designerStyle, displayFeedback } from "./shared";
 
 export type IndicatorProps = {
   state?: boolean | string;
@@ -26,13 +26,15 @@ export const Indicator: ComponentDefinition<IndicatorProps> = {
   bindableProps: ["state"],
   Render({ props, bindings, context }) {
     const bound = bindings.state;
-    const state = bound ? bound.value.value : props.state;
-    const stateText = bound ? tagValueToText(bound.value) : String(state ?? false);
-    const color = colorForState(state, props);
+    const { quality, issue } = displayFeedback(context, bindings, "state");
+    const state = bound?.value.value ?? props.state;
+    const stateText = issue ?? String(state ?? false);
+    const color = issue ? "var(--error, #d64545)" : colorForState(state, props);
 
     return (
       <span
         aria-label={`Indicator ${stateText}`}
+        data-quality={quality}
         role="status"
         tabIndex={0}
         style={{
@@ -56,11 +58,11 @@ export const Indicator: ComponentDefinition<IndicatorProps> = {
             width: 12,
             height: 12,
             borderRadius: "50%",
-            background: bound && bound.quality !== "good" ? "var(--error, #d64545)" : color,
-            boxShadow: `0 0 0 2px ${color}22`,
+            background: color,
+            boxShadow: issue ? undefined : `0 0 0 2px ${color}22`,
           }}
         />
-        <span>{bound && bound.quality !== "good" ? "?" : stateText}</span>
+        <span>{stateText}</span>
       </span>
     );
   },

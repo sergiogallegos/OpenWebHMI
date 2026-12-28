@@ -1,5 +1,5 @@
 import type { ComponentDefinition } from "../types";
-import { badQualityStyle, baseFont, clampNumber, designerStyle, tagValueToNumber } from "./shared";
+import { badQualityStyle, baseFont, clampNumber, designerStyle, displayFeedback, tagValueToNumber } from "./shared";
 
 export type ProgressBarProps = {
   value?: number;
@@ -40,13 +40,14 @@ export const ProgressBar: ComponentDefinition<ProgressBarProps> = {
     const max = props.max > props.min ? props.max : props.min + 1;
     const value = clampNumber(tagValueToNumber(bound?.value) ?? props.value ?? props.min, props.min, max);
     const pct = ((value - props.min) / (max - props.min)) * 100;
-    const bad = bound !== undefined && bound.quality !== "good";
+    const { quality, issue } = displayFeedback(context, bindings, "value");
     const fill = props.fillColor === "#1f4e79" ? "var(--primary-color, #1f4e79)" : props.fillColor;
     const vertical = props.orientation === "vertical";
 
     return (
       <div
         aria-label="Progress bar"
+        data-quality={quality}
         style={{
           ...styles.shell,
           ...(vertical ? styles.vertical : null),
@@ -54,17 +55,17 @@ export const ProgressBar: ComponentDefinition<ProgressBarProps> = {
           ...designerStyle(context.mode === "designer" ? context.isSelected : false),
         }}
       >
-        <div style={{ ...styles.track, ...(vertical ? styles.trackVertical : null), borderStyle: bad ? "dashed" : "solid" }}>
-          <div
+        <div style={{ ...styles.track, ...(vertical ? styles.trackVertical : null), borderStyle: issue ? "dashed" : "solid" }}>
+          {!issue && <div
             data-testid="progress-fill"
             style={{
               ...styles.fill,
-              background: bad ? "var(--secondary-color, #9aa5b1)" : fill,
+              background: fill,
               ...(vertical ? { height: `${pct}%`, width: "100%", bottom: 0 } : { width: `${pct}%`, height: "100%" }),
             }}
-          />
+          />}
         </div>
-        {props.showLabel ? <span style={styles.label}>{Math.round(pct)}%</span> : null}
+        {(issue || props.showLabel) && <span style={styles.label}>{issue ?? `${Math.round(pct)}%`}</span>}
       </div>
     );
   },
