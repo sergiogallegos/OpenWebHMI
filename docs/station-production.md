@@ -10,6 +10,8 @@ The Station 01 launcher starts a Viewer recorder on the same gateway and prints 
 
 In **Alarms**, check the live latch before consulting **Alarm history**. The table reads the newest 100 jam (101) and low-air (202) transitions from the gateway journal. It shows local time, the event, user and note where recorded. It refreshes on entry, on fault code changes, every ten seconds while open and on **Refresh history**. Acknowledgment records who saw an alarm. The PLC latch can still require reset. Reading history never acknowledges or resets anything.
 
+If a good reading has already returned to normal, acknowledging a latched alarm immediately clears it. Look for your name and note on the clear entry. If the fault is still present or the signal is stale, the alarm stays acknowledged until a good normal reading arrives. Repeating an acknowledgment on the same acknowledged alarm adds no entry. Check the current fault before retrying because the gateway still identifies alarms by definition.
+
 The static launcher starts with an empty journal and deletes its temporary gateway workspace on shutdown. An unavailable journal shows an error. The recorder database survives separately. Reports contain observed PLC results and can include gaps. Do not interpret earlier aggregate PLC counts as a complete serial history.
 
 ## Serve a built Station 01 runtime locally

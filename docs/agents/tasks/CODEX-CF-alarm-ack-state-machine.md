@@ -3,9 +3,9 @@ id: CODEX-CF
 title: Alarm ack state-machine fix — ack re-evaluates, no stuck-active on a stalled tag, no spurious transitions
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-CF — Alarm ack state-machine fix
@@ -89,6 +89,16 @@ Acking a `require_ack` alarm that has already normalized (latched Active with th
 - **Coordinate with CODEX-CE.** Both briefs restructure `AlarmRuntime` / `apply`. If CE lands first, CF rebases onto the pending-edge state it added; if CF lands first, CE composes off-delay with the immediate-ack clear. Whoever is second reads the other's merged diff before starting.
 
 ## Codex log
+
+### 2026-12-28 00:46  codex [GPT-6]
+
+Implemented immediate acknowledgment in shared per-path state. A good normal latch goes directly from Active to Cleared with actor, note and original activation time. Still-active or invalid feedback goes to Acked. Repeated, absent and inactive acknowledgments are silent. A path drains samples already published before applying the request. An intervening automatic clear or detected queue loss during that drain invalidates the request. Ordered journal writes and broadcasts run outside the state lock.
+
+Design change from the brief. The handle and worker consume one receiver under the same mutex. The suggested pending acknowledgment map would leave a second action for a later scan and risk acknowledging a new trip. Removed that map. Kept the wire and gateway routing unchanged.
+
+Pre-fix runs reproduced eight failures. A normalized latch returned Acked, a clear alarm gained a row, a repeated request emitted again, activation time was absent, stale feedback replaced the usable value, queued normalization produced Acked, simultaneous callers both emitted, and a request crossed receiver overflow. After the fix all 17 alarm-engine tests passed three consecutive runs on Windows. Workspace formatting and locked all-feature, all-target Clippy with warnings denied passed. The station simulator passed Viewer denial, Operator access, jam and low air, six journal transitions and standalone reports.
+
+Pending formal review. Simultaneous calls were exercised at the engine boundary. Durable identity, delayed requests after recurrence, restart and cross-session acceptance belong to FD. No physical PLC or browser run.
 
 ## Claude review
 

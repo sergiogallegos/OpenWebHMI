@@ -99,7 +99,7 @@ The [shared-server pilot](roadmap.md#shared-server-pilot) is pending. Windows de
 | Feature | Ignition | Optix | OpenWebHMI |
 |---|:-:|:-:|---|
 | Tag-level alarm definitions | ✅ | ✅ | 🟢 v1 (Phase 3) |
-| State machine (active / acked / cleared) | ✅ | ✅ | 🟢 v1 target. CF covers acknowledgment while updates are stalled. |
+| State machine (active / acked / cleared) | ✅ | ✅ | 🟢 v1 target. A normalized latch clears on acknowledgment even if updates stop. Invalid feedback holds the alarm until a good reading. |
 | Priority / severity | ✅ | ✅ | 🟢 v1 |
 | Alarm journal (history) | ✅ | ✅ | 🟢 v1 |
 | AlarmTable / live alarm view | ✅ | ✅ | 🟢 v1 |

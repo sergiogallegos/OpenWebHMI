@@ -226,9 +226,10 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 ### 4.5 Alarm Engine (`crates/alarm-engine`)
 
 - Alarm definitions are tag-bound: `tag`, `condition` (high, low, deviation, equality, digital, etc.), `priority`, `messages`, `setpoint(s)`.
-- An alarm requiring acknowledgment can stay `Active` after the condition returns to normal. The engine applies a pending acknowledgment on a later snapshot. CF covers immediate reevaluation and duplicate transitions.
+- An alarm requiring acknowledgment stays `Active` after a good normal reading. Acknowledgment then clears it immediately and records the operator and note on `Active → Cleared`. A condition still present or of uncertain validity moves to `Acked` until a good normal reading clears it. Both paths preserve the activation time.
 - Evaluates good, compatible inputs. Invalid input holds the alarm state. Active alarms publish quality changes with the last usable value and original transition time, without adding a journal transition.
-- SQLite journals transitions. Today `AlarmEngineHandle::ack` accepts an alarm definition ID and can journal an acknowledgment twice. FD will give each occurrence a durable identity so acknowledging an earlier trip cannot acknowledge a recurrence. Shelving is deferred.
+- Each tag path serializes queued samples and acknowledgments. If processing the queue crosses a lost sample or an automatic clear, the pending operator action is discarded. Acknowledging an inactive or already acknowledged alarm has no effect. SQLite writes and event broadcasts follow transition order outside the state lock. Journal errors are logged and do not prevent live updates.
+- The wire request still identifies an alarm definition. A delayed request can acknowledge a newer trip if the engine has already processed the recurrence. FD will add durable occurrence identity. Shelving is deferred.
 - v1 omits high/low hysteresis; a value oscillating around a threshold can flap until optional clear thresholds are added.
 - Notifications (email, webhook, SMS, MQTT publish) deferred to Phase 3+.
 

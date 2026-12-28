@@ -1,3 +1,5 @@
+use std::sync::Barrier;
+use std::thread;
 use std::time::Duration;
 
 use openwebhmi_alarm_engine::{
@@ -152,11 +154,16 @@ async fn stale_input_cannot_activate_or_acknowledge_as_good() {
     let active = next_event(&mut events).await;
     assert_eq!(active.value, TagValue::Real(251.0));
     assert_eq!(active.quality, Quality::Good);
-    store.publish(path, TagValue::Real(251.0), Quality::Stale);
+    store.publish(path, TagValue::Real(0.0), Quality::Stale);
+    let stale = next_event(&mut events).await;
+    assert_eq!(stale.state, AlarmState::Active);
+    assert_eq!(stale.quality, Quality::Stale);
     engine.ack("pressure-high", "operator", None);
     let ack = next_event(&mut events).await;
     assert_eq!(ack.state, AlarmState::Acked);
     assert_eq!(ack.quality, Quality::Stale);
+    assert_eq!(ack.value, active.value);
+    assert_eq!(ack.activated_at_ms, active.activated_at_ms);
     store.publish(path, TagValue::Real(0.0), Quality::Bad);
     store.publish(path, TagValue::Real(0.0), Quality::Good);
     let mut seen_bad = false;
@@ -173,6 +180,167 @@ async fn stale_input_cannot_activate_or_acknowledge_as_good() {
 }
 
 #[tokio::test]
+async fn simultaneous_operators_record_only_the_winning_ack() {
+    let store = TagStore::new();
+    let journal = AlarmJournal::memory().unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(true)]);
+    let mut events = engine.subscribe_events();
+    store.publish("rockwell-1/Pressure", TagValue::Real(250.0), Quality::Good);
+    let active = next_event(&mut events).await;
+    let ready = Barrier::new(2);
+    thread::scope(|scope| {
+        for operator in ["first", "second"] {
+            let engine = &engine;
+            let ready = &ready;
+            scope.spawn(move || {
+                ready.wait();
+                engine.ack("pressure-high", operator, Some(operator.to_string()));
+            });
+        }
+    });
+    let winner = events.try_recv().unwrap();
+    assert_eq!(winner.state, AlarmState::Acked);
+    assert!(events.is_empty());
+    assert_eq!(winner.activated_at_ms, active.activated_at_ms);
+    assert!(matches!(winner.who.as_deref(), Some("first" | "second")));
+    let entries = journal.read_alarm("pressure-high").unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[1].who, winner.who);
+    assert_eq!(entries[1].note, winner.who);
+}
+
+#[tokio::test]
+async fn ack_does_not_cross_lost_samples_or_an_automatic_clear() {
+    let store = TagStore::new();
+    let journal = AlarmJournal::memory().unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(false)]);
+    let mut events = engine.subscribe_events();
+    let path = "rockwell-1/Pressure";
+    store.publish(path, TagValue::Real(250.0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Active);
+    // Keep the path worker parked while overflowing the 1024-slot tag receiver.
+    for _ in 0..2048 {
+        store.publish(path, TagValue::Real(250.0), Quality::Good);
+    }
+    engine.ack("pressure-high", "before-gap", None);
+    assert!(events.is_empty());
+    store.publish(path, TagValue::Real(150.0), Quality::Good);
+    store.publish(path, TagValue::Real(260.0), Quality::Good);
+    engine.ack("pressure-high", "before-retrip", None);
+    assert_eq!(events.try_recv().unwrap().state, AlarmState::Cleared);
+    assert_eq!(events.try_recv().unwrap().state, AlarmState::Active);
+    assert!(events.is_empty());
+    engine.ack("pressure-high", "current", None);
+    assert_eq!(events.try_recv().unwrap().who.as_deref(), Some("current"));
+    assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 4);
+}
+
+#[tokio::test]
+async fn queued_normalization_precedes_ack_without_acknowledging_the_next_trip() {
+    let store = TagStore::new();
+    let journal = AlarmJournal::memory().unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(true)]);
+    let mut events = engine.subscribe_events();
+    let path = "rockwell-1/Pressure";
+    store.publish(path, TagValue::Real(250.0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Active);
+    store.publish(path, TagValue::Real(150.0), Quality::Good);
+    engine.ack("pressure-high", "first", None);
+    engine.ack("pressure-high", "second", None);
+    store.publish(path, TagValue::Real(260.0), Quality::Good);
+    assert_eq!(events.try_recv().unwrap().state, AlarmState::Cleared);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Active);
+    assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 3);
+}
+
+#[tokio::test]
+async fn ack_normalized_latch_clears_without_another_scan() {
+    let store = TagStore::new();
+    let journal = AlarmJournal::memory().unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(true)]);
+    let mut events = engine.subscribe_events();
+    let path = "rockwell-1/Pressure";
+    store.publish(path, TagValue::Real(250.0), Quality::Good);
+    let active = next_event(&mut events).await;
+    assert_eq!(active.state, AlarmState::Active);
+    // Quality refresh confirms the normalized scan has reached the latched alarm.
+    store.publish(path, TagValue::Real(250.0), Quality::Stale);
+    assert_eq!(next_event(&mut events).await.quality, Quality::Stale);
+    store.publish(path, TagValue::Real(150.0), Quality::Good);
+    let normalized = next_event(&mut events).await;
+    assert_eq!(normalized.state, AlarmState::Active);
+    assert_eq!(normalized.value, TagValue::Real(150.0));
+    assert_eq!(normalized.quality, Quality::Good);
+
+    engine.ack("pressure-high", "operator", Some("checked".into()));
+    let cleared = events.try_recv().unwrap();
+    assert_eq!(cleared.state, AlarmState::Cleared);
+    assert_eq!(cleared.value, normalized.value);
+    assert_eq!(cleared.activated_at_ms, active.activated_at_ms);
+    assert_eq!(cleared.who.as_deref(), Some("operator"));
+    assert_eq!(cleared.note.as_deref(), Some("checked"));
+    engine.ack("pressure-high", "repeat", None);
+    assert!(events.is_empty());
+    let entries = journal.read_alarm("pressure-high").unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[1].from_state, AlarmState::Active);
+    assert_eq!(entries[1].to_state, AlarmState::Cleared);
+    assert_eq!(entries[1].who, cleared.who);
+    assert_eq!(entries[1].note, cleared.note);
+
+    store.publish(path, TagValue::Real(250.0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Active);
+}
+
+#[tokio::test]
+async fn ack_clear_unknown_and_cleared_are_silent() {
+    let store = TagStore::new();
+    let journal = AlarmJournal::memory().unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(false)]);
+    let mut events = engine.subscribe_events();
+    for id in ["unknown", "pressure-high"] {
+        engine.ack(id, "operator", None);
+        assert!(journal.read_alarm(id).unwrap().is_empty());
+        assert!(events.is_empty());
+    }
+    let path = "rockwell-1/Pressure";
+    store.publish(path, TagValue::Real(250.0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Active);
+    store.publish(path, TagValue::Real(150.0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Cleared);
+    engine.ack("pressure-high", "operator", None);
+    assert!(events.is_empty());
+    assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn ack_repeated_while_high_journals_only_one_ack_and_one_clear() {
+    let store = TagStore::new();
+    let journal = AlarmJournal::memory().unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(true)]);
+    let mut events = engine.subscribe_events();
+    let path = "rockwell-1/Pressure";
+    store.publish(path, TagValue::Real(250.0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Active);
+    engine.ack("pressure-high", "first", None);
+    engine.ack("pressure-high", "second", None);
+    let acked = events.try_recv().unwrap();
+    assert_eq!(acked.state, AlarmState::Acked);
+    assert_eq!(acked.who.as_deref(), Some("first"));
+    assert!(events.is_empty());
+    store.publish(path, TagValue::Real(150.0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Cleared);
+    engine.ack("pressure-high", "third", None);
+    assert!(events.is_empty());
+    let entries = journal.read_alarm("pressure-high").unwrap();
+    assert_eq!(entries.len(), 3);
+    assert_eq!(entries[1].who.as_deref(), Some("first"));
+    assert_eq!(entries[1].to_state, AlarmState::Acked);
+    assert_eq!(entries[2].from_state, AlarmState::Acked);
+    assert_eq!(entries[2].to_state, AlarmState::Cleared);
+}
+
+#[tokio::test]
 async fn state_machine_active_acked_cleared_and_journaled() {
     let tag_store = TagStore::new();
     let journal = AlarmJournal::memory().unwrap();
@@ -183,10 +351,15 @@ async fn state_machine_active_acked_cleared_and_journaled() {
     let active = next_event(&mut rx).await;
     assert_eq!(active.state, AlarmState::Active);
     let activated_at = active.activated_at_ms.unwrap();
+    assert_eq!(
+        activated_at,
+        tag_store.get("rockwell-1/Pressure").unwrap().ts
+    );
 
     engine.ack("pressure-high", "operator", Some("seen".into()));
     let acked = next_event(&mut rx).await;
     assert_eq!(acked.state, AlarmState::Acked);
+    assert_eq!(acked.activated_at_ms, Some(activated_at));
     assert_eq!(acked.who.as_deref(), Some("operator"));
 
     tag_store.publish("rockwell-1/Pressure", TagValue::Real(150.0), Quality::Good);

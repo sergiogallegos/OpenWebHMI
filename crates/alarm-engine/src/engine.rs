@@ -21,9 +21,8 @@ pub struct AlarmEngineHandle {
     tag_store: TagStore,
     journal: AlarmJournal,
     events: broadcast::Sender<AlarmEvent>,
-    handles: HashMap<TagPath, AbortHandle>,
+    handles: HashMap<TagPath, PathTask>,
     definitions: HashMap<String, AlarmDefinition>,
-    acks: Arc<Mutex<HashMap<String, AckRequest>>>,
 }
 
 impl AlarmEngineHandle {
@@ -48,9 +47,9 @@ impl AlarmEngineHandle {
                 continue;
             }
             if let Some(handle) = self.handles.remove(&path) {
-                handle.abort();
+                handle.task.abort();
             }
-            if next_by_path.contains_key(&path) {
+            if let Some(definitions) = next_by_path.get(&path) {
                 self.handles.insert(
                     path.clone(),
                     spawn_path(
@@ -58,66 +57,45 @@ impl AlarmEngineHandle {
                         self.tag_store.clone(),
                         self.journal.clone(),
                         self.events.clone(),
-                        definitions_for_path(&self.definitions),
-                        self.acks.clone(),
+                        definitions.clone(),
                     ),
                 );
             }
         }
     }
 
-    /// Acknowledge an alarm by id.
-    ///
-    /// This emits an ack event for subscribers. Path tasks keep the condition
-    /// edge state and write clear transitions when the tag later clears.
+    /// Acknowledge an active alarm, clearing a normalized latch immediately.
+    /// Inactive and already acknowledged alarms are no-ops. Call from a
+    /// blocking context because acknowledgment writes the journal synchronously.
     pub fn ack(&self, alarm_id: &str, who: &str, note: Option<String>) {
-        if let Some(definition) = self.definitions.get(alarm_id) {
-            let ts_ms = now_ms();
-            if let Ok(mut acks) = self.acks.lock() {
-                acks.insert(alarm_id.to_string(), AckRequest { ts_ms });
+        let Some(definition) = self.definitions.get(alarm_id) else {
+            return;
+        };
+        let Some(path) = self.handles.get(&definition.tag_path) else {
+            return;
+        };
+        let mut runtime = match path.shared.runtime.lock() {
+            Ok(runtime) => runtime,
+            Err(error) => {
+                warn!(%alarm_id, %error, "alarm runtime poisoned");
+                return;
             }
-            let transition = AlarmTransition {
-                alarm_id: definition.id.clone(),
-                ts_ms,
-                from_state: AlarmState::Active,
-                to_state: AlarmState::Acked,
-                who: Some(who.to_string()),
-                note: note.clone(),
-            };
-            if let Err(err) = self.journal.write_transition(&transition) {
-                warn!(%alarm_id, error = %err, "failed to write alarm ack transition");
-            }
-            let sample = self.tag_store.get(&definition.tag_path);
-            let quality = sample.as_ref().map_or(Quality::Bad, |snapshot| {
-                observation(definition, snapshot)
-                    .err()
-                    .unwrap_or(Quality::Good)
-            });
-            let event = AlarmEvent {
-                alarm_id: definition.id.clone(),
-                label: definition.label.clone(),
-                priority: definition.priority,
-                state: AlarmState::Acked,
-                tag_path: definition.tag_path.clone(),
-                value: sample.map_or_else(
-                    || TagValue::String("unavailable".into()),
-                    |snapshot| snapshot.value,
-                ),
-                quality,
-                activated_at_ms: None,
-                transitioned_at_ms: ts_ms,
-                who: Some(who.to_string()),
-                note,
-                message: definition.message.clone(),
-            };
-            let _ = self.events.send(event);
+        };
+        if !runtime.is_active(alarm_id) {
+            return;
         }
+        let uninterrupted = runtime.drain(&path.shared.definitions, Some(alarm_id));
+        if uninterrupted && runtime.is_active(alarm_id) {
+            runtime.ack(definition, who, note);
+        }
+        drop(runtime);
+        path.shared.flush();
     }
 
     /// Stop all subscription tasks.
     pub fn abort(&mut self) {
         for (_, handle) in self.handles.drain() {
-            handle.abort();
+            handle.task.abort();
         }
     }
 }
@@ -130,17 +108,15 @@ pub fn spawn_alarm_engine(
 ) -> AlarmEngineHandle {
     let definitions = definitions_by_id(definitions);
     let (events, _) = broadcast::channel(1024);
-    let acks = Arc::new(Mutex::new(HashMap::new()));
-    let handles = tag_paths(&definitions)
+    let handles = definitions_for_path(&definitions)
         .into_iter()
-        .map(|path| {
+        .map(|(path, alarms)| {
             let handle = spawn_path(
                 path.clone(),
                 tag_store.clone(),
                 journal.clone(),
                 events.clone(),
-                definitions_for_path(&definitions),
-                acks.clone(),
+                alarms,
             );
             (path, handle)
         })
@@ -151,7 +127,57 @@ pub fn spawn_alarm_engine(
         events,
         handles,
         definitions,
-        acks,
+    }
+}
+
+struct PathTask {
+    task: AbortHandle,
+    shared: Arc<AlarmPath>,
+}
+
+struct AlarmPath {
+    definitions: Vec<AlarmDefinition>,
+    runtime: Mutex<AlarmRuntime>,
+    output: Mutex<()>,
+    journal: AlarmJournal,
+    events: broadcast::Sender<AlarmEvent>,
+}
+
+impl AlarmPath {
+    // Serialize journal and broadcast in state-change order without holding the
+    // runtime lock during SQLite I/O. Only blocking callers acquire output.
+    fn flush(&self) {
+        let Ok(_writer) = self.output.lock() else {
+            warn!("alarm output lock poisoned");
+            return;
+        };
+        loop {
+            let Ok(mut runtime) = self.runtime.lock() else {
+                warn!("alarm runtime poisoned");
+                return;
+            };
+            let pending = std::mem::take(&mut runtime.pending);
+            drop(runtime);
+            if pending.is_empty() {
+                return;
+            }
+            for (event, from_state) in pending {
+                if let Some(from_state) = from_state {
+                    let transition = AlarmTransition {
+                        alarm_id: event.alarm_id.clone(),
+                        ts_ms: event.transitioned_at_ms,
+                        from_state,
+                        to_state: event.state,
+                        who: event.who.clone(),
+                        note: event.note.clone(),
+                    };
+                    if let Err(error) = self.journal.write_transition(&transition) {
+                        warn!(alarm_id = %event.alarm_id, %error, "failed to write alarm transition");
+                    }
+                }
+                let _ = self.events.send(event);
+            }
+        }
     }
 }
 
@@ -160,43 +186,57 @@ fn spawn_path(
     tag_store: TagStore,
     journal: AlarmJournal,
     events: broadcast::Sender<AlarmEvent>,
-    definitions: HashMap<TagPath, Vec<AlarmDefinition>>,
-    acks: Arc<Mutex<HashMap<String, AckRequest>>>,
-) -> AbortHandle {
-    let (initial, mut rx) = tag_store.subscribe_with_snapshot(&path);
-    let handle = tokio::spawn(async move {
-        let mut states = AlarmRuntime::default();
-        if let Some(snapshot) = initial {
-            states
-                .evaluate_snapshot(&snapshot, &definitions, &journal, &events, &acks)
-                .await;
-        }
+    definitions: Vec<AlarmDefinition>,
+) -> PathTask {
+    let (initial, samples) = tag_store.subscribe_with_snapshot(&path);
+    let shared = Arc::new(AlarmPath {
+        definitions,
+        runtime: Mutex::new(AlarmRuntime {
+            initial,
+            samples,
+            active: HashMap::new(),
+            pending: Vec::new(),
+        }),
+        output: Mutex::new(()),
+        journal,
+        events,
+    });
+    let worker = shared.clone();
+    let task = tokio::spawn(async move {
         loop {
-            match rx.recv().await {
-                Ok(snapshot) => {
-                    states
-                        .evaluate_snapshot(&snapshot, &definitions, &journal, &events, &acks)
-                        .await
+            let (mut wake, pending) = {
+                let Ok(mut runtime) = worker.runtime.lock() else {
+                    warn!(%path, "alarm runtime poisoned");
+                    return;
+                };
+                // Subscribe before draining so a publication cannot fall between
+                // the empty check and the wait. Only the shared receiver consumes data.
+                let wake = runtime.samples.resubscribe();
+                runtime.drain(&worker.definitions, None);
+                (wake, !runtime.pending.is_empty())
+            };
+            if pending {
+                let output = worker.clone();
+                if let Err(error) = tokio::task::spawn_blocking(move || output.flush()).await {
+                    warn!(%path, %error, "alarm journal write task failed");
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
-                    warn!(%path, skipped, "alarm engine lagged");
-                }
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+            if matches!(wake.recv().await, Err(broadcast::error::RecvError::Closed)) {
+                break;
             }
         }
     });
-    // Dropping a JoinHandle does not cancel its task; AbortHandle is the cancel-only handle.
-    handle.abort_handle()
+    PathTask {
+        task: task.abort_handle(),
+        shared,
+    }
 }
 
-#[derive(Default)]
 struct AlarmRuntime {
+    initial: Option<TagSnapshot>,
+    samples: broadcast::Receiver<TagSnapshot>,
     active: HashMap<String, ActiveAlarm>,
-}
-
-#[derive(Debug, Clone)]
-struct AckRequest {
-    ts_ms: u64,
+    pending: Vec<(AlarmEvent, Option<AlarmState>)>,
 }
 
 // Invalid feedback cannot establish either edge of a process alarm.
@@ -216,172 +256,123 @@ fn observation(definition: &AlarmDefinition, snapshot: &TagSnapshot) -> Result<b
 }
 
 impl AlarmRuntime {
-    async fn evaluate_snapshot(
-        &mut self,
-        snapshot: &TagSnapshot,
-        definitions: &HashMap<TagPath, Vec<AlarmDefinition>>,
-        journal: &AlarmJournal,
-        events: &broadcast::Sender<AlarmEvent>,
-        acks: &Arc<Mutex<HashMap<String, AckRequest>>>,
-    ) {
-        let Some(definitions) = definitions.get(&snapshot.path) else {
-            return;
-        };
-        for definition in definitions.iter().filter(|definition| definition.enabled) {
-            if let Some(ack) = take_ack(acks, &definition.id) {
-                self.mark_acked(definition, ack);
-            }
-            let prior = self.active.get(&definition.id).map(|active| active.quality);
-            match observation(definition, snapshot) {
-                Ok(condition_active) => {
-                    self.apply(definition, snapshot, condition_active, journal, events)
-                        .await
-                }
-                Err(quality) => {
-                    if let Some(active) = self.active.get_mut(&definition.id) {
-                        active.quality = quality;
+    fn is_active(&self, id: &str) -> bool {
+        self.active
+            .get(id)
+            .is_some_and(|alarm| alarm.state == AlarmState::Active)
+    }
+
+    // Limit the batch to publications already queued when the operation began.
+    // A lost edge or a clear invalidates an acknowledgment of the old episode.
+    fn drain(&mut self, definitions: &[AlarmDefinition], target: Option<&str>) -> bool {
+        let mut uninterrupted = true;
+        let mut remaining = self.samples.len();
+        if let Some(initial) = self.initial.take() {
+            self.evaluate_snapshot(&initial, definitions);
+        }
+        while remaining > 0 {
+            match self.samples.try_recv() {
+                Ok(snapshot) => {
+                    remaining -= 1;
+                    self.evaluate_snapshot(&snapshot, definitions);
+                    if let Some(id) = target
+                        && !self.is_active(id)
+                    {
+                        uninterrupted = false;
                     }
                 }
-            }
-            if let Some(previous) = prior
-                && let Some(active) = self.active.get(&definition.id)
-                && active.quality != previous
-            {
-                // Quality refreshes preserve the episode and create no journal transition.
-                let _ = events.send(AlarmEvent {
-                    alarm_id: definition.id.clone(),
-                    label: definition.label.clone(),
-                    priority: definition.priority,
-                    state: active.state,
-                    tag_path: definition.tag_path.clone(),
-                    value: active.value.clone(),
-                    quality: active.quality,
-                    activated_at_ms: active.activated_at_ms,
-                    transitioned_at_ms: active.transitioned_at_ms,
-                    who: None,
-                    note: None,
-                    message: render_message(&definition.message, &active.value),
-                });
+                Err(broadcast::error::TryRecvError::Lagged(skipped)) => {
+                    warn!(skipped, "alarm engine lagged");
+                    remaining = remaining.saturating_sub(skipped as usize);
+                    uninterrupted = false;
+                }
+                Err(_) => return false,
             }
         }
+        uninterrupted
     }
 
-    fn mark_acked(&mut self, definition: &AlarmDefinition, ack: AckRequest) {
-        if let Some(active) = self.active.get_mut(&definition.id)
-            && active.state == AlarmState::Active
-        {
-            active.state = AlarmState::Acked;
-            active.transitioned_at_ms = ack.ts_ms;
-        }
-    }
-
-    async fn apply(
-        &mut self,
-        definition: &AlarmDefinition,
-        snapshot: &TagSnapshot,
-        condition_active: bool,
-        journal: &AlarmJournal,
-        events: &broadcast::Sender<AlarmEvent>,
-    ) {
-        let current = self
-            .active
-            .get(&definition.id)
-            .map(|active| active.state)
-            .unwrap_or(AlarmState::Clear);
-        match (current, condition_active, definition.require_ack) {
-            (AlarmState::Clear | AlarmState::Cleared, true, _) => {
-                self.transition(definition, snapshot, AlarmState::Active, journal, events)
-                    .await;
-            }
-            (AlarmState::Active, false, false) | (AlarmState::Acked, false, _) => {
-                self.transition(definition, snapshot, AlarmState::Cleared, journal, events)
-                    .await;
-                self.active.remove(&definition.id);
-            }
-            (AlarmState::Active, false, true) => {
-                self.update_value(definition, snapshot);
-            }
-            _ => self.update_value(definition, snapshot),
-        }
-    }
-
-    async fn transition(
-        &mut self,
-        definition: &AlarmDefinition,
-        snapshot: &TagSnapshot,
-        to_state: AlarmState,
-        journal: &AlarmJournal,
-        events: &broadcast::Sender<AlarmEvent>,
-    ) {
-        let from_state = self
-            .active
-            .get(&definition.id)
-            .map(|active| active.state)
-            .unwrap_or(AlarmState::Clear);
-        let activated_at_ms = if to_state == AlarmState::Active {
-            Some(snapshot.ts)
+    fn ack(&mut self, definition: &AlarmDefinition, who: &str, note: Option<String>) {
+        let Some(active) = self.active.get_mut(&definition.id) else {
+            return;
+        };
+        let from_state = active.state;
+        let normalized = active.quality == Quality::Good
+            && matches!(evaluate(&definition.condition, &active.value), Ok(false));
+        active.state = if normalized {
+            AlarmState::Cleared
         } else {
-            self.active
-                .get(&definition.id)
-                .and_then(|active| active.activated_at_ms)
+            AlarmState::Acked
         };
-        let transition = AlarmTransition {
-            alarm_id: definition.id.clone(),
-            ts_ms: snapshot.ts,
-            from_state,
-            to_state,
-            who: None,
-            note: None,
-        };
-        let journal = journal.clone();
-        let write_transition = transition.clone();
-        let result =
-            tokio::task::spawn_blocking(move || journal.write_transition(&write_transition)).await;
-        let result = match result {
-            Ok(result) => result,
-            Err(err) => {
-                warn!(alarm_id = %definition.id, error = %err, "alarm journal write task failed");
-                Ok(())
-            }
-        };
-        if let Err(err) = result {
-            warn!(alarm_id = %definition.id, error = %err, "failed to write alarm journal transition");
+        active.transitioned_at_ms = now_ms();
+        let mut event = alarm_event(definition, active);
+        event.who = Some(who.to_string());
+        event.note = note;
+        self.pending.push((event, Some(from_state)));
+        if normalized {
+            self.active.remove(&definition.id);
         }
-        let event = AlarmEvent {
-            alarm_id: definition.id.clone(),
-            label: definition.label.clone(),
-            priority: definition.priority,
-            state: to_state,
-            tag_path: definition.tag_path.clone(),
-            value: snapshot.value.clone(),
-            quality: snapshot.quality,
-            activated_at_ms,
-            transitioned_at_ms: snapshot.ts,
-            who: None,
-            note: None,
-            message: render_message(&definition.message, &snapshot.value),
-        };
-        if to_state != AlarmState::Cleared {
-            self.active.insert(
-                definition.id.clone(),
-                ActiveAlarm {
-                    alarm_id: definition.id.clone(),
-                    state: to_state,
-                    activated_at_ms,
-                    transitioned_at_ms: snapshot.ts,
-                    value: snapshot.value.clone(),
-                    quality: snapshot.quality,
-                },
-            );
-        }
-        let _ = events.send(event);
     }
 
-    fn update_value(&mut self, definition: &AlarmDefinition, snapshot: &TagSnapshot) {
-        if let Some(active) = self.active.get_mut(&definition.id) {
-            active.value = snapshot.value.clone();
-            active.quality = snapshot.quality;
+    fn evaluate_snapshot(&mut self, snapshot: &TagSnapshot, definitions: &[AlarmDefinition]) {
+        for definition in definitions.iter().filter(|definition| definition.enabled) {
+            let condition = observation(definition, snapshot);
+            let Some(active) = self.active.get_mut(&definition.id) else {
+                if condition == Ok(true) {
+                    let active = ActiveAlarm {
+                        alarm_id: definition.id.clone(),
+                        state: AlarmState::Active,
+                        activated_at_ms: Some(snapshot.ts),
+                        transitioned_at_ms: snapshot.ts,
+                        value: snapshot.value.clone(),
+                        quality: snapshot.quality,
+                    };
+                    self.pending
+                        .push((alarm_event(definition, &active), Some(AlarmState::Clear)));
+                    self.active.insert(definition.id.clone(), active);
+                }
+                continue;
+            };
+            let previous = active.quality;
+            match condition {
+                Ok(triggered) => {
+                    active.value = snapshot.value.clone();
+                    active.quality = snapshot.quality;
+                    if !triggered && (!definition.require_ack || active.state == AlarmState::Acked)
+                    {
+                        let from_state = active.state;
+                        active.state = AlarmState::Cleared;
+                        active.transitioned_at_ms = snapshot.ts;
+                        self.pending
+                            .push((alarm_event(definition, active), Some(from_state)));
+                        self.active.remove(&definition.id);
+                        continue;
+                    }
+                }
+                Err(quality) => active.quality = quality,
+            }
+            if active.quality != previous {
+                // Quality refreshes preserve the episode and create no journal transition.
+                self.pending.push((alarm_event(definition, active), None));
+            }
         }
+    }
+}
+
+fn alarm_event(definition: &AlarmDefinition, active: &ActiveAlarm) -> AlarmEvent {
+    AlarmEvent {
+        alarm_id: definition.id.clone(),
+        label: definition.label.clone(),
+        priority: definition.priority,
+        state: active.state,
+        tag_path: definition.tag_path.clone(),
+        value: active.value.clone(),
+        quality: active.quality,
+        activated_at_ms: active.activated_at_ms,
+        transitioned_at_ms: active.transitioned_at_ms,
+        who: None,
+        note: None,
+        message: render_message(&definition.message, &active.value),
     }
 }
 
@@ -416,17 +407,6 @@ fn definitions_for_path(
             .push(definition.clone());
     }
     by_path
-}
-
-fn tag_paths(definitions: &HashMap<String, AlarmDefinition>) -> HashSet<TagPath> {
-    definitions
-        .values()
-        .map(|definition| definition.tag_path.clone())
-        .collect()
-}
-
-fn take_ack(acks: &Arc<Mutex<HashMap<String, AckRequest>>>, alarm_id: &str) -> Option<AckRequest> {
-    acks.lock().ok()?.remove(alarm_id)
 }
 
 fn now_ms() -> u64 {
