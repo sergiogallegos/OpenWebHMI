@@ -1,7 +1,7 @@
 //! Audit event and persisted entry types.
 
 use openwebhmi_auth::Role;
-use openwebhmi_protocol::{TagPath, TagValue};
+use openwebhmi_protocol::{CommandStatus, TagPath, TagValue};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// One persisted audit entry with actor metadata.
@@ -65,6 +65,9 @@ pub enum AuditEvent {
         stage: String,
         /// Server decision or dispatch code.
         reason: String,
+        /// Terminal decision for a granted request ID. Absent on unsolicited attempts.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        decision: Option<Box<CommandStatus>>,
     },
     /// Tag write attempt.
     TagWrite {

@@ -558,6 +558,146 @@ describe("GatewayClient", () => {
   });
 });
 
+function commandSession() {
+  const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
+  const action = "pump.speed";
+  const view = { project_id: "cell", view_id: "main" };
+  const definition = {
+    kind: "view.definition", ...view, version: 1,
+    view: { id: "main", title: "Main", schema_version: 1, root: {
+      id: "root", kind: "Container", props: {}, bindings: [], children: [
+        { id: "speed", kind: "MachineCommand", props: { action }, bindings: [], children: [] },
+      ],
+    } },
+  };
+  const policy = { unit: "rpm", min: 1, max: 80, scale: 2, offset: 10 };
+  const ready = { kind: "command.ready", ...view, request_id: "first", actions: [action], setpoints: { [action]: policy } };
+  const decision = { kind: "command.status", request_id: "first", action, outcome: "accepted",
+    reason: "sent", requested: 15.5, accepted: 15.5, unit: "rpm" };
+  let state: MachineAction | undefined;
+  client.onMachineActions("cell", "main", (actions) => { state = actions.get(action); });
+  const open = () => {
+    client.connect();
+    const socket = MockWebSocket.instances.at(-1)!;
+    socket.open();
+    return {
+      socket,
+      frames: () => socket.sent.map((raw) => JSON.parse(raw)),
+      deliver: (message: object) => socket.onmessage?.(new MessageEvent("message", { data: JSON.stringify(message) })),
+    };
+  };
+  const first = open();
+  client.openView("cell", "main", vi.fn());
+  return { client, first, open, definition, ready, decision, action, state: () => state };
+}
+
+it("watches command screens as a Viewer without acquiring dispatch authority", () => {
+  const { client, first, definition, decision, state } = commandSession();
+  first.deliver(definition);
+  expect(first.frames().at(-1)).toEqual({ kind: "command.watch", project_id: "cell", view_id: "main" });
+  expect(state()?.unavailable).toBe("Read only");
+  first.deliver(decision);
+  expect(state()?.observed).toMatchObject(decision);
+  expect(state()?.unavailable).toBeTruthy();
+  state()!.request();
+  expect(first.frames()).toHaveLength(2);
+  client.disconnect();
+});
+
+it("submits a confirmed setpoint once and accepts its own status without the direct reply", () => {
+  const { client, first, definition, ready, decision, action, state } = commandSession();
+  first.deliver(ready);
+  first.deliver(definition);
+  const send = state()!.request;
+  send();
+  send(15.5, false);
+  send(Number.NaN, true);
+  send(81, true);
+  send(15.5, true);
+  send(17, true);
+  expect(first.frames().filter((frame) => frame.kind !== "view.open" && frame.kind !== "command.watch")).toEqual([
+    { kind: "command.setpoint", request_id: "first", value: 15.5, confirmed: true, unit: "rpm", action },
+  ]);
+  first.deliver({ ...decision, request_id: "other" });
+  expect(state()?.result).toBe("pending");
+  first.deliver(decision);
+  expect(state()).toMatchObject({ result: "accepted", requested: 15.5, accepted: 15.5 });
+  expect(state()?.observed).toBeUndefined();
+  first.deliver({ ...ready, request_id: "next" });
+  expect(first.frames().some((frame) => frame.kind === "command.lookup")).toBe(false);
+  client.disconnect();
+});
+
+it.each(["driver_timeout", "audit_unavailable", "unknown_request"])(
+  "checks a %s decision exactly once per reconnect and never downgrades a later receipt",
+  (reason) => {
+    const { client, first, open, definition, ready, decision, state } = commandSession();
+    first.deliver(ready);
+    first.deliver(definition);
+    state()!.request(15.5, true);
+    const timeout = { ...decision, outcome: "timeout", reason, accepted: undefined };
+    first.deliver(timeout);
+    expect(state()?.result).toBe("timeout");
+    first.socket.close();
+    expect(state()?.result).toBe("unknown");
+    const second = open();
+    second.deliver({ ...ready, request_id: "next" });
+    second.deliver(definition);
+    second.deliver(timeout);
+    second.deliver({ ...ready, request_id: "third" });
+    expect(second.frames().filter((frame) => frame.kind === "command.lookup")).toEqual([
+      { kind: "command.lookup", action: "pump.speed", request_id: "first" },
+    ]);
+    second.deliver(decision);
+    second.deliver(timeout);
+    expect(state()?.result).toBe("accepted");
+    client.disconnect();
+  },
+);
+
+it("reconnects for command resync and restores the watch without resubmitting", () => {
+  const { client, first, open, definition, ready, state } = commandSession();
+  first.deliver(ready);
+  first.deliver(definition);
+  state()!.request(15.5, true);
+  first.deliver({ kind: "error", code: "command.resync_required", message: "lag" });
+  expect(client.state).toBe("reconnecting");
+  expect(first.socket.readyState).toBe(3);
+  const second = open();
+  second.deliver({ ...ready, request_id: "new" });
+  second.deliver(definition);
+  expect(second.frames().map((frame) => frame.kind)).toEqual([
+    "view.open", "command.lookup", "command.watch",
+  ]);
+  client.disconnect();
+});
+
+it("looks up only the interrupted request on a fresh offer without replaying it", () => {
+  const { client, first, open, definition, ready, decision, action, state } = commandSession();
+  first.deliver(ready);
+  first.deliver(definition);
+  const send = state()!.request;
+  send(15.5, true);
+  first.socket.close();
+  expect(state()).toMatchObject({ requestId: "first", result: "unknown", requested: 15.5 });
+  const second = open();
+  second.deliver({ ...ready, request_id: "next" });
+  second.deliver(definition);
+  first.deliver(decision);
+  second.deliver({ ...decision, action: "wrong" });
+  second.deliver({ ...decision, request_id: "someone-else" });
+  expect(state()?.result).toBe("unknown");
+  send(15.5, true);
+  state()!.request(12, true);
+  expect(second.frames().filter((frame) => frame.kind !== "view.open" && frame.kind !== "command.watch")).toEqual([
+    { kind: "command.lookup", request_id: "first", action },
+  ]);
+  second.deliver({ ...decision, outcome: "timeout", reason: "unknown_request", accepted: undefined });
+  expect(state()).toMatchObject({ result: "timeout", detail: "unknown_request", requested: 15.5 });
+  client.disconnect();
+  expect(state()).toBeUndefined();
+});
+
 it("consumes each command offer once, correlates results and never replays on reconnect", () => {
   vi.useFakeTimers();
   try {
@@ -617,7 +757,13 @@ it("consumes each command offer once, correlates results and never replays on re
     second.open();
     deliver(first, offer);
     original();
-    expect(action).toBeUndefined();
+    expect(action).toMatchObject({ result: "unknown", requestId: "two" });
+    deliver(second, { ...offer, request_id: "three" });
+    expect(second.sent.map((frame) => JSON.parse(frame))).toContainEqual({
+      kind: "command.lookup", action: "machine.start", request_id: "two",
+    });
+    deliver(second, { ...result, kind: "command.status", action: "machine.start", request_id: "two" });
+    expect(action).toMatchObject({ result: "accepted", requestId: "two" });
     expect(second.sent.some((frame) => frame.includes("command.request"))).toBe(
       false,
     );

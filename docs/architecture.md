@@ -361,7 +361,7 @@ PLC ─ EtherNet/IP ─▶ driver-rockwell ─▶ TagStore.publish(path, value, 
 
 ### 5.2 Operator write (screen → PLC)
 
-The diagram shows the raw write path. With machine commands enabled, the gateway blocks raw tag writes. A named action uses a single-use offer scoped to a socket, authorization checks, an audit record and a driver connection with a deadline. Driver acceptance alone cannot establish the physical outcome.
+The diagram shows the raw write path. With machine commands enabled, the gateway blocks raw tag writes. A named action uses a single-use offer scoped to a socket, authorization checks, an audit record and a driver connection with a deadline. Driver acceptance alone cannot establish the physical outcome. Each offer captures a generation for each eligible equipment prefix. Claiming a dispatch invalidates competing offers for that equipment. Authorized stations follow retained decisions with `command.watch` and resolve a specific ID with `command.lookup`. Both paths are read-only. Actual state comes from a separate tag subscription. See [machine commands](machine-commands.md).
 
 CR will define how two authorized stations compete for the same asset. If a reply is lost after dispatch, Runtime must show an unknown outcome until the request ID and controller feedback resolve it. Automatic replay is prohibited. BT separately covers queued raw writes across driver reconnects. Controller interlocks and sequencing stay in the PLC.
 
@@ -406,7 +406,7 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 | Driver Rust panic (`panic = "unwind"`) | Supervisor catches, marks driver `Faulted`, restarts with backoff. Gateway stays up. |
 | Driver native fault (segfault, FFI abort, `unsafe` UB, `panic = "abort"` build) | Gateway process terminates. Recovery is the OS-level supervisor's job (systemd, Docker, k8s). On restart, clients reconnect and resubscribe. |
 | Script error | Caught by worker; written to script log; tag value unaffected. Worker process restarts on segfault. |
-| Gateway crash | Runtime reconnects and resubscribes. Windows simulation verified separate alarm trips across restart with competing operators. Recovery of uncertain command outcomes still needs a multi-session restart test. |
+| Gateway crash | Runtime reconnects and resubscribes. Windows simulation verified separate alarm trips across restart with competing operators. Committed command decisions survive reopening the audit store within retention. A missing decision leaves the outcome unknown. Runtime never automatically resends a named action. A multi-session crash during dispatch remains untested. |
 | Client disconnect | The gateway releases the session's subscriptions. Project driver polling runs independently of the browser count. |
 | Project corruption | Project store keeps the last-known-good version; corrupted save is rejected before `project.changed` fires. |
 

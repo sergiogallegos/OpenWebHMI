@@ -113,27 +113,52 @@ const commands: Record<string, string> = {
   "machine.reset": "Reset alarm",
 };
 
+export function observedDecision(status: NonNullable<MachineAction["observed"]>): string {
+  return [
+    `Observed ${status.outcome}`,
+    status.request_id,
+    status.requested !== undefined && `Requested ${status.requested} ${status.unit ?? ""}`,
+    status.accepted !== undefined && `Accepted ${status.accepted} ${status.unit ?? ""}`,
+    status.outcome === "timeout" ? "Check actual state" : status.reason.replace(/_/g, " "),
+  ].filter(Boolean).join(" · ");
+}
+
 function controlStatus(
   connected: boolean,
   actions: ReadonlyMap<string, MachineAction>,
   available: string,
 ) {
-  if (!connected) return "Gateway disconnected";
+  const entries = [...actions].reverse();
+  if (!connected) {
+    const interrupted = entries.find(([, action]) => action.result === "unknown");
+    return interrupted
+      ? `Gateway disconnected · ${interrupted[0]} · Request unknown · ${interrupted[1].requestId} · Check actual state`
+      : "Gateway disconnected";
+  }
   if (!actions.size) return "Read only · No controls authorized";
-  for (const [id, action] of actions) {
-    if (!action.result) continue;
+  const local = entries.find(([, action]) => action.result === "pending" || action.result === "unknown")
+    ?? entries.find(([, action]) => action.result);
+  const watched = entries.find(([, action]) => action.observed);
+  const summary: string[] = [];
+  if (local) {
+    const [id, action] = local;
     const detail =
-      action.result === "timeout"
+      action.result === "timeout" || action.result === "unknown"
         ? "Check actual state"
         : action.detail?.replace(/_/g, " ");
-    return [commands[id] ?? id, "Request " + action.result, detail]
+    summary.push([commands[id] ?? id, "Request " + action.result, detail, action.requestId]
       .filter(Boolean)
-      .join(" · ");
+      .join(" · "));
   }
+  if (watched?.[1].observed) {
+    summary.push([commands[watched[0]] ?? watched[0], observedDecision(watched[1].observed)].join(" · "));
+  }
+  if (summary.length) return summary.join(" • ");
+  if (available) return "Available · " + available;
   return (
     Array.from(actions.values()).find((action) => action.unavailable)
       ?.unavailable ??
-    (available ? "Available · " + available : "No commands available")
+    "No commands available"
   );
 }
 
@@ -158,7 +183,7 @@ export function ControlStatus({
     );
   });
   return (
-    <div ref={status} className="control-status" role="status">
+    <div ref={status} className="control-status" role="status" style={{ overflowWrap: "anywhere" }}>
       <strong>Controls</strong> {controlStatus(connected, actions, available)}
     </div>
   );

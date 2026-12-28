@@ -18,12 +18,12 @@
 
 ## Current evidence and limits
 
-The [shared-server pilot](roadmap.md#shared-server-pilot) is pending. Windows development builds support offline CLI rehearsal. A loopback simulator accepted a named Boolean command. Two Designer sessions exercised screen draft recovery. The pilot still needs two Runtime operators and a read-only observer on one gateway.
+The [shared-server pilot](roadmap.md#shared-server-pilot) remains open. Windows development builds support offline CLI rehearsal. Two Designer sessions exercised screen draft recovery. Two Runtime operators competed for a simulated setpoint while a Viewer observed the result. Physical equipment validation remains open.
 
 | Capability | Current limit | Planned acceptance |
 |---|---|---|
 | Shared tag feeds | Atomic handoff and recovery from queue pressure restore current state. Intermediate values can be skipped. [One and ten readers](gateway-drivers.md#verify-shared-modbus-reads) shared a simulated Modbus scan. | [Optional expiry](gateway-drivers.md#monitor-signal-freshness) detects silent periodic inputs. DT still needs mixed-load measurements. |
-| Operator commands | A single-use offer belongs to one connection. Losing a reply can leave the physical outcome unknown. | CR and EM cover competing stations, typed setpoints and reconciliation without automatic replay. BT covers raw write queues. |
+| Operator commands | [Named actions](machine-commands.md) arbitrate per equipment. Boolean requests and confirmed numeric setpoints use single-use grants. Runtime checks retained outcomes by ID after transport loss and displays feedback independently. | In-flight gateway restart and hardware validation remain open. BT covers reconnect behavior for raw writes. |
 | Agent change impact | Offline diagnostics do not yet establish all affected resources. | FA adds revision-specific reverse references with explicit unresolved results. |
 
 ## 1. Connectivity (drivers)

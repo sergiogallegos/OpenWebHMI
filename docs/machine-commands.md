@@ -10,66 +10,104 @@ are fixtures for the loopback test below. They contain no plant endpoints.
 
 ## Scope
 
-- This first implementation supports a single running, script-free project and
-  a single active command view per connection. Enabling the policy rejects
-  **all** WebSocket `tag.write` messages, including edits to unrelated setpoints.
-  Without it, existing tag writes follow the normal view ACL. Named actions
-  are disabled by default.
-- Each entry maps a unique action to a specific view, explicit built-in roles,
-  and three distinct Boolean tags on one driver. The project maps the logical
-  tags to native addresses. Roles must have WriteTags. Include Administrator
-  explicitly if intended. View ACLs also apply.
-- The only request value is true. This is a request bit that the controller
-  must clear. There is no timed reset, toggle, arbitrary operand or numeric
-  setpoint API. The driver reads the request bit, feedback and permissive
-  before dispatch. An asserted request, failed read, type mismatch or
-  false permissive prevents a new write. The PLC owns interlocks, permissives,
-  sequencing and safety. A supervisory stop is never an emergency stop.
-- A matching MachineCommand must bind `permitted` and `actual` to the configured
-  permissive and feedback. A widget confirmation is local UX. Server-enforced
-  signatures, reasons and numeric ranges remain outside this implementation.
+Enable the policy for one running, script-free project. The gateway then rejects
+**all WebSocket `tag.write` messages**, including writes to unrelated tags.
+Without the policy, named commands are disabled and raw writes use normal view
+permissions. Each connection has one active command view.
+
+Each action names a view and built-in roles with WriteTags. Include Administrator
+explicitly if needed. View permissions still apply. Bind MachineCommand
+`permitted` to the configured Boolean permissive and `actual` to feedback.
+Map distinct tags on one driver. Keep request addresses separate from other
+controls and inputs. The gateway compares address text case-insensitively.
+Check for equivalent native addresses during commissioning.
+
+For a Boolean command, the driver reads the request, feedback and permissive.
+The request must be clear. The gateway writes true once and the PLC must
+clear it. A failed read, type mismatch or false permissive blocks dispatch.
+If configured, the Boolean `remote_mode` must also be true. The PLC owns
+interlocks, sequencing and safety. Never use a supervisory stop as an emergency stop.
+
+### Numeric setpoints
+
+The Windows simulator check creates this deployment policy.
+
+```json
+{
+  "project": "cell1-station",
+  "commands": [{
+    "action": "machine.speed", "view": "speed", "roles": ["Operator"],
+    "request": "cell/request", "permissive": "cell/allowed",
+    "feedback": "cell/actual", "remote_mode": "cell/remote",
+    "timeout_ms": 1500,
+    "setpoint": { "unit": "rpm", "min": 0, "max": 50, "scale": 2, "offset": 1 }
+  }]
+}
+```
+
+Use REAL request and feedback tags. Runtime presents a review and confirmation
+step. The server checks confirmation, exact unit and inclusive engineering
+limits, then computes `raw = value × scale + offset`. Use a finite nonzero
+scale and finite offset. A request for 15 rpm writes 31. If independent
+feedback remains 21, the operator sees 10 rpm even after acceptance.
+Observers without a setpoint grant see raw feedback. Confirmation is a client
+assertion and provides no electronic signature.
 
 ## Request lifecycle
 
-1. Opening a matching authorized view issues `command.ready` with a fresh
-   single-use request ID, project, view and allowed actions. Opening another
-   view replaces the offer. Closing a view in the active project, logging out
-   or disconnecting clears it.
-2. The client sends only `kind: "command.request"`, `request_id` and `action`.
-   The server rejects extra fields at parse time. The runtime consumes the
-   offer synchronously and blocks additional requests while pending.
-3. The server verifies the open-view grant, project revision, session expiry
-   and current user identity and roles. A changed project revision requires
-   a fresh view open. The gateway awaits journal entries for request and
-   authorization before dispatch. MachineCommand events include actor,
-   source IP, action, request ID, project, view, stage and decision.
-4. The driver channel belongs to one live subscription. Its 1–5000 ms
-   deadline starts before audit I/O, so delayed authorization cannot enqueue
-   an expired action. The budget bounds driver dispatch, not journal latency.
-   The result is recorded before the server sends `command.result`. A journal
-   failure returns an unknown outcome and can leave a missing terminal entry.
-5. **Accepted** means the driver acknowledged the write. Only the feedback tag
-   indicates actual state. **Rejected** includes a reason code. **Timeout**
-   means completion is unknown. The browser also reports timeout after eight
-   seconds without a result. Neither side automatically retries a request.
-   A disconnect or timeout cannot retract an in-flight write. Verify actual
-   state before reopening the view and issuing another command.
+1. Opening an authorized view issues `command.ready` with allowed actions,
+   any setpoint definitions and a single-use socket request ID. A new view
+   replaces the grant. Runtime blocks a second request while pending.
+2. Send `command.request` with `request_id` and `action` for Boolean actions.
+   For `command.setpoint`, also supply `value`, `unit` and `confirmed`.
+   The client cannot select an address. The gateway checks session, current
+   identity and roles, view grant and project revision. Reopen after edits.
+3. Actions share authority by equipment prefix before the first dot, ignoring
+   ASCII case. The first eligible dispatch claims that equipment. Concurrent
+   attempts receive `equipment_busy` and earlier offers become `stale_offer`,
+   even after a failed preflight. A fresh offer permits another deliberate
+   attempt. Authority lasts for one dispatch.
+4. The gateway journals request and authorization before dispatch. The
+   1–5000 ms driver deadline starts before audit I/O and bounds dispatch.
+   Journal latency can delay the response. The gateway records the decision
+   before sending `command.result`. Audit events identify actor, IP, project,
+   view, action, request ID and stage.
+5. Authorized readers use `command.watch` with `project_id` and `view_id` for
+   the latest decisions and live changes. `command.status` separates requested
+   and accepted values from independently subscribed feedback. Acceptance
+   establishes driver success only. On `command.resync_required`, reconnect
+   and refresh the view.
+
+### Lost replies
+
+Runtime retains the latest unresolved ID per action in the open view across
+transport loss. It sends `command.lookup` with the ID and action after reconnect,
+without resending the write. Closing the view, signing out or reloading clears
+local tracking. An authorized reader with the ID can still query a retained
+decision in the same audit database. Unknown or expired IDs return
+`timeout/unknown_request`. A driver timeout, missing result or
+`audit_unavailable` can leave the physical outcome unknown. Check equipment
+feedback before considering a new request.
 
 ## Reproduce without hardware
 
-From the repository root, build the existing simulator and run the socket test.
+From the repository root on Windows with Node 24+ and Chrome installed,
+run these PowerShell commands. Set `STATION_CHROME` for a custom Chrome path.
 
-```sh
-cargo build --locked -p sim-rockwell
-OPENWEBHMI_SIM_RUNNING=1 cargo test --locked -p openwebhmi-gateway --features sim-tests --test phase1_e2e machine_command_reaches_loopback_rockwell_simulator
+```powershell
+cargo build --locked -p sim-rockwell -p openwebhmi-gateway
+$env:OPENWEBHMI_SIM_RUNNING = '1'
+cargo test --locked -p openwebhmi-gateway --all-features --test phase1_e2e machine_command_reaches_loopback_rockwell_simulator
+cargo test --locked -p openwebhmi-gateway --all-features --lib machine_
+pnpm --filter @openwebhmi/runtime-web build
+node scripts/verify_station_alarms.ts --commands
 ```
 
-The test creates a temporary project, operator and audit log, then starts the
-simulator and gateway on ephemeral loopback ports. It checks the request
-transition through EtherNet/IP while simulated running feedback remains false.
-The simulator latches the request for this assertion. It implements no machine
-sequence. The browser-only Automated Cell 1 demo continues to run locally with
-its own simulated state and never opens a gateway connection.
+The loopback EtherNet/IP test races operators, drops a client reply, checks
+revision changes and reads retained decisions after reopening the audit store.
+The Chrome check races two setpoints with a read-only Viewer. The simulator
+does not implement machine sequencing. The browser-only Automated Cell 1 demo
+uses local simulated state and never opens a gateway connection.
 
 ## Display components
 

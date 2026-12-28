@@ -1,5 +1,5 @@
 import type React from "react";
-import type { HistoryPoint, Quality, ServerMessage, TagValue } from "@openwebhmi/protocol";
+import type { CommandStatus, HistoryPoint, Quality, ServerMessage, SetpointSpec, TagValue } from "@openwebhmi/protocol";
 
 export type PropSchemaField = {
   type:
@@ -44,10 +44,17 @@ export type HistoryReadOptions = {
 };
 
 export interface MachineAction {
-  request: () => void;
+  request: (value?: number, confirmed?: boolean) => void;
+  setpoint?: SetpointSpec;
+  offerId?: string;
+  requestId?: string;
+  requested?: number;
+  accepted?: number;
+  unit?: string;
+  observed?: CommandStatus;
   unavailable?: string;
   detail?: string;
-  result?: "pending" | "accepted" | "rejected" | "timeout";
+  result?: "pending" | "unknown" | "accepted" | "rejected" | "timeout";
 }
 
 export interface CameraSource {

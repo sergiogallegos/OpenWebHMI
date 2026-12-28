@@ -11,7 +11,7 @@ use openwebhmi_auth::{Role, SessionManager, UserStore};
 use openwebhmi_gateway::{project, server, sim_provider};
 use openwebhmi_project_store::ProjectStore;
 use openwebhmi_protocol::{ClientMessage, Quality, ServerMessage, TagPath, TagValue};
-use openwebhmi_protocol::{CommandOutcome, CommandRequest};
+use openwebhmi_protocol::{CommandOutcome, CommandRequest, CommandWatch, SetpointRequest};
 use openwebhmi_tag_engine::TagStore;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
@@ -509,8 +509,9 @@ async fn machine_command_reaches_loopback_rockwell_simulator() {
         "stopRequest",
         "stopAllowed",
         "stopped",
+        "remote",
     ] {
-        let value = matches!(name, "startAllowed" | "stopped");
+        let value = matches!(name, "startAllowed" | "stopAllowed" | "remote");
         simulated.push_str(&format!(
             r#"
 [[tag]]
@@ -526,6 +527,12 @@ path="cell/{name}"
 driver="cell"
 address="{name}"
 "#
+        ));
+    }
+    for (name, initial) in [("speedRequest", 0), ("speedActual", 21)] {
+        simulated.push_str(&format!("\n[[tag]]\nname=\"{name}\"\ntype=\"REAL\"\nbehavior={{kind=\"latch\",value={initial}.0}}\n"));
+        tags.push_str(&format!(
+            "\n[[tags]]\npath=\"cell/{name}\"\ndriver=\"cell\"\naddress=\"{name}\"\n"
         ));
     }
     let config = directory.path().join("Sim.toml");
@@ -547,27 +554,67 @@ poll_rate_ms=100
         ),
     )
     .unwrap();
+    let mut view: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../examples/projects/automated-cell-1/views/machine.json"
+    ))
+    .unwrap();
+    view["root"]["children"]
+        .as_array_mut()
+        .unwrap()
+        .push(serde_json::json!({
+            "kind":"MachineCommand","id":"speed","props":{"label":"Speed","action":"machine.speed"},
+            "bindings":[{"prop":"permitted","source":{"kind":"tag","path":"cell/startAllowed"}},
+                {"prop":"actual","source":{"kind":"tag","path":"cell/speedActual"}}],"children":[]
+        }));
     std::fs::write(
         root.join("views/machine.json"),
-        include_str!("../../../examples/projects/automated-cell-1/views/machine.json"),
+        serde_json::to_vec(&view).unwrap(),
     )
     .unwrap();
     let store = ProjectStore::open(directory.path()).unwrap();
     let project = store.load(id).unwrap();
     let users = UserStore::memory().unwrap();
-    let user = users
-        .create_user("operator", "test-simulator", vec![Role::Operator])
-        .unwrap();
     let sessions = SessionManager::new(b"sim-test".to_vec(), Duration::from_secs(120));
-    let token = sessions
-        .issue(&user.id, &user.username, &user.roles)
-        .unwrap();
-    let auth = server::AuthContext::new(users, sessions)
-        .with_machine_commands(
-            &project,
-            include_str!("../../../examples/projects/automated-cell-1/commands.example.json"),
-            AuditLog::memory().unwrap(),
-        )
+    let issue = |name, role| {
+        let user = users
+            .create_user(name, "test-simulator", vec![role])
+            .unwrap();
+        sessions
+            .issue(&user.id, &user.username, &user.roles)
+            .unwrap()
+    };
+    let first = issue("operator", Role::Operator);
+    let second = issue("peer", Role::Operator);
+    let viewer = issue("viewer", Role::Viewer);
+    let mut policy: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../examples/projects/automated-cell-1/commands.example.json"
+    ))
+    .unwrap();
+    policy["commands"].as_array_mut().unwrap().push(serde_json::json!({
+        "action":"machine.speed","view":"machine","roles":["Operator"],"request":"cell/speedRequest",
+        "permissive":"cell/startAllowed","feedback":"cell/speedActual","remote_mode":"cell/remote","timeout_ms":1500,
+        "setpoint":{"unit":"rpm","min":0,"max":50,"scale":2,"offset":1}
+    }));
+    let auth = server::AuthContext::new(users, sessions);
+    let audit_path = directory.path().join("audit.sqlite");
+    let audit = AuditLog::open(&audit_path, 30).unwrap();
+    for (field, value) in [
+        ("scale", serde_json::json!(0)),
+        ("max", serde_json::json!(-1)),
+        ("scale", serde_json::json!(1e38)),
+        ("unit", serde_json::json!("")),
+    ] {
+        let mut invalid = policy.clone();
+        invalid["commands"][2]["setpoint"][field] = value;
+        assert!(
+            auth.clone()
+                .with_machine_commands(&project, &invalid.to_string(), audit.clone())
+                .is_err(),
+            "{field}"
+        );
+    }
+    let auth = auth
+        .with_machine_commands(&project, &policy.to_string(), audit.clone())
         .unwrap();
     let live = TagStore::new();
     let mut requests = live.subscribe("cell/startRequest");
@@ -577,53 +624,125 @@ poll_rate_ms=100
     let gateway = tokio::spawn(server::serve_with_project_store_driver_handles_and_auth(
         listener,
         live.clone(),
-        Some(store),
+        Some(store.clone()),
         drivers,
         auth,
     ));
     let wait = Duration::from_secs(5);
     let initial = timeout(wait, requests.recv()).await.unwrap().unwrap();
     assert_eq!(initial.value, TagValue::Bool(false));
-    let (mut socket, _) = connect_async(format!("ws://{address}/?token={token}"))
-        .await
-        .unwrap();
-    let open = ClientMessage::ViewOpen {
-        project_id: id.into(),
-        view_id: "machine".into(),
+
+    let frame =
+        |message: ClientMessage| Message::Text(serde_json::to_string(&message).unwrap().into());
+    let open = |token: &str| {
+        let url = format!("ws://{address}/?token={token}");
+        async move {
+            let (mut socket, _) = connect_async(url).await.unwrap();
+            let message = ClientMessage::ViewOpen {
+                project_id: id.into(),
+                view_id: "machine".into(),
+            };
+            socket.send(frame(message)).await.unwrap();
+            socket
+        }
     };
-    socket
-        .send(Message::Text(serde_json::to_string(&open).unwrap().into()))
-        .await
-        .unwrap();
-    let ServerMessage::CommandReady { request_id, .. } = next_message(&mut socket, wait).await
-    else {
-        panic!("missing action grant")
+    let operator = |token: &str| {
+        let opening = open(token);
+        async move {
+            let mut socket = opening.await;
+            let ServerMessage::CommandReady {
+                request_id,
+                actions,
+                ..
+            } = next_message(&mut socket, wait).await
+            else {
+                panic!("missing action grant")
+            };
+            assert!(actions.iter().any(|action| action == "machine.start"));
+            assert!(actions.iter().any(|action| action == "machine.stop"));
+            assert!(matches!(
+                next_message(&mut socket, wait).await,
+                ServerMessage::ViewDefinition { .. }
+            ));
+            (socket, request_id)
+        }
     };
+    let mut observer = open(&viewer).await;
     assert!(matches!(
-        next_message(&mut socket, wait).await,
+        next_message(&mut observer, wait).await,
         ServerMessage::ViewDefinition { .. }
     ));
-    let request = ClientMessage::CommandRequest(CommandRequest {
-        request_id,
-        action: "machine.start".into(),
-    });
-    socket
-        .send(Message::Text(
-            serde_json::to_string(&request).unwrap().into(),
-        ))
-        .await
-        .unwrap();
-    let result = next_message(&mut socket, wait).await;
-    assert!(
-        matches!(
-            result,
-            ServerMessage::CommandResult {
-                outcome: CommandOutcome::Accepted,
-                ..
-            }
-        ),
-        "{result:?}"
-    );
+    for request in [
+        ClientMessage::CommandWatch(CommandWatch {
+            project_id: id.into(),
+            view_id: "machine".into(),
+        }),
+        ClientMessage::Ping,
+    ] {
+        observer.send(frame(request)).await.unwrap();
+    }
+    assert_eq!(next_message(&mut observer, wait).await, ServerMessage::Pong);
+
+    // Each operator holds an independent offer before either attempts to start.
+    let (mut left, left_id) = operator(&first).await;
+    let (mut right, right_id) = operator(&second).await;
+    assert_ne!(left_id, right_id);
+    let request = |request_id: &str, action: &str| CommandRequest {
+        request_id: request_id.into(),
+        action: action.into(),
+    };
+    let command =
+        |id: &str, action: &str| frame(ClientMessage::CommandRequest(request(id, action)));
+    let lookup = |id: &str, action: &str| frame(ClientMessage::CommandLookup(request(id, action)));
+    tokio::try_join!(
+        left.send(command(&left_id, "machine.start")),
+        right.send(command(&right_id, "machine.start"))
+    )
+    .unwrap();
+    let mut winner = None;
+    let mut expected = std::collections::HashMap::new();
+    for (socket, token, id) in [
+        (&mut left, &first, &left_id),
+        (&mut right, &second, &right_id),
+    ] {
+        let ServerMessage::CommandResult {
+            request_id,
+            outcome,
+            reason,
+        } = next_message(socket, wait).await
+        else {
+            panic!("missing command result")
+        };
+        assert_eq!(&request_id, id);
+        if outcome == CommandOutcome::Accepted {
+            assert!(
+                winner.replace((token, id)).is_none(),
+                "both requests accepted"
+            );
+            assert_eq!(reason, "accepted");
+        } else {
+            assert_eq!(outcome, CommandOutcome::Rejected);
+            assert!(
+                matches!(reason.as_str(), "equipment_busy" | "stale_offer"),
+                "{reason}"
+            );
+        }
+        expected.insert(request_id, (outcome, reason));
+    }
+    let (winner_token, start_id) = winner.expect("one request must succeed");
+    for _ in 0..2 {
+        let ServerMessage::CommandStatus(status) = next_message(&mut observer, wait).await else {
+            panic!("viewer did not receive command status")
+        };
+        assert_eq!(status.action, "machine.start");
+        let (outcome, reason) = expected
+            .remove(&status.request_id)
+            .expect("unknown or duplicate status");
+        assert_eq!(status.outcome, outcome);
+        assert_eq!(status.reason, reason);
+    }
+    drop((left, right));
+
     timeout(wait, async {
         loop {
             let observed = requests.recv().await.unwrap();
@@ -635,10 +754,190 @@ poll_rate_ms=100
     })
     .await
     .unwrap();
+    let accepted = |message: ServerMessage, id: &str, action: &str| {
+        let ServerMessage::CommandStatus(status) = message else {
+            panic!("missing decision for {action}: {message:?}")
+        };
+        assert_eq!(status.request_id, id);
+        assert_eq!(status.action, action);
+        assert_eq!(status.outcome, CommandOutcome::Accepted);
+        assert_eq!(status.reason, "accepted");
+    };
+    let (mut recovered, stop_id) = operator(winner_token).await;
+    recovered
+        .send(lookup(start_id, "machine.start"))
+        .await
+        .unwrap();
+    accepted(
+        next_message(&mut recovered, wait).await,
+        start_id,
+        "machine.start",
+    );
     assert_eq!(
         live.get("cell/running").unwrap().value,
         TagValue::Bool(false)
     );
+
+    // The client loses the reply. A separate viewer can confirm completion,
+    // and reconnecting retrieves that result without resubmitting the write.
+    recovered
+        .send(command(&stop_id, "machine.stop"))
+        .await
+        .unwrap();
+    recovered.close(None).await.unwrap();
+    accepted(
+        next_message(&mut observer, wait).await,
+        &stop_id,
+        "machine.stop",
+    );
+    let (mut reopened, stale_id) = operator(winner_token).await;
+    reopened
+        .send(lookup(&stop_id, "machine.stop"))
+        .await
+        .unwrap();
+    accepted(
+        next_message(&mut reopened, wait).await,
+        &stop_id,
+        "machine.stop",
+    );
+    observer.send(frame(ClientMessage::Ping)).await.unwrap();
+    assert_eq!(next_message(&mut observer, wait).await, ServerMessage::Pong);
+
+    // A screen edit invalidates a live offer, while an authorized fresh view
+    // can still retrieve the exact result from the previous revision.
+    tokio::task::spawn_blocking(move || {
+        let mut screen = store.load(id).unwrap().views.remove(0);
+        screen.title = "Revised machine".into();
+        store
+            .save_artifact(
+                id,
+                openwebhmi_project_store::ArtifactKind::View {
+                    id: screen.id.clone(),
+                },
+                serde_json::to_value(screen).unwrap(),
+            )
+            .unwrap();
+    })
+    .await
+    .unwrap();
+    reopened
+        .send(command(&stale_id, "machine.start"))
+        .await
+        .unwrap();
+    assert!(matches!(
+        next_message(&mut reopened, wait).await,
+        ServerMessage::CommandResult { request_id, outcome: CommandOutcome::Rejected, reason }
+            if request_id == stale_id && reason == "authorization_changed"
+    ));
+    let (mut fresh, _) = operator(winner_token).await;
+    fresh.send(lookup(start_id, "machine.start")).await.unwrap();
+    accepted(
+        next_message(&mut fresh, wait).await,
+        start_id,
+        "machine.start",
+    );
+    let (mut numeric, mut ticket) = operator(winner_token).await;
+    numeric
+        .send(frame(ClientMessage::CommandSetpoint(SetpointRequest {
+            action: "machine.start".into(),
+            request_id: ticket.clone(),
+            value: 15.0,
+            unit: "rpm".into(),
+            confirmed: true,
+        })))
+        .await
+        .unwrap();
+    assert!(matches!(next_message(&mut numeric, wait).await,
+        ServerMessage::CommandResult {reason, ..} if reason == "wrong_command_type"));
+    let ServerMessage::CommandReady { request_id, .. } = next_message(&mut numeric, wait).await
+    else {
+        panic!("fresh grant after rejection")
+    };
+    numeric
+        .send(lookup(&ticket, "machine.start"))
+        .await
+        .unwrap();
+    let ServerMessage::CommandStatus(status) = next_message(&mut numeric, wait).await else {
+        panic!("missing Boolean decision")
+    };
+    assert_eq!(status.unit, None);
+    assert_eq!(status.requested, None);
+    ticket = request_id;
+    for (value, unit, confirmed, reason) in [
+        (15.0, "rpm", false, "confirmation_required"),
+        (15.0, "Hz", true, "unit_mismatch"),
+        (50.1, "rpm", true, "out_of_range"),
+        (15.0, "rpm", true, "accepted"),
+    ] {
+        numeric
+            .send(frame(ClientMessage::CommandSetpoint(SetpointRequest {
+                action: "machine.speed".into(),
+                request_id: ticket.clone(),
+                value,
+                unit: unit.into(),
+                confirmed,
+            })))
+            .await
+            .unwrap();
+        assert!(matches!(next_message(&mut numeric, wait).await,
+            ServerMessage::CommandResult {reason: ref code, ..} if code == reason));
+        let ServerMessage::CommandReady {
+            request_id,
+            setpoints,
+            ..
+        } = next_message(&mut numeric, wait).await
+        else {
+            panic!("fresh numeric grant")
+        };
+        assert_eq!(setpoints["machine.speed"].scale, 2.0);
+        numeric
+            .send(lookup(&ticket, "machine.speed"))
+            .await
+            .unwrap();
+        let ServerMessage::CommandStatus(status) = next_message(&mut numeric, wait).await else {
+            panic!("missing setpoint decision")
+        };
+        assert_eq!(status.requested, Some(value));
+        assert_eq!(status.accepted, (reason == "accepted").then_some(value));
+        assert_eq!(status.unit.as_deref(), Some(unit));
+        ticket = request_id;
+    }
+    let (initial, mut changes) = live.subscribe_with_snapshot("cell/speedRequest");
+    timeout(wait, async {
+        let mut target = initial.unwrap();
+        while target.value != TagValue::Real(31.0) {
+            target = changes.recv().await.unwrap();
+        }
+        assert_eq!(target.quality, Quality::Good);
+    })
+    .await
+    .unwrap();
+    assert_eq!(
+        live.get("cell/speedActual").unwrap().value,
+        TagValue::Real(21.0)
+    );
+    let reopened_audit = AuditLog::open(audit_path, 30).unwrap();
+    assert_eq!(
+        reopened_audit
+            .command_decision(id, "machine", "machine.start", Some(start_id))
+            .unwrap()
+            .unwrap()
+            .1
+            .outcome,
+        CommandOutcome::Accepted
+    );
+    assert_eq!(
+        reopened_audit
+            .command_decision(id, "other", "machine.start", Some(start_id))
+            .unwrap(),
+        None
+    );
+    subscribe(&mut fresh, &["cell/running"]).await;
+    assert!(matches!(
+        next_message(&mut fresh, wait).await,
+        ServerMessage::TagUpdate { path, value: TagValue::Bool(false), quality: Quality::Good, .. }
+            if path.as_str() == "cell/running"
+    ));
     gateway.abort();
     simulator.kill().await.unwrap();
 }

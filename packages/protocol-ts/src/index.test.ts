@@ -442,7 +442,33 @@ function sampleView(): View {
   };
 }
 
-it("keeps command targets and values off the wire", () => {
+it("distinguishes setpoint requests, lookups, watches and observed decisions", () => {
+  const target = { project_id: "cell", view_id: "main" };
+  const item = { request_id: "once", action: "pump.speed" };
+  const request = { kind: "command.setpoint", ...item, unit: "rpm", value: 15.5, confirmed: true };
+  const watch = { kind: "command.watch", ...target };
+  const lookup = { kind: "command.lookup", ...item };
+  for (const frame of [request, watch, lookup]) {
+    expect(isClientMessage(frame)).toBe(true);
+    expect(isClientMessage({ ...frame, path: "other" })).toBe(false);
+  }
+  for (const invalid of [{ value: "15" }, { value: Infinity }, { confirmed: 1 }, { unit: false }])
+    expect(isClientMessage({ ...request, ...invalid })).toBe(false);
+  const ready = { kind: "command.ready", ...target, request_id: "once", actions: [item.action] };
+  const limits = { unit: "rpm", min: 0, max: 80, scale: 2, offset: -1 };
+  const offer = (policy: object) => ({ ...ready, setpoints: { [item.action]: policy } });
+  expect(isServerMessage(offer(limits))).toBe(true);
+  for (const invalid of [{ scale: 0 }, { min: 100 }, { offset: NaN }, { unit: "" }])
+    expect(isServerMessage(offer({ ...limits, ...invalid }))).toBe(false);
+  const status = { kind: "command.status", ...item, outcome: "accepted", reason: "sent" };
+  expect(isServerMessage(status)).toBe(true);
+  expect(isServerMessage({ ...status, requested: 0, accepted: 0, unit: "rpm" })).toBe(true);
+  expect(isServerMessage({ ...status, accepted: "0" })).toBe(false);
+  expect(isServerMessage({ ...status, requested: Infinity })).toBe(false);
+  expect(isServerMessage({ ...status, outcome: "running" })).toBe(false);
+});
+
+it("keeps Boolean command targets and values off the wire", () => {
   const request = {
     kind: "command.request",
     request_id: "once",

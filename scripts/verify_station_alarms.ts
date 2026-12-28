@@ -1,4 +1,5 @@
 // Node 24+. Build sim-rockwell and openwebhmi-gateway first.
+// --browser adds Runtime alarm checks. --commands runs the Runtime arbitration test.
 // Both gateways use ephemeral loopback ports and disposable databases.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -20,14 +21,15 @@ const project = "cell1-station";
 const source = resolve("examples/projects", project);
 const password = randomUUID();
 let phase = "starting";
-const browserCheck = process.argv.includes("--browser");
+const commandCheck = process.argv.includes("--commands");
+const browserCheck = commandCheck || process.argv.includes("--browser");
+type Page = Parameters<Parameters<typeof withChrome>[0]>[0];
 
 // Only the built Runtime entrypoint and its versioned assets are served.
-async function withDisplay(
+async function withRuntime(
   port: string, token: string, role: "Viewer" | "Operator",
-  previous: string, current: string, race: () => Promise<void>,
+  view: string, checks: (page: Page) => Promise<void>, username = role.toLowerCase(),
 ) {
-  if (!browserCheck) return race();
   const root = resolve("apps/runtime-web/dist");
   const html = readFileSync(join(root, "index.html"), "utf8")
     .replace("<head>", `<head><meta name="gateway" content="ws://127.0.0.1:${port}">`);
@@ -47,45 +49,56 @@ async function withDisplay(
     assert.ok(address && typeof address !== "string");
     const origin = "http://127.0.0.1:" + address.port;
     phase = role + " Runtime replay";
-    await withChrome(async ({ call, receive, evaluate, version }) => {
-      const identity = JSON.stringify({ name: role.toLowerCase(), roles: [role] });
+    await withChrome(async (page) => {
+      const { call, receive } = page;
+      const identity = JSON.stringify({ name: username, roles: [role] });
       await call("Page.addScriptToEvaluateOnNewDocument", { source: `
         if (location.origin === ${JSON.stringify(origin)}) {
           localStorage.setItem("openwebhmi.sessionToken", ${JSON.stringify(token)});
           localStorage.setItem("openwebhmi.identity", ${JSON.stringify(identity)});
         }` });
       const loaded = receive(message => message.method === "Page.loadEventFired");
-      await call("Page.navigate", { url: origin + "/?project=" + project + "&view=trips" });
+      await call("Page.navigate", { url: origin + "/?project=" + project + "&view=" + view });
       await loaded;
-      const waitForRows = (count: number) => evaluate<string[]>(`
-        new Promise((resolve, reject) => {
-          const observer = new MutationObserver(check);
-          function check() {
-            const rows = [...document.querySelectorAll("[data-occurrence-id]")];
-            if (rows.length !== ${count}) return;
-            observer.disconnect();
-            resolve(rows.map(row => row.dataset.occurrenceId).sort());
-          }
-          observer.observe(document.body, {childList:true, subtree:true});
-          check();
-        })`);
-      assert.deepEqual(await waitForRows(2), [previous, current].sort());
-      const selected = await evaluate<string>(`(() => {
-        const row = [...document.querySelectorAll("[data-occurrence-id]")].find(row => row.dataset.occurrenceId === ${JSON.stringify(previous)});
-        row.click();
-        return row.innerText;
-      })()`);
-      assert.match(selected, /Normal · needs ack/);
-      assert.equal(await evaluate('document.querySelector("[aria-label=\'Ack note\']")?.disabled'), role === "Viewer");
-      await race();
-      phase = role + " Runtime convergence";
-      assert.deepEqual(await waitForRows(1), [current]);
-      console.log("PASS ·", version, role, "Runtime shows only the recurring trip");
+      await checks(page);
     });
   } finally {
     server.close();
     server.closeAllConnections();
   }
+}
+
+async function withDisplay(
+  port: string, token: string, role: "Viewer" | "Operator",
+  previous: string, current: string, race: () => Promise<void>,
+) {
+  if (!browserCheck) return race();
+  await withRuntime(port, token, role, "trips", async ({ evaluate, version }) => {
+    const waitForRows = (count: number) => evaluate<string[]>(`
+      new Promise((resolve, reject) => {
+        const observer = new MutationObserver(check);
+        function check() {
+          const rows = [...document.querySelectorAll("[data-occurrence-id]")];
+          if (rows.length !== ${count}) return;
+          observer.disconnect();
+          resolve(rows.map(row => row.dataset.occurrenceId).sort());
+        }
+        observer.observe(document.body, {childList:true, subtree:true});
+        check();
+      })`);
+    assert.deepEqual(await waitForRows(2), [previous, current].sort());
+    const selected = await evaluate<string>(`(() => {
+      const row = [...document.querySelectorAll("[data-occurrence-id]")].find(row => row.dataset.occurrenceId === ${JSON.stringify(previous)});
+      row.click();
+      return row.innerText;
+    })()`);
+    assert.match(selected, /Normal · needs ack/);
+    assert.equal(await evaluate('document.querySelector("[aria-label=\'Ack note\']")?.disabled'), role === "Viewer");
+    await race();
+    phase = role + " Runtime convergence";
+    assert.deepEqual(await waitForRows(1), [current]);
+    console.log("PASS ·", version, role, "Runtime shows only the recurring trip");
+  });
 }
 
 async function launch(cwd: string, name: string, args: string[], marker: string) {
@@ -143,6 +156,126 @@ async function connect(port: string, username: string) {
   const result = await next("auth.result");
   assert.ok(result.session_token);
   return { send, next, token: result.session_token };
+}
+
+async function waitForDisplay(page: Page, condition: string) {
+  return page.evaluate<string>(`new Promise(resolve => {
+    const observer = new MutationObserver(check);
+    function check() {
+      const text = document.body.innerText;
+      if (!(${condition})) return;
+      observer.disconnect();
+      resolve(text);
+    }
+    observer.observe(document.body, {childList:true,subtree:true,characterData:true,attributes:true});
+    check();
+  })`);
+}
+
+async function review(page: Page, value: number) {
+  await waitForDisplay(page, 'text.includes("Actual 10 rpm") && document.querySelector("input[type=number]:enabled")');
+  await page.evaluate(`(() => {
+    const input = document.querySelector('input[type=number]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '${value}');
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  await page.evaluate(`[...document.querySelectorAll("button")].find(button => button.innerText === "Review Speed").click()`);
+  await waitForDisplay(page, `text.includes("Confirm ${value} rpm")`);
+}
+
+async function runCommands() {
+  const signals = [
+    ["allowed", "BOOL", "true"], ["remote", "BOOL", "true"],
+    ["request", "REAL", "0.0"], ["actual", "REAL", "21.0"],
+  ];
+  const config = join(work, "Sim.toml");
+  writeFileSync(config, signals.map(([name, type, value]) =>
+    `[[tag]]\nname="${name}"\ntype="${type}"\nbehavior={kind="latch",value=${value}}\n`).join(""));
+  const simulation = await launch(work, "sim-rockwell", [
+    "--bind", "127.0.0.1", "--port", "0", "--config", config,
+  ], "sim-rockwell listening");
+  const root = join(work, "projects", project);
+  mkdirSync(join(root, "views"), { recursive: true });
+  const projectFile = join(root, "project.toml");
+  writeFileSync(projectFile, `schema_version=1
+name="Simulated setpoint"
+[[drivers]]
+id="cell"
+type="rockwell"
+[drivers.config]
+host="127.0.0.1:${simulation.port}"
+slot=0
+poll_rate_ms=100
+` + signals.map(([name]) =>
+    `[[tags]]\npath="cell/${name}"\ndriver="cell"\naddress="${name}"\n`).join(""));
+  const action = "machine.speed";
+  writeFileSync(join(root, "views/speed.json"), JSON.stringify({
+    id: "speed", title: "Speed", schema_version: 1,
+    root: { id: "speed", kind: "MachineCommand", props: { action, label: "Speed" },
+      bindings: [
+        { prop: "permitted", source: { kind: "tag", path: "cell/allowed" } },
+        { prop: "actual", source: { kind: "tag", path: "cell/actual" } },
+      ], children: [] },
+  }));
+  const policy = join(work, "policy.json");
+  writeFileSync(policy, JSON.stringify({ project, commands: [{
+    action, view: "speed", roles: ["Operator"], request: "cell/request", remote_mode: "cell/remote",
+    feedback: "cell/actual", permissive: "cell/allowed", timeout_ms: 1500,
+    setpoint: { unit: "rpm", min: 0, max: 50, scale: 2, offset: 1 },
+  }] }));
+  const { port } = await launch(work, "openwebhmi-gateway", [
+    "--bind", "127.0.0.1:0", "--admin-password", password, "--project", projectFile, "--machine-commands", policy,
+  ], "gateway listening");
+  const admin = await connect(port, "admin");
+  async function login(username: string, role: string) {
+    admin.send("user.upsert", { username, roles: [role], password });
+    await admin.next("user.list");
+    return (await connect(port, username)).token;
+  }
+  const viewer = await login("viewer", "Viewer");
+  const first = await login("operator", "Operator");
+  const second = await login("peer", "Operator");
+  await withRuntime(port, viewer, "Viewer", "speed", async observer => {
+    await waitForDisplay(observer, 'text.includes("Actual 21 raw")');
+    assert.equal(await observer.evaluate('document.querySelector("input[type=number]") === null'), true);
+    await withRuntime(port, first, "Operator", "speed", async left => {
+      await review(left, 15);
+      await withRuntime(port, second, "Operator", "speed", async right => {
+        await review(right, 19);
+        phase = "concurrent setpoint confirmation";
+        const confirm = (page: Page) => page.evaluate(
+          '[...document.querySelectorAll("button")].find(button => button.innerText.startsWith("Confirm ")).click()');
+        await Promise.all([confirm(left), confirm(right)]);
+        const results = await Promise.all([left, right].map(page =>
+          waitForDisplay(page, 'text.includes("Request rejected") || (text.includes("Request accepted") && text.includes("Accepted "))')));
+        assert.equal(results.filter(text => text.includes("Request accepted")).length, 1);
+        assert.equal(results.filter(text => text.includes("Request rejected")).length, 1);
+        for (const [index, text] of results.entries()) {
+          assert.ok(text.includes("Actual 10 rpm"));
+          assert.ok(text.includes("Requested " + [15, 19][index] + " rpm"));
+        }
+        const observed = await waitForDisplay(observer, 'text.includes("Observed ") && text.includes("Actual 21 raw")');
+        const audit = new DatabaseSync(join(work, "openwebhmi-audit.sqlite"), { readOnly: true });
+        try {
+          const records = audit.prepare("SELECT user, payload FROM audit_log WHERE kind='MachineCommand' ORDER BY id")
+            .all().map(row => ({ user: row.user, ...JSON.parse(String(row.payload)) }));
+          assert.equal(records.length, 6);
+          for (const [index, actor] of ["operator", "peer"].entries()) {
+            const rows = records.filter(row => row.user === actor);
+            assert.deepEqual(rows.map(row => row.stage), ["request", "authorization", "result"]);
+            const decision = rows[2].decision;
+            assert.ok(rows.every(row => row.request_id === decision.request_id && row.action === action));
+            assert.ok(results[index].includes(decision.request_id));
+            assert.ok(results[index].includes("Request " + decision.outcome));
+            assert.equal(decision.requested, [15, 19][index]);
+            assert.equal(decision.accepted, decision.outcome === "accepted" ? decision.requested : undefined);
+          }
+          assert.ok(records.some(row => row.decision && observed.includes(row.request_id)));
+        } finally { audit.close(); }
+        console.log("PASS ·", observer.version, "two confirmed setpoints · one accepted · independent actual · Viewer read-only");
+      }, "peer");
+    });
+  });
 }
 
 async function run() {
@@ -454,7 +587,7 @@ address = "Cell_faultCode"
 }
 
 try {
-  await Promise.race([run(), once(AbortSignal.timeout(browserCheck ? 120000 : 45000), "abort").then(() => {
+  await Promise.race([commandCheck ? runCommands() : run(), once(AbortSignal.timeout(browserCheck ? 120000 : 45000), "abort").then(() => {
     throw Error("Timeout during " + phase);
   })]);
 } finally {

@@ -70,6 +70,7 @@ struct BackupDownload {
 
 #[derive(Default)]
 struct Subscriptions {
+    commands: Option<Forwarder>,
     tags: HashMap<TagPath, Forwarder>,
     projects: HashMap<String, Forwarder>,
     alarms: HashMap<String, Forwarder>,
@@ -86,6 +87,7 @@ impl Subscriptions {
 
     fn len(&self) -> usize {
         self.tags.len()
+            + usize::from(self.commands.is_some())
             + self.projects.len()
             + self.alarms.len()
             + self.scripts.len()
@@ -793,6 +795,7 @@ where
                                 let user_id = user.id.clone();
                                 command_token = Some(token.clone());
                                 command_offer = None;
+                                subscriptions.commands = None;
                                 open_views = None;
                                 if session.as_ref().is_some_and(|current| {
                                     current.user_id != user_id || current.roles != user.roles
@@ -1088,8 +1091,14 @@ where
                     },
                 );
             }
-            ClientMessage::CommandRequest(request) => {
+            command @ (ClientMessage::CommandRequest(_)
+            | ClientMessage::CommandSetpoint(_)
+            | ClientMessage::CommandWatch(_)
+            | ClientMessage::CommandLookup(_)) => {
                 let Some(auth) = auth.as_ref().filter(|auth| auth.commands.is_some()) else {
+                    if matches!(command, ClientMessage::CommandWatch(_)) {
+                        continue;
+                    }
                     send_error(
                         &out_tx,
                         "command.disabled",
@@ -1097,7 +1106,7 @@ where
                     );
                     continue;
                 };
-                commands::Connection {
+                let connection = commands::Connection {
                     auth,
                     session: session.as_ref(),
                     token: command_token.as_deref(),
@@ -1105,9 +1114,33 @@ where
                     store: project_store.as_ref(),
                     drivers: &driver_handles,
                     out: &out_tx,
+                };
+                match command {
+                    ClientMessage::CommandWatch(request) => {
+                        if subscriptions.commands.is_some()
+                            || subscription_fits(&out_tx, remaining_subscriptions, 1).await?
+                        {
+                            subscriptions.commands =
+                                connection.watch(command_offer.as_ref(), request).await;
+                        }
+                    }
+                    ClientMessage::CommandLookup(request) => {
+                        connection.lookup(command_offer.as_ref(), request).await
+                    }
+                    ClientMessage::CommandRequest(request) => {
+                        connection.handle(&mut command_offer, request, None).await
+                    }
+                    ClientMessage::CommandSetpoint(input) => {
+                        let request = openwebhmi_protocol::CommandRequest {
+                            request_id: input.request_id.clone(),
+                            action: input.action.clone(),
+                        };
+                        connection
+                            .handle(&mut command_offer, request, Some(input))
+                            .await;
+                    }
+                    _ => {}
                 }
-                .handle(&mut command_offer, request)
-                .await;
             }
             ClientMessage::TagWrite { path, value } => {
                 if auth.as_ref().is_some_and(|auth| auth.commands.is_some()) {
@@ -1702,6 +1735,7 @@ where
                             }
                             opened.views.entry(view_id.clone()).or_default();
                             opened.refresh(&project, revision);
+                            subscriptions.commands = None;
                             command_offer = commands::Offer::issue(
                                 auth.as_ref(),
                                 session.as_ref(),
@@ -1736,6 +1770,7 @@ where
                     && opened.project_id == project_id
                 {
                     command_offer = None;
+                    subscriptions.commands = None;
                     opened.views.remove(&view_id);
                 }
             }

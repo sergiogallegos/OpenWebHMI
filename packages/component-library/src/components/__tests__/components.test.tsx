@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TagValue } from "@openwebhmi/protocol";
 import { componentRegistry, components, getComponentDefinition } from "../../registry";
-import type { AlarmEvent, BoundValue, DesignerContext, RuntimeContext } from "../../types";
+import type { AlarmEvent, BoundValue, DesignerContext, MachineAction, RuntimeContext } from "../../types";
 import { AlarmBanner } from "../AlarmBanner";
 import { BarChart } from "../BarChart";
 import { Button } from "../Button";
@@ -25,7 +25,7 @@ import { ProgressBar } from "../ProgressBar";
 import { Slider } from "../Slider";
 import { Spinner } from "../Spinner";
 import { Stepper } from "../Stepper";
-import { StationHeader, stationIcons } from "../Station";
+import { ControlStatus, StationHeader, stationIcons } from "../Station";
 import { Tabs } from "../Tabs";
 import { ToggleSwitch } from "../ToggleSwitch";
 import { ValueDisplay } from "../ValueDisplay";
@@ -784,6 +784,72 @@ function expectBadQuality(element: HTMLElement) {
 }
 
 describe("Machine controls", () => {
+  it("keeps a local decision and the latest watched station decision visible together", () => {
+    const observed = { kind: "command.status", action: "machine.stop", request_id: "remote",
+      outcome: "rejected", reason: "not_permitted" } as const;
+    render(<ControlStatus connected actions={new Map<string, MachineAction>([
+      ["machine.start", { request: vi.fn(), requestId: "own", result: "accepted" }],
+      ["machine.stop", { request: vi.fn(), observed }],
+    ])} />);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toContain("own");
+    expect(status.textContent).toContain("remote");
+    expect(status.textContent).toContain("not permitted");
+  });
+
+  it("confirms an engineering value and shows feedback separately from the accepted request", () => {
+    const command = componentRegistry.MachineCommand;
+    const request = vi.fn();
+    const write = vi.fn();
+    const setpoint = { unit: "rpm", min: 1, max: 100, scale: 2, offset: 10 };
+    const display = (state: Partial<MachineAction> = {}, actual = bound({ type: "real", value: 40 }, "good")) => (
+      <command.Render
+        props={{ ...command.defaultProps, label: "Speed", action: "pump.speed" }}
+        bindings={{ actual, permitted: goodBool }}
+        context={{ mode: "runtime", connected: true, onWriteTag: write,
+          machineActions: new Map([["pump.speed", { request, setpoint, offerId: "one", ...state }]]) }}
+      />
+    );
+    const { rerender } = render(display());
+    expect(screen.getByText("Actual 15 rpm")).toBeTruthy();
+    const input = screen.getByRole("spinbutton", { name: /Speed/ });
+    const review = screen.getByRole<HTMLButtonElement>("button", { name: /Review/ });
+    for (const value of ["", "101", "0"]) {
+      fireEvent.change(input, { target: { value } });
+      expect(review.disabled).toBe(true);
+    }
+    fireEvent.change(input, { target: { value: "23.5" } });
+    fireEvent.click(review);
+    expect(request).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Confirm 23.5 rpm/ }));
+    expect(request).toHaveBeenCalledExactlyOnceWith(23.5, true);
+    expect(write).not.toHaveBeenCalled();
+    rerender(display({ offerId: "two", result: "accepted", requested: 23.5, accepted: 23.5, requestId: "one" }));
+    expect(screen.getByText("Actual 15 rpm")).toBeTruthy();
+    expect(screen.getByText(/Requested 23.5 rpm/)).toBeTruthy();
+    expect(screen.getByText(/Accepted 23.5 rpm/)).toBeTruthy();
+    rerender(display({}, badNumber));
+    expect(screen.getByRole<HTMLInputElement>("spinbutton").disabled).toBe(true);
+    expect(screen.queryByText("Actual 15 rpm")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Confirm/ })).toBeNull();
+  });
+
+  it("shows a watched decision and raw feedback without presenting a Viewer with an input", () => {
+    const command = componentRegistry.MachineCommand;
+    const request = vi.fn();
+    const observed = { kind: "command.status", action: "pump.speed", request_id: "station-2",
+      outcome: "accepted", reason: "sent", requested: 25, accepted: 25, unit: "rpm" } as const;
+    render(<command.Render props={{ ...command.defaultProps, action: observed.action }}
+      bindings={{ permitted: goodBool, actual: bound({ type: "real", value: 48 }, "good") }}
+      context={{ ...runtimeContext, connected: true, machineActions: new Map([
+        [observed.action, { request, observed, unavailable: "Read only" }],
+      ]) }} />);
+    expect(screen.getByText(/station-2/)).toBeTruthy();
+    expect(screen.getByText(/Actual 48 raw/)).toBeTruthy();
+    expect(screen.queryByRole("spinbutton")).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it.each(["start", "stop"] as const)("keeps the %s icon decorative", (appearance) => {
     const command = componentRegistry.MachineCommand;
     render(<command.Render

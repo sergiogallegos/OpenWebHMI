@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use futures_util::{FutureExt, StreamExt};
@@ -39,11 +41,14 @@ pub struct DriverHandle {
     online: watch::Receiver<Option<mpsc::Sender<Dispatch>>>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub(crate) struct MachineWrite {
     pub request: TagAddress,
     pub permissive: TagAddress,
     pub feedback: TagAddress,
+    pub remote_mode: Option<TagAddress>,
+    pub setpoint: Option<f64>,
+    pub guard: Option<Arc<dyn Fn() -> bool + Send + Sync>>,
     pub timeout: Duration,
 }
 
@@ -51,42 +56,74 @@ struct Dispatch {
     write: MachineWrite,
     deadline: time::Instant,
     reply: oneshot::Sender<&'static str>,
+    started: Arc<AtomicBool>,
 }
 
 impl MachineWrite {
-    async fn execute(&self, driver: &dyn Driver, deadline: time::Instant) -> &'static str {
-        match driver.read(&self.request).await {
-            Ok(TagValue::Bool(false)) => {}
-            Ok(TagValue::Bool(true)) => return "already_asserted",
-            _ => return "invalid_request_tag",
+    async fn preflight(&self, driver: &dyn Driver) -> Result<TagValue, &'static str> {
+        if self.setpoint.is_some_and(|value| !value.is_finite()) {
+            return Err("invalid_setpoint");
         }
-        if !matches!(driver.read(&self.feedback).await, Ok(TagValue::Bool(_))) {
-            return "feedback_unavailable";
+        let value = match (self.setpoint, driver.read(&self.request).await) {
+            (None, Ok(TagValue::Bool(false))) => TagValue::Bool(true),
+            (None, Ok(TagValue::Bool(true))) => return Err("already_asserted"),
+            (Some(target), Ok(TagValue::Real(current))) if current.is_finite() => {
+                TagValue::Real(target)
+            }
+            _ => return Err("invalid_request_tag"),
+        };
+        match (self.setpoint, driver.read(&self.feedback).await) {
+            (None, Ok(TagValue::Bool(_))) => {}
+            (Some(_), Ok(TagValue::Real(actual))) if actual.is_finite() => {}
+            _ => return Err("feedback_unavailable"),
+        }
+        if let Some(mode) = &self.remote_mode
+            && !matches!(driver.read(mode).await, Ok(TagValue::Bool(true)))
+        {
+            return Err("remote_mode_required");
         }
         if !matches!(
             driver.read(&self.permissive).await,
             Ok(TagValue::Bool(true))
         ) {
-            return "not_permitted";
+            return Err("not_permitted");
         }
-        if time::Instant::now() >= deadline {
-            return "timeout";
-        }
-        match driver.write(&self.request, TagValue::Bool(true)).await {
-            Ok(()) => "accepted",
-            Err(_) => "write_failed",
-        }
+        Ok(value)
     }
 }
 
 impl Dispatch {
-    async fn run(self, driver: &dyn Driver) {
+    async fn execute(&self, driver: &dyn Driver) -> &'static str {
+        let value = match self.write.preflight(driver).await {
+            Ok(value) => value,
+            Err(reason) => return reason,
+        };
+        if self.write.guard.as_ref().is_some_and(|guard| !guard()) {
+            return "authorization_changed";
+        }
         if self.reply.is_closed() || time::Instant::now() >= self.deadline {
+            return "timeout";
+        }
+        // Neither a lost protocol reply nor cancellation of this task proves
+        // that the device ignored a write once it crossed this boundary.
+        self.started.store(true, Ordering::Release);
+        match driver.write(&self.write.request, value).await {
+            Ok(()) => "accepted",
+            Err(_) => "timeout",
+        }
+    }
+
+    async fn run(self, driver: &dyn Driver) {
+        if self.reply.is_closed() {
             return;
         }
-        let result = time::timeout_at(self.deadline, self.write.execute(driver, self.deadline))
-            .await
-            .unwrap_or("timeout");
+        let result = if time::Instant::now() >= self.deadline {
+            "timeout"
+        } else {
+            time::timeout_at(self.deadline, self.execute(driver))
+                .await
+                .unwrap_or("timeout")
+        };
         let _ = self.reply.send(result);
     }
 }
@@ -126,11 +163,13 @@ impl DriverHandle {
                 return "timeout";
             }
             let (reply, response) = oneshot::channel();
+            let started = Arc::new(AtomicBool::new(false));
             if sender
                 .try_send(Dispatch {
                     write,
                     deadline,
                     reply,
+                    started: started.clone(),
                 })
                 .is_err()
             {
@@ -138,6 +177,7 @@ impl DriverHandle {
             }
             match time::timeout_at(deadline, response).await {
                 Ok(Ok(result)) => result,
+                Ok(Err(_)) if started.load(Ordering::Acquire) => "timeout",
                 Ok(Err(_)) => "offline",
                 Err(_) => "timeout",
             }
@@ -649,6 +689,8 @@ mod tests {
     use openwebhmi_project_store::RevisionAction;
     use openwebhmi_protocol::{CommandOutcome, ServerMessage};
     use serde_json::json;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::TcpStream;
     use tokio_tungstenite::{connect_async, tungstenite::Message};
 
     use openwebhmi_project_store::store::validate_project;
@@ -962,13 +1004,40 @@ mod tests {
         }
     }
 
+    impl MachineWrite {
+        async fn execute(&self, driver: &dyn Driver, deadline: time::Instant) -> &'static str {
+            let (reply, response) = oneshot::channel();
+            Dispatch {
+                write: self.clone(),
+                deadline,
+                reply,
+                started: Arc::new(AtomicBool::new(false)),
+            }
+            .run(driver)
+            .await;
+            response.await.unwrap()
+        }
+    }
+
     fn signals() -> MachineWrite {
         MachineWrite {
             request: TagAddress::new("startRequest"),
             feedback: TagAddress::new("running"),
             permissive: TagAddress::new("startAllowed"),
             timeout: Duration::from_secs(1),
+            remote_mode: None,
+            setpoint: None,
+            guard: None,
         }
+    }
+
+    fn boolean_driver() -> MockDriver {
+        let command = signals();
+        MockDriver::new(HashMap::from([
+            (command.request, TagValue::Bool(false)),
+            (command.feedback, TagValue::Bool(false)),
+            (command.permissive, TagValue::Bool(true)),
+        ]))
     }
 
     #[tokio::test(start_paused = true)]
@@ -979,11 +1048,7 @@ mod tests {
         assert_eq!(handle.dispatch(signals()).await, "offline");
         let (sender, mut pending) = mpsc::channel(1);
         connection.send_replace(Some(sender));
-        let driver = MockDriver::new(HashMap::from([
-            (signals().request, TagValue::Bool(false)),
-            (signals().feedback, TagValue::Bool(false)),
-            (signals().permissive, TagValue::Bool(true)),
-        ]));
+        let driver = boolean_driver();
         assert_eq!(handle.dispatch(signals()).await, "timeout");
         pending.recv().await.unwrap().run(&driver).await;
         assert_eq!(
@@ -1012,6 +1077,231 @@ mod tests {
                 .await,
             "invalid_request_tag"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn machine_dispatch_cancelled_during_final_authority_check_does_not_write() {
+        let driver = boolean_driver();
+        let (reply, response) = oneshot::channel();
+        let response = std::sync::Mutex::new(Some(response));
+        let write = MachineWrite {
+            guard: Some(Arc::new(move || {
+                drop(response.lock().unwrap().take());
+                true
+            })),
+            ..signals()
+        };
+        let started = Arc::new(AtomicBool::new(false));
+        let dispatch = Dispatch {
+            write,
+            deadline: time::Instant::now() + Duration::from_secs(5),
+            reply,
+            started: started.clone(),
+        };
+        dispatch.run(&driver).await;
+        assert!(!started.load(Ordering::Acquire));
+        assert_eq!(
+            driver.read(&signals().request).await.unwrap(),
+            TagValue::Bool(false)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn machine_dispatch_rechecks_authority_before_writing() {
+        let command = MachineWrite {
+            guard: Some(Arc::new(|| false)),
+            ..signals()
+        };
+        let driver = boolean_driver();
+        let deadline = time::Instant::now() + Duration::from_secs(5);
+        driver
+            .write(&command.permissive, TagValue::Bool(false))
+            .await
+            .unwrap();
+        assert_eq!(command.execute(&driver, deadline).await, "not_permitted");
+        driver
+            .write(&command.permissive, TagValue::Bool(true))
+            .await
+            .unwrap();
+        assert_eq!(
+            command.execute(&driver, deadline).await,
+            "authorization_changed"
+        );
+        assert_eq!(
+            driver.read(&command.request).await.unwrap(),
+            TagValue::Bool(false)
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn machine_dispatch_requires_remote_mode() {
+        let mode = TagAddress::new("remote");
+        let mut command = MachineWrite {
+            remote_mode: Some(mode.clone()),
+            ..signals()
+        };
+        let driver = boolean_driver();
+        let deadline = time::Instant::now() + Duration::from_secs(5);
+        assert_eq!(
+            command.execute(&driver, deadline).await,
+            "remote_mode_required"
+        );
+        for value in [TagValue::Bool(false), TagValue::Int(1)] {
+            driver.write(&mode, value).await.unwrap();
+            assert_eq!(
+                command.execute(&driver, deadline).await,
+                "remote_mode_required"
+            );
+        }
+        driver.write(&mode, TagValue::Bool(true)).await.unwrap();
+        assert_eq!(
+            driver.read(&command.request).await.unwrap(),
+            TagValue::Bool(false)
+        );
+        command.guard = Some(Arc::new(|| true));
+        assert_eq!(command.execute(&driver, deadline).await, "accepted");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn machine_dispatch_setpoint_checks_real_signals_and_preserves_observed_feedback() {
+        let mut command = MachineWrite {
+            setpoint: Some(17.25),
+            ..signals()
+        };
+        let driver = MockDriver::new(HashMap::from([
+            (command.request.clone(), TagValue::Real(7.0)),
+            (command.feedback.clone(), TagValue::Real(4.0)),
+            (command.permissive.clone(), TagValue::Bool(true)),
+        ]));
+        let deadline = time::Instant::now() + Duration::from_secs(5);
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            command.setpoint = Some(value);
+            assert_eq!(command.execute(&driver, deadline).await, "invalid_setpoint");
+        }
+        command.setpoint = Some(17.25);
+        for invalid in [
+            TagValue::Bool(false),
+            TagValue::Int(2),
+            TagValue::Real(f64::NAN),
+        ] {
+            driver
+                .write(&command.request, invalid.clone())
+                .await
+                .unwrap();
+            assert_eq!(
+                command.execute(&driver, deadline).await,
+                "invalid_request_tag"
+            );
+            driver
+                .write(&command.request, TagValue::Real(7.0))
+                .await
+                .unwrap();
+            driver.write(&command.feedback, invalid).await.unwrap();
+            assert_eq!(
+                command.execute(&driver, deadline).await,
+                "feedback_unavailable"
+            );
+        }
+        driver
+            .write(&command.feedback, TagValue::Real(4.0))
+            .await
+            .unwrap();
+        driver
+            .write(&command.permissive, TagValue::Bool(false))
+            .await
+            .unwrap();
+        assert_eq!(command.execute(&driver, deadline).await, "not_permitted");
+        assert_eq!(
+            driver.read(&command.request).await.unwrap(),
+            TagValue::Real(7.0)
+        );
+        driver
+            .write(&command.permissive, TagValue::Bool(true))
+            .await
+            .unwrap();
+        assert_eq!(command.execute(&driver, deadline).await, "accepted");
+        assert_eq!(
+            driver.read(&command.request).await.unwrap(),
+            TagValue::Real(17.25)
+        );
+        assert_eq!(
+            driver.read(&command.feedback).await.unwrap(),
+            TagValue::Real(4.0)
+        );
+    }
+
+    #[tokio::test]
+    async fn machine_dispatch_lost_modbus_reply_leaves_outcome_unknown() {
+        lost_modbus_reply(false).await;
+    }
+
+    #[tokio::test]
+    async fn machine_dispatch_interrupted_after_modbus_write_leaves_outcome_unknown() {
+        lost_modbus_reply(true).await;
+    }
+
+    async fn lost_modbus_reply(interrupt: bool) {
+        let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+        let state = sim_modbus::default_state();
+        let server = tokio::spawn(sim_modbus::serve(listener, state.clone()));
+        let (proxy, address) = sim_modbus::bind_ephemeral().await.unwrap();
+        let mut driver = ModbusDriver::new();
+        driver
+            .connect(json!({"transport":"tcp","host":address.ip().to_string(),
+            "port":address.port()}))
+            .await
+            .unwrap();
+        // Relay reads to the simulator, then lose the response *after* the
+        // simulator has applied and acknowledged the single-coil write.
+        let relay = async {
+            let (mut client, _) = proxy.accept().await.unwrap();
+            let mut device = TcpStream::connect(endpoint).await.unwrap();
+            for function in [1, 1, 1, 5] {
+                let mut frame = [0; 12];
+                client.read_exact(&mut frame).await.unwrap();
+                assert_eq!(frame[7], function);
+                device.write_all(&frame).await.unwrap();
+                if function == 5 {
+                    let mut reply = [0; 12];
+                    device.read_exact(&mut reply).await.unwrap();
+                    assert_eq!(reply, frame);
+                    break;
+                }
+                let mut reply = [0; 10];
+                device.read_exact(&mut reply).await.unwrap();
+                client.write_all(&reply).await.unwrap();
+            }
+        };
+        let command = MachineWrite {
+            request: TagAddress::new("1/coils/1"),
+            permissive: TagAddress::new("1/coils/0"),
+            feedback: TagAddress::new("1/coils/2"),
+            timeout: Duration::from_secs(5),
+            ..signals()
+        };
+        let (sender, mut pending) = mpsc::channel::<Dispatch>(1);
+        let (_connection, online) = watch::channel(Some(sender));
+        let (tx, _raw) = mpsc::channel(1);
+        let handle = DriverHandle { tx, online };
+        let worker = async {
+            let dispatch = pending.recv().await.unwrap();
+            if interrupt {
+                tokio::select! {
+                    () = relay => {}
+                    () = dispatch.run(&driver) => panic!("driver finished before simulator reply"),
+                }
+            } else {
+                tokio::join!(dispatch.run(&driver), relay);
+            }
+        };
+        let (outcome, ()) = time::timeout(Duration::from_secs(6), async {
+            tokio::join!(handle.dispatch(command), worker)
+        })
+        .await
+        .unwrap();
+        server.abort();
+        assert_eq!(state.lock().await.coil(1).await, Some(true));
+        assert_eq!(outcome, "timeout");
     }
 
     #[tokio::test]
@@ -1066,6 +1356,8 @@ mod tests {
         let auth = AuthContext::new(users.clone(), sessions);
         for invalid in [
             policy.replace("1500", "0"),
+            policy.replace("cell/stopRequest", "cell/startAllowed"),
+            policy.replace("cell/stopRequest", "cell/running"),
             policy.replace("1500", "5001"),
             policy.replace("cell/startRequest", "cell/other"),
             policy.replace("Operator", "Viewer"),
@@ -1088,10 +1380,18 @@ mod tests {
             (signals().request, TagValue::Bool(false)),
             (signals().feedback, TagValue::Bool(false)),
             (signals().permissive, TagValue::Bool(false)),
+            (TagAddress::new("stopRequest"), TagValue::Bool(false)),
+            (TagAddress::new("stopAllowed"), TagValue::Bool(true)),
+            (TagAddress::new("stopped"), TagValue::Bool(false)),
         ]));
         let worker = driver.clone();
         let consumer = tokio::spawn(async move {
             while let Some(dispatch) = commands.recv().await {
+                if dispatch.write.request.raw == "stopRequest" {
+                    // Drop the driver task's reply after the device accepted the write.
+                    assert_eq!(dispatch.execute(&worker).await, "accepted");
+                    continue;
+                }
                 dispatch.run(&worker).await;
             }
         });
@@ -1174,7 +1474,45 @@ mod tests {
         assert!(
             matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_authorized")
         );
+        let interrupted = ready!();
+        send!(request(&interrupted, "machine.stop"));
+        assert!(matches!(
+            receive!(),
+            ServerMessage::CommandResult {
+                outcome: CommandOutcome::Timeout,
+                ..
+            }
+        ));
+        drop(socket);
+        (socket, _) = connect_async(format!("ws://{address}/?token={token}"))
+            .await
+            .unwrap();
+        send!(open);
         let closed = ready!();
+        assert!(matches!(receive!(), ServerMessage::ViewDefinition { .. }));
+        let lookup =
+            json!({"kind":"command.lookup","request_id":interrupted,"action":"machine.stop"});
+        send!(lookup);
+        assert!(matches!(receive!(),ServerMessage::CommandStatus(status)
+            if status.request_id == interrupted && status.outcome == CommandOutcome::Timeout));
+        assert_eq!(
+            driver.read(&TagAddress::new("stopRequest")).await.unwrap(),
+            TagValue::Bool(true)
+        );
+        assert_eq!(
+            driver.read(&TagAddress::new("stopped")).await.unwrap(),
+            TagValue::Bool(false)
+        );
+        send!(request(&interrupted, "machine.stop"));
+        assert!(
+            matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_authorized")
+        );
+        send!(lookup);
+        assert!(matches!(receive!(),ServerMessage::CommandStatus(status)
+            if status.request_id == interrupted && status.outcome == CommandOutcome::Timeout));
+        send!(json!({"kind":"command.lookup","request_id":interrupted,"action":"machine.start"}));
+        assert!(matches!(receive!(),ServerMessage::CommandStatus(status)
+            if status.reason=="unknown_request" && status.outcome==CommandOutcome::Timeout));
         send!(json!({"kind":"view.close","project_id":project_id,"view_id":"machine"}));
         send!(request(&closed, "machine.start"));
         assert!(
@@ -1207,12 +1545,12 @@ mod tests {
         assert!(
             matches!(receive!(),ServerMessage::CommandResult{reason,..} if reason=="not_authorized")
         );
-        for attempt in 0..7 {
+        for attempt in 0..9 {
             for expected in ["request", "authorization", "result"] {
                 let entry = entries.try_recv().unwrap();
                 assert_eq!(
                     entry.user.as_deref(),
-                    Some(if attempt == 6 { "observer" } else { "operator" })
+                    Some(if attempt == 8 { "observer" } else { "operator" })
                 );
                 assert!(
                     matches!(entry.kind,AuditEvent::MachineCommand{stage,..} if stage==expected)

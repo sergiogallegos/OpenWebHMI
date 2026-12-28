@@ -370,11 +370,45 @@ function reportSnapshot(value: unknown) {
     )
   );
 }
+export type SetpointSpec = {
+  unit: string;
+  min: number;
+  max: number;
+  scale: number;
+  offset: number;
+};
+
+export type CommandStatus = {
+  kind: "command.status";
+  request_id: string;
+  action: string;
+  outcome: "accepted" | "rejected" | "timeout";
+  reason: string;
+  requested?: number;
+  accepted?: number;
+  unit?: string;
+};
+
+function validUnit(unit: unknown): unit is string {
+  return typeof unit === "string" && unit.length > 0 && unit.trim() === unit &&
+    !/\p{Cc}/u.test(unit) && new TextEncoder().encode(unit).length <= 32;
+}
+
+function isSetpointSpec(spec: unknown): spec is SetpointSpec {
+  return isRecord(spec) && Object.keys(spec).length === 5 && validUnit(spec.unit) &&
+    typeof spec.min === "number" && typeof spec.max === "number" && spec.min <= spec.max &&
+    Number.isFinite(spec.min) && Number.isFinite(spec.max) &&
+    Number.isFinite(spec.scale) && spec.scale !== 0 && Number.isFinite(spec.offset);
+}
+
 export type ClientMessage =
   | { kind: "report.request"; job_id?: string; request_id: string; project_id: string; command: ReportCommand }
  | {kind:"project.deploy";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;application:Application|null}
  | {kind:"project.revision";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;views:View[]|null}
   | { kind: "command.request"; request_id: string; action: string }
+  | { kind: "command.lookup"; request_id: string; action: string }
+  | { kind: "command.watch"; project_id: string; view_id: string }
+  | { kind: "command.setpoint"; request_id: string; action: string; value: number; unit: string; confirmed: boolean }
   | { kind: "auth.login"; username: string; password: string }
   | { kind: "auth.logout" }
   | {
@@ -467,7 +501,8 @@ export type ServerMessage =
   | { kind: "report.result"; request_id: string; project_id: string; report: ReportSnapshot | null; error: string | null }
  | {kind:"project.deploy_result";request_id:string;project_id:string;state:RevisionState<Application>|null;error:string|null}
  | {kind:"project.revision_result";request_id:string;project_id:string;state:RevisionState|null;error:string|null}
-  | { kind: "command.ready"; project_id: string; view_id: string; request_id: string; actions: string[] }
+  | { kind: "command.ready"; project_id: string; view_id: string; request_id: string; actions: string[]; setpoints?: Record<string, SetpointSpec> }
+  | CommandStatus
   | { kind: "command.result"; request_id: string; outcome: "accepted" | "rejected" | "timeout"; reason: string }
   | {
       kind: "auth.result";
@@ -633,6 +668,13 @@ export function isClientMessage(value: unknown): value is ClientMessage {
   }
 
   switch (value.kind) {
+    case "command.watch":
+      return Object.keys(value).length === 3 && typeof value.project_id === "string" && typeof value.view_id === "string";
+    case "command.setpoint":
+      return Object.keys(value).length === 6 && typeof value.request_id === "string" &&
+        typeof value.action === "string" && validUnit(value.unit) &&
+        Number.isFinite(value.value) && typeof value.confirmed === "boolean";
+    case "command.lookup":
     case "command.request":
       return Object.keys(value).length === 3 && typeof value.request_id === "string" && typeof value.action === "string";
     case "auth.login":
@@ -791,7 +833,16 @@ export function isServerMessage(value: unknown): value is ServerMessage {
   switch (value.kind) {
     case "command.ready":
       return typeof value.project_id === "string" && typeof value.view_id === "string"
-        && typeof value.request_id === "string" && isStringArray(value.actions);
+        && typeof value.request_id === "string" && isStringArray(value.actions)
+        && (value.setpoints === undefined || (isRecord(value.setpoints) &&
+          Object.values(value.setpoints).every(isSetpointSpec)));
+    case "command.status":
+      return typeof value.request_id === "string" && typeof value.action === "string" &&
+        typeof value.reason === "string" &&
+        (value.outcome === "accepted" || value.outcome === "rejected" || value.outcome === "timeout") &&
+        (value.requested === undefined || Number.isFinite(value.requested)) &&
+        (value.accepted === undefined || Number.isFinite(value.accepted)) &&
+        (value.unit === undefined || validUnit(value.unit));
     case "command.result":
       return typeof value.request_id === "string" && typeof value.reason === "string"
         && (value.outcome === "accepted" || value.outcome === "rejected" || value.outcome === "timeout");

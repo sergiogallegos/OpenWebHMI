@@ -9,6 +9,8 @@
 
 #![deny(missing_docs)]
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 pub mod widget_io;
@@ -243,6 +245,70 @@ pub struct CommandRequest {
     pub action: String,
 }
 
+/// Trusted engineering limits. Raw Real = engineering value * scale + offset.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetpointSpec {
+    /// Engineering unit.
+    pub unit: String,
+    /// Inclusive engineering minimum.
+    pub min: f64,
+    /// Inclusive engineering maximum.
+    pub max: f64,
+    /// Nonzero conversion factor.
+    pub scale: f64,
+    /// Raw zero offset.
+    pub offset: f64,
+}
+
+/// Explicitly confirmed numeric request using a server-issued offer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SetpointRequest {
+    /// Single-use offer.
+    pub request_id: String,
+    /// Equipment-qualified action.
+    pub action: String,
+    /// Engineering value.
+    pub value: f64,
+    /// Displayed engineering unit.
+    pub unit: String,
+    /// Client confirmation, independent of authorization.
+    pub confirmed: bool,
+}
+
+/// Read-only subscription to decisions on an open view.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CommandWatch {
+    /// Open project.
+    pub project_id: String,
+    /// Open view.
+    pub view_id: String,
+}
+
+/// Correlated command decision. Actual state always comes from independent feedback.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CommandStatus {
+    /// Original request.
+    pub request_id: String,
+    /// Configured action.
+    pub action: String,
+    /// Driver outcome.
+    pub outcome: CommandOutcome,
+    /// Decision code.
+    pub reason: String,
+    /// Requested engineering value, if numeric.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested: Option<f64>,
+    /// Engineering value acknowledged by the driver.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepted: Option<f64>,
+    /// Engineering unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
 /// Driver acknowledgement, never machine feedback.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -471,6 +537,15 @@ pub enum ClientMessage {
     /// Request a server-defined action without specifying a tag or value.
     #[serde(rename = "command.request")]
     CommandRequest(CommandRequest),
+    /// Submit a bounded numeric command.
+    #[serde(rename = "command.setpoint")]
+    CommandSetpoint(SetpointRequest),
+    /// Retrieve a decision without dispatching.
+    #[serde(rename = "command.lookup")]
+    CommandLookup(CommandRequest),
+    /// Follow decisions for actions on a visible view.
+    #[serde(rename = "command.watch")]
+    CommandWatch(CommandWatch),
     /// Authenticate with username/password credentials.
     #[serde(rename = "auth.login")]
     AuthLogin {
@@ -782,7 +857,13 @@ pub enum ServerMessage {
         request_id: String,
         /// Authorized action identifiers.
         actions: Vec<String>,
+        /// Authorized numeric actions and their trusted conversion parameters.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        setpoints: BTreeMap<String, SetpointSpec>,
     },
+    /// Live or recovered command decision.
+    #[serde(rename = "command.status")]
+    CommandStatus(CommandStatus),
     /// Terminal command result.
     #[serde(rename = "command.result")]
     CommandResult {
@@ -1102,6 +1183,21 @@ mod tests {
             let mut extra = frame.clone();
             extra["command"][key] = serde_json::json!("admin");
             assert!(serde_json::from_value::<ClientMessage>(extra).is_err());
+        }
+    }
+
+    #[test]
+    fn typed_command_frames_preserve_scope_and_refuse_extra_fields() {
+        for frame in [
+            serde_json::json!({"kind":"command.setpoint","request_id":"id","action":"cell.speed","unit":"rpm","value":125.5,"confirmed":true}),
+            serde_json::json!({"kind":"command.lookup","request_id":"id","action":"cell.speed"}),
+            serde_json::json!({"kind":"command.watch","project_id":"cell","view_id":"run"}),
+        ] {
+            let request: ClientMessage = serde_json::from_value(frame.clone()).unwrap();
+            assert_eq!(serde_json::to_value(request).unwrap(), frame);
+            let mut altered = frame;
+            altered["target"] = serde_json::json!("untrusted");
+            assert!(serde_json::from_value::<ClientMessage>(altered).is_err());
         }
     }
 

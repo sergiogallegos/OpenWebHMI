@@ -5,7 +5,7 @@ owner: codex
 phase: 5
 status: in-progress
 created: 2026-09-01
-last-update: 2026-12-27 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-CR — Machine command gateway
@@ -69,6 +69,12 @@ Coordinate competing operator requests across authorized sessions for the same a
 Race two operators and a read-only observer against a simulator. Prove the declared arbitration policy, reject stale revisions, disconnect after dispatch and confirm no duplicate write. Verify audit identity, actual feedback and outcome visibility on both stations. For typed setpoints cover units, scaling, range, confirmation and requested versus accepted versus observed values. Keep PLC sequencing and interlocks outside the gateway.
 
 See the [approved capability review](../../../output/OpenWebHMI_Capability_Review.md). These additional acceptance checks remain open.
+
+### 2026-12-28 01:24  codex [GPT-6]
+
+The first authorized dispatch claims an equipment generation through preflight and write. Competing offers expire. Added optional remote mode, checked REAL scaling, revision checks, retained audit decisions, scoped watch and lookup. A lost driver reply remains uncertain. See [policy and recovery](../../machine-commands.md).
+
+Before implementation the socket rejected watch frames and a lost Modbus reply reported failure. Regression checks also caught address collisions, REAL overflow and stray units on a rejected Boolean action. Windows passed 121 tests across gateway, protocol, audit and backup with all features and ignored tests included. Workspace Clippy and formatting passed. One additional Rockwell test returned timeout during concurrent Chrome testing. The cause remains open. Three isolated repeats passed at the same deadline, including all eight machine tests each time. No physical PLC or in-flight gateway crash test. BT still owns raw writes.
 
 ## Claude review
 

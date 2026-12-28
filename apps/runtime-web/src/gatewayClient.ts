@@ -4,6 +4,8 @@ import {
   alarmEventKey,
   isServerMessage,
   type ClientMessage,
+  type CommandStatus,
+  type ComponentNode,
   type HistoryPoint,
   type Quality,
   type ServerMessage,
@@ -75,6 +77,24 @@ const MAX_BACKOFF_MS = 8_000;
 
 type Offer = Extract<ServerMessage, { kind: "command.ready" }>;
 type CommandListener = (actions: ReadonlyMap<string, MachineAction>) => void;
+type LocalCommand = {
+  requestId: string;
+  result: NonNullable<MachineAction["result"]>;
+  requested?: number;
+  accepted?: number;
+  unit?: string;
+  detail?: string;
+  lookupSent?: boolean;
+  timer?: ReturnType<typeof setTimeout>;
+};
+
+function collectActions(node: ComponentNode, actions: Set<string>) {
+  if (node.kind === "MachineCommand" && typeof node.props === "object" &&
+      node.props && "action" in node.props && typeof node.props.action === "string") {
+    actions.add(node.props.action);
+  }
+  for (const child of node.children) collectActions(child, actions);
+}
 
 export class GatewayClient {
   readonly reports = new ReportRequests((message) => {
@@ -83,15 +103,10 @@ export class GatewayClient {
   });
   private readonly commandListeners = new Map<string, Set<CommandListener>>();
   private offer?: Offer;
-  private pendingCommand?: {
-    action: string;
-    timer: ReturnType<typeof setTimeout>;
-  };
-  private commandResult?: {
-    action: string;
-    result: MachineAction["result"];
-    reason: string;
-  };
+  private commandView?: string;
+  private readonly watched = new Set<string>();
+  private readonly local = new Map<string, LocalCommand>();
+  private readonly observed = new Map<string, CommandStatus>();
   private consumed = false;
 
   private ws: WebSocketLike | null = null;
@@ -286,24 +301,31 @@ export class GatewayClient {
     const offer = this.offer;
     for (const [key, listeners] of this.commandListeners) {
       const actions = new Map<string, MachineAction>();
-      if (offer && viewKey(offer.project_id, offer.view_id) === key) {
-        for (const action of offer.actions) {
-          const previous =
-            this.commandResult?.action === action
-              ? this.commandResult
-              : undefined;
+      if (key === this.commandView) {
+        const pending = [...this.local.values()].some((entry) => entry.result === "pending");
+        const names = new Set([
+          ...this.observed.keys(), ...this.local.keys(), ...this.watched, ...(offer?.actions ?? []),
+        ]);
+        for (const action of names) {
+          const local = this.local.get(action);
+          const authorized = offer?.actions.includes(action);
           actions.set(action, {
-            request: () => this.requestCommand(offer, action),
-            unavailable: this.consumed
-              ? this.pendingCommand
-                ? "Request pending"
-                : "Awaiting authorization"
-              : undefined,
-            result:
-              this.pendingCommand?.action === action
-                ? "pending"
-                : previous?.result,
-            detail: previous?.reason,
+            request: (value, confirmed) => {
+              if (offer && authorized) this.requestCommand(offer, action, value, confirmed);
+            },
+            offerId: authorized ? offer?.request_id : undefined,
+            setpoint: authorized ? offer?.setpoints?.[action] : undefined,
+            unavailable: !authorized ? "Read only" : local?.result === "unknown"
+              ? "Checking prior request" : this.consumed
+                ? pending ? "Request pending" : "Awaiting authorization"
+                : undefined,
+            requestId: local?.requestId,
+            result: local?.result,
+            detail: local?.detail,
+            requested: local?.requested,
+            accepted: local?.accepted,
+            unit: local?.unit,
+            observed: this.observed.get(action),
           });
         }
       }
@@ -311,60 +333,115 @@ export class GatewayClient {
     }
   }
 
-  private requestCommand(offer: Offer, action: string) {
+  private requestCommand(offer: Offer, action: string, value?: number, confirmed?: boolean) {
     if (
       this.offer !== offer ||
       this.consumed ||
+      this.local.get(action)?.result === "unknown" ||
       this.currentState !== "connected" ||
       this.ws?.readyState !== OPEN
     )
       return;
+    const spec = offer.setpoints?.[action];
+    const target = { action, request_id: offer.request_id };
+    let frame: ClientMessage;
+    if (spec) {
+      if (confirmed !== true || value === undefined || !Number.isFinite(value) ||
+          value < spec.min || value > spec.max || !Number.isFinite(value * spec.scale + spec.offset)) return;
+      frame = { kind: "command.setpoint", ...target, unit: spec.unit, value, confirmed };
+    } else {
+      if (value !== undefined || confirmed !== undefined) return;
+      frame = { kind: "command.request", ...target };
+    }
     this.consumed = true;
-    this.commandResult = undefined;
-    this.pendingCommand = {
-      action,
-      timer: setTimeout(() => {
-        this.finishCommand({
-          kind: "command.result",
-          request_id: offer.request_id,
-          outcome: "timeout",
-          reason: "no_response",
-        });
-      }, 8000),
+    const entry: LocalCommand = {
+      result: "pending", requestId: offer.request_id, requested: value, unit: spec?.unit,
     };
+    this.local.delete(action);
+    this.local.set(action, entry);
+    this.observed.delete(action);
+    this.armCommandDeadline(entry);
+    this.send(frame);
     this.publishCommands();
-    this.send({
-      kind: "command.request",
-      action,
-      request_id: offer.request_id,
-    });
+  }
+
+  private armCommandDeadline(entry: LocalCommand) {
+    entry.timer = setTimeout(() => {
+      entry.result = "timeout";
+      entry.detail = "no_response";
+      entry.timer = undefined;
+      this.publishCommands();
+    }, 8000);
+  }
+
+  private receiveOffer(offer: Offer) {
+    const key = viewKey(offer.project_id, offer.view_id);
+    if (key !== this.commandView || !this.viewCallbacks.has(key) ||
+        this.offer?.request_id === offer.request_id ||
+        [...this.local.values()].some((entry) => entry.requestId === offer.request_id)) return;
+    this.offer = offer;
+    this.consumed = false;
+    for (const [action, entry] of this.local) {
+      if (!offer.actions.includes(action) || (entry.result !== "unknown" &&
+          entry.result !== "pending" && entry.detail !== "no_response")) continue;
+      if (entry.lookupSent) continue;
+      clearTimeout(entry.timer);
+      entry.result = "unknown";
+      entry.lookupSent = true;
+      this.armCommandDeadline(entry);
+      this.send({ kind: "command.lookup", request_id: entry.requestId, action });
+    }
+    this.publishCommands();
   }
 
   private finishCommand(
-    message: Extract<ServerMessage, { kind: "command.result" }>,
+    message: Extract<ServerMessage, { kind: "command.result" }> | CommandStatus,
   ) {
-    if (!this.pendingCommand || this.offer?.request_id !== message.request_id)
-      return;
-    clearTimeout(this.pendingCommand.timer);
-    this.commandResult = {
-      action: this.pendingCommand.action,
-      result: message.outcome,
-      reason: message.reason,
-    };
-    this.pendingCommand = undefined;
+    const own = [...this.local].find(([, entry]) => entry.requestId === message.request_id);
+    if (own) {
+      const [action, entry] = own;
+      // A late lookup can report unknown after the live channel delivered a receipt.
+      if ((entry.result === "accepted" || entry.result === "rejected") &&
+          message.outcome !== entry.result) return;
+      if (message.kind === "command.status") {
+        if (action !== message.action) return;
+        entry.requested = message.requested ?? entry.requested;
+        entry.accepted = message.accepted;
+        entry.unit = message.unit ?? entry.unit;
+      } else if (entry.result !== "pending" && entry.detail !== "no_response") return;
+      this.observed.delete(action);
+      clearTimeout(entry.timer);
+      entry.timer = undefined;
+      entry.result = message.outcome;
+      entry.detail = message.reason;
+    } else if (message.kind === "command.status" && this.watched.has(message.action)) {
+      this.observed.delete(message.action);
+      this.observed.set(message.action, message);
+    } else return;
     this.publishCommands();
   }
 
-  private clearCommands() {
-    if (this.pendingCommand) clearTimeout(this.pendingCommand.timer);
+  private clearCommands(keepInterrupted = false) {
     this.offer = undefined;
-    this.pendingCommand = undefined;
-    this.commandResult = undefined;
+    this.watched.clear();
+    this.observed.clear();
+    for (const [action, entry] of this.local) {
+      clearTimeout(entry.timer);
+      entry.timer = undefined;
+      if (keepInterrupted && (entry.result === "pending" || entry.result === "unknown" ||
+          entry.result === "timeout")) {
+        entry.result = "unknown";
+        entry.lookupSent = false;
+      } else this.local.delete(action);
+    }
+    if (!keepInterrupted) this.commandView = undefined;
     this.publishCommands();
   }
 
   requestView(projectId: string, viewId: string) {
-    this.clearCommands();
+    const key = viewKey(projectId, viewId);
+    this.clearCommands(this.commandView === key);
+    this.commandView = key;
     this.send({ kind: "view.open", project_id: projectId, view_id: viewId });
   }
 
@@ -561,15 +638,9 @@ export class GatewayClient {
         this.reports.receive(parsed);
         break;
       case "command.ready":
-        if (
-          !this.pendingCommand &&
-          this.viewCallbacks.has(viewKey(parsed.project_id, parsed.view_id))
-        ) {
-          this.offer = parsed;
-          this.consumed = false;
-          this.publishCommands();
-        }
+        this.receiveOffer(parsed);
         break;
+      case "command.status":
       case "command.result":
         this.finishCommand(parsed);
         break;
@@ -592,8 +663,10 @@ export class GatewayClient {
         this.dispatchAlarmEvent(parsed);
         break;
       case "error":
-        if (parsed.code === "alarm.resync_required") this.scheduleReconnect();
-        else if (!parsed.code.startsWith("alarm.")) this.rejectOldestHistory(parsed);
+        if (parsed.code === "alarm.resync_required" || parsed.code === "command.resync_required")
+          this.scheduleReconnect();
+        else if (!parsed.code.startsWith("alarm.") && !parsed.code.startsWith("command."))
+          this.rejectOldestHistory(parsed);
         for (const callback of this.errorCallbacks) {
           callback(parsed);
         }
@@ -630,6 +703,14 @@ export class GatewayClient {
     const key = viewKey(definition.project_id, definition.view_id);
     if (definition.version < (this.viewVersions.get(key) ?? 0)) return;
     this.viewVersions.set(key, definition.version);
+    if (this.commandView === key) {
+      this.watched.clear();
+      collectActions(definition.view.root, this.watched);
+      if (this.watched.size) {
+        this.send({ kind: "command.watch", project_id: definition.project_id, view_id: definition.view_id });
+      }
+      this.publishCommands();
+    }
     for (const callback of callbacks) {
       callback(definition);
     }
@@ -761,7 +842,7 @@ export class GatewayClient {
       this.openAlarms.clear();
       this.markBindingsBad();
       this.reports.close();
-      this.clearCommands();
+      this.clearCommands(state !== "closed");
     }
     for (const callback of this.stateCallbacks) {
       callback(state);

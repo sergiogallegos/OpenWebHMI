@@ -4,7 +4,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rusqlite::{Connection, params};
+use openwebhmi_protocol::CommandStatus;
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -105,6 +106,33 @@ impl AuditLog {
         Ok((filtered, total))
     }
 
+    /// Recover a committed command decision or the latest decision on a visible action.
+    /// Unsolicited traffic with a copied ID never contributes a decision.
+    pub fn command_decision(
+        &self,
+        project: &str,
+        view: &str,
+        action: &str,
+        request: Option<&str>,
+    ) -> anyhow::Result<Option<(u64, CommandStatus)>> {
+        let row = self
+            .lock()?
+            .query_row(
+                "SELECT id, json_extract(payload, '$.decision') FROM audit_log
+             WHERE kind='MachineCommand' AND json_type(payload, '$.decision')='object'
+               AND json_extract(payload,'$.project_id')=?1
+               AND json_extract(payload,'$.view_id')=?2
+               AND json_extract(payload,'$.action')=?3
+               AND (?4 IS NULL OR json_extract(payload,'$.request_id')=?4)
+             ORDER BY id DESC LIMIT 1",
+                params![project, view, action, request],
+                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+            )
+            .optional()?;
+        row.map(|(id, json)| Ok((u64::try_from(id)?, serde_json::from_str(&json)?)))
+            .transpose()
+    }
+
     /// Drop entries older than the retention cutoff.
     pub fn prune_retention(&self, retention_days: u64) -> anyhow::Result<()> {
         let conn = self.lock()?;
@@ -154,7 +182,13 @@ fn init_schema(conn: &Connection) -> anyhow::Result<()> {
             hash TEXT NOT NULL DEFAULT '0000000000000000000000000000000000000000000000000000000000000000'
         );
         CREATE INDEX IF NOT EXISTS idx_audit_ts_user ON audit_log(ts_ms, user);
-        CREATE INDEX IF NOT EXISTS idx_audit_kind ON audit_log(kind, ts_ms);",
+        CREATE INDEX IF NOT EXISTS idx_audit_kind ON audit_log(kind, ts_ms);
+        CREATE INDEX IF NOT EXISTS idx_command_view ON audit_log(
+            json_extract(payload,'$.project_id'), json_extract(payload,'$.view_id'),
+            json_extract(payload,'$.action'), id)
+            WHERE kind='MachineCommand' AND json_type(payload,'$.decision')='object';
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_command_decision ON audit_log(json_extract(payload,'$.request_id'))
+            WHERE kind='MachineCommand' AND json_type(payload,'$.decision')='object';",
     )?;
     let version: String = conn.query_row(
         "SELECT value FROM meta WHERE key = 'schema_version'",
