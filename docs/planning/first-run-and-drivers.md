@@ -1,6 +1,27 @@
 # From first simulation to controller feedback
 
-Start with [Automated Cell 1](https://openwebhmi.com/play/). The first evaluation should let a user run a cycle, trigger an alarm, recover and compare inspection results without an account, engineering toolchain or controller. The current browser simulation and offline demo ZIP already cover this path. A packaged gateway remains planned.
+Start with [Automated Cell 1](https://openwebhmi.com/play/). The browser simulation and offline demo ZIP let users run a cycle, trigger an alarm, recover and compare results without an account or controller. The Windows evaluation kit adds a separate authenticated gateway and live simulation monitor.
+
+## Build the Windows evaluation kit
+
+From a clean Windows x64 checkout with the pinned Rust MSVC toolchain, Node,
+pnpm and Python 3.11 or newer, run the following in PowerShell. The final check
+uses Chrome and the Python `websocket-client` package. Leave loopback port 8080 free.
+
+```powershell
+pnpm install --frozen-lockfile
+python scripts/package_portable.py
+python scripts/test_portable.py target/portable/OpenWebHMI-windows-x64.zip --browser
+```
+
+The packager builds a debug gateway with the static MSVC runtime and invokes
+the locally installed Vite for both browser entries. It includes a Git source
+archive, license inventory, SHA256SUMS and a separate ZIP checksum in
+`target/portable`. The browser test uses a fresh profile and the credentials
+of a disposable gateway. The gateway runs with an empty tools path.
+See [first run and recovery](../deployment/portable-windows.md) and the
+[Linux container recipe](../deployment/portable-linux.md). Verify on clean,
+disconnected machines before publishing downloads.
 
 ## Integration sequence
 

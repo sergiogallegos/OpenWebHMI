@@ -83,6 +83,11 @@ Open **Graphics catalog** in Designer to search components by operator goal. Use
 
 ## Try the demos
 
+For a local Windows x64 evaluation, see [portable startup](docs/deployment/portable-windows.md).
+The [build instructions](docs/planning/first-run-and-drivers.md#build-the-windows-evaluation-kit)
+produce an authenticated gateway, a live simulation monitor and the separate browser-only
+Automated Cell 1 demo. Clean-machine qualification is pending.
+
 All four browser simulations run without a PLC or account. Each ZIP includes an offline `index.html` and a separate gateway setup in `DEPLOY.md`.
 
 | Automated Cell 1 · Machine HMI | North Loop · Process SCADA |

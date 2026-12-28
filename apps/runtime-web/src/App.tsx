@@ -24,12 +24,11 @@ const cellMonitor =
   import.meta.env.DEV &&
   params.get("cellMonitor") === "1" &&
   ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-const PROJECT_ID =
-  params.get("project") ?? import.meta.env.VITE_PROJECT_ID ?? "phase1-demo";
-const INITIAL_VIEW =
-  params.get("view") ?? import.meta.env.VITE_INITIAL_VIEW ?? "home";
+interface AppProps {
+  portable?: boolean;
+}
 
-export function App() {
+export function App({ portable = false }: AppProps) {
   // Remount the subscriptions and cached tag values when the operator changes.
   const [generation, setGeneration] = useState(0);
   const reset = useCallback(() => {
@@ -37,13 +36,25 @@ export function App() {
     setGeneration((current) => current + 1);
   }, []);
   useEffect(() => {
+    if (portable) return;
     const sync = (event: StorageEvent) => {
       if (event.key === "openwebhmi.sessionToken" || event.key === null) reset();
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
-  }, [reset]);
-  return <RuntimeSession key={generation} reset={reset} />;
+  }, [reset, portable]);
+  return <>
+    {portable && (
+      <aside style={styles.simulation}>
+        <strong style={{ textTransform: "uppercase", letterSpacing: "0.08em" }}>Local simulation</strong>
+        <span>Loopback gateway · No PLC</span>
+        <a href="./cell/index.html" target="_blank" rel="noreferrer" style={{ color: "#a9edff" }}>
+          Open Automated Cell 1 (browser only) ↗
+        </a>
+      </aside>
+    )}
+    <RuntimeSession key={generation} reset={reset} portable={portable} />
+  </>;
 }
 
 // Display only. Command grants come from the current gateway connection.
@@ -62,10 +73,21 @@ function restoredIdentity(): SessionIdentity | undefined {
   }
 }
 
-function RuntimeSession({ reset }: { reset: () => void }) {
-  const [operatorSession, setOperatorSession] = useState(restoredIdentity);
+interface RuntimeSessionProps {
+  reset(): void;
+  portable: boolean;
+}
+
+function RuntimeSession({ reset, portable }: RuntimeSessionProps) {
+  const PROJECT_ID = portable ? "portable-demo"
+    : params.get("project") ?? import.meta.env.VITE_PROJECT_ID ?? "phase1-demo";
+  const INITIAL_VIEW = portable ? "home"
+    : params.get("view") ?? import.meta.env.VITE_INITIAL_VIEW ?? "home";
+  // Browsers differ on whether local files share storage or can access it at all.
+  const portableToken = useRef<string | null>(null);
+  const [operatorSession, setOperatorSession] = useState(() => portable ? undefined : restoredIdentity());
   const [sessionToken, setSessionToken] = useState(() =>
-    window.localStorage.getItem("openwebhmi.sessionToken"),
+    portable ? null : window.localStorage.getItem("openwebhmi.sessionToken"),
   );
   const clientRef = useRef<GatewayClient | null>(null);
   if (clientRef.current === null) {
@@ -74,11 +96,12 @@ function RuntimeSession({ reset }: { reset: () => void }) {
       : undefined;
     const port = localGateway?.match(/^ws:\/\/127\.0\.0\.1:(\d{1,5})$/)?.[1];
     clientRef.current = new GatewayClient({
-      url: localGateway && port && Number(port) > 0 && Number(port) <= 65535
+      url: portable ? "ws://127.0.0.1:8080"
+        : localGateway && port && Number(port) > 0 && Number(port) <= 65535
         ? localGateway
         : import.meta.env.VITE_GATEWAY_URL ?? "ws://localhost:8080",
-      tokenProvider: () =>
-        window.localStorage.getItem("openwebhmi.sessionToken"),
+      tokenProvider: () => portable ? portableToken.current
+        : window.localStorage.getItem("openwebhmi.sessionToken"),
     });
   }
   const client = clientRef.current;
@@ -91,11 +114,15 @@ function RuntimeSession({ reset }: { reset: () => void }) {
     try {
       client.logout();
     } finally {
-      window.localStorage.removeItem("openwebhmi.identity");
-      window.localStorage.removeItem("openwebhmi.sessionToken");
+      if (portable) {
+        portableToken.current = null;
+      } else {
+        window.localStorage.removeItem("openwebhmi.identity");
+        window.localStorage.removeItem("openwebhmi.sessionToken");
+      }
       reset();
     }
-  }, [client, reset]);
+  }, [client, reset, portable]);
 
   useEffect(() => {
     if (!sessionToken) {
@@ -187,11 +214,16 @@ function RuntimeSession({ reset }: { reset: () => void }) {
         )}
         <Login
           client={client}
+          portable={portable}
           initialUser={PROJECT_ID === "cell1-station" ? "viewer" : undefined}
           onAuthenticated={(token, identity) => {
             setOperatorSession(identity);
-            window.localStorage.setItem("openwebhmi.identity", JSON.stringify(identity));
-            window.localStorage.setItem("openwebhmi.sessionToken", token);
+            if (portable) {
+              portableToken.current = token;
+            } else {
+              window.localStorage.setItem("openwebhmi.identity", JSON.stringify(identity));
+              window.localStorage.setItem("openwebhmi.sessionToken", token);
+            }
             setSessionToken(token);
           }}
         />
@@ -205,7 +237,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
   const assemblyProtocol = PROJECT_ID === "cell1-modbus" ? "Modbus TCP"
     : PROJECT_ID === "cell1-opcua" ? "OPC UA"
     : PROJECT_ID === "cell1" || PROJECT_ID === "cell1-station" ? "EtherNet/IP" : undefined;
-  const monitorOnly = cellMonitor || (INITIAL_VIEW === "machine" &&
+  const monitorOnly = portable || cellMonitor || (INITIAL_VIEW === "machine" &&
     (assemblyProtocol === "OPC UA" || assemblyProtocol === "Modbus TCP"));
   const machineFrame = station && assemblyProtocol && INITIAL_VIEW === "machine"
     && tagPaths.includes("cell/operation") && tagPaths.includes("cell/heartbeat")
@@ -227,7 +259,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
           </a>
         )}
         <div style={styles.account}>
-          {connectionState === "connected" && <Reports client={client.reports} project={PROJECT_ID} />}
+          {!portable && connectionState === "connected" && <Reports client={client.reports} project={PROJECT_ID} />}
           <ConnectionBadge state={connectionState} />
           {operatorSession && (
             <span>{operatorSession.name} · {operatorSession.roles.join(", ")}</span>
@@ -284,7 +316,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
 }
 
 const lightDemoProjects = new Set([
-  "phase1-demo", "material-demo", "automated-cell-1", "cooling-plant",
+  "portable-demo", "phase1-demo", "material-demo", "automated-cell-1", "cooling-plant",
   "cell1", "cell1-station", "cell1-modbus", "cell1-opcua",
 ]);
 
@@ -359,6 +391,18 @@ const fontFamily =
   'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
 const styles = {
+  simulation: {
+    display: "flex",
+    flexWrap: "wrap" as const,
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: "14px 24px",
+    gap: "8px 20px",
+    background: "#10364a",
+    color: "#f0f8ff",
+    fontSize: 14,
+    fontFamily,
+  },
   page: {
     minHeight: "100vh",
     boxSizing: "border-box" as const,

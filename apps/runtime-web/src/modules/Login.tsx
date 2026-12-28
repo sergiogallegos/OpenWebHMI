@@ -6,10 +6,11 @@ import type { GatewayClient } from "../gatewayClient";
 type LoginProps = {
   client: GatewayClient;
   initialUser?: string;
+  portable?: boolean;
   onAuthenticated(token: string, identity: SessionIdentity): void;
 };
 
-export function Login({ client, onAuthenticated, initialUser = "admin" }: LoginProps) {
+export function Login({ client, onAuthenticated, initialUser = "admin", portable }: LoginProps) {
   const [username, setUsername] = useState(initialUser);
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -34,9 +35,16 @@ export function Login({ client, onAuthenticated, initialUser = "admin" }: LoginP
   };
 
   return (
-    <main style={styles.page}>
-      <form onSubmit={submit} style={styles.form}>
+    <main style={{ ...styles.page, minHeight: portable ? "76vh" : styles.page.minHeight }}>
+      <form onSubmit={submit} style={{ ...styles.form, boxSizing: portable ? "border-box" : undefined }}>
         <h1 style={styles.title}>OpenWebHMI</h1>
+        {portable && (
+          <p style={{ margin: 0, color: "#405466", fontSize: 14, lineHeight: 1.55 }}>
+            Start <strong>OpenWebHMI.exe</strong> and keep its window open.
+            On first use, save the admin password shown there.
+            Sign in to view the simulated signals.
+          </p>
+        )}
         <label style={styles.label}>
           Username
           <input

@@ -1,0 +1,49 @@
+# OpenWebHMI on Windows x64
+
+This local evaluation build runs a simulation. It requires a modern browser and
+a Windows x64 PC. The gateway and browser pages run without an internet connection,
+PLC, Studio 5000, Python, Node or Rust. Use a private Windows account for the demo.
+
+## First run
+
+1. Compare the ZIP's SHA-256 with the supplied checksum. Extract the entire ZIP
+   into a new folder. Keep the adjacent files together.
+2. Run **OpenWebHMI.exe** and leave its console open. Wait for the simulation
+   address. Save the first-run admin password privately. It appears only once.
+3. Open **index.html** in Chrome or Edge. Sign in as **admin** using that password.
+   The counter advances once per second and the sine wave repeats every minute.
+   The gateway serves only the local computer at `ws://127.0.0.1:8080`.
+4. Open **Automated Cell 1** from the page or open **cell/index.html**.
+   Watch the inspected count advance and compare results in History. This
+   simulation runs independently in the browser. It has no gateway credentials
+   or controller connection. Browser simulation changes disappear on reload.
+
+If the console closes immediately, run `.\OpenWebHMI.exe` from PowerShell in
+the extracted folder to read the diagnostic. If port 8080 is busy, check whether
+another gateway is running. Stop your previous instance before starting a
+replacement. Enter credentials only after your copy reports successful startup.
+
+## Stop, back up and recover
+
+Close the browser tab and press Ctrl+C in the gateway console. Wait for exit.
+Restart with the same executable and sign in again. Every launch uses a new
+session key. The admin account and project files persist.
+
+The data folder is `%LOCALAPPDATA%\OpenWebHMI\Portable`. It contains account
+and journal databases and the editable `projects\portable-demo` sample. Keep
+it private. Never extract an update into that folder.
+
+1. With the gateway stopped, copy the **entire** data folder, including SQLite
+   sidecar files, to a protected backup. Retain the previous program folder.
+2. Extract an update to a different folder. Start it and verify sign-in, the
+   saved project and moving values.
+3. If startup fails, stop the candidate. Preserve the failed profile separately,
+   restore the complete stopped backup at the original path, and run the previous
+   version. Restoring a backup discards later changes in the active profile.
+
+## Build information
+
+See BUILD.txt for the source revision, source.zip for the corresponding source,
+legal/ for licenses and dependency notices, and SHA256SUMS for individual files.
+This is an unsigned evaluation build. It has no external listener or installation
+service in its default mode.

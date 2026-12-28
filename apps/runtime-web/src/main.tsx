@@ -4,6 +4,6 @@ import { App } from "./App";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <App portable={import.meta.env.MODE === "portable"} />
   </React.StrictMode>,
 );

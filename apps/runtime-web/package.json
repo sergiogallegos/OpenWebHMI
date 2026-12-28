@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
+    "build:portable": "vite build --config vite.portable.config.ts --mode portable",
     "build:pump": "vite build --config vite.pump.config.ts",
     "build:cnc": "vite build --config vite.cnc.config.ts --mode offline && vite build --config vite.cnc.config.ts",
     "build:packml": "vite build --config vite.packml.config.ts --mode offline && vite build --config vite.packml.config.ts",

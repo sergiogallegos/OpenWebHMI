@@ -1,0 +1,100 @@
+{
+  "id": "home",
+  "title": "Gateway signals",
+  "schema_version": 1,
+  "root": {
+    "id": "root",
+    "kind": "Container",
+    "props": {
+      "direction": "column",
+      "gap": 16,
+      "padding": 24,
+      "background": "#f4f8fb"
+    },
+    "bindings": [],
+    "children": [
+      {
+        "id": "heading",
+        "kind": "Label",
+        "props": {
+          "text": "Gateway signals",
+          "fontSize": 26,
+          "color": "#17334b"
+        },
+        "bindings": [],
+        "children": []
+      },
+      {
+        "id": "intro",
+        "kind": "Label",
+        "props": {
+          "text": "The local gateway generates both signals. No controller is connected.",
+          "fontSize": 16,
+          "color": "#35566b"
+        },
+        "bindings": [],
+        "children": []
+      },
+      {
+        "id": "uptime",
+        "kind": "Label",
+        "props": {
+          "text": "Elapsed simulation time",
+          "fontSize": 15,
+          "color": "#13685d"
+        },
+        "bindings": [],
+        "children": []
+      },
+      {
+        "id": "counter",
+        "kind": "ValueDisplay",
+        "props": {
+          "format": "number",
+          "unit": "s",
+          "decimals": 0
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "system/sim/counter"
+            }
+          }
+        ],
+        "children": []
+      },
+      {
+        "id": "wave",
+        "kind": "Label",
+        "props": {
+          "text": "Sine wave · 60 second period",
+          "fontSize": 15,
+          "color": "#13685d"
+        },
+        "bindings": [],
+        "children": []
+      },
+      {
+        "id": "sin",
+        "kind": "ValueDisplay",
+        "props": {
+          "format": "number",
+          "unit": "",
+          "decimals": 3
+        },
+        "bindings": [
+          {
+            "prop": "value",
+            "source": {
+              "kind": "tag",
+              "path": "system/sim/sin"
+            }
+          }
+        ],
+        "children": []
+      }
+    ]
+  }
+}

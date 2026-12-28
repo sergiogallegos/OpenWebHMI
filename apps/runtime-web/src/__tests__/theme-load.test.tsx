@@ -30,6 +30,46 @@ it("shows alarm and raw write errors without dismissing the operator's session",
   }
 });
 
+it("pins the portable runtime to the local simulator and keeps login in memory", async () => {
+  vi.stubEnv("VITE_GATEWAY_URL", "wss://example.invalid");
+  vi.stubEnv("VITE_PROJECT_ID", "external");
+  vi.stubEnv("VITE_INITIAL_VIEW", "external");
+  localStorage.setItem("openwebhmi.sessionToken", "existing-session");
+  const connection = vi.fn();
+  vi.stubGlobal("WebSocket", class {
+    constructor(url: string) {
+      connection(url);
+      throw new Error("Gateway unavailable");
+    }
+  });
+  vi.spyOn(GatewayClient.prototype, "connect").mockImplementation(() => {});
+  const views = vi.spyOn(GatewayClient.prototype, "openView");
+  try {
+    render(<App portable />);
+    expect(screen.getByText("Local simulation")).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Automated Cell 1/ }).getAttribute("href")).toBe("./cell/index.html");
+    expect(views).toHaveBeenCalledWith("portable-demo", "home", expect.any(Function));
+    const form = screen.getByLabelText("Password").closest("form")!;
+    fireEvent.submit(form);
+    expect((await screen.findByRole("alert")).textContent).toContain("Gateway unavailable");
+    expect(connection).toHaveBeenCalledWith("ws://127.0.0.1:8080");
+    vi.spyOn(GatewayClient.prototype, "login").mockResolvedValue({
+      kind: "auth.result", session_token: "portable-session", user_id: "admin", roles: ["Administrator"], error: null,
+    });
+    fireEvent.submit(form);
+    fireEvent.click(await screen.findByRole("button", { name: "Log out" }));
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+    expect(localStorage.getItem("openwebhmi.sessionToken")).toBe("existing-session");
+    expect(localStorage.getItem("openwebhmi.identity")).toBeNull();
+  } finally {
+    cleanup();
+    localStorage.clear();
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  }
+});
+
 it("signs in, clears the local session and returns to login on logout", async () => {
   const login = vi.spyOn(GatewayClient.prototype, "login").mockResolvedValue({
     kind: "auth.result", session_token: "test-session", user_id: "alex", roles: ["Operator"], error: null,
@@ -109,7 +149,7 @@ it("activates process rules from a saved theme and clears them on switch", () =>
 it("keeps demo projects light even with a saved dark preference", () => {
   localStorage.setItem("openwebhmi.themeMode", "dark");
   try {
-    for (const project of ["cell1-station", "cell1-opcua", "automated-cell-1", "cooling-plant"]) {
+    for (const project of ["portable-demo", "cell1-station", "cell1-opcua", "automated-cell-1", "cooling-plant"]) {
       applyRuntimeTheme(projectPalettes.Process, project);
       expect(document.documentElement.style.getPropertyValue("--background")).toBe(projectPalettes.Process.light.background);
     }

@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::io::IsTerminal;
 use std::net::SocketAddr;
 #[cfg(unix)]
 use std::os::unix::fs::DirBuilderExt;
@@ -8,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
-use clap::Parser;
+use clap::{CommandFactory, FromArgMatches, Parser, parser::ValueSource};
 use openwebhmi_alarm_engine::{AlarmJournal, spawn_project_alarm_engine};
 use openwebhmi_audit_log::AuditLog;
 use openwebhmi_auth::{SessionManager, UserStore};
@@ -43,6 +44,13 @@ struct Args {
     /// Print license and corresponding-source information, then exit.
     #[arg(long)]
     legal: bool,
+    /// Run the authenticated loopback simulation with its own data and a fresh session key.
+    #[arg(long, conflicts_with_all = [
+        "project", "project_store", "python_release", "python_live", "machine_commands",
+        "auth_db", "audit_db", "alarm_db", "history_db", "backup_bind", "backup_max_bytes",
+        "dev_insecure", "admin_password", "tls_cert", "tls_key"
+    ])]
+    portable: bool,
     /// Address the WebSocket gateway binds.
     #[arg(long, default_value = "127.0.0.1:8080")]
     bind: SocketAddr,
@@ -90,7 +98,7 @@ struct Args {
     /// Audit event retention window in days.
     #[arg(long, default_value_t = 90)]
     audit_retention_days: u64,
-    /// JWT signing secret. Required unless --dev-insecure is passed.
+    /// JWT signing secret. Required unless --dev-insecure or --portable is passed.
     #[arg(long, env = "OPENWEBHMI_JWT_SECRET", hide_env_values = true)]
     jwt_secret: Option<String>,
     /// Generate an ephemeral JWT signing secret for local development only.
@@ -201,12 +209,58 @@ impl DatabasePaths {
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
-    let args = Args::parse();
+    let matches = Args::command().get_matches();
+    let mut args = Args::from_arg_matches(&matches)?;
     if args.legal {
         print_legal_source();
         return Ok(());
     }
-    run_gateway(args, CancellationToken::new(), tokio::signal::ctrl_c()).await
+    let packaged = std::env::args_os().len() == 1
+        && std::env::current_exe()?
+            .file_name()
+            .is_some_and(|name| name.eq_ignore_ascii_case(std::ffi::OsStr::new("OpenWebHMI.exe")));
+    args.portable |= packaged;
+    anyhow::ensure!(
+        !args.portable || matches.value_source("jwt_secret") != Some(ValueSource::CommandLine),
+        "--portable generates its own session key and cannot use --jwt-secret"
+    );
+    let result = run_gateway(args, CancellationToken::new(), tokio::signal::ctrl_c()).await;
+    if packaged
+        && let Err(error) = &result
+        && std::io::stdin().is_terminal()
+    {
+        eprintln!("Cannot start OpenWebHMI: {error:#}\nPress Enter to close.");
+        let _ = std::io::stdin().read_line(&mut String::new());
+    }
+    result
+}
+
+fn seed_portable_project(store: &ProjectStore) -> anyhow::Result<()> {
+    const ID: &str = "portable-demo";
+    // Commit metadata last. An interrupted first run can finish without replacing
+    // an existing view, and later launches leave the user's project untouched.
+    if store
+        .read_artifact(ID, ArtifactKind::ProjectMeta)?
+        .is_none()
+    {
+        let home = ArtifactKind::View { id: "home".into() };
+        if store.read_artifact(ID, home.clone())?.is_none() {
+            let view = serde_json::from_str(include_str!(
+                "../../../examples/projects/portable-demo/views/home.json"
+            ))?;
+            store.save_artifact(ID, home, view)?;
+        }
+        let metadata: toml::Value = toml::from_str(include_str!(
+            "../../../examples/projects/portable-demo/project.toml"
+        ))?;
+        store.save_artifact(
+            ID,
+            ArtifactKind::ProjectMeta,
+            serde_json::to_value(metadata)?,
+        )?;
+    }
+    store.load(ID).context("cannot load portable-demo")?;
+    Ok(())
 }
 
 fn print_legal_source() {
@@ -279,7 +333,7 @@ async fn verify_python_release(path: &std::path::Path) -> anyhow::Result<PythonR
     Ok(release)
 }
 
-/// Cancel-safe: `run_server`, Ctrl-C, and `CancellationToken::cancelled` are
+/// Cancel-safe: `serve_websocket`, Ctrl-C, and `CancellationToken::cancelled` are
 /// selected so dropping this future just stops waiting; owned service tasks
 /// remain in the JoinSet passed to the drain path.
 async fn run_gateway(
@@ -288,6 +342,19 @@ async fn run_gateway(
     signal: impl std::future::Future<Output = std::io::Result<()>>,
 ) -> anyhow::Result<()> {
     init_tracing(&args.log_level)?;
+    if args.portable {
+        anyhow::ensure!(
+            args.bind.ip() == std::net::Ipv4Addr::LOCALHOST,
+            "--portable requires a 127.0.0.1 loopback bind"
+        );
+        if args.data_dir.is_none() {
+            args.data_dir = Some(default_data_dir()?.join("Portable"));
+        }
+        args.project_store = args
+            .data_dir
+            .as_ref()
+            .map(|directory| directory.join("projects"));
+    }
     let mut options = ScriptHostOptions::default();
     let mut reporting = Vec::new();
     let store = TagStore::new();
@@ -348,6 +415,10 @@ async fn run_gateway(
         }
     }
     let databases = DatabasePaths::resolve(&args, &std::env::current_dir()?)?;
+    // Reserve the endpoint before consuming the one-time administrator bootstrap.
+    let listener = tokio::net::TcpListener::bind(args.bind)
+        .await
+        .with_context(|| format!("failed to bind gateway listener at {}", args.bind))?;
     let mut auth = init_auth(&args, &databases)?;
     let tls = tls_config(&args)?;
 
@@ -370,6 +441,13 @@ async fn run_gateway(
         Some(root) => Some(ProjectStore::open(root)?),
         None => None,
     };
+    if args.portable {
+        seed_portable_project(
+            project_store
+                .as_ref()
+                .context("missing portable project store")?,
+        )?;
+    }
 
     if args.python_release.is_some() {
         project_store = project_store.map(ProjectStore::pin_release);
@@ -530,9 +608,26 @@ async fn run_gateway(
         });
     }
 
+    if args.portable {
+        let data = args
+            .data_dir
+            .as_ref()
+            .context("missing portable data directory")?;
+        println!("Data: {}", data.display());
+        println!("OpenWebHMI SIMULATION | ws://{}", listener.local_addr()?);
+        if args.bind.port() == 8080 {
+            println!(
+                "Open index.html beside OpenWebHMI.exe and sign in as admin. Press Ctrl+C to stop."
+            );
+        } else {
+            println!(
+                "Custom port selected. The packaged index.html requires port 8080. Press Ctrl+C to stop."
+            );
+        }
+    }
     let result = tokio::select! {
-        result = run_server(
-            args.bind,
+        result = server::serve_websocket(
+            listener,
             server::WebSocketServerConfig {
                 store,
                 project_store,
@@ -811,28 +906,22 @@ fn spawn_history_recorder(
     Ok(())
 }
 
-/// Cancel-safe: dropping the server future stops accepting new connections;
-/// per-connection handlers already registered in the service JoinSet receive
-/// the shared shutdown token and drain through `drain_tasks`.
-async fn run_server(
-    bind: SocketAddr,
-    config: server::WebSocketServerConfig,
-    shutdown: CancellationToken,
-    tasks: &mut JoinSet<()>,
-) -> anyhow::Result<()> {
-    let listener = tokio::net::TcpListener::bind(bind)
-        .await
-        .with_context(|| format!("failed to bind gateway listener at {bind}"))?;
-    server::serve_websocket(listener, config, shutdown, tasks).await
-}
-
 fn init_auth(args: &Args, databases: &DatabasePaths) -> anyhow::Result<server::AuthContext> {
-    let secret = resolve_jwt_secret(args.jwt_secret.as_deref(), args.dev_insecure)?;
+    let secret = if args.portable {
+        ephemeral_secret()?
+    } else {
+        resolve_jwt_secret(args.jwt_secret.as_deref(), args.dev_insecure)?
+    };
     databases.prepare()?;
     let users = UserStore::open(&databases.auth)
         .with_context(|| format!("failed to open auth db {:?}", databases.auth))?;
     let bootstrap = users.bootstrap_admin(args.admin_password.as_deref())?;
-    if let Some(password) = bootstrap.generated_password {
+    if let Some(password) = bootstrap.generated_password.as_deref()
+        && args.portable
+    {
+        println!("First-run admin password: {password}");
+        println!("Save this password now. It is shown only once.");
+    } else if let Some(password) = bootstrap.generated_password {
         info!(
             username = %bootstrap.user.username,
             password = %password,
@@ -855,11 +944,15 @@ fn resolve_jwt_secret(secret: Option<&str>, dev_insecure: bool) -> anyhow::Resul
             "JWT signing secret is required. Set OPENWEBHMI_JWT_SECRET or pass --jwt-secret. For local development, pass --dev-insecure."
         );
     }
-    let mut secret = vec![0; 32];
-    SysRng.try_fill_bytes(&mut secret)?;
     warn!(
         "--dev-insecure generated an ephemeral JWT signing secret. DO NOT USE IN PRODUCTION. Tokens become invalid on restart."
     );
+    ephemeral_secret()
+}
+
+fn ephemeral_secret() -> anyhow::Result<Vec<u8>> {
+    let mut secret = vec![0; 32];
+    SysRng.try_fill_bytes(&mut secret)?;
     Ok(secret)
 }
 
@@ -916,6 +1009,105 @@ mod tests {
     use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
     use super::*;
+
+    #[test]
+    fn portable_rejects_deployment_and_credential_overrides() {
+        for option in [
+            "--project=demo/project.toml",
+            "--project-store=external",
+            "--python-release=release",
+            "--auth-db=auth.sqlite",
+            "--audit-db=audit.sqlite",
+            "--history-db=history.sqlite",
+            "--alarm-db=alarm.sqlite",
+            "--backup-bind=127.0.0.1:0",
+            "--admin-password=example",
+            "--dev-insecure",
+            "--tls-cert=cert.pem",
+        ] {
+            assert!(
+                Args::try_parse_from(["gateway", "--portable", option]).is_err(),
+                "{option}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn portable_rejects_nonlocal_and_busy_endpoints_before_creating_data() {
+        let directory = tempfile::tempdir().unwrap();
+        let data = directory.path().join("portable");
+        let occupied = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        for (bind, message) in [
+            ("0.0.0.0:0".to_owned(), "requires a 127.0.0.1"),
+            (
+                occupied.local_addr().unwrap().to_string(),
+                "failed to bind gateway listener",
+            ),
+        ] {
+            let args = Args::try_parse_from([
+                "gateway",
+                "--portable",
+                "--bind",
+                &bind,
+                "--data-dir",
+                data.to_str().unwrap(),
+            ])
+            .unwrap();
+            let shutdown = CancellationToken::new();
+            shutdown.cancel();
+            let error = run_gateway(args, shutdown, future::pending())
+                .await
+                .unwrap_err();
+            assert!(error.to_string().contains(message), "{error}");
+            assert!(!data.exists());
+        }
+    }
+
+    #[tokio::test]
+    async fn portable_gateway_preserves_sample_edits_across_restarts() {
+        let directory = tempfile::tempdir().unwrap();
+        let data = directory.path().join("portable data");
+        let projects = data.join("projects");
+        for first_run in [true, false] {
+            let args = Args::try_parse_from([
+                "gateway",
+                "--portable",
+                "--bind=127.0.0.1:0",
+                "--data-dir",
+                data.to_str().unwrap(),
+            ])
+            .unwrap();
+            let shutdown = CancellationToken::new();
+            shutdown.cancel();
+            run_gateway(args, shutdown, future::pending())
+                .await
+                .unwrap();
+            let store = ProjectStore::open(&projects).unwrap();
+            let sample = store.load("portable-demo").unwrap();
+            assert!(sample.scripts.is_empty() && sample.drivers.is_empty());
+            let mut view = sample
+                .views
+                .into_iter()
+                .find(|view| view.id == "home")
+                .unwrap();
+            if first_run {
+                view.title = "My edited home".into();
+                store
+                    .save_artifact(
+                        "portable-demo",
+                        ArtifactKind::View {
+                            id: view.id.clone(),
+                        },
+                        serde_json::to_value(view).unwrap(),
+                    )
+                    .unwrap();
+            } else {
+                assert_eq!(view.title, "My edited home");
+            }
+        }
+        assert!(data.join("openwebhmi-auth.sqlite").is_file());
+        assert!(data.join("openwebhmi-audit.sqlite").is_file());
+    }
 
     #[test]
     fn database_defaults_are_stable_and_legacy_files_require_an_explicit_choice() {
@@ -1067,6 +1259,7 @@ mod tests {
         let cancel = shutdown.clone();
         let args = Args {
             legal: false,
+            portable: false,
             bind: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0),
             websocket_limits: server::WebSocketLimits::default(),
             backup_bind: None,
@@ -1220,6 +1413,7 @@ mod tests {
     fn test_args(root: &std::path::Path, bind: SocketAddr) -> Args {
         Args {
             legal: false,
+            portable: false,
             bind,
             websocket_limits: server::WebSocketLimits::default(),
             backup_bind: None,
