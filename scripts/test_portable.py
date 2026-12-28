@@ -43,6 +43,24 @@ def busy_port(executable, env):
               "Busy port consumed the first-run password")
 
 
+def audit_key_refusal(executable, env, key, diagnostic):
+    invalid = env.copy()
+    if key is None:
+        invalid.pop("OPENWEBHMI_AUDIT_HMAC_KEY")
+    else:
+        invalid["OPENWEBHMI_AUDIT_HMAC_KEY"] = key
+    result = subprocess.run(
+        [executable, "--portable", "--bind", "127.0.0.1:0"],
+        cwd=executable.parent, env=invalid, stdin=subprocess.DEVNULL,
+        capture_output=True, timeout=20,
+    )
+    output = result.stdout + result.stderr
+    check(result.returncode != 0 and diagnostic in output, "Missing audit key diagnostic")
+    check(PASSWORD.encode() not in output and READY.encode() not in output,
+          "Rejected audit key exposed a password or reported readiness")
+    check(key is None or key.encode() not in output, "Diagnostic exposed the supplied key")
+
+
 @contextmanager
 def gateway(executable, env):
     # Keep credentials off disk, out of process arguments and out of failure reports.
@@ -127,6 +145,9 @@ def verify(archive, browser=False):
             for executable in (original, candidate):
                 package.extractall(executable.parent)
 
+        audit_key_refusal(original, env, None, b"OPENWEBHMI_AUDIT_HMAC_KEY")
+        audit_key_refusal(original, env, "too-short", b"32 bytes")
+        check(not any(data.rglob("*")), "Invalid audit key initialized a profile")
         busy_port(original, env)
         check(not any(data.rglob("*")), "Gateway wrote data before binding")
         changed = "Retained after portable restart"
@@ -152,6 +173,11 @@ def verify(archive, browser=False):
         # the restored gateway cannot accidentally read the original installation.
         restored = root / "restored profile"
         shutil.copytree(data, restored / data.relative_to(local))
+        journal = data / "openwebhmi-audit.sqlite"
+        before = hashlib.sha256(journal.read_bytes()).digest()
+        audit_key_refusal(candidate, env, secrets.token_hex(32), b"audit hash chain broken")
+        check(hashlib.sha256(journal.read_bytes()).digest() == before,
+              "Wrong key changed the audit journal")
         busy_port(candidate, env)
         for executable, profile in ((original, local), (candidate, local), (original, restored)):
             with gateway(executable, dict(env, LOCALAPPDATA=str(profile))) as (port, generated):
@@ -171,4 +197,4 @@ if __name__ == "__main__":
     parser.add_argument("--browser", action="store_true")
     options = parser.parse_args()
     verify(options.archive, options.browser)
-    print("Passed busy port, authenticated simulation, edit, restart, update recovery and cold restore")
+    print("Passed audit key recovery, busy port, authenticated simulation, edit, restart, update recovery and cold restore")

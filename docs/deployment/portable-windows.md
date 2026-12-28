@@ -25,6 +25,7 @@ PLC, Studio 5000, Python, Node or Rust. Use a private Windows account for the de
    Leave the console open. Wait for the simulation
    address. Save the first-run admin password privately. It appears only once.
 3. Open **index.html** in Chrome or Edge. Sign in as **admin** using that password.
+   Never enter the audit key in the browser.
    The counter advances once per second and the sine wave repeats every minute.
    The gateway serves only the local computer at `ws://127.0.0.1:8080`.
 4. Open **Automated Cell 1** from the page or open **cell/index.html**.
@@ -32,8 +33,13 @@ PLC, Studio 5000, Python, Node or Rust. Use a private Windows account for the de
    simulation runs independently in the browser. It has no gateway credentials
    or controller connection. Browser simulation changes disappear on reload.
 
-If startup fails, read the diagnostic in PowerShell and check that you supplied
-the original key. If port 8080 is busy, check whether
+If PowerShell reports **audit hash chain broken**, repeat step 2 with the
+original audit key for this profile. A different key can produce this message
+even if the journal is intact. If the original key also fails, preserve the
+stopped profile for investigation before restoring a trusted backup. Do not
+delete the journal or generate a replacement key.
+
+If port 8080 is busy, check whether
 another gateway is running. Stop your previous instance before starting a
 replacement. Enter credentials only after your copy reports successful startup.
 

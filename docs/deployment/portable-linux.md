@@ -42,6 +42,11 @@ the independent inspection simulation. Press Ctrl+C to stop. Reuse the same
 named volume for restarts. Back up the entire stopped volume before changing
 versions and keep the previous image for rollback.
 
+If startup reports **audit hash chain broken**, check that the exported key
+matches the original key for this volume. Retry with the original key. If the
+error persists, preserve the stopped volume for investigation before restoring
+a trusted backup. Never enter the audit key in the browser.
+
 Before distributing an image, test a cycle, persistence, port conflict and
 rollback offline. Generate the Linux dependency and base-image notices separately.
 The kit's dependency inventory describes the Windows build.

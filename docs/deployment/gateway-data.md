@@ -90,6 +90,20 @@ not automatically publish checkpoints. Compare saved IDs and digests with
 the corresponding retained rows before accepting restored history. Archive
 verified snapshots before retention removes rows needed for comparison.
 
+For example, if your latest protected checkpoint has ID 4, run the following
+query on the same stopped, authenticated copy using a read-only SQLite client.
+Substitute the ID from your own checkpoint.
+
+```sql
+SELECT id, hash FROM audit_log WHERE id = 4;
+```
+
+Compare both fields with the protected record for this installation. A later
+snapshot can contain more rows and still match. An older snapshot can pass
+HMAC verification while missing the checkpoint entirely. If the row is absent
+or differs, pause recovery and reconcile against archived copies. A match
+establishes continuity through that checkpoint only.
+
 ## Upgrade an existing installation
 
 1. Identify the previous service account, working directory, file overrides

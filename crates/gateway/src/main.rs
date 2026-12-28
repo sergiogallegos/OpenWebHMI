@@ -383,6 +383,11 @@ async fn run_gateway(
             .as_ref()
             .map(|directory| directory.join("projects"));
     }
+    let session_secret = if args.portable {
+        ephemeral_secret()?
+    } else {
+        resolve_jwt_secret(args.jwt_secret.as_deref(), args.dev_insecure)?
+    };
     let audit_key = args.audit_hmac_key.take().context(
         "Audit key required. Set OPENWEBHMI_AUDIT_HMAC_KEY or pass --audit-hmac-key. Use the same key on restart.",
     )?;
@@ -456,7 +461,7 @@ async fn run_gateway(
     let listener = tokio::net::TcpListener::bind(args.bind)
         .await
         .with_context(|| format!("failed to bind gateway listener at {}", args.bind))?;
-    let mut auth = init_auth(&args, &databases)?;
+    let mut auth = init_auth(&args, &databases, session_secret)?;
     let tls = tls_config(&args)?;
 
     let audit_path = databases.audit.clone();
@@ -979,12 +984,11 @@ fn spawn_history_recorder(
     Ok(())
 }
 
-fn init_auth(args: &Args, databases: &DatabasePaths) -> anyhow::Result<server::AuthContext> {
-    let secret = if args.portable {
-        ephemeral_secret()?
-    } else {
-        resolve_jwt_secret(args.jwt_secret.as_deref(), args.dev_insecure)?
-    };
+fn init_auth(
+    args: &Args,
+    databases: &DatabasePaths,
+    session_secret: Vec<u8>,
+) -> anyhow::Result<server::AuthContext> {
     databases.prepare()?;
     let users = UserStore::open(&databases.auth)
         .with_context(|| format!("failed to open auth db {:?}", databases.auth))?;
@@ -1008,7 +1012,7 @@ fn init_auth(args: &Args, databases: &DatabasePaths) -> anyhow::Result<server::A
 
     Ok(server::AuthContext::new(
         users,
-        SessionManager::new(secret, Duration::from_secs(8 * 60 * 60)),
+        SessionManager::new(session_secret, Duration::from_secs(8 * 60 * 60)),
     ))
 }
 
@@ -1359,24 +1363,23 @@ mod tests {
         assert!(Args::try_parse_from(["gateway", "--handshake-timeout-secs=0"]).is_err());
     }
 
-    #[test]
-    fn missing_jwt_secret_fails_before_auth_database_is_opened() {
+    #[tokio::test]
+    async fn missing_jwt_secret_fails_before_binding_or_opening_databases() {
         let tempdir = tempfile::tempdir().unwrap();
-        let mut args = test_args(
-            tempdir.path(),
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0),
-        );
+        let occupied = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mut args = test_args(tempdir.path(), occupied.local_addr().unwrap());
         args.jwt_secret = None;
 
         let databases = DatabasePaths::resolve(&args, tempdir.path()).unwrap();
-        let error = init_auth(&args, &databases)
-            .err()
-            .expect("a signing secret is required");
+        let error = run_gateway(args, CancellationToken::new(), future::pending())
+            .await
+            .unwrap_err();
         let message = error.to_string();
         for option in ["OPENWEBHMI_JWT_SECRET", "--jwt-secret", "--dev-insecure"] {
-            assert!(message.contains(option));
+            assert!(message.contains(option), "{message}");
         }
         assert!(!databases.auth.exists());
+        assert!(!databases.audit.exists());
     }
 
     #[test]
@@ -1509,7 +1512,8 @@ mod tests {
         let cancel = shutdown.clone();
         let args = test_args(tempdir.path(), bind);
         let databases = DatabasePaths::resolve(&args, tempdir.path()).unwrap();
-        let auth = init_auth(&args, &databases).unwrap();
+        let secret = resolve_jwt_secret(args.jwt_secret.as_deref(), args.dev_insecure).unwrap();
+        let auth = init_auth(&args, &databases, secret).unwrap();
         let mut tasks = JoinSet::new();
         let server_shutdown = shutdown.clone();
         let gateway = tokio::spawn(async move {
