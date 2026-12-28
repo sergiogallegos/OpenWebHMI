@@ -747,13 +747,15 @@ mod tests {
     use crate::script_writes::GatewayTagWriteSink;
     use crate::server::{AuthContext, serve_with_project_store_driver_handles_and_auth};
     use futures_util::SinkExt;
-    use openwebhmi_audit_log::{AuditEvent, AuditLog};
+    use openwebhmi_audit_log::{AuditEvent, AuditLog, WriteSource};
     use openwebhmi_auth::{Role, SessionManager, UserStore};
     use openwebhmi_backup::{BackupOptions, RestoreOptions, export_project, import_project};
     use openwebhmi_driver_api::MockDriver;
-    use openwebhmi_project_store::RevisionAction;
+    use openwebhmi_project_store::{RevisionAction, ScriptConfig, ScriptTriggerConfig};
     use openwebhmi_protocol::{CommandOutcome, ServerMessage};
-    use openwebhmi_scripting::TagWriteSink;
+    use openwebhmi_scripting::{
+        ScriptEvent, ScriptHost, ScriptHostOptions, ScriptStatus, TagWriteSink,
+    };
     use serde_json::json;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpStream;
@@ -877,6 +879,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn known_script_write_waits_for_driver_result_without_publishing() {
+        for result in [Ok(()), Err("driver write failed, outcome unknown")] {
+            let (writes, mut pending) = mpsc::channel(1);
+            let (_connection, online) =
+                watch::channel(Some(Connection::new(mpsc::channel(1).0, writes)));
+            let handles = HashMap::from([(DriverId::from("cell"), DriverHandle { online })]);
+            let audit = AuditLog::memory().unwrap();
+            let mut events = audit.subscribe();
+            let store = TagStore::new();
+            let path = TagPath::new("cell/1/coils/3");
+            store.publish(&path, TagValue::Bool(false), Quality::Good);
+            let feedback = store.subscribe(&path);
+            let sink = GatewayTagWriteSink::with_audit_log(handles, store.clone(), Some(audit));
+            sink.enqueue(&path, TagValue::Bool(true)).unwrap();
+            let write = pending.try_recv().unwrap();
+            assert_eq!(write.command.address, TagAddress::new("1/coils/3"));
+            assert_eq!(write.command.value, TagValue::Bool(true));
+            assert!(events.is_empty(), "enqueue cannot prove driver success");
+            assert!(feedback.is_empty());
+
+            write.reply.send(result).unwrap();
+            drop(sink);
+            let entry = events.recv().await.unwrap();
+            assert!(matches!(entry.kind, AuditEvent::TagWrite {
+                path: recorded, value: TagValue::Bool(true), source: WriteSource::Script,
+                success, error,
+            } if recorded == path && success == result.is_ok() && error.as_deref() == result.err()));
+            assert!(matches!(events.recv().await, Err(RecvError::Closed)));
+            assert!(feedback.is_empty());
+            assert_eq!(store.get(&path).unwrap().value, TagValue::Bool(false));
+        }
+    }
+
+    #[tokio::test]
     async fn raw_write_dropped_before_dispatch_is_audited_as_failed() {
         let (writes, pending) = mpsc::channel(1);
         let (_connection, online) =
@@ -896,6 +932,97 @@ mod tests {
             path: recorded, success: false, error: Some(reason), ..
         } if recorded == path && reason.contains("before dispatch")));
         assert!(events.is_empty());
+    }
+
+    #[tokio::test]
+    async fn script_namespace_rejection_reaches_python_and_preserves_feedback() {
+        let directory = tempfile::tempdir().unwrap();
+        let file = directory.path().join("route.py");
+        std::fs::write(
+            &file,
+            r#"
+import system
+
+@system.on_tag_change("cell/trigger")
+def route(tag):
+    try:
+        system.tag.write("cel/speed", 9)
+    except RuntimeError as error:
+        system.tag.write("mem/result", str(error))
+    else:
+        system.tag.write("mem/result", "unexpected success")
+"#,
+        )
+        .unwrap();
+        let store = TagStore::new();
+        store.publish("cel/speed", TagValue::Int(3), Quality::Bad);
+        let mut result = store.subscribe("mem/result");
+        let sink = GatewayTagWriteSink::new(DriverHandles::new(), store.clone());
+        let host = ScriptHost::spawn(
+            "routing",
+            store.clone(),
+            Arc::new(sink),
+            vec![ScriptConfig {
+                id: "route".into(),
+                path: file.to_string_lossy().into_owned(),
+                enabled: true,
+                triggers: vec![ScriptTriggerConfig::OnTagChange {
+                    path: "cell/trigger".into(),
+                }],
+                handler_timeout_ms: None,
+            }],
+            ScriptHostOptions::default(),
+        );
+        let mut events = host.subscribe_events();
+        let observed = time::timeout(Duration::from_secs(10), async {
+            while !matches!(
+                events.recv().await.unwrap(),
+                ScriptEvent::Status {
+                    status: ScriptStatus::Ready,
+                    ..
+                }
+            ) {}
+            store.publish("cell/trigger", TagValue::Bool(true), Quality::Good);
+            result.recv().await.unwrap()
+        })
+        .await;
+        host.shutdown().await;
+        let observed = observed.unwrap();
+        assert_eq!(
+            observed.value,
+            TagValue::String("unknown driver 'cel'".into())
+        );
+        assert_eq!(observed.quality, Quality::Good);
+        let untouched = store.get("cel/speed").unwrap();
+        assert_eq!(untouched.value, TagValue::Int(3));
+        assert_eq!(untouched.quality, Quality::Bad);
+    }
+
+    #[test]
+    fn script_namespace_rejects_ambiguous_driver_ids() {
+        let mut project = load(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../examples/projects/phase1-demo/project.toml"
+        ))
+        .unwrap();
+        assert!(!project.scripts.is_empty());
+        for id in ["mem", "mem/cell"] {
+            project.drivers.push(DriverConfig {
+                id: id.into(),
+                driver_type: "rockwell".into(),
+                config: json!({}),
+            });
+            assert!(
+                validate_project(&project)
+                    .unwrap_err()
+                    .to_string()
+                    .contains("mem/")
+            );
+            let scripts = std::mem::take(&mut project.scripts);
+            validate_project(&project).unwrap();
+            project.scripts = scripts;
+            project.drivers.pop();
+        }
     }
 
     #[test]

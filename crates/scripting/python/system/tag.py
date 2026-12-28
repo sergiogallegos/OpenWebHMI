@@ -18,6 +18,10 @@ def read(path: str) -> TagSnapshot | None:
 def write(path: str, value: TagValue | bool | int | float | str) -> None:
     """Write a tag value through the trusted gateway process.
 
+    Use ``mem/name`` for an in-process value or ``driver/address`` to
+    enqueue a device write. Unknown drivers and bare names raise
+    ``RuntimeError``. Check independent feedback after enqueue.
+
     ``value`` may be a full OpenWebHMI TagValue dictionary such as
     ``{"type": "real", "value": 12.5}``, or a Python bool/int/float/str.
     """

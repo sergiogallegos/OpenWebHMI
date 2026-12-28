@@ -365,6 +365,8 @@ The diagram shows the raw write path. With machine commands enabled, the gateway
 
 Each live subscription owns a [bounded raw write queue](gateway-drivers.md#raw-writes-across-reconnects). Disconnect discards pending entries. The gateway reports a failed audit result for a discarded write and reports uncertainty if dispatch started before the driver reply was lost. Controller interlocks and sequencing stay in the PLC.
 
+The gateway routes [Python writes](gateway-drivers.md#python-write-targets) to an explicit `mem/` path or a known driver. Bare names and unregistered drivers raise a worker error and leave the tag store untouched. Only driver completion can establish a successful driver audit result.
+
 ```
 Click ─▶ tag.write WS message ─▶ Gateway authorizes (role + ACL)
                                   │

@@ -6,9 +6,9 @@ When Python scripts call `system.tag.write(path, value)` from a scripting subpro
 
 1. Inspects the tag path prefix.
 2. **Known driver prefixes** (e.g. `rockwell/MyTag`) — dispatch to the [live subscription queue](../../gateway-drivers.md#raw-writes-across-reconnects). A successful enqueue only signals admission. The driver owns the wire write and the audit result follows completion or discard.
-3. **Memory-tag paths** (no driver prefix) — call `TagStore::publish` directly. Memory tags are in-process state and don't need driver-side write coordination.
+3. **Explicit memory tags** such as `mem/derived` publish to the local tag store with Good quality.
 
-Unknown driver prefixes still fall through to in-memory publication in the script sink. BS tracks requiring an explicit memory namespace. Check the project driver IDs when testing writes.
+Unknown drivers, bare names and malformed memory paths fail without changing the store. The worker raises `RuntimeError`. Projects declaring scripts reserve the memory namespace. See [migration and audit behavior](../../gateway-drivers.md#python-write-targets).
 
 ## Why this matters
 
@@ -30,6 +30,6 @@ A scripting-host test that writes a driver-prefixed tag and asserts the tag upda
 
 ## See also
 
-- `crates/gateway/src/scripting.rs` — `GatewayTagWriteSink` implementation.
+- `crates/gateway/src/script_writes.rs` — `GatewayTagWriteSink` implementation.
 - `crates/driver-api` — driver write-mpsc contract.
 - CODEX-V verdict in `docs/agents/tasks/CODEX-V-system-tag-write.md`.

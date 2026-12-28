@@ -11,8 +11,8 @@ describe("systemStubs", () => {
           "label": "system.tag.read",
         },
         {
-          "documentation": "Enqueue a tag write through the gateway. Driver-backed tags route to the PLC write queue.",
-          "insertText": "system.tag.write("\${1:path}", \${2:value})",
+          "documentation": "Use mem/name for a gateway memory tag or driver/address for a queued device write. Unknown drivers and bare names raise RuntimeError. Check feedback after enqueue.",
+          "insertText": "system.tag.write("\${1:driver/address}", \${2:value})",
           "label": "system.tag.write",
         },
         {

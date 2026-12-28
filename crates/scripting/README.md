@@ -74,7 +74,7 @@ On a tag change and in `system.tag.read`, `ts_ms` records when the gateway obser
 | `def job() -> None` | [Scheduled application job](../../docs/python-jobs.md) in a managed Linux release. Only granted paths can be read. Tag writes are denied. |
 | `@system.on_tag_change(path)` | Register a handler for a configured path. The sample has `tag_path`, typed `value`, `quality` and `ts_ms`. |
 | `system.tag.read(path)` | Return a snapshot with `path`, typed `value`, `quality` and `ts_ms`, or `None` when missing. |
-| `system.tag.write(path, value)` | Request a write through the [gateway sink](../gateway/src/script_writes.rs). Driver-backed tags use the driver queue. Memory tags use the store. A queued request does not establish physical feedback. |
+| `system.tag.write(path, value)` | Use `mem/name` for a memory tag or `driver/address` to enqueue a driver write. Unknown drivers and bare names raise `RuntimeError`. Check [routing and audit behavior](../../docs/gateway-drivers.md#python-write-targets) before migrating a script. |
 | `system.db.insert(connection, table, rows)` | Append a transaction with a [managed SQLite write grant](../../docs/python-databases.md). |
 | `system.db.query(connection, table, where=None, limit=50)` | Read recent records with a separate read grant. Both calls require `project-db`. |
 | `system.util.now()` | Return gateway Unix time in milliseconds. |

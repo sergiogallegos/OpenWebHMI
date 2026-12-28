@@ -879,8 +879,11 @@ poll_rate_ms=100
             })))
             .await
             .unwrap();
-        assert!(matches!(next_message(&mut numeric, wait).await,
-            ServerMessage::CommandResult {reason: ref code, ..} if code == reason));
+        let result = next_message(&mut numeric, wait).await;
+        assert!(
+            matches!(&result, ServerMessage::CommandResult { reason: code, .. } if code == reason),
+            "expected {reason} for {value} {unit} (confirmed={confirmed}), received {result:?}"
+        );
         let ServerMessage::CommandReady {
             request_id,
             setpoints,

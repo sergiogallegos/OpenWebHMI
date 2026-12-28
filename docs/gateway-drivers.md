@@ -10,6 +10,46 @@ The gateway reads each project's `[[drivers]]` entry, selects by `type`, and pas
 | `mqtt` | MQTT and Sparkplug B | [Cell 1 loopback demo](../examples/projects/cell1-mqtt/README.md) covers 53 JSON fields and TCP recovery. Broker loss degrades all cached values. Invalid payloads affect individual mappings. |
 | `ads` | TwinCAT ADS | [Cell 1](../examples/projects/cell1-ads/README.md#validation) verified 56 tags, Start, Stop, Reset alarm and three process recoveries with the Windows router and Usermode Runtime. Physical Cell 1 hardware remains untested. |
 
+## Python write targets
+
+`system.tag.write` uses the first path segment to select a destination.
+Use the exact driver ID from the project. The remainder of a driver path
+is the native address, including any additional slashes.
+
+```python
+# In a gateway script, keep a computed display value in process memory.
+system.tag.write("mem/line1/display_speed", 12.5)
+```
+
+| Target | Gateway behavior |
+| --- | --- |
+| `mem/line1/display_speed` | Publishes a Good sample in the gateway tag store. No driver receives a write. |
+| `rockwell-1/Setpoint` | Enqueues a write when the configured driver has a live subscription and queue space. |
+| `rockwel-1/Setpoint` with no matching driver | Raises `RuntimeError` with `unknown driver 'rockwel-1'` and leaves existing data unchanged. |
+| `Setpoint`, `mem/` or `mem//speed` | Raises `RuntimeError`. Memory names require nonblank segments. |
+
+When upgrading, move intentional memory values and their readers to the same
+`mem/...` path. Check spelling before changing a rejected path. Projects
+that declare scripts reserve `mem` and driver IDs starting with `mem/`.
+Rename conflicting drivers and update their references before loading.
+Projects without scripts retain their existing driver naming rules.
+The memory namespace applies to gateway scripts. WebSocket `tag.write` still
+requires a driver.
+
+With auditing enabled, a rejected request records one failure with the
+requested path, value and reason. A memory write records success immediately.
+For known drivers, the gateway defers the audit result until completion or
+discard. A normal return to Python means the queue accepted the request.
+Verify actual feedback separately.
+
+Run the worker and sink checks from the repository root with Python configured.
+
+```powershell
+cargo test --locked -p openwebhmi-gateway --all-features --lib script_namespace
+cargo test --locked -p openwebhmi-gateway --all-features --lib script_writes
+cargo test --locked -p openwebhmi-gateway --all-features --lib known_script_write
+```
+
 ## Raw writes across reconnects
 
 A known driver accepts raw writes only while its subscription is live. Each

@@ -23,9 +23,12 @@ pub enum TagWriteError {
     /// Driver write channel is closed.
     #[error("driver write channel closed for '{0}'")]
     Closed(String),
-    /// Driver was required but not registered.
-    #[error("unknown driver for path '{0}'")]
+    /// The requested driver ID is not registered.
+    #[error("unknown driver '{0}'")]
     UnknownDriver(String),
+    /// The target lacks a driver address or an explicit memory tag name.
+    #[error("tag path '{0}' must be '<driver_id>/<address>' or 'mem/<name>'")]
+    InvalidPath(String),
     /// Other sink-specific error.
     #[error("{0}")]
     Other(String),

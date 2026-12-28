@@ -659,6 +659,12 @@ pub fn validate_project(project: &Project) -> anyhow::Result<()> {
         if driver.id.trim().is_empty() {
             bail!("driver id cannot be empty");
         }
+        if !project.scripts.is_empty() && (driver.id == "mem" || driver.id.starts_with("mem/")) {
+            bail!(
+                "driver '{}' conflicts with the mem/ namespace reserved for script memory tags",
+                driver.id
+            );
+        }
         if !driver_ids.insert(driver.id.clone()) {
             bail!("duplicate driver id '{}'", driver.id);
         }

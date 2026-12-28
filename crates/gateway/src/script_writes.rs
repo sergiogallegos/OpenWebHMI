@@ -9,10 +9,11 @@ use tracing::warn;
 
 use crate::project::{DriverHandles, WriteCommand, WriteEnqueueError};
 
-/// Routes script-driven tag writes through driver queues or memory tags.
+/// Routes script writes through driver queues or the explicit `mem/` namespace.
 #[derive(Clone)]
 pub struct GatewayTagWriteSink {
     driver_handles: DriverHandles,
+    memory_conflict: Option<String>,
     store: TagStore,
     audit_log: Option<AuditLog>,
 }
@@ -29,11 +30,33 @@ impl GatewayTagWriteSink {
         store: TagStore,
         audit_log: Option<AuditLog>,
     ) -> Self {
+        // Embedded callers may provide handles without project validation.
+        let memory_conflict = driver_handles
+            .keys()
+            .find(|id| id.as_str() == "mem" || id.starts_with("mem/"))
+            .map(ToString::to_string);
         Self {
             driver_handles,
+            memory_conflict,
             store,
             audit_log,
         }
+    }
+
+    fn reject(
+        &self,
+        path: &TagPath,
+        value: TagValue,
+        error: TagWriteError,
+    ) -> Result<(), TagWriteError> {
+        Self::audit(
+            self.audit_log.as_ref(),
+            path,
+            value,
+            false,
+            Some(error.to_string()),
+        );
+        Err(error)
     }
 
     fn audit(
@@ -66,15 +89,28 @@ impl GatewayTagWriteSink {
 impl TagWriteSink for GatewayTagWriteSink {
     fn enqueue(&self, path: &TagPath, value: TagValue) -> Result<(), TagWriteError> {
         let Some((driver_id, address)) = split_tag_path(path) else {
-            self.store.publish(path, value.clone(), Quality::Good);
-            Self::audit(self.audit_log.as_ref(), path, value, true, None);
-            return Ok(());
+            return self.reject(path, value, TagWriteError::InvalidPath(path.to_string()));
         };
 
-        let Some(driver) = self.driver_handles.get(driver_id) else {
+        if driver_id == "mem" {
+            if let Some(conflict) = &self.memory_conflict {
+                return self.reject(
+                    path,
+                    value,
+                    TagWriteError::Other(format!("driver '{conflict}' conflicts with memory tags")),
+                );
+            }
             self.store.publish(path, value.clone(), Quality::Good);
             Self::audit(self.audit_log.as_ref(), path, value, true, None);
             return Ok(());
+        }
+
+        let Some(driver) = self.driver_handles.get(driver_id) else {
+            return self.reject(
+                path,
+                value,
+                TagWriteError::UnknownDriver(driver_id.to_string()),
+            );
         };
 
         let audit = self.audit_log.clone();
@@ -107,14 +143,7 @@ impl TagWriteSink for GatewayTagWriteSink {
                     WriteEnqueueError::Busy => TagWriteError::Busy(path.to_string()),
                     WriteEnqueueError::Closed => TagWriteError::Closed(path.to_string()),
                 };
-                Self::audit(
-                    self.audit_log.as_ref(),
-                    path,
-                    value,
-                    false,
-                    Some(write_error.to_string()),
-                );
-                Err(write_error)
+                self.reject(path, value, write_error)
             }
         }
     }
@@ -122,7 +151,14 @@ impl TagWriteSink for GatewayTagWriteSink {
 
 fn split_tag_path(path: &str) -> Option<(&str, &str)> {
     let (driver_id, address) = path.split_once('/')?;
-    (!driver_id.is_empty() && !address.is_empty()).then_some((driver_id, address))
+    // Native addresses can contain meaningful slashes, including empty MQTT levels.
+    if driver_id.trim().is_empty()
+        || address.trim().is_empty()
+        || (driver_id == "mem" && address.split('/').any(|part| part.trim().is_empty()))
+    {
+        return None;
+    }
+    Some((driver_id, address))
 }
 
 #[cfg(test)]
@@ -130,8 +166,71 @@ mod tests {
     use super::*;
     use crate::project;
 
+    fn assert_routing_rejected(handles: DriverHandles, path: &str, expected: &str) {
+        let store = TagStore::new();
+        let audit = AuditLog::memory().unwrap();
+        let sink = GatewayTagWriteSink::with_audit_log(handles, store.clone(), Some(audit.clone()));
+        let target = TagPath::new(path);
+        let result = sink.enqueue(&target, TagValue::Real(42.0));
+        assert!(
+            store.get(&target).is_none(),
+            "unexpected publish to {path:?}"
+        );
+        assert_eq!(result.unwrap_err().to_string(), expected);
+        let (entries, total) = audit
+            .query(&openwebhmi_audit_log::AuditQuery::default())
+            .unwrap();
+        assert_eq!(total, 1);
+        assert!(matches!(
+            &entries[0].kind,
+            AuditEvent::TagWrite {
+                source: WriteSource::Script,
+                success: false,
+                path,
+                value: TagValue::Real(42.0),
+                error: Some(reason),
+            } if path == &target && reason == expected
+        ));
+    }
+
     #[test]
-    fn offline_script_write_is_rejected_and_audited() {
+    fn unknown_driver_never_creates_a_memory_tag() {
+        assert_routing_rejected(
+            DriverHandles::new(),
+            "rockwel-1/Setpoint",
+            "unknown driver 'rockwel-1'",
+        );
+    }
+
+    #[test]
+    fn malformed_paths_fail_without_publishing() {
+        for path in [
+            "Setpoint", "", "/a", " /a", "mem/", "mem/ ", "mem//a", "mem/a/ ", "plc/",
+        ] {
+            assert_routing_rejected(
+                DriverHandles::new(),
+                path,
+                &format!("tag path '{path}' must be '<driver_id>/<address>' or 'mem/<name>'"),
+            );
+        }
+    }
+
+    #[test]
+    fn ambiguous_memory_driver_fails_closed() {
+        let driver = offline_handles(TagStore::new())
+            .remove("rockwell-1")
+            .unwrap();
+        for id in ["mem", "mem/sub"] {
+            let handles = DriverHandles::from([(id.into(), driver.clone())]);
+            assert_routing_rejected(
+                handles,
+                &format!("{id}/Pressure"),
+                &format!("driver '{id}' conflicts with memory tags"),
+            );
+        }
+    }
+
+    fn offline_handles(store: TagStore) -> DriverHandles {
         let project = project::load(concat!(
             env!("CARGO_MANIFEST_DIR"),
             "/../../examples/projects/phase1-demo/project.toml"
@@ -142,8 +241,13 @@ mod tests {
             .build()
             .unwrap();
         let _guard = runtime.enter();
+        project::spawn_project(project, store).unwrap()
+    }
+
+    #[test]
+    fn offline_script_write_is_rejected_and_audited() {
         let store = TagStore::new();
-        let handles = project::spawn_project(project, store.clone()).unwrap();
+        let handles = offline_handles(store.clone());
         let audit = AuditLog::memory().unwrap();
         let sink = GatewayTagWriteSink::with_audit_log(handles, store.clone(), Some(audit.clone()));
         let target = TagPath::new("rockwell-1/Pressure");

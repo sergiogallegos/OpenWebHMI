@@ -3,9 +3,9 @@ id: CODEX-BS
 title: Explicit memory-tag namespace + honest write results for unknown drivers
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BS — Explicit memory-tag namespace + honest write results
@@ -90,6 +90,16 @@ A script or WS write to a driver id that does not exist fails loudly (matching `
 - **`#![deny(missing_docs)]`** on `crates/scripting` — the new error variant needs a doc comment.
 
 ## Codex log
+
+### 2026-12-28 01:50  codex [GPT-6]
+
+The gateway accepts intentional memory writes under `mem/` with nonblank path segments. Bare names and unknown drivers raise RuntimeError in Python and produce one failed audit result without modifying the store. Native driver addresses retain their slashes. Projects declaring scripts reject drivers named mem or starting with mem/ to prevent shadowing feedback. The sink also checks handles supplied outside project validation. Script-free projects retain existing naming rules. The shipped phase1-demo writer already targets a known driver. See [migration guidance](../../gateway-drivers.md#python-write-targets).
+
+The brief predates BT. Both WebSocket and script writes already use its completion channel. Keep one terminal audit result per write. Queue admission has no success event. Driver success cannot establish physical state. The existing UnknownDriver variant now carries the ID and matches WebSocket wording. Standalone MemorySink embeddings are unchanged.
+
+On Windows, pre-fix tests reproduced unwanted publication for an unknown driver and a bare name. A real Python worker reported unexpected success, and validation allowed ambiguous IDs. The known-driver audit test failed against the pre-BT sink because it reported success on admission. Nine focused tests passed three consecutive runs after the changes, including the worker, both driver outcomes and memory conflicts. Designer completion tests failed on the old hint and passed after updating it. No hardware write or deployment.
+
+Workspace Rust build, documentation, formatting and strict Clippy passed. The first workspace test run failed a Rockwell numeric result assertion during a concurrent build. The original assertion omitted the response. Added diagnostic context without changing the deadline or expected result. The cause remains open. The final serial run passed 345 Rust tests with simulator checks enabled. Three isolated Rockwell repeats and the authenticated CLI test passed separately. The physical mixed bench was skipped. All 334 TypeScript tests, type checks and builds passed. The WebSocket path retained BT's deferred result handling. Direct audit timing assertions here covered the script path.
 
 ## Claude review
 
