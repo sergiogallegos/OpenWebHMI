@@ -104,6 +104,23 @@ export type AuditEntry = {
 
 /** Messages accepted by the gateway from a runtime or designer client. */
 export type RevisionAction="review"|"stage"|"discard"|"publish"|"rollback";
+export type SignalDiagnostic = {
+  quality: Quality | null;
+  changes: number;
+};
+export type DiagnosticReport = {
+  version: number;
+  generation: number;
+  observed_at_ms: number;
+  drivers: boolean[] | null;
+  signals: SignalDiagnostic[] | null;
+  script_failures: number | null;
+};
+export type DiagnosticError =
+  | "permission_denied"
+  | "revision_conflict"
+  | "unavailable"
+  | "too_large";
 export type RevisionState<T = View[]> = {
   version: number;
   generation: number;
@@ -211,9 +228,33 @@ function isApplication(value: unknown, project: string) {
     })
   );
 }
-function revisionToken(value:Record<string,unknown>){
- return typeof value.version==="number" && Number.isSafeInteger(value.version) && value.version>=0 &&
- typeof value.generation==="number" && Number.isSafeInteger(value.generation) && value.generation>=0;
+function nonnegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+function revisionToken(value: Record<string, unknown>) {
+  return nonnegativeInteger(value.version) && nonnegativeInteger(value.generation);
+}
+function diagnosticReport(value: unknown): value is DiagnosticReport {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 6 &&
+    revisionToken(value) &&
+    nonnegativeInteger(value.observed_at_ms) &&
+    (value.script_failures === null || nonnegativeInteger(value.script_failures)) &&
+    (value.drivers === null ||
+      (Array.isArray(value.drivers) &&
+        value.drivers.length <= 256 &&
+        value.drivers.every((connected) => typeof connected === "boolean"))) &&
+    (value.signals === null ||
+      (Array.isArray(value.signals) &&
+        value.signals.length <= 256 &&
+        value.signals.every((signal) =>
+          isRecord(signal) &&
+          Object.keys(signal).length === 2 &&
+          (signal.quality === null || isQuality(signal.quality)) &&
+          nonnegativeInteger(signal.changes)
+        )))
+  );
 }
 function viewSet(value:unknown){
  return Array.isArray(value)&&value.length>0&&value.length<=128&&value.every(isView);
@@ -404,6 +445,7 @@ function isSetpointSpec(spec: unknown): spec is SetpointSpec {
 export type ClientMessage =
   | { kind: "report.request"; job_id?: string; request_id: string; project_id: string; command: ReportCommand }
  | {kind:"project.deploy";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;application:Application|null}
+  | { kind: "project.diagnostics"; request_id: string; project_id: string; version: number; generation: number }
  | {kind:"project.revision";request_id:string;project_id:string;action:RevisionAction;version:number;generation:number;views:View[]|null}
   | { kind: "command.request"; request_id: string; action: string }
   | { kind: "command.lookup"; request_id: string; action: string }
@@ -498,6 +540,10 @@ export type ClientMessage =
 
 /** Messages emitted by the gateway to runtime or designer clients. */
 export type ServerMessage =
+  | ({ kind: "project.diagnostics_result"; request_id: string; project_id: string } & (
+      | { report: DiagnosticReport; error: null }
+      | { report: null; error: DiagnosticError }
+    ))
   | { kind: "report.result"; request_id: string; project_id: string; report: ReportSnapshot | null; error: string | null }
  | {kind:"project.deploy_result";request_id:string;project_id:string;state:RevisionState<Application>|null;error:string|null}
  | {kind:"project.revision_result";request_id:string;project_id:string;state:RevisionState|null;error:string|null}
@@ -749,6 +795,11 @@ export function isClientMessage(value: unknown): value is ClientMessage {
               value.action === "discard") &&
             value.application === null)
       );
+    case "project.diagnostics":
+      return Object.keys(value).length === 5 &&
+        typeof value.request_id === "string" &&
+        typeof value.project_id === "string" &&
+        revisionToken(value);
     case "project.revision":
       return typeof value.request_id==="string" && typeof value.project_id==="string" && revisionToken(value) &&
         (value.action==="stage"?viewSet(value.views):
@@ -944,6 +995,16 @@ export function isServerMessage(value: unknown): value is ServerMessage {
               isApplication(state.previous, value.project_id)))
       );
     }
+    case "project.diagnostics_result":
+      return Object.keys(value).length === 5 &&
+        typeof value.request_id === "string" &&
+        typeof value.project_id === "string" &&
+        (value.report === null
+          ? value.error === "permission_denied" ||
+            value.error === "revision_conflict" ||
+            value.error === "unavailable" ||
+            value.error === "too_large"
+          : value.error === null && diagnosticReport(value.report));
     case "project.revision_result":{
       const state=value.state;
       return typeof value.request_id==="string" && typeof value.project_id==="string" &&

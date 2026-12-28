@@ -282,6 +282,19 @@ impl ProjectStore {
         Ok(Slots::read(&*self.lock_conn()?, id)?.published)
     }
 
+    /// Sample the active project under the revision guard so publication cannot
+    /// race the observation. The callback must not re-enter the project store.
+    pub fn observe_revision<T>(
+        &self,
+        id: &str,
+        sample: impl FnOnce(Project, u64) -> T,
+    ) -> Result<T> {
+        let _guard = self.writer()?;
+        let project = self.load_unlocked(id)?;
+        let generation = Slots::read(&*self.lock_conn()?, id)?.generation;
+        Ok(sample(project, generation))
+    }
+
     /// Apply an authorized change on the gateway's single shared store.
     /// The caller authenticates the actor and requires administration for activation.
     pub fn revise(

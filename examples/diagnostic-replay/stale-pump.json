@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "name": "Clearwater discharge header",
+  "tanks": ["Intake", "Service"],
+  "pumps": ["P-101", "P-102", "P-103"],
+  "speed_pct": 80,
+  "pressure_limit_kpa": 420,
+  "pressure_binding": "header/pressure_legacy"
+}

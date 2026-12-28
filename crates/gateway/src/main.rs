@@ -475,7 +475,7 @@ async fn run_gateway(
     if args.python_release.is_some() {
         project_store = project_store.map(ProjectStore::pin_release);
     }
-    let mut _script_host = None;
+    let mut script_host = None;
     let mut monitor_health = None;
     let driver_handles = if let Some(path) = args.project.as_ref() {
         let project = project::load(path)?;
@@ -588,7 +588,7 @@ async fn run_gateway(
                     );
                 }
             } else {
-                _script_host = spawn_script_runtime(
+                script_host = spawn_script_runtime(
                     &mut tasks,
                     shutdown.clone(),
                     store.clone(),
@@ -649,6 +649,14 @@ async fn run_gateway(
             ),
         );
     }
+    if let Some(host) = &script_host {
+        spawn_cancellable(
+            &mut tasks,
+            shutdown.clone(),
+            auth.observe_script_errors(host.subscribe_events()),
+        );
+    }
+    auth.set_monitor_health(monitor_health.clone());
     let config = server::WebSocketServerConfig {
         store,
         project_store,

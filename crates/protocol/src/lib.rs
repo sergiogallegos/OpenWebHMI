@@ -526,6 +526,34 @@ pub struct ReportSnapshot {
     pub data: Option<String>,
 }
 
+/// Numeric observations for an authorized project revision, ordered by driver ID and tag path.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiagnosticReport {
+    /// Active project version.
+    pub version: u64,
+    /// Editor generation, including unpublished changes.
+    pub generation: u64,
+    /// Gateway observation time since the Unix epoch.
+    pub observed_at_ms: u64,
+    /// Supervised driver sessions, when available.
+    pub drivers: Option<Vec<bool>>,
+    /// Configured signals, when the tag engine is available.
+    pub signals: Option<Vec<SignalDiagnostic>>,
+    /// Observed script error events since listener startup, if continuously monitored.
+    pub script_failures: Option<u64>,
+}
+
+/// Quality history without tag values or paths.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SignalDiagnostic {
+    /// Last recorded quality, absent before first observation.
+    pub quality: Option<Quality>,
+    /// Changes since the first observation of this path.
+    pub changes: u64,
+}
+
 /// Messages from a client to the gateway.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind")]
@@ -671,6 +699,18 @@ pub enum ClientMessage {
         generation: u64,
         /// Schema 1 application on stage or optional review preflight. Parsed after authentication.
         application: Option<serde_json::Value>,
+    },
+    /// Collect a bounded read-only report for one pinned project.
+    #[serde(rename = "project.diagnostics")]
+    ProjectDiagnostics {
+        /// Client correlation id.
+        request_id: String,
+        /// Selected project.
+        project_id: String,
+        /// Expected active version.
+        version: u64,
+        /// Expected editor generation.
+        generation: u64,
     },
     /// Review or update the versioned view set.
     #[serde(rename = "project.revision")]
@@ -992,6 +1032,18 @@ pub enum ServerMessage {
         /// Complete deployment state on success.
         state: Option<Box<RevisionState<Application>>>,
         /// Reason for rejection on failure.
+        error: Option<String>,
+    },
+    /// Read-only observations or a fixed rejection code.
+    #[serde(rename = "project.diagnostics_result")]
+    ProjectDiagnosticsResult {
+        /// Client correlation id.
+        request_id: String,
+        /// Selected project.
+        project_id: String,
+        /// Present only for an authorized matching revision.
+        report: Option<DiagnosticReport>,
+        /// Fixed rejection code.
         error: Option<String>,
     },
     /// Result of a versioned view operation.

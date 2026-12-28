@@ -1,6 +1,8 @@
 //! Offline machine authoring and authenticated gateway screen drafts.
 #![deny(missing_docs)]
+mod diagnostics;
 mod gateway;
+mod impact;
 mod machine;
 mod merge;
 mod package;
@@ -308,6 +310,7 @@ fn commands() -> Value {
                 ),
                 ("project inspect", "DIR"),
                 ("project validate", "DIR [--revision EXPECTED]"),
+                ("project impact", "DIR --tag PATH [--revision EXPECTED]"),
                 (
                     "project preview",
                     "DIR [--base BASE] | --spec FILE | --requirements FILE",
@@ -350,7 +353,10 @@ fn commands() -> Value {
         ),
         (
             "gateway_read",
-            &[("project reconcile", "DRAFT.json --reviewed ID")][..],
+            &[
+                ("project reconcile", "DRAFT.json --reviewed ID"),
+                ("gateway diagnostics", "PROJECT --version N --generation N"),
+            ][..],
         ),
         (
             "stage_draft",
@@ -388,6 +394,8 @@ fn run(args: &[String]) -> Result<Value> {
             "commands": commands(), "exit_codes":{"0":"success","2":"diagnostic"}
         })),
         ["target", rest @ ..] => target::run(rest, &palettes),
+        ["gateway", "diagnostics", rest @ ..] => diagnostics::run(rest),
+        ["project", "impact", rest @ ..] => impact::run(rest, &palettes),
         ["project", "pull", id, "--out", file] => screens::pull(id, file),
         ["project", "changes", file] => screens::changes(file),
         ["project", "submit", file, "--reviewed", reviewed] => screens::submit(file, reviewed),

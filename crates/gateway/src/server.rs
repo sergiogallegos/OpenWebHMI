@@ -43,6 +43,7 @@ use tracing::{debug, info, warn};
 use crate::project::{DriverHandles, WriteCommand, WriteEnqueueError};
 
 mod commands;
+mod diagnostics;
 mod limits;
 pub mod observability;
 
@@ -194,6 +195,7 @@ pub struct AuthContext {
     sessions: SessionManager,
     write_project: Option<String>,
     deployment_project: Option<String>,
+    diagnostics: diagnostics::Sources,
     live: Option<Arc<tokio::sync::RwLock<LiveProject>>>,
     reports: Vec<Arc<crate::reports::Reports>>,
     commands: Option<Arc<commands::Policy>>,
@@ -247,6 +249,7 @@ impl AuthContext {
             sessions,
             write_project: None,
             deployment_project: None,
+            diagnostics: diagnostics::Sources::default(),
             live: None,
             reports: Vec::new(),
             commands: None,
@@ -1629,6 +1632,53 @@ where
                         request_id,
                         project_id,
                         state,
+                        error,
+                    },
+                )
+                .await;
+            }
+            ClientMessage::ProjectDiagnostics {
+                request_id,
+                project_id,
+                version,
+                generation,
+            } => {
+                let result = match (&session, &project_store, &auth) {
+                    (Some(user), Some(projects), Some(context))
+                        if !preview
+                            && context.deployment_project.as_ref() == Some(&project_id)
+                            && user
+                                .roles
+                                .iter()
+                                .any(|role| role.allows(Permission::AuthorProject)) =>
+                    {
+                        if live.is_some() {
+                            Err("unavailable")
+                        } else {
+                            context
+                                .diagnostics
+                                .collect(
+                                    projects,
+                                    &store,
+                                    &driver_handles,
+                                    &project_id,
+                                    (version, generation),
+                                )
+                                .await
+                        }
+                    }
+                    _ => Err("permission_denied"),
+                };
+                let (report, error) = match result {
+                    Ok(report) => (Some(report), None),
+                    Err(code) => (None, Some(code.to_owned())),
+                };
+                send_message(
+                    &out_tx,
+                    ServerMessage::ProjectDiagnosticsResult {
+                        request_id,
+                        project_id,
+                        report,
                         error,
                     },
                 )

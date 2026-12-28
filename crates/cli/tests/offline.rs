@@ -1451,6 +1451,77 @@ fn pump_source_round_trips_through_review_and_local_rollback() {
 }
 
 #[test]
+fn stale_pressure_binding_replay_checks_the_reviewed_candidate_without_activation() {
+    const BASE: &str = "RBwH1uXno-A6e9IT1R4gtNc1BT-y_Nj6EZQJDznKXxw";
+    const CANDIDATE: &str = "vrG2utgxKj56ZrqceIRV5k9VtbLknFQPoPCp24H2NSw";
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let stale = include_str!("../../../examples/diagnostic-replay/stale-pump.json");
+    fs::write(root.join("stale.json"), stale).unwrap();
+    let failure = run(root, &["project", "plan", "--pump", "stale.json"], 2);
+    assert_eq!(failure["code"], "binding");
+    assert_eq!(failure["file"], "stale.json");
+    assert!(failure.get("revision").is_none());
+    assert_eq!(fs::read_dir(root).unwrap().count(), 1);
+
+    let fixed = stale.replace("header/pressure_legacy", "header/pressure");
+    fs::write(root.join("fixed.json"), fixed).unwrap();
+    fs::write(
+        root.join("base.json"),
+        include_str!("../../../examples/authoring/pump.json"),
+    )
+    .unwrap();
+    for (dir, source, revision) in [
+        ("base", "base.json", BASE),
+        ("candidate", "fixed.json", CANDIDATE),
+    ] {
+        let prepared = run(root, &["project", "init", dir, "--pump", source], 0);
+        assert_eq!(prepared["revision"], revision);
+    }
+
+    let snapshot = || {
+        ["base", "candidate"].map(|dir| {
+            let project = root.join(dir);
+            assert_eq!(fs::read_dir(&project).unwrap().count(), 4);
+            assert_eq!(fs::read_dir(project.join("views")).unwrap().count(), 1);
+            [
+                "pump.spec.json",
+                "AGENTS.md",
+                "mapping.json",
+                "views/diagnostics.json",
+            ]
+            .map(|file| fs::read(project.join(file)).unwrap())
+        })
+    };
+    let original = snapshot();
+    let mismatch = run(
+        root,
+        &["project", "validate", "candidate", "--revision", BASE],
+        2,
+    );
+    assert_eq!(mismatch["code"], "revision_mismatch");
+    let recovery = run(
+        root,
+        &["project", "validate", "candidate", "--revision", CANDIDATE],
+        0,
+    );
+    assert_eq!(recovery["revision"], CANDIDATE);
+    let diff = run(root, &["project", "diff", "base", "candidate"], 0);
+    assert_eq!(diff["changed_files"], json!(["pump.spec.json"]));
+    let preview = run(root, &["project", "preview", "candidate"], 0);
+    assert_eq!(preview["revision"], CANDIDATE);
+    assert_eq!(preview["simulation"], true);
+    assert_eq!(
+        preview["view"]["root"]["props"]["tagPaths"][2],
+        "header/pressure"
+    );
+    assert_eq!(preview["signals"][2]["access"], "simulation");
+    assert_eq!(snapshot(), original);
+    assert_eq!(fs::read_to_string(root.join("stale.json")).unwrap(), stale);
+    assert_eq!(fs::read_dir(root).unwrap().count(), 5);
+}
+
+#[test]
 fn pump_rejects_unknown_bindings_and_inconsistent_inputs_before_writing() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();

@@ -33,13 +33,7 @@ impl Observability {
         monitor: Option<DriverHealth>,
         sockets: WebSocketMetrics,
     ) -> Self {
-        let mut handles: Vec<_> = config.driver_handles.iter().collect();
-        handles.sort_unstable_by_key(|(id, _)| id.as_str());
-        let drivers = handles
-            .into_iter()
-            .map(|(_, handle)| handle.health())
-            .chain(monitor)
-            .collect();
+        let drivers = super::diagnostics::driver_health(&config.driver_handles, monitor);
         Self {
             tags: config.store.clone(),
             projects: config.project_store.clone(),

@@ -6,7 +6,7 @@
 
 Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the board. Results below come from bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**159 briefs** · 57 merged · 16 submitted · 43 in progress · 42 open · 1 rejected (AP). The open count includes superseded BB.
+**159 briefs** · 57 merged · 16 submitted · 44 in progress · 41 open · 1 rejected (AP). The open count includes superseded BB.
 
 **[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
@@ -32,7 +32,7 @@ Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the boar
 | P1 | Python on Linux · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. [Live activation](../python-environments.md#publish-and-roll-back-live-on-linux) passed handler, dependency and report rollback on Linux. Experimental [SQLite batch records](../python-databases.md) (EE, Phase 5) survived live rollback and appeared in both report formats. [Offline backup, pruning and restore](../python-databases.md#offline-backup) passed a Linux gateway restart. [Scheduled jobs](../python-jobs.md) passed simulated tag reads, SQLite inserts, cancellation and timeout recovery. [On-demand jobs](../python-on-demand.md) returned matching private results in Runtime, Designer and the CLI. [Private job history](../python-on-demand.md#search-private-job-history) survived deployment and restart. Both browser clients refreshed active runs automatically and supported [role-filtered job catalogs](../python-on-demand.md#configure-a-job-catalog) with separate queues. [Typed inputs](../python-on-demand.md#declare-typed-job-parameters) passed offline, CLI and browser batch calculations. [Six capacity trials](../python-capacity.md) kept a 50 ms Modbus handler active alongside eight jobs and one report. Two logical CPUs had little spare capacity. [Project calculation limits](../python-capacity.md#configure-calculation-limits) now support shared slots, per-worker budgets and administrator diagnostics. [Scheduled history](../python-jobs.md#inspect-schedule-history) records attempts across restarts with optional retries, missed-period policies and shared calculation budgets. Additional targets and native packages remain open. |
 | P1 | Python on Windows · EB, EC, EE | [Pinned handlers](../python-environments.md#reproduce-the-windows-test) passed offline installation and restart-based upgrade and rollback with a local wheel and simulated Modbus (2468 → 2469 → 2468). Rust tests cover SQLite maintenance locks, history, retries and queued cancellation across restart. The formatter test checks 24 PDF rows and CSV quoting. Windows worker budgets, live publication, database maintenance CLI and browser job execution remain open. |
 | P1 | Portable setup and browser inspection · EY, DQ, CN, EZ | [Windows kit](../deployment/portable-windows.md) from `39129ba` passed Chrome sign-in, live signals, browser simulation and recovery on a developer PC. [Checksum and limits](tasks/CODEX-EY-portable-first-run.md#codex-log). Clean offline hosts and container verification remain open. EZ [read-only inspection](../agent-projects.md#inspect-live-bindings) passed paired Chrome checks on Windows with a simulated Rockwell tag and independent operator and draft sessions. Hardware and other platforms remain unverified. |
-| P1 | Maintenance · CJ, FA | CJ [gateway probes and JSON logs](../architecture.md#gateway-observability) passed Windows loopback checks. FA is next for authorized CLI reports and offline reproduction against a known revision. Offline tag impact queries remain open. |
+| P1 | Maintenance · CJ, FA | CJ [gateway probes and JSON logs](../architecture.md#gateway-observability) and FA [authenticated reports, offline tag impact and stale binding recovery](../diagnostic-replay.md) passed Windows loopback and fixture checks. Python references require manual review. Linux live release switching is excluded from diagnostic collection. |
 | Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
 | P1 | Deployment · DR, ED | [Deployment CLI](../application-deployment.md) passed authenticated preflight, staging, publication and rollback on a running [Linux transfer station](../pump-station.md#verify-a-selection-on-a-local-gateway). A [read-only Modbus monitor](../application-deployment.md#deploy-read-only-modbus-mappings) can also swap compatible input mappings and change polling. Python-only publication uses a local owner-only CLI. Other drivers, endpoint changes and full project replacement remain open. |
@@ -51,7 +51,7 @@ The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leav
 | Scope | Open | In progress | Submitted | Merged | Rejected |
 |---|---:|---:|---:|---:|---:|
 | Phases 0–3 | 0 | 0 | 0 | 22 | 0 |
-| Phase 4 | 28 | 27 | 12 | 35 | 1 |
+| Phase 4 | 27 | 28 | 12 | 35 | 1 |
 | Phase 5 | 14 | 16 | 4 | 0 | 0 |
 
 **Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. Reuse EP for a two-drive template, the cooling loop and machine examples. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
@@ -64,10 +64,10 @@ review remain in the task rows below.
 
 | Role | Ongoing responsibilities | Next assignment |
 |---|---|---|
-| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Review CJ and define the authorized FA report fields and revision checks |
-| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Connect FA diagnostics to existing gateway health and revision data |
-| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Review report readability and stale binding recovery instructions |
-| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Verify report redaction, denied access, offline replay and absence of writes |
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Review FA and coordinate the paired EF component contract |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Define EF source validation, dependency metadata and package checks |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Verify a custom EF component through the shared renderer in Designer and Runtime |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Check EF round trips, rejected packages and browser behavior |
 
 **Milestone handoff.** The architect assigns distinct files and identifies shared
 contracts before parallel work begins. Backend and frontend engineers pair Rust
@@ -139,7 +139,7 @@ See ED and DR for deployment progress.
 | CODEX-EJ | Build local architecture HTML handbook excluded from website publishing | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-EJ-local-architecture-html.md`](tasks/CODEX-EJ-local-architecture-html.md) |
 | CODEX-EK | Evaluate and standardize compatible frontend tooling on Bun | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-EK-bun-tooling-compatibility.md`](tasks/CODEX-EK-bun-tooling-compatibility.md) |
 | CODEX-EA | Reconcile project engineering scripting and deployment direction | codex | submitted | 2026-09-29 codex [GPT-6] | [`CODEX-EA-project-engineering-direction.md`](tasks/CODEX-EA-project-engineering-direction.md) |
-| CODEX-FA | Reproduce gateway faults from read-only diagnostic reports | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FA-maintenance-diagnostics.md`](tasks/CODEX-FA-maintenance-diagnostics.md) |
+| CODEX-FA | Reproduce gateway faults from read-only diagnostic reports | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-FA-maintenance-diagnostics.md`](tasks/CODEX-FA-maintenance-diagnostics.md) |
 | CODEX-FB | Keep live tag snapshots and updates consistent across reconnects | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-FB-live-tag-resynchronization.md`](tasks/CODEX-FB-live-tag-resynchronization.md) |
 | CODEX-FC | Propagate signal age and quality across acquisition and consumers | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-FC-signal-freshness.md`](tasks/CODEX-FC-signal-freshness.md) |
 | CODEX-FD | Persist alarm occurrence identity and coordinate acknowledgments | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-FD-alarm-occurrences.md`](tasks/CODEX-FD-alarm-occurrences.md) |

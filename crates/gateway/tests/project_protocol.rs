@@ -634,7 +634,7 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
         TagStore::new(),
         Some(store.clone()),
         DriverHandles::new(),
-        server::AuthContext::new(users, sessions),
+        server::AuthContext::new(users, sessions).with_deployment_project("demo".into()),
     ));
 
     // The password login creates another JWT with the same header and a new payload.
@@ -676,6 +676,30 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
     let author = [("OWHMI_TOKEN", designer.as_str())];
     let denied = [("OWHMI_TOKEN", operator.as_str())];
     let login = [("OWHMI_USER", "engineer"), ("OWHMI_PASSWORD", password)];
+    let version = original.version.to_string();
+    let mut collect = [
+        "gateway",
+        "diagnostics",
+        "demo",
+        "--version",
+        &version,
+        "--generation",
+        "0",
+    ];
+    assert_eq!(run(&collect, &denied, 2).await["code"], "gateway_auth");
+    let snapshot = run(&collect, &author, 0).await;
+    assert_eq!(snapshot["version"], original.version);
+    assert_eq!(snapshot["signals"].as_array().unwrap().len(), 1);
+    assert!(snapshot["signals"][0]["quality"].is_null());
+    for private in ["127.0.0.1", "rockwell-1", "Before"] {
+        assert!(!snapshot.to_string().contains(private));
+    }
+    collect[6] = "1";
+    assert_eq!(run(&collect, &author, 2).await["code"], "revision_conflict");
+    collect[2] = "other";
+    assert_eq!(run(&collect, &author, 2).await["code"], "gateway_auth");
+    assert_eq!(store.load("demo").unwrap().version, original.version);
+    assert!(fs::read_dir(checkout.path()).unwrap().next().is_none());
     let pull = ["project", "pull", "demo", "--out", "draft.json"];
     run(&pull, &author, 0).await;
     let file = checkout.path().join("draft.json");

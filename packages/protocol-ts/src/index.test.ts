@@ -496,6 +496,18 @@ it("keeps Boolean command targets and values off the wire", () => {
   expect(isServerMessage({ ...result, outcome: "running" })).toBe(false);
 });
 
+it("accepts bounded diagnostic observations without raw values", () => {
+  const request = {kind:"project.diagnostics",project_id:"demo",request_id:"review",version:5,generation:1};
+  expect(isClientMessage(request)).toBe(true);
+  expect(isClientMessage({...request,version:-1})).toBe(false);
+  const report = {version:5,generation:1,observed_at_ms:100,drivers:[false],signals:[{quality:null,changes:0}],script_failures:null};
+  const result = {kind:"project.diagnostics_result",project_id:"demo",request_id:"review",report,error:null};
+  expect(isServerMessage(result)).toBe(true);
+  expect(isServerMessage({...result,report:{...report,signals:[{quality:"good",changes:1,value:33}]}})).toBe(false);
+  expect(isServerMessage({...result,report:{...report,drivers:Array(257).fill(true)}})).toBe(false);
+  expect(isServerMessage({...result,report:null,error:"permission_denied"})).toBe(true);
+});
+
 it("checks revision requests and correlated results",()=>{
  const request={kind:"project.revision",project_id:"demo",request_id:"review",action:"publish",version:5,generation:1,views:null};
  expect(isClientMessage(request)).toBe(true);

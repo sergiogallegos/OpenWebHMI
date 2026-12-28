@@ -41,6 +41,7 @@ pub struct TagSnapshot {
 const BROADCAST_CAPACITY: usize = 1024;
 
 struct TagSlot {
+    quality_changes: u64,
     last: Option<TagSnapshot>,
     tx: broadcast::Sender<TagSnapshot>,
 }
@@ -144,6 +145,13 @@ impl TagStore {
             snap.value = previous.value.clone();
             snap.driver_ts_ms = previous.driver_ts_ms;
         }
+        if slot
+            .last
+            .as_ref()
+            .is_some_and(|previous| previous.quality != snap.quality)
+        {
+            slot.quality_changes = slot.quality_changes.saturating_add(1);
+        }
         slot.last = Some(snap.clone());
         self.inner.updates.fetch_add(1, Ordering::Relaxed);
         let _ = slot.tx.send(snap);
@@ -172,6 +180,14 @@ impl TagStore {
         let mut guard = self.inner.slots.write().expect("tag store rwlock poisoned");
         let slot = guard.entry(path.into()).or_insert_with(make_empty_slot);
         (slot.last.clone(), slot.tx.subscribe())
+    }
+
+    /// Read only quality and its transition count, without creating a subscription.
+    pub fn quality_history(&self, path: impl Into<TagPath>) -> Option<(Quality, u64)> {
+        let path = path.into();
+        let slots = self.inner.slots.read().ok()?;
+        let slot = slots.get(&path)?;
+        Some((slot.last.as_ref()?.quality, slot.quality_changes))
     }
 
     /// Read the current snapshot for `path`, if any has been published.
@@ -204,7 +220,11 @@ impl Default for TagStore {
 
 fn make_empty_slot() -> TagSlot {
     let (tx, _) = broadcast::channel(BROADCAST_CAPACITY);
-    TagSlot { last: None, tx }
+    TagSlot {
+        last: None,
+        tx,
+        quality_changes: 0,
+    }
 }
 
 fn now_ms() -> u64 {
@@ -233,6 +253,9 @@ mod tests {
         publisher.invalidate("speed", Quality::Bad, "lost");
         publisher.invalidate("speed", Quality::Stale, "timeout");
         assert_eq!(store.updates_total(), 4);
+        assert_eq!(store.quality_history("speed"), Some((Quality::Bad, 2)));
+        assert_eq!(store.quality_history("missing"), None);
+        assert_eq!(store.len(), 1);
         assert_eq!(TagStore::new().updates_total(), 0);
     }
 
