@@ -5,7 +5,7 @@ use std::net::IpAddr;
 use std::net::SocketAddr;
 use std::str::FromStr;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anyhow::Context;
 use futures_util::{SinkExt, StreamExt};
@@ -25,7 +25,7 @@ use openwebhmi_scripting::{ScriptEvent, ScriptHost, ScriptStatus};
 use openwebhmi_tag_engine::{TagSnapshot, TagStore};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpListener;
-use tokio::sync::mpsc::{self, error::TrySendError};
+use tokio::sync::mpsc;
 use tokio::sync::{Semaphore, oneshot};
 use tokio::task::JoinSet;
 use tokio::time::Instant as TokioInstant;
@@ -50,6 +50,8 @@ use limits::{LoginLimiter, LoginRejection};
 type OutboundTx = mpsc::Sender<ServerMessage>;
 type Forwarder = AbortOnDropHandle<()>;
 const OUTBOUND_CAPACITY: usize = 256;
+const PING_INTERVAL: Duration = Duration::from_secs(20);
+const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
 const MAX_BACKUP_HEADER_BYTES: usize = 32 * 1024;
 /// Maximum compressed restore request size when the gateway uses its default configuration.
@@ -60,12 +62,37 @@ static DEFAULT_ALARM_ENGINE: OnceLock<Arc<Mutex<AlarmEngineHandle>>> = OnceLock:
 static DEFAULT_SCRIPT_HOST: OnceLock<ScriptHost> = OnceLock::new();
 static DEFAULT_AUDIT_LOG: OnceLock<AuditLog> = OnceLock::new();
 static BACKUP_DOWNLOADS: OnceLock<Mutex<HashMap<String, BackupDownload>>> = OnceLock::new();
+const BACKUP_DOWNLOAD_TTL: Duration = Duration::from_secs(5 * 60);
 
 struct BackupDownload {
     project_id: String,
     archive: Vec<u8>,
-    expires_at: Instant,
+    expires_at: TokioInstant,
     peer_ip: IpAddr,
+}
+
+fn register_backup(
+    downloads: &Mutex<HashMap<String, BackupDownload>>,
+    token: String,
+    project_id: String,
+    archive: Vec<u8>,
+    peer_ip: IpAddr,
+) -> Result<(), &'static str> {
+    let mut downloads = downloads
+        .lock()
+        .map_err(|_| "backup token registry lock poisoned")?;
+    let now = TokioInstant::now();
+    downloads.retain(|_, download| download.expires_at > now);
+    downloads.insert(
+        token,
+        BackupDownload {
+            project_id,
+            archive,
+            expires_at: now + BACKUP_DOWNLOAD_TTL,
+            peer_ip,
+        },
+    );
+    Ok(())
 }
 
 #[derive(Default)]
@@ -328,6 +355,26 @@ pub async fn serve_with_project_store_driver_handles_auth_and_shutdown(
     .await
 }
 
+const ACCEPT_BACKOFF: Duration = Duration::from_millis(100);
+
+async fn accept_socket<T, F: Future<Output = std::io::Result<T>>>(
+    local_addr: SocketAddr,
+    mut accept: impl FnMut() -> F,
+) -> anyhow::Result<T> {
+    loop {
+        match accept().await {
+            Ok(client) => return Ok(client),
+            Err(error) if error.kind() == std::io::ErrorKind::Unsupported => {
+                return Err(error).context("listener does not support accept");
+            }
+            Err(error) => {
+                warn!(%local_addr, %error, "accept failed, retrying");
+                tokio::time::sleep(ACCEPT_BACKOFF).await;
+            }
+        }
+    }
+}
+
 /// Serve backup/restore HTTP side-channel requests from an already-bound listener.
 pub async fn serve_backup_http(
     listener: TcpListener,
@@ -342,7 +389,7 @@ pub async fn serve_backup_http(
     info!(%local_addr, tls = tls.is_some(), "backup HTTP side-channel listening");
 
     loop {
-        let (stream, peer_addr) = listener.accept().await.context("accept failed")?;
+        let (stream, peer_addr) = accept_socket(local_addr, || listener.accept()).await?;
         let project_store = project_store.clone();
         let auth = auth.clone();
         let tls = tls.clone();
@@ -413,15 +460,19 @@ pub async fn serve_websocket(
     info!(%local_addr, tls = config.tls.is_some(), "gateway listening");
 
     loop {
-        let (stream, peer_addr) = tokio::select! {
-            _ = shutdown.cancelled() => return Ok(()),
-            result = tasks.join_next(), if !tasks.is_empty() => {
-                if let Some(Err(err)) = result {
-                    warn!(error = %err, "connection task failed");
+        // Reaping completed clients must not restart a pending accept backoff.
+        let accept = accept_socket(local_addr, || listener.accept());
+        tokio::pin!(accept);
+        let (stream, peer_addr) = loop {
+            tokio::select! {
+                _ = shutdown.cancelled() => return Ok(()),
+                result = tasks.join_next(), if !tasks.is_empty() => {
+                    if let Some(Err(err)) = result {
+                        warn!(error = %err, "connection task failed");
+                    }
                 }
-                continue;
+                result = &mut accept => break result?,
             }
-            result = listener.accept() => result.context("accept failed")?,
         };
         let Ok(admission) = admissions.clone().try_acquire_owned() else {
             debug!(%peer_addr, "WebSocket connection limit reached");
@@ -494,6 +545,19 @@ where
     .await
 }
 
+fn expired_session_close() -> (CloseFrame, Option<ServerMessage>) {
+    (
+        CloseFrame {
+            code: CloseCode::Policy,
+            reason: "session expired".into(),
+        },
+        Some(ServerMessage::Error {
+            code: "auth.required".into(),
+            message: "session expired".into(),
+        }),
+    )
+}
+
 #[expect(
     clippy::result_large_err,
     reason = "WebSocket handshake callback uses the upstream HTTP response error type"
@@ -542,48 +606,72 @@ where
 
     let (mut sink, mut incoming) = ws.split();
     let (out_tx, mut out_rx) = mpsc::channel::<ServerMessage>(OUTBOUND_CAPACITY);
-    let (close_tx, mut close_rx) = oneshot::channel::<(CloseFrame, Option<ServerMessage>)>();
+    let (close_tx, close_rx) = oneshot::channel::<(CloseFrame, Option<ServerMessage>)>();
+    let (activity, mut expiry) =
+        tokio::sync::watch::channel((TokioInstant::now() + IDLE_TIMEOUT, None::<TokioInstant>));
 
     let writer_shutdown = shutdown.clone();
     let mut writer = AbortOnDropHandle::new(tokio::spawn(async move {
-        let close = loop {
-            tokio::select! {
-                biased;
-                _ = writer_shutdown.cancelled() => {
-                    break Some(CloseFrame {
-                        code: CloseCode::Away,
-                        reason: "gateway shutting down".into(),
-                    });
-                }
-                result = &mut close_rx => {
-                    let Ok((frame, notice)) = result else { break None };
-                    if let Some(notice) = notice && let Ok(json) = serde_json::to_string(&notice) {
-                        let _ = sink.send(Message::Text(json.into())).await;
-                    }
-                    break Some(frame);
-                }
-                message = out_rx.recv() => {
-                    let Some(message) = message else {
-                        break None;
-                    };
-                    let json = match serde_json::to_string(&message) {
-                        Ok(json) => json,
-                        Err(err) => {
-                            warn!(error = %err, "failed to serialize server message");
-                            continue;
+        let pump = async {
+            let mut ping =
+                tokio::time::interval_at(TokioInstant::now() + PING_INTERVAL, PING_INTERVAL);
+            ping.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                let frame = tokio::select! {
+                    biased;
+                    _ = ping.tick() => Message::Ping(Default::default()),
+                    message = out_rx.recv() => {
+                        let Some(message) = message else { break };
+                        match serde_json::to_string(&message) {
+                            Ok(json) => Message::Text(json.into()),
+                            Err(err) => {
+                                warn!(error = %err, "failed to serialize server message");
+                                continue;
+                            }
                         }
-                    };
-
-                    if let Err(err) = sink.send(Message::Text(json.into())).await {
-                        debug!(error = %err, "failed to send websocket message");
-                        break None;
                     }
+                };
+                if let Err(err) = sink.send(frame).await {
+                    debug!(error = %err, "failed to send websocket message");
+                    break;
                 }
             }
         };
-        if let Some(frame) = close {
-            let _ =
-                tokio::time::timeout(CLOSE_TIMEOUT, sink.send(Message::Close(Some(frame)))).await;
+        // Supervise the entire send, including a blocked socket flush. Dropping
+        // out_rx releases readers and forwarders waiting for outbound capacity.
+        let watchdog = async {
+            loop {
+                let (end, session_expiry) = *expiry.borrow_and_update();
+                tokio::select! {
+                    biased;
+                    changed = expiry.changed() => if changed.is_err() { break false },
+                    _ = tokio::time::sleep_until(end) => break session_expiry.is_some_and(|expires| expires <= TokioInstant::now()),
+                }
+            }
+        };
+        let close = tokio::select! {
+            biased;
+            _ = writer_shutdown.cancelled() => Some((CloseFrame {
+                code: CloseCode::Away,
+                reason: "gateway shutting down".into(),
+            }, None)),
+            result = close_rx => result.ok(),
+            expired = watchdog => if expired { Some(expired_session_close()) } else { Some((CloseFrame {
+                code: CloseCode::Away,
+                reason: "connection timed out".into(),
+            }, None)) },
+            _ = pump => None,
+        };
+        if let Some((frame, notice)) = close {
+            let _ = tokio::time::timeout(CLOSE_TIMEOUT, async {
+                if let Some(notice) = notice
+                    && let Ok(json) = serde_json::to_string(&notice)
+                {
+                    let _ = sink.send(Message::Text(json.into())).await;
+                }
+                let _ = sink.send(Message::Close(Some(frame))).await;
+            })
+            .await;
         }
     }));
 
@@ -601,13 +689,14 @@ where
             }
             Err(err) => {
                 debug!(error = %err, "websocket session token rejected");
-                try_send_message(
+                send_message(
                     &out_tx,
                     ServerMessage::Error {
                         code: "auth.required".to_string(),
                         message: "session token is invalid or expired".to_string(),
                     },
-                );
+                )
+                .await;
                 drop(out_tx);
                 let _ = tokio::time::timeout_at(deadline, &mut writer).await;
                 return Ok(());
@@ -615,6 +704,22 @@ where
         },
         _ => None,
     };
+    let refresh_idle = |authentication: TokioInstant, signed_in: bool| {
+        let idle = TokioInstant::now() + IDLE_TIMEOUT;
+        // Allow the reader to send its session-expired notice first. A stalled
+        // reply must not hold this connection past the close grace period.
+        let end = if auth.is_some() {
+            idle.min(
+                authentication
+                    .checked_add(CLOSE_TIMEOUT)
+                    .unwrap_or(authentication),
+            )
+        } else {
+            idle
+        };
+        activity.send_replace((end, signed_in.then_some(authentication)));
+    };
+    refresh_idle(authentication_deadline.deadline(), session.is_some());
     let mut command_token = token;
     let mut command_offer = None;
     let mut open_views: Option<OpenProjectViews> = None;
@@ -631,22 +736,19 @@ where
             }
             _ = &mut authentication_deadline, if auth.is_some() => {
                 if session.is_some() {
-                    close_notice = Some(ServerMessage::Error {
-                        code: "auth.required".into(),
-                        message: "session expired".into(),
-                    });
-                    close_frame = Some(CloseFrame {
-                        code: CloseCode::Policy,
-                        reason: "session expired".into(),
-                    });
+                    let (frame, notice) = expired_session_close();
+                    close_notice = notice;
+                    close_frame = Some(frame);
                 }
                 break;
             },
+            _ = out_tx.closed() => break,
             item = incoming.next() => item,
         };
         let Some(item) = item else {
             break;
         };
+        refresh_idle(authentication_deadline.deadline(), session.is_some());
         let message = match item {
             Ok(message) => message,
             Err(err) => {
@@ -670,13 +772,14 @@ where
         }
 
         if message.is_binary() {
-            try_send_message(
+            send_message(
                 &out_tx,
                 ServerMessage::Error {
                     code: "protocol.binary_unsupported".to_string(),
                     message: "v1 uses JSON only".to_string(),
                 },
-            );
+            )
+            .await;
             continue;
         }
 
@@ -688,13 +791,14 @@ where
         let client_message = match serde_json::from_str::<ClientMessage>(&text) {
             Ok(message) => message,
             Err(err) => {
-                try_send_message(
+                send_message(
                     &out_tx,
                     ServerMessage::Error {
                         code: "protocol.parse".to_string(),
                         message: err.to_string(),
                     },
-                );
+                )
+                .await;
                 continue;
             }
         };
@@ -709,12 +813,12 @@ where
         match client_message {
             ClientMessage::AuthLogin { username, password } => {
                 let Some(auth) = auth.as_ref() else {
-                    send_error(&out_tx, "auth.unavailable", "auth is not enabled".into());
+                    send_error(&out_tx, "auth.unavailable", "auth is not enabled".into()).await;
                     continue;
                 };
                 // The user store accepts usernames of at most 64 bytes.
                 if username.len() > 64 {
-                    send_login_failure(&out_tx, "invalid username or password");
+                    send_login_failure(&out_tx, "invalid username or password").await;
                     continue;
                 }
                 let attempt = match logins.begin(peer_addr.ip().to_canonical(), &username) {
@@ -728,7 +832,7 @@ where
                                 "login temporarily unavailable; try again later"
                             }
                         };
-                        send_login_failure(&out_tx, reason);
+                        send_login_failure(&out_tx, reason).await;
                         continue;
                     }
                 };
@@ -767,7 +871,7 @@ where
                     Ok(result) => result,
                     Err(err) => {
                         warn!(error = %err, "auth login task failed");
-                        send_error(&out_tx, "auth.unavailable", "internal auth error".into());
+                        send_error(&out_tx, "auth.unavailable", "internal auth error".into()).await;
                         continue;
                     }
                 };
@@ -787,6 +891,7 @@ where
                                     .checked_add(lifetime)
                                     .context("invalid session lifetime")?;
                                 authentication_deadline.as_mut().reset(expires);
+                                refresh_idle(expires, true);
                                 let roles = user
                                     .roles
                                     .iter()
@@ -803,7 +908,7 @@ where
                                     subscriptions.clear().await;
                                 }
                                 session = Some(verified);
-                                try_send_message(
+                                send_message(
                                     &out_tx,
                                     ServerMessage::AuthResult {
                                         session_token: Some(token),
@@ -811,15 +916,16 @@ where
                                         roles,
                                         error: None,
                                     },
-                                );
+                                )
+                                .await;
                             }
-                            Err(err) => send_error(&out_tx, "auth.session", err.to_string()),
+                            Err(err) => send_error(&out_tx, "auth.session", err.to_string()).await,
                         }
                     }
                     Ok(None) => {
-                        send_login_failure(&out_tx, "invalid username or password");
+                        send_login_failure(&out_tx, "invalid username or password").await;
                     }
-                    Err(err) => send_error(&out_tx, "auth.login", err.to_string()),
+                    Err(err) => send_error(&out_tx, "auth.login", err.to_string()).await,
                 }
             }
             ClientMessage::AuthLogout => {
@@ -834,6 +940,7 @@ where
                     authentication_deadline
                         .as_mut()
                         .reset(TokioInstant::now() + limits.handshake_timeout());
+                    refresh_idle(authentication_deadline.deadline(), false);
                 }
                 command_token = None;
                 command_offer = None;
@@ -841,7 +948,7 @@ where
                 if auth.is_some() {
                     subscriptions.clear().await;
                 }
-                try_send_message(
+                send_message(
                     &out_tx,
                     ServerMessage::AuthResult {
                         session_token: None,
@@ -849,7 +956,8 @@ where
                         roles: Vec::new(),
                         error: None,
                     },
-                );
+                )
+                .await;
             }
             ClientMessage::AlarmSubscribe {
                 project_id,
@@ -861,7 +969,9 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadTags,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(engine) = DEFAULT_ALARM_ENGINE.get() else {
@@ -869,7 +979,8 @@ where
                         &out_tx,
                         "alarm.unavailable",
                         "alarm engine is not enabled".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 if subscriptions.alarms.contains_key(&project_id)
@@ -894,7 +1005,8 @@ where
                             &out_tx,
                             "alarm.unavailable",
                             "alarm project unavailable".into(),
-                        );
+                        )
+                        .await;
                         continue;
                     }
                 };
@@ -918,7 +1030,9 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::WriteTags,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(engine) = DEFAULT_ALARM_ENGINE.get() else {
@@ -926,7 +1040,8 @@ where
                         &out_tx,
                         "alarm.unavailable",
                         "alarm engine is not enabled".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 let Some(occurrence_id) = occurrence_id.filter(|id| !id.trim().is_empty()) else {
@@ -934,7 +1049,8 @@ where
                         &out_tx,
                         "alarm.occurrence_required",
                         "select an alarm occurrence before acknowledging".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 let engine = engine.clone();
@@ -943,7 +1059,8 @@ where
                         &out_tx,
                         "auth.required",
                         "alarm acknowledgment requires a signed-in operator".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 let ack_result = tokio::task::spawn_blocking(move || match engine.lock() {
@@ -954,14 +1071,14 @@ where
                 match ack_result {
                     Ok(Ok(())) => {}
                     Ok(Err(err @ AckError::Stale)) => {
-                        send_error(&out_tx, "alarm.stale", err.to_string())
+                        send_error(&out_tx, "alarm.stale", err.to_string()).await
                     }
                     Ok(Err(err @ AckError::Journal)) => {
-                        send_error(&out_tx, "alarm.journal", err.to_string())
+                        send_error(&out_tx, "alarm.journal", err.to_string()).await
                     }
                     Err(err) => {
                         warn!(error = %err, "alarm ack task failed");
-                        send_error(&out_tx, "alarm.ack", "internal alarm error".into());
+                        send_error(&out_tx, "alarm.ack", "internal alarm error".into()).await;
                     }
                 }
             }
@@ -971,7 +1088,9 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::AuthorProject,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(host) = DEFAULT_SCRIPT_HOST.get() else {
@@ -979,7 +1098,8 @@ where
                         &out_tx,
                         "script.unavailable",
                         "script host is not enabled".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 if subscriptions.scripts.contains_key(&project_id)
@@ -1000,7 +1120,9 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::AuthorProject,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 subscriptions.scripts.remove(&project_id);
@@ -1011,7 +1133,9 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadTags,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let mut distinct = HashSet::new();
@@ -1041,7 +1165,9 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadTags,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 stop_tag_forwarders(
@@ -1081,7 +1207,7 @@ where
                     Ok(snapshot) => (Some(snapshot), None),
                     Err(reason) => (None, Some(reason.to_owned())),
                 };
-                try_send_message(
+                send_message(
                     &out_tx,
                     ServerMessage::ReportResult {
                         request_id: request.request_id,
@@ -1089,7 +1215,8 @@ where
                         report,
                         error,
                     },
-                );
+                )
+                .await;
             }
             command @ (ClientMessage::CommandRequest(_)
             | ClientMessage::CommandSetpoint(_)
@@ -1103,7 +1230,8 @@ where
                         &out_tx,
                         "command.disabled",
                         "machine commands are disabled".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 let connection = commands::Connection {
@@ -1148,7 +1276,8 @@ where
                         &out_tx,
                         "auth.forbidden",
                         "raw writes disabled by command policy".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 }
                 if !authorize_write(
@@ -1170,10 +1299,11 @@ where
                     peer_addr,
                     path,
                     value,
-                );
+                )
+                .await;
             }
             ClientMessage::Ping => {
-                try_send_message(&out_tx, ServerMessage::Pong);
+                send_message(&out_tx, ServerMessage::Pong).await;
             }
             ClientMessage::ProjectSubscribe { project_id } => {
                 if !authorize(
@@ -1181,11 +1311,13 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadViews,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(project_store) = project_store.clone() else {
-                    send_unavailable(&out_tx);
+                    send_unavailable(&out_tx).await;
                     continue;
                 };
                 if subscriptions.projects.contains_key(&project_id)
@@ -1206,7 +1338,9 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadViews,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 subscriptions.projects.remove(&project_id);
@@ -1217,25 +1351,32 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadViews,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(project_store) = project_store.as_ref() else {
-                    send_unavailable(&out_tx);
+                    send_unavailable(&out_tx).await;
                     continue;
                 };
                 match load_project_view_source(project_store, &project_id).await {
                     Ok(project) => {
                         let version = project.version;
                         match serde_json::to_value(project) {
-                            Ok(project) => try_send_message(
-                                &out_tx,
-                                ServerMessage::ProjectSnapshot { project, version },
-                            ),
-                            Err(err) => send_error(&out_tx, "project.serialize", err.to_string()),
+                            Ok(project) => {
+                                send_message(
+                                    &out_tx,
+                                    ServerMessage::ProjectSnapshot { project, version },
+                                )
+                                .await
+                            }
+                            Err(err) => {
+                                send_error(&out_tx, "project.serialize", err.to_string()).await
+                            }
                         }
                     }
-                    Err(err) => send_error(&out_tx, "project.load", err.to_string()),
+                    Err(err) => send_error(&out_tx, "project.load", err.to_string()).await,
                 }
             }
             ClientMessage::HistoryRead {
@@ -1251,7 +1392,9 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadTags,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(historian) = DEFAULT_HISTORIAN.get() else {
@@ -1259,13 +1402,14 @@ where
                         &out_tx,
                         "history.unavailable",
                         "historian is not enabled".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 let aggregation = match Aggregation::from_str(&aggregation) {
                     Ok(aggregation) => aggregation,
                     Err(err) => {
-                        send_error(&out_tx, "history.aggregation", err.to_string());
+                        send_error(&out_tx, "history.aggregation", err.to_string()).await;
                         continue;
                     }
                 };
@@ -1289,27 +1433,31 @@ where
                             &out_tx,
                             "history.unavailable",
                             "internal historian error".into(),
-                        );
+                        )
+                        .await;
                         continue;
                     }
                 };
                 match read_result {
-                    Ok(points) => try_send_message(
-                        &out_tx,
-                        ServerMessage::HistoryResult {
-                            request_id,
-                            tag_path,
-                            points: points
-                                .into_iter()
-                                .map(|point| openwebhmi_protocol::HistoryPoint {
-                                    ts_ms: point.ts_ms,
-                                    value: point.value,
-                                    quality: point.quality,
-                                })
-                                .collect(),
-                        },
-                    ),
-                    Err(err) => send_error(&out_tx, "history.read", err.to_string()),
+                    Ok(points) => {
+                        send_message(
+                            &out_tx,
+                            ServerMessage::HistoryResult {
+                                request_id,
+                                tag_path,
+                                points: points
+                                    .into_iter()
+                                    .map(|point| openwebhmi_protocol::HistoryPoint {
+                                        ts_ms: point.ts_ms,
+                                        value: point.value,
+                                        quality: point.quality,
+                                    })
+                                    .collect(),
+                            },
+                        )
+                        .await
+                    }
+                    Err(err) => send_error(&out_tx, "history.read", err.to_string()).await,
                 }
             }
             ClientMessage::ProjectDeploy {
@@ -1341,7 +1489,7 @@ where
                     Ok(state) => (Some(Box::new(state)), None),
                     Err(message) => (None, Some(message)),
                 };
-                try_send_message(
+                send_message(
                     &out_tx,
                     ServerMessage::ProjectDeployResult {
                         request_id,
@@ -1349,7 +1497,8 @@ where
                         state,
                         error,
                     },
-                );
+                )
+                .await;
             }
             ClientMessage::ProjectRevision {
                 request_id,
@@ -1386,7 +1535,7 @@ where
                     Ok(state) => (Some(state), None),
                     Err(message) => (None, Some(message)),
                 };
-                try_send_message(
+                send_message(
                     &out_tx,
                     ServerMessage::ProjectRevisionResult {
                         request_id,
@@ -1394,7 +1543,8 @@ where
                         state,
                         error,
                     },
-                );
+                )
+                .await;
             }
             ClientMessage::ProjectSaveView {
                 request_id,
@@ -1407,11 +1557,13 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::AuthorProject,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(store) = project_store.clone() else {
-                    send_unavailable(&out_tx);
+                    send_unavailable(&out_tx).await;
                     continue;
                 };
                 let artifact_kind = format!(
@@ -1420,19 +1572,20 @@ where
                         id: view.id.clone()
                     }
                 );
-                let sender = out_tx.clone();
+                // The synchronous receipt must precede the change broadcast.
+                // Wait for capacity before taking the project store lock.
+                let Ok(receipt) = out_tx.clone().reserve_owned().await else {
+                    break;
+                };
                 let id = project_id.clone();
                 let receipt_id = request_id.clone();
                 let result = tokio::task::spawn_blocking(move || {
                     store.save_view_with_receipt(&id, base.as_deref(), &view, |version| {
-                        try_send_message(
-                            &sender,
-                            ServerMessage::ProjectSaveResult {
-                                request_id: Some(receipt_id),
-                                project_id: id.clone(),
-                                version,
-                            },
-                        )
+                        receipt.send(ServerMessage::ProjectSaveResult {
+                            request_id: Some(receipt_id),
+                            project_id: id.clone(),
+                            version,
+                        });
                     })
                 })
                 .await;
@@ -1445,16 +1598,19 @@ where
                             artifact_kind,
                         },
                     ),
-                    failure => try_send_message(
-                        &out_tx,
-                        ServerMessage::ProjectSaveRejected {
-                            request_id,
-                            message: match failure {
-                                Ok(Err(error)) => error.to_string(),
-                                _ => "Screen save interrupted. Reload before retrying.".into(),
+                    failure => {
+                        send_message(
+                            &out_tx,
+                            ServerMessage::ProjectSaveRejected {
+                                request_id,
+                                message: match failure {
+                                    Ok(Err(error)) => error.to_string(),
+                                    _ => "Screen save interrupted. Reload before retrying.".into(),
+                                },
                             },
-                        },
-                    ),
+                        )
+                        .await
+                    }
                 }
             }
             ClientMessage::ProjectSaveArtifact {
@@ -1468,11 +1624,13 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::AuthorProject,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(project_store) = project_store.as_ref() else {
-                    send_unavailable(&out_tx);
+                    send_unavailable(&out_tx).await;
                     continue;
                 };
                 let artifact_kind = format!("{artifact:?}");
@@ -1481,17 +1639,16 @@ where
                 let rejection_id = request_id.clone().filter(|_| conditional);
                 let store = project_store.clone();
                 let id = project_id.clone();
-                let sender = out_tx.clone();
+                let Ok(receipt) = out_tx.clone().reserve_owned().await else {
+                    break;
+                };
                 let result = tokio::task::spawn_blocking(move || {
                     store.save_with_receipt(&id, artifact, body, |version| {
-                        try_send_message(
-                            &sender,
-                            ServerMessage::ProjectSaveResult {
-                                request_id,
-                                project_id: id.clone(),
-                                version,
-                            },
-                        )
+                        receipt.send(ServerMessage::ProjectSaveResult {
+                            request_id,
+                            project_id: id.clone(),
+                            version,
+                        });
                     })
                 })
                 .await;
@@ -1500,7 +1657,8 @@ where
                         &out_tx,
                         "project.task",
                         "Project operation interrupted. Reload before retrying".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 match result {
@@ -1513,14 +1671,17 @@ where
                         },
                     ),
                     Err(err) => match rejection_id {
-                        Some(request_id) => try_send_message(
-                            &out_tx,
-                            ServerMessage::ProjectSaveRejected {
-                                request_id,
-                                message: err.to_string(),
-                            },
-                        ),
-                        None => send_error(&out_tx, "project.save_artifact", err.to_string()),
+                        Some(request_id) => {
+                            send_message(
+                                &out_tx,
+                                ServerMessage::ProjectSaveRejected {
+                                    request_id,
+                                    message: err.to_string(),
+                                },
+                            )
+                            .await
+                        }
+                        None => send_error(&out_tx, "project.save_artifact", err.to_string()).await,
                     },
                 }
             }
@@ -1534,11 +1695,13 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadViews,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(project_store) = project_store.as_ref() else {
-                    send_unavailable(&out_tx);
+                    send_unavailable(&out_tx).await;
                     continue;
                 };
                 let store = project_store.clone();
@@ -1551,20 +1714,24 @@ where
                         &out_tx,
                         "project.task",
                         "Project operation interrupted. Reload before retrying".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 match result {
-                    Ok(body) => try_send_message(
-                        &out_tx,
-                        ServerMessage::ProjectArtifact {
-                            request_id,
-                            project_id,
-                            artifact,
-                            body: body.unwrap_or(serde_json::Value::Null),
-                        },
-                    ),
-                    Err(err) => send_error(&out_tx, "project.read_artifact", err.to_string()),
+                    Ok(body) => {
+                        send_message(
+                            &out_tx,
+                            ServerMessage::ProjectArtifact {
+                                request_id,
+                                project_id,
+                                artifact,
+                                body: body.unwrap_or(serde_json::Value::Null),
+                            },
+                        )
+                        .await
+                    }
+                    Err(err) => send_error(&out_tx, "project.read_artifact", err.to_string()).await,
                 }
             }
             ClientMessage::ProjectDeleteArtifact {
@@ -1577,11 +1744,13 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::AuthorProject,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(project_store) = project_store.as_ref() else {
-                    send_unavailable(&out_tx);
+                    send_unavailable(&out_tx).await;
                     continue;
                 };
                 let store = project_store.clone();
@@ -1594,19 +1763,25 @@ where
                         &out_tx,
                         "project.task",
                         "Project operation interrupted. Reload before retrying".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 match result {
-                    Ok(()) => try_send_message(
-                        &out_tx,
-                        ServerMessage::ProjectDeleteResult {
-                            request_id,
-                            project_id,
-                            artifact,
-                        },
-                    ),
-                    Err(err) => send_error(&out_tx, "project.delete_artifact", err.to_string()),
+                    Ok(()) => {
+                        send_message(
+                            &out_tx,
+                            ServerMessage::ProjectDeleteResult {
+                                request_id,
+                                project_id,
+                                artifact,
+                            },
+                        )
+                        .await
+                    }
+                    Err(err) => {
+                        send_error(&out_tx, "project.delete_artifact", err.to_string()).await
+                    }
                 }
             }
             ClientMessage::ProjectExport {
@@ -1615,11 +1790,11 @@ where
                 include_historian,
                 include_alarm_journal,
             } => {
-                if !authorize_admin(&out_tx, auth.as_ref(), session.as_ref()) {
+                if !authorize_admin(&out_tx, auth.as_ref(), session.as_ref()).await {
                     continue;
                 }
                 let Some(project_store) = project_store.as_ref() else {
-                    send_unavailable(&out_tx);
+                    send_unavailable(&out_tx).await;
                     continue;
                 };
                 let mut options = BackupOptions::default();
@@ -1645,7 +1820,7 @@ where
                     Ok(result) => result,
                     Err(err) => {
                         warn!(error = %err, "project export task failed");
-                        send_error(&out_tx, "project.export", "internal export error".into());
+                        send_error(&out_tx, "project.export", "internal export error".into()).await;
                         continue;
                     }
                 };
@@ -1654,18 +1829,15 @@ where
                         let token = uuid::Uuid::new_v4().to_string();
                         let size_bytes = archive.len() as u64;
                         let downloads = BACKUP_DOWNLOADS.get_or_init(|| Mutex::new(HashMap::new()));
-                        match downloads.lock() {
-                            Ok(mut downloads) => {
-                                downloads.insert(
-                                    token.clone(),
-                                    BackupDownload {
-                                        project_id: project_id.clone(),
-                                        archive,
-                                        expires_at: Instant::now() + Duration::from_secs(5 * 60),
-                                        peer_ip: peer_addr.ip(),
-                                    },
-                                );
-                                try_send_message(
+                        match register_backup(
+                            downloads,
+                            token.clone(),
+                            project_id.clone(),
+                            archive,
+                            peer_addr.ip(),
+                        ) {
+                            Ok(()) => {
+                                send_message(
                                     &out_tx,
                                     ServerMessage::ProjectExportReady {
                                         request_id,
@@ -1674,16 +1846,15 @@ where
                                         ),
                                         size_bytes,
                                     },
-                                );
+                                )
+                                .await;
                             }
-                            Err(_) => send_error(
-                                &out_tx,
-                                "backup.registry",
-                                "backup token registry lock poisoned".into(),
-                            ),
+                            Err(reason) => {
+                                send_error(&out_tx, "backup.registry", reason.into()).await
+                            }
                         }
                     }
-                    Err(err) => send_error(&out_tx, "project.export", err.to_string()),
+                    Err(err) => send_error(&out_tx, "project.export", err.to_string()).await,
                 }
             }
             ClientMessage::ProjectImport {
@@ -1691,17 +1862,18 @@ where
                 project_id: _,
                 mode: _,
             } => {
-                if !authorize_admin(&out_tx, auth.as_ref(), session.as_ref()) {
+                if !authorize_admin(&out_tx, auth.as_ref(), session.as_ref()).await {
                     continue;
                 }
-                try_send_message(
+                send_message(
                     &out_tx,
                     ServerMessage::ProjectImportProgress {
                         request_id,
                         phase: "upload-ready".into(),
                         percent: 0,
                     },
-                );
+                )
+                .await;
             }
             ClientMessage::ViewOpen {
                 project_id,
@@ -1712,11 +1884,13 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::ReadViews,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let Some(project_store) = project_store.as_ref() else {
-                    send_unavailable(&out_tx);
+                    send_unavailable(&out_tx).await;
                     continue;
                 };
                 let revision = project_store.artifact_revision();
@@ -1743,8 +1917,9 @@ where
                                 view,
                                 revision,
                                 &out_tx,
-                            );
-                            try_send_message(
+                            )
+                            .await;
+                            send_message(
                                 &out_tx,
                                 ServerMessage::ViewDefinition {
                                     project_id,
@@ -1753,13 +1928,17 @@ where
                                     view: view.clone(),
                                 },
                             )
+                            .await
                         }
                         Some(_) => {
                             send_error(&out_tx, "auth.forbidden", "view ACL denies access".into())
+                                .await
                         }
-                        None => send_error(&out_tx, "view.not_found", "view not found".into()),
+                        None => {
+                            send_error(&out_tx, "view.not_found", "view not found".into()).await
+                        }
                     },
-                    Err(err) => send_error(&out_tx, "view.open", err.to_string()),
+                    Err(err) => send_error(&out_tx, "view.open", err.to_string()).await,
                 }
             }
             ClientMessage::ViewClose {
@@ -1776,7 +1955,7 @@ where
             }
             ClientMessage::UserList => {
                 let Some(auth) = auth.as_ref() else {
-                    send_error(&out_tx, "auth.unavailable", "auth is not enabled".into());
+                    send_error(&out_tx, "auth.unavailable", "auth is not enabled".into()).await;
                     continue;
                 };
                 if !authorize(
@@ -1784,10 +1963,12 @@ where
                     Some(auth),
                     session.as_ref(),
                     Permission::ManageUsers,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
-                send_user_list(&out_tx, auth);
+                send_user_list(&out_tx, auth).await;
             }
             ClientMessage::UserUpsert {
                 username,
@@ -1795,7 +1976,7 @@ where
                 roles,
             } => {
                 let Some(auth) = auth.as_ref() else {
-                    send_error(&out_tx, "auth.unavailable", "auth is not enabled".into());
+                    send_error(&out_tx, "auth.unavailable", "auth is not enabled".into()).await;
                     continue;
                 };
                 if !authorize(
@@ -1803,13 +1984,15 @@ where
                     Some(auth),
                     session.as_ref(),
                     Permission::ManageUsers,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 let roles = match parse_roles(&roles) {
                     Ok(roles) => roles,
                     Err(err) => {
-                        send_error(&out_tx, "auth.roles", err);
+                        send_error(&out_tx, "auth.roles", err).await;
                         continue;
                     }
                 };
@@ -1833,14 +2016,14 @@ where
                                 target_user,
                             },
                         );
-                        send_user_list(&out_tx, auth)
+                        send_user_list(&out_tx, auth).await
                     }
-                    Err(err) => send_error(&out_tx, "user.upsert", err.to_string()),
+                    Err(err) => send_error(&out_tx, "user.upsert", err.to_string()).await,
                 }
             }
             ClientMessage::UserDelete { user_id } => {
                 let Some(auth) = auth.as_ref() else {
-                    send_error(&out_tx, "auth.unavailable", "auth is not enabled".into());
+                    send_error(&out_tx, "auth.unavailable", "auth is not enabled".into()).await;
                     continue;
                 };
                 if !authorize(
@@ -1848,7 +2031,9 @@ where
                     Some(auth),
                     session.as_ref(),
                     Permission::ManageUsers,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
                 match auth.users.delete_user(&user_id) {
@@ -1866,13 +2051,13 @@ where
                                 target_user: user_id,
                             },
                         );
-                        send_user_list(&out_tx, auth)
+                        send_user_list(&out_tx, auth).await
                     }
-                    Err(err) => send_error(&out_tx, "user.delete", err.to_string()),
+                    Err(err) => send_error(&out_tx, "user.delete", err.to_string()).await,
                 }
             }
             ClientMessage::AuditSubscribe { request_id } => {
-                if !authorize_admin(&out_tx, auth.as_ref(), session.as_ref()) {
+                if !authorize_admin(&out_tx, auth.as_ref(), session.as_ref()).await {
                     continue;
                 }
                 let Some(audit_log) = DEFAULT_AUDIT_LOG.get() else {
@@ -1880,7 +2065,8 @@ where
                         &out_tx,
                         "audit.unavailable",
                         "audit log is not enabled".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 if subscriptions.audit.contains_key(&request_id)
@@ -1892,12 +2078,13 @@ where
                 let out = out_tx.clone();
                 let handle = Forwarder::new(tokio::spawn(async move {
                     while let Ok(entry) = rx.recv().await {
-                        try_send_message(
+                        send_message(
                             &out,
                             ServerMessage::AuditEvent {
                                 entry: audit_entry_to_wire(entry),
                             },
-                        );
+                        )
+                        .await;
                     }
                 }));
                 subscriptions.audit.insert(request_id, handle);
@@ -1906,7 +2093,7 @@ where
                 subscriptions.audit.remove(&request_id);
             }
             ClientMessage::AuditQuery { request_id, query } => {
-                if !authorize_admin(&out_tx, auth.as_ref(), session.as_ref()) {
+                if !authorize_admin(&out_tx, auth.as_ref(), session.as_ref()).await {
                     continue;
                 }
                 let Some(audit_log) = DEFAULT_AUDIT_LOG.get() else {
@@ -1914,7 +2101,8 @@ where
                         &out_tx,
                         "audit.unavailable",
                         "audit log is not enabled".into(),
-                    );
+                    )
+                    .await;
                     continue;
                 };
                 let mut stored_query = StoredAuditQuery::default();
@@ -1931,20 +2119,24 @@ where
                     Ok(result) => result,
                     Err(err) => {
                         warn!(error = %err, "audit query task failed");
-                        send_error(&out_tx, "audit.unavailable", "internal audit error".into());
+                        send_error(&out_tx, "audit.unavailable", "internal audit error".into())
+                            .await;
                         continue;
                     }
                 };
                 match query_result {
-                    Ok((entries, total)) => try_send_message(
-                        &out_tx,
-                        ServerMessage::AuditQueryResult {
-                            request_id,
-                            entries: entries.into_iter().map(audit_entry_to_wire).collect(),
-                            total,
-                        },
-                    ),
-                    Err(err) => send_error(&out_tx, "audit.query", err.to_string()),
+                    Ok((entries, total)) => {
+                        send_message(
+                            &out_tx,
+                            ServerMessage::AuditQueryResult {
+                                request_id,
+                                entries: entries.into_iter().map(audit_entry_to_wire).collect(),
+                                total,
+                            },
+                        )
+                        .await
+                    }
+                    Err(err) => send_error(&out_tx, "audit.query", err.to_string()).await,
                 }
             }
             ClientMessage::ScriptRun {
@@ -1957,17 +2149,20 @@ where
                     auth.as_ref(),
                     session.as_ref(),
                     Permission::AuthorProject,
-                ) {
+                )
+                .await
+                {
                     continue;
                 }
-                try_send_message(
+                send_message(
                     &out_tx,
                     ServerMessage::ScriptError {
                         request_id,
                         script_id,
                         message: "script.run is reserved for CODEX-U designer integration".into(),
                     },
-                );
+                )
+                .await;
             }
             _ => {
                 warn!(message = ?client_message, "unhandled client message kind");
@@ -1993,7 +2188,7 @@ where
     Ok(())
 }
 
-fn handle_tag_write(
+async fn handle_tag_write(
     out_tx: &OutboundTx,
     driver_handles: &DriverHandles,
     session: Option<&VerifiedSession>,
@@ -2017,7 +2212,8 @@ fn handle_tag_write(
             out_tx,
             "tag.write.failed",
             format!("tag path '{path}' must be '<driver_id>/<address>'"),
-        );
+        )
+        .await;
         return;
     };
 
@@ -2037,24 +2233,43 @@ fn handle_tag_write(
             out_tx,
             "tag.write.unknown_driver",
             format!("unknown driver '{driver_id}'"),
-        );
+        )
+        .await;
         return;
     };
 
     let target = path.clone();
     let requested = value.clone();
     let actor = session.cloned();
-    let output = out_tx.downgrade();
+    // The driver callback cannot await capacity. Reserve its possible failure
+    // reply before dispatch without holding the write across a reconnect.
+    let Ok(output) = out_tx.clone().try_reserve_owned() else {
+        let error = format!("{path}: response queue unavailable, write not sent");
+        append_audit(
+            session,
+            peer_addr,
+            AuditEvent::TagWrite {
+                path,
+                value,
+                success: false,
+                source: WriteSource::WebSocket,
+                error: Some(error.clone()),
+            },
+        );
+        send_error(out_tx, "tag.write.busy", error).await;
+        return;
+    };
     let command = WriteCommand {
         address: openwebhmi_driver_api::TagAddress::new(address.to_string()),
         value: value.clone(),
     };
     let result = driver.try_write_reporting(command, move |outcome| {
         let error = outcome.err().map(|reason| format!("{target}: {reason}"));
-        if let Some(message) = &error
-            && let Some(output) = output.upgrade()
-        {
-            send_error(&output, "tag.write.failed", message.clone());
+        if let Some(message) = &error {
+            output.send(ServerMessage::Error {
+                code: "tag.write.failed".into(),
+                message: message.clone(),
+            });
         }
         append_audit(
             actor.as_ref(),
@@ -2090,11 +2305,11 @@ fn handle_tag_write(
                 error: Some(error.clone()),
             },
         );
-        send_error(out_tx, code, error);
+        send_error(out_tx, code, error).await;
     }
 }
 
-fn authorize(
+async fn authorize(
     out_tx: &OutboundTx,
     auth: Option<&AuthContext>,
     session: Option<&VerifiedSession>,
@@ -2104,7 +2319,7 @@ fn authorize(
         return true;
     }
     let Some(session) = session else {
-        send_error(out_tx, "auth.required", "authentication required".into());
+        send_error(out_tx, "auth.required", "authentication required".into()).await;
         return false;
     };
     if session
@@ -2115,12 +2330,12 @@ fn authorize(
     {
         true
     } else {
-        send_error(out_tx, "auth.forbidden", "permission denied".into());
+        send_error(out_tx, "auth.forbidden", "permission denied".into()).await;
         false
     }
 }
 
-fn authorize_admin(
+async fn authorize_admin(
     out_tx: &OutboundTx,
     auth: Option<&AuthContext>,
     session: Option<&VerifiedSession>,
@@ -2129,13 +2344,13 @@ fn authorize_admin(
         return true;
     }
     let Some(session) = session else {
-        send_error(out_tx, "auth.required", "authentication required".into());
+        send_error(out_tx, "auth.required", "authentication required".into()).await;
         return false;
     };
     if session.roles.contains(&Role::Administrator) {
         true
     } else {
-        send_error(out_tx, "forbidden", "permission denied".into());
+        send_error(out_tx, "forbidden", "permission denied".into()).await;
         false
     }
 }
@@ -2289,7 +2504,7 @@ where
         .await;
         return Ok(());
     };
-    if download.project_id != project_id || download.expires_at <= Instant::now() {
+    if download.project_id != project_id || download.expires_at <= TokioInstant::now() {
         write_http_response(stream, 410, "Gone", "text/plain", b"backup token expired").await;
         return Ok(());
     }
@@ -2657,7 +2872,7 @@ async fn authorize_write(
     opened: &mut Option<OpenProjectViews>,
     path: &TagPath,
 ) -> bool {
-    if !authorize(out_tx, auth, session, Permission::WriteTags) {
+    if !authorize(out_tx, auth, session, Permission::WriteTags).await {
         return false;
     }
     let Some(auth) = auth else {
@@ -2689,7 +2904,8 @@ async fn authorize_write(
         out_tx,
         "auth.forbidden",
         "no open view authorizes this tag write".into(),
-    );
+    )
+    .await;
     false
 }
 
@@ -2700,26 +2916,29 @@ fn parse_roles(values: &[String]) -> Result<Vec<Role>, String> {
         .collect()
 }
 
-fn send_user_list(out_tx: &OutboundTx, auth: &AuthContext) {
+async fn send_user_list(out_tx: &OutboundTx, auth: &AuthContext) {
     match auth.users.list_users() {
-        Ok(users) => try_send_message(
-            out_tx,
-            ServerMessage::UserList {
-                users: users
-                    .into_iter()
-                    .map(|user| AuthUser {
-                        id: user.id,
-                        username: user.username,
-                        roles: user
-                            .roles
-                            .into_iter()
-                            .map(|role| role.to_string())
-                            .collect(),
-                    })
-                    .collect(),
-            },
-        ),
-        Err(err) => send_error(out_tx, "user.list", err.to_string()),
+        Ok(users) => {
+            send_message(
+                out_tx,
+                ServerMessage::UserList {
+                    users: users
+                        .into_iter()
+                        .map(|user| AuthUser {
+                            id: user.id,
+                            username: user.username,
+                            roles: user
+                                .roles
+                                .into_iter()
+                                .map(|role| role.to_string())
+                                .collect(),
+                        })
+                        .collect(),
+                },
+            )
+            .await
+        }
+        Err(err) => send_error(out_tx, "user.list", err.to_string()).await,
     }
 }
 
@@ -2746,7 +2965,7 @@ fn spawn_project_change_forwarder(
             match rx.recv().await {
                 Ok(change) if change.project_id == project_id => {
                     let is_view = matches!(change.artifact, ArtifactKind::View { .. });
-                    try_send_message(
+                    send_message(
                         &out_tx,
                         ServerMessage::ProjectChanged {
                             project_id: change.project_id,
@@ -2754,7 +2973,8 @@ fn spawn_project_change_forwarder(
                             artifact: change.artifact,
                             action: change.action,
                         },
-                    );
+                    )
+                    .await;
                     if is_view {
                         // CODEX-L pushes refreshed view definitions to open views.
                     }
@@ -2854,7 +3074,7 @@ fn spawn_script_event_forwarder(
         loop {
             match rx.recv().await {
                 Ok(event) if script_event_project_id(&event) == project_id => {
-                    try_send_message(&out_tx, script_event_to_message(event));
+                    send_message(&out_tx, script_event_to_message(event)).await;
                 }
                 Ok(_) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
@@ -2946,36 +3166,33 @@ fn alarm_event_to_message(event: AlarmEvent) -> ServerMessage {
     }
 }
 
-fn try_send_message(out_tx: &OutboundTx, message: ServerMessage) {
-    match out_tx.try_send(message) {
-        Ok(()) => {}
-        Err(TrySendError::Full(_)) => {
-            warn!("client outbound queue full; dropping server message");
-        }
-        Err(TrySendError::Closed(_)) => {}
-    }
+async fn send_message(out_tx: &OutboundTx, message: ServerMessage) {
+    // The reader observes closure before accepting another request.
+    let _ = out_tx.send(message).await;
 }
 
-fn send_unavailable(out_tx: &OutboundTx) {
+async fn send_unavailable(out_tx: &OutboundTx) {
     send_error(
         out_tx,
         "project_store.unavailable",
         "project store is not enabled".to_string(),
-    );
+    )
+    .await;
 }
 
-fn send_error(out_tx: &OutboundTx, code: &str, message: String) {
-    try_send_message(
+async fn send_error(out_tx: &OutboundTx, code: &str, message: String) {
+    send_message(
         out_tx,
         ServerMessage::Error {
             code: code.to_string(),
             message,
         },
-    );
+    )
+    .await;
 }
 
-fn send_login_failure(out_tx: &OutboundTx, reason: &str) {
-    try_send_message(
+async fn send_login_failure(out_tx: &OutboundTx, reason: &str) {
+    send_message(
         out_tx,
         ServerMessage::AuthResult {
             session_token: None,
@@ -2983,7 +3200,8 @@ fn send_login_failure(out_tx: &OutboundTx, reason: &str) {
             roles: Vec::new(),
             error: Some(reason.to_owned()),
         },
-    );
+    )
+    .await;
 }
 
 async fn subscription_fits(
@@ -2998,9 +3216,9 @@ async fn subscription_fits(
         code: "subscription.limit".into(),
         message: "WebSocket subscription limit reached".into(),
     };
-    tokio::time::timeout(CLOSE_TIMEOUT, out_tx.send(response))
+    out_tx
+        .send(response)
         .await
-        .context("subscription limit reply timed out")?
         .context("WebSocket writer stopped before subscription limit reply")?;
     Ok(false)
 }
@@ -3022,6 +3240,33 @@ mod tag_forwarding_tests {
     use openwebhmi_protocol::{Quality, TagValue};
     use tokio::time::timeout;
 
+    #[tokio::test(start_paused = true)]
+    async fn backup_registration_evicts_only_expired_archives() {
+        let downloads = Mutex::new(HashMap::new());
+        let register = |token: &str| {
+            register_backup(
+                &downloads,
+                token.into(),
+                "cell".into(),
+                token.as_bytes().to_vec(),
+                IpAddr::from([127, 0, 0, 1]),
+            )
+            .unwrap();
+        };
+        register("expired");
+        tokio::time::advance(Duration::from_secs(1)).await;
+        register("boundary");
+        tokio::time::advance(BACKUP_DOWNLOAD_TTL / 2).await;
+        register("live");
+        tokio::time::advance(BACKUP_DOWNLOAD_TTL / 2).await;
+        register("new");
+
+        let downloads = downloads.lock().unwrap();
+        assert_eq!(downloads.len(), 2);
+        assert_eq!(downloads["live"].archive, b"live");
+        assert_eq!(downloads["new"].archive, b"new");
+    }
+
     #[test]
     fn unsafe_driver_time_does_not_cost_the_browser_a_sample() {
         let store = TagStore::new();
@@ -3031,6 +3276,131 @@ mod tag_forwarding_tests {
             assert!(matches!(message, ServerMessage::TagUpdate {
                 value: TagValue::Int(0), quality: Quality::Good, driver_ts_ms, ..
             } if driver_ts_ms == (timestamp < (1_u64 << 53)).then_some(timestamp)));
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn replies_wait_for_capacity_behind_a_full_tag_queue() {
+        let (sender, mut reader) = mpsc::channel(OUTBOUND_CAPACITY);
+        let store = TagStore::new();
+        store.publish("level", TagValue::Int(9), Quality::Good);
+        for _ in 0..OUTBOUND_CAPACITY {
+            sender
+                .try_send(snapshot_to_message(store.get("level").unwrap()))
+                .unwrap();
+        }
+        let replies = async {
+            send_login_failure(&sender, "invalid credentials").await;
+            send_error(&sender, "project.load", "missing project".into()).await;
+        };
+        tokio::pin!(replies);
+        assert!(futures_util::poll!(&mut replies).is_pending());
+        expect_update(&mut reader, 9).await;
+        assert!(futures_util::poll!(&mut replies).is_pending());
+        expect_update(&mut reader, 9).await;
+        replies.await;
+        for _ in 2..OUTBOUND_CAPACITY {
+            expect_update(&mut reader, 9).await;
+        }
+        assert!(
+            matches!(reader.try_recv(), Ok(ServerMessage::AuthResult {error: Some(reason), ..}) if reason == "invalid credentials")
+        );
+        assert!(
+            matches!(reader.try_recv(), Ok(ServerMessage::Error {code, ..}) if code == "project.load")
+        );
+        assert!(reader.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn keepalive_ping_and_pong_extend_the_idle_deadline() {
+        let (peer, server) = tokio::io::duplex(4096);
+        let mut connection = tokio::spawn(handle_connection(
+            server,
+            SocketAddr::from(([127, 0, 0, 1], 0)),
+            TagStore::new(),
+            None,
+            DriverHandles::new(),
+            None,
+            CancellationToken::new(),
+        ));
+        let (mut client, _) = tokio_tungstenite::client_async("ws://localhost/", peer)
+            .await
+            .unwrap();
+        let ping = timeout(PING_INTERVAL * 2, client.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert!(ping.is_ping());
+        // Tungstenite queues a pong until the next flush.
+        client.flush().await.unwrap();
+        let second = timeout(PING_INTERVAL * 2, client.next())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert!(second.is_ping());
+        assert!(
+            timeout(
+                IDLE_TIMEOUT - PING_INTERVAL * 2 + CLOSE_TIMEOUT,
+                &mut connection
+            )
+            .await
+            .is_err()
+        );
+        timeout(IDLE_TIMEOUT, connection)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn keepalive_reaps_dead_peers_and_releases_subscription_tasks() {
+        for stalled in [false, true] {
+            let store = TagStore::new();
+            store.publish("level", TagValue::Int(1), Quality::Good);
+            // Only the connection and its tag forwarder retain the store after setup.
+            let mut witness = store.subscribe("lifetime");
+            let (peer, server) = tokio::io::duplex(4096);
+            let connection = tokio::spawn(handle_connection(
+                server,
+                SocketAddr::from(([127, 0, 0, 1], 0)),
+                store.clone(),
+                None,
+                DriverHandles::new(),
+                None,
+                CancellationToken::new(),
+            ));
+            let (mut client, _) = tokio_tungstenite::client_async("ws://localhost/", peer)
+                .await
+                .unwrap();
+            let subscribe = ClientMessage::TagSubscribe {
+                paths: vec!["level".into()],
+            };
+            client
+                .send(Message::Text(
+                    serde_json::to_string(&subscribe).unwrap().into(),
+                ))
+                .await
+                .unwrap();
+            let first = client.next().await.unwrap().unwrap();
+            assert!(first.is_text());
+            if stalled {
+                store.publish("level", TagValue::String("x".repeat(8192)), Quality::Good);
+                client.get_mut().read_u8().await.unwrap();
+            }
+            drop(store);
+            tokio::time::advance(IDLE_TIMEOUT).await;
+            timeout(CLOSE_TIMEOUT * 3, connection)
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            assert!(matches!(
+                timeout(CLOSE_TIMEOUT, witness.recv()).await.unwrap(),
+                Err(tokio::sync::broadcast::error::RecvError::Closed)
+            ));
         }
     }
 
@@ -3106,5 +3476,28 @@ mod tag_forwarding_tests {
         store.publish("level", TagValue::Int(3), Quality::Good);
         expect_update(&mut reader, 3).await;
         assert!(reader.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn transient_accept_error_backs_off_then_accepts_the_next_client() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let client = tokio::net::TcpStream::connect(address).await.unwrap();
+        let mut first = true;
+        let accept = accept_socket(address, || {
+            let interrupted = std::mem::take(&mut first);
+            let listener = &listener;
+            async move {
+                if interrupted {
+                    return Err(std::io::ErrorKind::ConnectionAborted.into());
+                }
+                listener.accept().await
+            }
+        });
+        tokio::pin!(accept);
+        assert!(futures_util::poll!(&mut accept).is_pending());
+        tokio::time::advance(ACCEPT_BACKOFF).await;
+        let (_, peer) = accept.await.unwrap();
+        assert_eq!(peer, client.local_addr().unwrap());
     }
 }

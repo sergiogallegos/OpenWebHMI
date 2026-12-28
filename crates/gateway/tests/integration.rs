@@ -213,8 +213,34 @@ async fn authenticated_sockets_expire_even_when_idle() {
         send_client(socket, ClientMessage::Ping).await;
         assert_eq!(next_message(socket, limit).await, ServerMessage::Pong);
     }
+    // Pong traffic keeps the socket alive without extending either session.
+    for seconds in [30, 15] {
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(seconds)).await;
+        tokio::time::resume();
+        for socket in [&mut by_token, &mut by_login] {
+            let frame = timeout(limit, socket.next())
+                .await
+                .unwrap()
+                .unwrap()
+                .unwrap();
+            assert!(frame.is_ping());
+            socket.flush().await.unwrap();
+            // A control round trip confirms that the server processed the pong
+            // before we advance time, without sending any application requests.
+            socket.send(Message::Ping(vec![1].into())).await.unwrap();
+            assert_eq!(
+                timeout(limit, socket.next())
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .unwrap(),
+                Message::Pong(vec![1].into())
+            );
+        }
+    }
     tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(61)).await;
+    tokio::time::advance(Duration::from_secs(16)).await;
     tokio::time::resume();
     for socket in [&mut by_token, &mut by_login] {
         assert!(
@@ -264,10 +290,11 @@ async fn websocket_handshake_deadline_applies_before_and_after_upgrade() {
             .unwrap(),
         0
     );
-    let closed = timeout(Duration::from_secs(2), anonymous.next())
-        .await
-        .unwrap();
-    assert!(closed.is_none_or(|item| item.is_err()));
+    let closed = next_non_ping(&mut anonymous, Duration::from_secs(2)).await;
+    assert!(matches!(
+        closed,
+        None | Some(Err(_) | Ok(Message::Close(_)))
+    ));
     send_client(&mut authenticated, ClientMessage::Ping).await;
     assert_eq!(
         next_message(&mut authenticated, Duration::from_secs(2)).await,
@@ -291,10 +318,11 @@ async fn websocket_handshake_deadline_applies_before_and_after_upgrade() {
     tokio::time::pause();
     tokio::time::advance(Duration::from_secs(11)).await;
     tokio::time::resume();
-    let closed = timeout(Duration::from_secs(2), authenticated.next())
-        .await
-        .unwrap();
-    assert!(closed.is_none_or(|item| item.is_err()));
+    let closed = next_non_ping(&mut authenticated, Duration::from_secs(2)).await;
+    assert!(matches!(
+        closed,
+        None | Some(Err(_) | Ok(Message::Close(_)))
+    ));
     shutdown.cancel();
     gateway.await.unwrap().unwrap();
 }
@@ -880,10 +908,23 @@ async fn send_client(ws: &mut TestWs, message: ClientMessage) {
     ws.send(Message::Text(json.into())).await.unwrap();
 }
 
+async fn next_non_ping(
+    ws: &mut TestWs,
+    wait: Duration,
+) -> Option<Result<Message, tokio_tungstenite::tungstenite::Error>> {
+    timeout(
+        wait,
+        ws.by_ref()
+            .filter(|frame| std::future::ready(!matches!(frame, Ok(Message::Ping(_)))))
+            .next(),
+    )
+    .await
+    .expect("timed out waiting for message")
+}
+
 async fn next_message(ws: &mut TestWs, wait: Duration) -> ServerMessage {
-    let frame = timeout(wait, ws.next())
+    let frame = next_non_ping(ws, wait)
         .await
-        .expect("timed out waiting for message")
         .expect("socket closed")
         .expect("websocket error");
     let text = frame.into_text().expect("expected text frame");

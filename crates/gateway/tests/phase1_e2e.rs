@@ -43,11 +43,6 @@ async fn modbus_freshness_is_visible_across_resubscription_and_recovery() {
         store.clone(),
         handles,
     ));
-    let advance = |seconds| async move {
-        tokio::time::pause();
-        tokio::time::advance(Duration::from_secs(seconds)).await;
-        tokio::time::resume();
-    };
     let sample = |message, expected| {
         let ServerMessage::TagUpdate {
             value,
@@ -68,7 +63,7 @@ async fn modbus_freshness_is_visible_across_resubscription_and_recovery() {
     let (mut client, _) = connect_async(&url).await.unwrap();
     subscribe(&mut client, &["mb/idle"]).await;
     let first = sample(next_message(&mut client, limit).await, Quality::Good);
-    advance(31).await;
+    advance_scan_clock(31).await;
     assert_eq!(
         sample(next_message(&mut client, limit).await, Quality::Stale),
         first
@@ -84,7 +79,8 @@ async fn modbus_freshness_is_visible_across_resubscription_and_recovery() {
         store.get("system/drivers/mb/status").unwrap().value,
         TagValue::String("connected".into())
     );
-    advance(30).await;
+    heartbeat(&mut client, limit).await;
+    advance_scan_clock(30).await;
     for reader in [&mut client, &mut late] {
         sample(next_message(reader, limit).await, Quality::Good);
     }
@@ -164,12 +160,15 @@ address = "1/coils/0"
         }
         assert_eq!(device.lock().await.read_requests(), before);
         for scan in 1..=3 {
-            // Advance only the idle period. Real socket I/O runs with Tokio time resumed.
-            tokio::time::pause();
-            tokio::time::advance(Duration::from_secs(60)).await;
-            tokio::time::resume();
+            // Keep every client active during the long interval between PLC reads.
+            advance_scan_clock(30).await;
+            for client in &mut clients {
+                heartbeat(client, limit).await;
+            }
+            advance_scan_clock(30).await;
             for client in &mut clients {
                 check(next_message(client, limit).await);
+                heartbeat(client, limit).await;
             }
             assert_eq!(
                 device.lock().await.read_requests() - before,
@@ -387,17 +386,42 @@ fn is_pressure_quality(message: ServerMessage, expected: Quality) -> bool {
     )
 }
 
+async fn advance_scan_clock(seconds: u64) {
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(seconds)).await;
+    tokio::time::resume();
+}
+
+async fn heartbeat(
+    ws: &mut tokio_tungstenite::WebSocketStream<
+        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
+    >,
+    wait: Duration,
+) {
+    ws.send(Message::Text(
+        serde_json::to_string(&ClientMessage::Ping).unwrap().into(),
+    ))
+    .await
+    .unwrap();
+    assert_eq!(next_message(ws, wait).await, ServerMessage::Pong);
+}
+
 async fn next_message(
     ws: &mut tokio_tungstenite::WebSocketStream<
         tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
     >,
     wait: Duration,
 ) -> ServerMessage {
-    let frame = timeout(wait, ws.next())
-        .await
-        .expect("timed out waiting for message")
-        .expect("socket closed")
-        .expect("websocket error");
+    let frame = timeout(
+        wait,
+        ws.by_ref()
+            .filter(|frame| std::future::ready(!matches!(frame, Ok(Message::Ping(_)))))
+            .next(),
+    )
+    .await
+    .expect("timed out waiting for message")
+    .expect("socket closed")
+    .expect("websocket error");
     let text = frame.into_text().expect("expected text frame");
     serde_json::from_str::<ServerMessage>(&text).expect("valid server message")
 }

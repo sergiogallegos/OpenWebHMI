@@ -19,7 +19,7 @@ use serde::Deserialize;
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
-use super::{AuthContext, Forwarder, OutboundTx, send_error, try_send_message, view_allows_roles};
+use super::{AuthContext, Forwarder, OutboundTx, send_error, send_message, view_allows_roles};
 use crate::project::{DriverHandles, MachineWrite};
 
 #[derive(Deserialize)]
@@ -297,7 +297,7 @@ pub(super) struct Offer {
 }
 
 impl Offer {
-    pub(super) fn issue(
+    pub(super) async fn issue(
         auth: Option<&AuthContext>,
         session: Option<&VerifiedSession>,
         project: &Project,
@@ -345,11 +345,11 @@ impl Offer {
             visible,
             epochs: HashMap::new(),
         };
-        offer.renew(policy, out);
+        offer.renew(policy, out).await;
         Some(offer)
     }
 
-    fn renew(&mut self, policy: &Policy, out: &OutboundTx) {
+    async fn renew(&mut self, policy: &Policy, out: &OutboundTx) {
         if self.actions.is_empty() {
             return;
         }
@@ -365,7 +365,7 @@ impl Offer {
             }
         }
         self.id = Uuid::new_v4().to_string();
-        try_send_message(
+        send_message(
             out,
             ServerMessage::CommandReady {
                 project_id: policy.project.clone(),
@@ -374,7 +374,8 @@ impl Offer {
                 actions: self.actions.clone(),
                 setpoints,
             },
-        );
+        )
+        .await;
     }
 }
 
@@ -407,7 +408,8 @@ impl Connection<'_> {
                 self.out,
                 "command.denied",
                 "open the current command view".into(),
-            );
+            )
+            .await;
             return;
         };
         let audit = policy.audit.clone();
@@ -420,7 +422,7 @@ impl Connection<'_> {
         })
         .await;
         if !self.current(offer) || !self.live_identity().await {
-            send_error(self.out, "command.denied", "authorization changed".into());
+            send_error(self.out, "command.denied", "authorization changed".into()).await;
             return;
         }
         let status = match decision {
@@ -440,7 +442,7 @@ impl Connection<'_> {
                 unit: None,
             },
         };
-        try_send_message(self.out, ServerMessage::CommandStatus(status));
+        send_message(self.out, ServerMessage::CommandStatus(status)).await;
     }
 
     pub(super) async fn watch(
@@ -479,7 +481,8 @@ impl Connection<'_> {
                 self.out,
                 "command.unavailable",
                 "command history unavailable".into(),
-            );
+            )
+            .await;
             return None;
         };
         let out = self.out.clone();
@@ -575,14 +578,15 @@ impl Connection<'_> {
                 "audit_unavailable"
             });
         let outcome = outcome(reason);
-        try_send_message(
+        send_message(
             self.out,
             ServerMessage::CommandResult {
                 request_id: request.request_id,
                 outcome,
                 reason: reason.into(),
             },
-        );
+        )
+        .await;
         if valid_id && let Some(current) = offer.as_mut() {
             if reason == "audit_unavailable"
                 || reason == "authorization_changed"
@@ -590,7 +594,7 @@ impl Connection<'_> {
             {
                 current.id.clear();
             } else {
-                current.renew(policy, self.out);
+                current.renew(policy, self.out).await;
             }
         }
     }

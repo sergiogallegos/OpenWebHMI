@@ -137,6 +137,34 @@ The gateway binary is the planned composition host for a reusable Rust engine. C
 
 **Process model.** Single OS process. Tokio multi-thread runtime. Drivers run on the same runtime. Scripts run in **separate worker subprocesses** managed by the scripting host.
 
+#### Connection lifecycle
+
+The WebSocket and backup HTTP listeners retry transient accept errors after
+100 ms. An unsupported accept operation ends the listener. WebSocket shutdown
+can interrupt the retry delay. The existing handshake deadline covers TLS,
+upgrade and sign-in when authentication is enabled.
+
+The gateway sends a WebSocket control ping every 20 seconds. Any incoming
+frame, including a pong, refreshes the 60-second idle deadline. Sending tag
+updates to a silent peer does not extend it. Clients using low-level WebSocket
+libraries must service control frames even when no tags change. Keepalive
+traffic never renews the signed session. On idle expiry the gateway attempts
+to close the socket and releases subscription tasks, even if a send stalls.
+
+Each socket has a bounded 256-message outbound queue. Replies and errors
+wait for capacity. Tag subscriptions can skip intermediate samples and
+refresh from the latest snapshot when space becomes available. Project saves
+reserve space before entering storage so the receipt precedes the change
+broadcast. A raw write needs space for a possible asynchronous failure. If
+that slot is unavailable the gateway rejects the write with `tag.write.busy`
+before dispatch. A disconnect can still interrupt delivery. Check current
+state before retrying a write or save.
+
+Backup downloads use single-use, peer-bound tokens with a five-minute
+lifetime. A new export removes expired archives from the in-memory registry.
+Without another export or download, an expired archive can remain allocated
+until process exit. Expiry is also checked on download.
+
 ### 4.2 Tag Engine (`crates/tag-engine`)
 
 The single source of truth for live tag values inside the gateway.

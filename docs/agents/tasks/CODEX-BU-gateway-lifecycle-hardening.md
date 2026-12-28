@@ -3,9 +3,9 @@ id: CODEX-BU
 title: Gateway lifecycle hardening — non-fatal accept, reliable RPC replies, WS keepalive, backup-download TTL sweep
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BU — Gateway lifecycle hardening
@@ -100,6 +100,16 @@ The gateway survives transient accept failures without going offline; request/re
 - **`if let` chains, top-level imports, full names, `#[expect]` over `#[allow]`** per CLAUDE.md Rust discipline.
 
 ## Codex log
+
+### 2026-12-28 02:08  codex [GPT-6]
+
+The brief predates the shared WebSocket listener and configured handshake deadline. The binary already delegates to serve_websocket. Both TCP accept paths now retry transient failures after 100 ms. Unsupported operations remain fatal. The existing deadline covers TLS, upgrade and authentication. See [connection lifecycle](../../architecture.md#connection-lifecycle).
+
+Replies wait for bounded queue capacity. Project receipts reserve capacity before entering synchronous storage. Raw writes reserve space for a possible failure before dispatch and return busy if that reservation fails. Tag refresh still coalesces intermediate samples. The writer sends control pings every 20 seconds and enforces a 60-second inbound idle deadline even during a blocked send. The reader exits on writer closure. Pongs never renew authentication. Backup registration removes expired archives before inserting a new token. The global registry can hold unused expired bytes until another export, download or shutdown.
+
+Windows regressions failed before each fix. A transient accept error returned immediately, a full 256-message tag queue discarded replies, inactive sockets remained open, and four backup entries remained when only two should have survived. The paused-clock checks now exercise retry, reply ordering, stalled and silent peers, pong activity, subscription cleanup and expiry at the exact TTL boundary. Existing long-scan and sign-in tests needed WebSocket control-frame handling to keep simulated peers active while advancing time.
+
+The serial all-feature Rust workspace run passed 350 tests with simulator checks enabled. The authenticated CLI publication and rollback test passed separately. The 10 forwarding and lifecycle unit tests passed three consecutive runs. Four authentication and Modbus integration checks passed five consecutive reruns after correcting the test clients' control-frame handling. Workspace build, documentation, formatting and strict Clippy passed. The isolated Automated Cell 1 hardware test was skipped.
 
 ## Claude review
 
