@@ -389,6 +389,72 @@ def pressure_changed(tag):
 }
 
 #[tokio::test]
+async fn tag_change_and_read_preserve_quality_and_driver_time_through_recovery() {
+    let dir = TempDir::new().unwrap();
+    let script = write_script(
+        &dir,
+        "observations.py",
+        r#"
+import json
+import system
+
+@system.on_tag_change("rockwell-1/Pressure")
+def pressure_changed(event):
+    current = system.tag.read(event["tag_path"])
+    system.util.log(json.dumps([event, current]))
+"#,
+    );
+    let store = TagStore::new();
+    let host = ScriptHost::spawn(
+        "station",
+        store.clone(),
+        std::sync::Arc::new(MemorySink::new(store.clone())),
+        vec![script_config(script, None)],
+        ScriptHostOptions::default(),
+    );
+    let mut events = host.subscribe_events();
+    wait_ready(&mut events).await;
+    let path = "rockwell-1/Pressure";
+    for (quality, driver_time) in [
+        (Quality::Good, Some(100)),
+        (Quality::Stale, Some(100)),
+        (Quality::Bad, Some(100)),
+        (Quality::Good, Some(99)),
+        (Quality::Good, None),
+    ] {
+        if quality != Quality::Good {
+            store.invalidate(path, quality, "unavailable");
+        } else if let Some(time) = driver_time {
+            store.publish_driver(path, TagValue::Int(0), quality, time);
+        } else {
+            store.publish(path, TagValue::Int(0), quality);
+        }
+        let snapshot = store.get(path).unwrap();
+        let event = timeout(Duration::from_secs(5), events.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        let ScriptEvent::Log { message, .. } = event else {
+            panic!("expected script observations, got {event:?}");
+        };
+        let [trigger, read]: [serde_json::Value; 2] = serde_json::from_str(&message).unwrap();
+        assert_eq!(trigger["tag_path"], path);
+        assert_eq!(read["path"], path);
+        for sample in [trigger, read] {
+            assert_eq!(sample["quality"], serde_json::json!(quality));
+            assert_eq!(sample["value"], serde_json::json!(TagValue::Int(0)));
+            assert_eq!(sample["ts_ms"], snapshot.ts);
+            if let Some(time) = driver_time {
+                assert_eq!(sample["driver_ts_ms"], time);
+            } else {
+                assert!(sample.get("driver_ts_ms").is_none());
+            }
+        }
+    }
+    host.shutdown().await;
+}
+
+#[tokio::test]
 async fn typed_pressure_handler_reports_quality_and_rejects_wrong_values() {
     let dir = TempDir::new().unwrap();
     let script = write_script(&dir, "pressure.py", include_str!("../examples/pressure.py"));

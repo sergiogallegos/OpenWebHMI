@@ -3,9 +3,9 @@ id: CODEX-FC
 title: Propagate signal age and quality across acquisition and consumers
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-12-27
-last-update: 2026-12-27 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-FC — Propagate signal age and quality across acquisition and consumers
@@ -31,6 +31,14 @@ Use virtual time to freeze a periodic source with the socket open, keep a health
 ### 2026-12-27 23:58  codex [GPT-6]
 
 Opened with maintainer approval following the capability review. Implementation and acceptance remain pending.
+
+### 2026-12-28 00:40  codex [GPT-6]
+
+Implemented [optional periodic expiry](../../gateway-drivers.md#monitor-signal-freshness), separate gateway and driver times, retained typed observations, alarm state protection, quality-aware history, Python samples and Runtime feedback. Initial regressions reproduced missed expiry, loss of typed zero, invalid alarm clears, lost timestamps and misleading trend continuity. WebSocket updates omit unsafe integer timestamps so browsers can still read the sample.
+
+Windows validation covered the seven affected Rust packages with all features and ignored tests enabled, formatting, Clippy, TypeScript checks, builds and 315 frontend and protocol tests. Both Modbus integration tests passed three consecutive runs. An open connection delivered the same false coil before and after expiry to existing and late readers. Focused tests cover cold acquisition restart, subscription cancellation, aliases, skew, change-only silence and wrong-type alarm input. The WebSocket integer boundary and expanded cold-start case ran separately after the package suite.
+
+Browser smoke, process-level restart and physical PLC validation remain open. History retains one sample per gateway millisecond per tag. A repeating source can mask a frozen PLC. CF still owns acknowledgment transitions and FD owns occurrence identity.
 
 ## Claude review
 

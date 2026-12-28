@@ -4,6 +4,7 @@ import {
   badQualityStyle,
   baseFont,
   designerStyle,
+  entryDisabled,
   tagValueFromNumber,
   tagValueToNumber,
 } from "./shared";
@@ -47,8 +48,7 @@ export function NumericField({
   style,
 }: RenderProps<NumericInputProps> & { style?: CSSProperties }) {
   const bound = bindings.value;
-  const disabled = props.disabled || (context.mode === "runtime" &&
-    (context.connected === false || ("value" in bindings && bound?.quality !== "good")));
+  const disabled = props.disabled || (context.mode === "runtime" && entryDisabled(context, bindings, "number"));
   const feedback = String(tagValueToNumber(bound?.value) ?? props.value ?? 0);
   const [draft, setDraft] = useState<{ text: string; dirty: boolean }>();
   useEffect(() => {

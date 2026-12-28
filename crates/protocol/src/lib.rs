@@ -843,6 +843,10 @@ pub enum ServerMessage {
         quality: Quality,
         /// Unix epoch milliseconds when the value was published.
         ts: u64,
+        /// Unix milliseconds from the driver for the retained value, when available.
+        /// Depending on the adapter this can be source time or driver observation time.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        driver_ts_ms: Option<u64>,
     },
     /// Liveness response to [`ClientMessage::Ping`].
     #[serde(rename = "pong")]
@@ -1269,13 +1273,18 @@ mod tests {
 
     #[test]
     fn server_tag_update_round_trips() {
+        let observed = serde_json::json!({"kind":"tag.update","path":"station/ready","value":{"type":"bool","value":true},"quality":"stale","ts":120,"driver_ts_ms":90});
+        let sample: ServerMessage = serde_json::from_value(observed.clone()).unwrap();
+        assert_eq!(serde_json::to_value(sample).unwrap(), observed);
         let m = ServerMessage::TagUpdate {
             path: "system/sim/sin".into(),
             value: TagValue::Real(0.5),
             quality: Quality::Good,
             ts: 1_714_128_000_000,
+            driver_ts_ms: None,
         };
         let json = serde_json::to_string(&m).unwrap();
+        assert!(!json.contains("driver_ts_ms"));
         let back: ServerMessage = serde_json::from_str(&json).unwrap();
         assert_eq!(m, back);
     }

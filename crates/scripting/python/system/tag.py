@@ -8,7 +8,8 @@ def read(path: str) -> TagSnapshot | None:
     """Read a tag snapshot from the gateway.
 
     Returns ``None`` when the tag has no current value. Otherwise returns a
-    dictionary with ``path``, ``value``, ``quality``, and ``ts_ms`` keys.
+    dictionary with ``path``, ``value``, ``quality``, gateway ``ts_ms`` and
+    optional ``driver_ts_ms``. Check quality before using the retained value.
     """
 
     return _bridge.call("tag.read", {"path": path})

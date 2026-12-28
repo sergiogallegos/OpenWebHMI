@@ -1,6 +1,6 @@
 //! Project loading, driver selection and supervised tag publishing.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
 
@@ -8,7 +8,7 @@ use futures_util::{FutureExt, StreamExt};
 use openwebhmi_alarm_engine::{AlarmCondition, AlarmDefinition};
 use openwebhmi_driver_ads::AdsDriver;
 use openwebhmi_driver_api::{
-    Driver, DriverEvent, TagAddress,
+    Driver, DriverEvent, DriverUpdate, TagAddress,
     supervisor::{INITIAL_BACKOFF, sleep_backoff},
 };
 use openwebhmi_driver_modbus::{ModbusAddress, ModbusConfig, ModbusDriver};
@@ -168,9 +168,32 @@ pub fn load(path: impl AsRef<Path>) -> anyhow::Result<Project> {
     ProjectStore::open(root)?.load(project_id)
 }
 
+fn freshness_timeout(driver: &DriverConfig) -> anyhow::Result<Option<Duration>> {
+    let Some(value) = driver.config.get("freshness_timeout_ms") else {
+        return Ok(None);
+    };
+    let Some(milliseconds) = value.as_u64().filter(|value| *value > 0) else {
+        anyhow::bail!(
+            "driver {} requires a positive integer freshness_timeout_ms",
+            driver.id
+        )
+    };
+    let timeout = Duration::from_millis(milliseconds);
+    anyhow::ensure!(
+        time::Instant::now().checked_add(timeout).is_some(),
+        "driver {} freshness_timeout_ms exceeds the timer range",
+        driver.id
+    );
+    Ok(Some(timeout))
+}
+
 /// Build the startup allowlist with the same parser used by the Modbus driver.
 /// Group numbers are local to this process and never supplied by a client.
 pub fn monitor_inputs(project: &Project) -> anyhow::Result<Option<HashMap<String, usize>>> {
+    // Validate every driver before spawning any tasks, including normal projects.
+    for driver in &project.drivers {
+        freshness_timeout(driver)?;
+    }
     if !project.drivers.iter().any(|driver| {
         driver
             .config
@@ -417,9 +440,13 @@ async fn run_driver(
         };
         publish_status(&store, &status_path, "connecting");
         let attempt = async {
-            device.connect(driver.config.clone()).await?;
+            let mut config = driver.config.clone();
+            if let Some(fields) = config.as_object_mut() {
+                fields.remove("freshness_timeout_ms");
+            }
+            device.connect(config).await?;
             run_subscription_until_disconnect(
-                &driver.id,
+                &driver,
                 &tags,
                 &store,
                 device.as_ref(),
@@ -466,11 +493,75 @@ fn build_driver(kind: &str) -> anyhow::Result<Box<dyn Driver>> {
     })
 }
 
+// One deadline per sampled address, shared by its aliases. Change-only
+// subscriptions leave the policy disabled unless configured for refresh.
+struct Signals<'a> {
+    store: &'a TagStore,
+    paths: HashMap<&'a str, Vec<&'a str>>,
+    timeout: Option<Duration>,
+    pending: HashMap<&'a str, time::Instant>,
+    deadlines: BTreeSet<(time::Instant, &'a str)>,
+}
+
+impl Signals<'_> {
+    fn observe(&mut self, update: DriverUpdate) {
+        let Some((&address, destinations)) = self.paths.get_key_value(update.address.raw.as_str())
+        else {
+            return;
+        };
+        if let Some(timeout) = self.timeout {
+            if let Some(previous) = self.pending.remove(address) {
+                self.deadlines.remove(&(previous, address));
+            }
+            if update.quality == Quality::Good {
+                let received = time::Instant::now();
+                let deadline = received.checked_add(timeout).unwrap_or(received);
+                self.pending.insert(address, deadline);
+                self.deadlines.insert((deadline, address));
+            }
+        }
+        if let Some((first, aliases)) = destinations.split_first() {
+            for path in aliases {
+                self.store.publish_driver(
+                    *path,
+                    update.value.clone(),
+                    update.quality,
+                    update.ts_ms,
+                );
+            }
+            self.store
+                .publish_driver(*first, update.value, update.quality, update.ts_ms);
+        }
+    }
+
+    // Keep checking deadlines while waiting for a sample or a slow write.
+    // No detached timers survive subscription replacement or reconnect.
+    async fn watch<T>(&mut self, work: impl Future<Output = T>) -> T {
+        tokio::pin!(work);
+        while let Some(&(deadline, address)) = self.deadlines.first() {
+            tokio::select! {
+                biased;
+                _ = time::sleep_until(deadline) => {
+                    self.deadlines.pop_first();
+                    self.pending.remove(address);
+                    if let Some(destinations) = self.paths.get(address) {
+                        for path in destinations {
+                            self.store.invalidate(*path, Quality::Stale, "refresh overdue");
+                        }
+                    }
+                }
+                result = &mut work => return result,
+            }
+        }
+        work.await
+    }
+}
+
 /// Cancel-safe: the subscription stream and write queue receive arms can be
 /// dropped without losing accepted writes; an in-flight driver write may still
 /// complete or fail inside the driver after the task is cancelled.
 async fn run_subscription_until_disconnect(
-    driver_id: &str,
+    configuration: &DriverConfig,
     tags: &[TagConfig],
     store: &TagStore,
     driver: &dyn Driver,
@@ -478,6 +569,7 @@ async fn run_subscription_until_disconnect(
     connection: &watch::Sender<Option<mpsc::Sender<Dispatch>>>,
     backoff: &mut Duration,
 ) -> openwebhmi_driver_api::DriverResult<()> {
+    let driver_id = &configuration.id;
     let mut paths = HashMap::<&str, Vec<&str>>::new();
     let mut addresses = Vec::new();
     for tag in tags {
@@ -487,6 +579,13 @@ async fn run_subscription_until_disconnect(
         }
         destinations.push(&tag.path);
     }
+    let mut signals = Signals {
+        store,
+        paths,
+        timeout: freshness_timeout(configuration)?,
+        pending: HashMap::new(),
+        deadlines: BTreeSet::new(),
+    };
     let mut stream = driver.subscribe_events(addresses).await?;
     info!(%driver_id,"driver subscribed");
     publish_status(store, &status_path(driver_id), "connected");
@@ -496,49 +595,37 @@ async fn run_subscription_until_disconnect(
     connection.send_replace(Some(sender));
     loop {
         tokio::select! {
-            Some(command) = commands.recv() => command.run(driver).await,
-            update = stream.next() => {
+            Some(command) = commands.recv() => signals.watch(command.run(driver)).await,
+            update = signals.watch(stream.next()) => {
                 let Some(DriverEvent::Tag(update)) = update else { return Ok(()); };
-                if let Some(destinations) = paths.get(update.address.raw.as_str()) {
-                    if update.quality == Quality::Good { *backoff = INITIAL_BACKOFF; }
-                    if let Some((first, aliases)) = destinations.split_first() {
-                        for path in aliases {
-                            store.publish(*path, update.value.clone(), update.quality);
-                        }
-                        store.publish(*first, update.value, update.quality);
-                    }
-                }
+                if update.quality == Quality::Good { *backoff = INITIAL_BACKOFF; }
+                signals.observe(update);
             }
             command = write_rx.recv() => {
                 let Some(command) = command else { return Ok(()); };
-                if let Err(err) = driver.write(&command.address, command.value).await {
+                if let Err(err) = signals.watch(driver.write(&command.address, command.value)).await {
                     warn!(
                         %driver_id,
                         address = %command.address.raw,
                         error = %err,
                         "driver write failed"
                     );
-                    store.publish(
-                        tag_path_for_address(tags, &command.address.raw)
-                            .unwrap_or(&command.address.raw),
-                        TagValue::String(err.to_string()),
-                        err.into_quality(),
-                    );
+                    if let Some(destinations) = signals.paths.get(command.address.raw.as_str()) {
+                        for path in destinations {
+                            store.invalidate(*path, err.into_quality(), &err.to_string());
+                        }
+                    } else {
+                        store.invalidate(&command.address.raw, err.into_quality(), &err.to_string());
+                    }
                 }
             }
         }
     }
 }
 
-fn tag_path_for_address<'a>(tags: &'a [TagConfig], address: &str) -> Option<&'a str> {
-    tags.iter()
-        .find(|tag| tag.address == address)
-        .map(|tag| tag.path.as_str())
-}
-
 fn publish_bad_for_tags(tags: &[TagConfig], store: &TagStore, message: String) {
     for tag in tags {
-        store.publish(&tag.path, TagValue::String(message.clone()), Quality::Bad);
+        store.invalidate(&tag.path, Quality::Bad, &message);
     }
 }
 
@@ -600,7 +687,7 @@ mod tests {
         let source = ProjectStore::open(directory.path()).unwrap();
         let meta = json!({"name":"Inputs","schema_version":1,"drivers":[{"id":"mb","type":"modbus",
             "config":{"monitor_only":true,"transport":"tcp","host":endpoint.ip().to_string(),
-                "port":endpoint.port(),"poll_rate_ms":100}}],
+                "port":endpoint.port(),"poll_rate_ms":100,"freshness_timeout_ms":1000}}],
             "tags":[{"path":"mb/a","driver":"mb","address":"1/input/0"},
                     {"path":"mb/b","driver":"mb","address":"1/input/1"},
                     {"path":"mb/c","driver":"mb","address":"1/discrete/0"}]});
@@ -708,6 +795,11 @@ mod tests {
         let reopened = ProjectStore::open(directory.path()).unwrap();
         let active = reopened.load("demo").unwrap();
         assert_eq!(active.drivers[0].config["poll_rate_ms"], 200);
+        assert_eq!(active.drivers[0].config["freshness_timeout_ms"], 1000);
+        assert!(same_monitor(&project, &active));
+        let mut changed = active.clone();
+        changed.drivers[0].config["freshness_timeout_ms"] = json!(500);
+        assert!(!same_monitor(&project, &changed));
         assert_eq!(active.tags[0].address, "1/input/1");
         let archive = export_project(&reopened, "demo", BackupOptions::default()).unwrap();
         let target = tempfile::tempdir().unwrap();
@@ -734,6 +826,140 @@ mod tests {
                 .iter()
                 .any(|tag| tag.path == "rockwell-1/Pressure")
         );
+    }
+
+    #[test]
+    fn freshness_configuration_is_checked_before_driver_start() {
+        let mut project = load("../../examples/projects/phase1-demo/project.toml")
+            .or_else(|_| load("examples/projects/phase1-demo/project.toml"))
+            .unwrap();
+        for invalid in [json!(0), json!(-5), json!(1.5), json!("100"), json!(null)] {
+            project.drivers[0].config["freshness_timeout_ms"] = invalid;
+            assert!(monitor_inputs(&project).is_err());
+        }
+    }
+
+    #[test]
+    fn freshness_disconnect_preserves_typed_value_once() {
+        let store = TagStore::new();
+        let tags = [TagConfig {
+            path: "mock/a".into(),
+            driver: "mock".into(),
+            address: "sensor".into(),
+            history: None,
+        }];
+        store.publish("mock/a", TagValue::Int(0), Quality::Good);
+        let mut updates = store.subscribe("mock/a");
+        for _ in 0..2 {
+            publish_bad_for_tags(&tags, &store, "disconnected".into());
+        }
+        let lost = updates.try_recv().unwrap();
+        assert_eq!(lost.quality, Quality::Bad);
+        assert_eq!(lost.value, TagValue::Int(0));
+        assert!(updates.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn freshness_uses_per_address_receipt_time_and_stops_with_the_subscription() {
+        let store = TagStore::new();
+        let mut configuration = DriverConfig {
+            id: "mock".into(),
+            driver_type: "mock".into(),
+            config: json!({}),
+        };
+        let open = |configuration: &DriverConfig| Signals {
+            store: &store,
+            paths: HashMap::from([("A", vec!["mock/a"]), ("B", vec!["mock/b"])]),
+            timeout: freshness_timeout(configuration).unwrap(),
+            pending: HashMap::new(),
+            deadlines: BTreeSet::new(),
+        };
+        let sample = |address, ts_ms| DriverUpdate {
+            address: TagAddress::new(address),
+            value: TagValue::Int(7),
+            quality: Quality::Good,
+            ts_ms,
+        };
+        configuration.config["freshness_timeout_ms"] = json!(100);
+        let mut periodic = open(&configuration);
+        periodic.observe(sample("A", u64::MAX));
+        periodic.observe(sample("B", 2));
+        time::advance(Duration::from_millis(75)).await;
+        periodic.observe(sample("A", 1));
+        let mut updates = store.subscribe("mock/b");
+        let lost = time::timeout(Duration::from_millis(50), periodic.watch(updates.recv()))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(lost.quality, Quality::Stale);
+        assert_eq!(lost.driver_ts_ms, Some(2));
+        let (initial, reader) = store.subscribe_with_snapshot("mock/b");
+        assert_eq!(initial, Some(lost));
+        assert!(reader.is_empty());
+        let current = store.get("mock/a").unwrap();
+        assert_eq!(current.quality, Quality::Good);
+        assert_eq!(current.driver_ts_ms, Some(1));
+        drop(periodic);
+        configuration.config = json!({});
+        let mut change_only = open(&configuration);
+        change_only.observe(sample("A", 5));
+        time::advance(Duration::from_secs(3600)).await;
+        change_only.watch(std::future::ready(())).await;
+        let still_current = store.get("mock/a").unwrap();
+        assert_eq!(still_current.quality, Quality::Good);
+        assert_eq!(still_current.driver_ts_ms, Some(5));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn freshness_expires_once_and_identical_zero_recovers_for_aliases() {
+        // Restart acquisition from a cold cache while the old sample is stale.
+        for expected in [
+            &[Quality::Good, Quality::Stale][..],
+            &[Quality::Good, Quality::Stale, Quality::Good][..],
+        ] {
+            let store = TagStore::new();
+            let (initial, mut updates) = store.subscribe_with_snapshot("mock/a");
+            assert!(initial.is_none());
+            let driver = MockDriver::new(HashMap::from([(
+                TagAddress::new("sensor"),
+                TagValue::Int(0),
+            )]));
+            let configuration = DriverConfig {
+                id: "mock".into(),
+                driver_type: "mock".into(),
+                config: json!({"freshness_timeout_ms": 200}),
+            };
+            let tags = ["mock/a", "mock/b"].map(|path| TagConfig {
+                path: path.into(),
+                driver: "mock".into(),
+                address: "sensor".into(),
+                history: None,
+            });
+            let (_writes, mut receiver) = mpsc::channel(1);
+            let (connection, _online) = watch::channel(None);
+            let mut backoff = INITIAL_BACKOFF;
+            let run = run_subscription_until_disconnect(
+                &configuration,
+                &tags,
+                &store,
+                &driver,
+                &mut receiver,
+                &connection,
+                &mut backoff,
+            );
+            let observe = async {
+                for &quality in expected {
+                    let snapshot = updates.recv().await.unwrap();
+                    assert_eq!(snapshot.quality, quality);
+                    assert_eq!(snapshot.value, TagValue::Int(0));
+                    assert_eq!(store.get("mock/b").unwrap().quality, quality);
+                }
+            };
+            tokio::select! {
+                result = run => panic!("subscription ended early: {result:?}"),
+                result = time::timeout(Duration::from_secs(2), observe) => result.unwrap(),
+            }
+        }
     }
 
     fn signals() -> MachineWrite {

@@ -10,6 +10,35 @@ The gateway reads each project's `[[drivers]]` entry, selects by `type`, and pas
 | `mqtt` | MQTT and Sparkplug B | [Cell 1 loopback demo](../examples/projects/cell1-mqtt/README.md) covers 53 JSON fields and TCP recovery. Broker loss degrades all cached values. Invalid payloads affect individual mappings. |
 | `ads` | TwinCAT ADS | [Cell 1](../examples/projects/cell1-ads/README.md#validation) verified 56 tags, Start, Stop, Reset alarm and three process recoveries with the Windows router and Usermode Runtime. Physical Cell 1 hardware remains untested. |
 
+## Monitor signal freshness
+
+For a periodic driver, set `freshness_timeout_ms` under its existing `[drivers.config]`. This example expects a poll every 250 ms and tolerates 1.5 seconds of silence. Choose a margin above the longest normal scan including retries and shared requests.
+
+```toml
+[[drivers]]
+id = "cell"
+type = "modbus"
+
+[drivers.config]
+transport = "tcp"
+host = "127.0.0.1"
+port = 5502
+poll_rate_ms = 250
+freshness_timeout_ms = 1500
+```
+
+Omitting the option disables expiry. Supply a positive integer in milliseconds within the platform timer range. Leave it unset for change-only sources such as MQTT or event subscriptions unless they guarantee periodic refreshes. Use independent connection health or a heartbeat for those sources.
+
+- The first good sample starts a monotonic timer for its address. Aliases share the deadline. Every good sample renews it, even when the value is unchanged. Repeated replies from a frozen PLC can therefore look healthy.
+- Silence produces one `stale` transition. A failed read or lost connection produces `bad`. Both retain the last typed observation and driver timestamp when available. Before the first observation a failure can carry a diagnostic string. Always check quality before using the value.
+- A good sample restores quality, even at zero. Ending the acquisition subscription drops its timers. After gateway restart the live cache starts empty. Driver clock skew cannot move a deadline. PLC interlocks remain responsible for machine safety.
+
+To reproduce a silent interval on an open TCP connection, run the following simulator test. It advances virtual time between polls. An existing browser protocol client and a late subscriber both see the same false coil go stale and recover.
+
+```sh
+cargo test --locked -p openwebhmi-gateway --features sim-tests --test phase1_e2e modbus_freshness
+```
+
 ## Verify shared Modbus reads
 
 Run the following from the checkout root. The test uses a single simulated coil, the real Modbus TCP driver and separate WebSocket clients on ephemeral loopback ports. It advances Tokio time between scans while allowing real network I/O during each exchange.

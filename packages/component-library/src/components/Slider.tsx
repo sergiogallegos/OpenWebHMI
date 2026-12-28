@@ -5,6 +5,7 @@ import {
   baseFont,
   clampNumber,
   designerStyle,
+  entryDisabled,
   tagValueFromNumber,
   tagValueToNumber,
 } from "./shared";
@@ -73,7 +74,7 @@ export function SliderField({
   );
   const [draft, setDraft] = useState<{ value: number; dirty: boolean }>();
   const lastLiveWrite = useRef(0);
-  const disabled = bound !== undefined && bound.quality !== "good";
+  const disabled = entryDisabled(context, bindings, "number");
   const value = draft?.value ?? feedback;
 
   useEffect(() => {

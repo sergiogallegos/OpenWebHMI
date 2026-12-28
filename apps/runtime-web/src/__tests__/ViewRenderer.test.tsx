@@ -314,6 +314,36 @@ describe("ViewRenderer", () => {
     ).toContain("bad");
   });
 
+  it("shows unavailable feedback instead of falling back to a configured zero", () => {
+    const view = viewWithDisplay("Pressure");
+    view.root.children[1]!.props = { value: { type: "real", value: 0 }, format: "number" };
+    const panel = (reading?: BoundValue) => (
+      <ViewRenderer
+        view={view}
+        projectId="demo"
+        boundValues={{ "rockwell-1/Pressure": reading }}
+        onWriteTag={vi.fn()}
+        onSubscribeAlarms={vi.fn()}
+        onAckAlarm={vi.fn()}
+        onReadHistory={vi.fn()}
+      />
+    );
+    const { rerender } = render(panel());
+    const display = screen.getByLabelText("Value display");
+    expect(display.textContent).toContain("UNAVAILABLE");
+    expect(display.textContent).not.toContain("0.00");
+    rerender(panel({ ...realValue(0, "bad"), value: { type: "string", value: "" } }));
+    expect(display.textContent).toContain("BAD");
+    expect(display.textContent).not.toContain("0.00");
+    for (const quality of ["bad", "stale", "uncertain"] as const) {
+      rerender(panel(realValue(0, quality)));
+      expect(display.textContent).toContain(quality.toUpperCase());
+      expect(display.title).toContain("2026-04-27");
+    }
+    rerender(panel(realValue(0, "good")));
+    expect(display.textContent).toBe("0.00");
+  });
+
   it("subscribes to all IoMonitor channels", () => {
     const view = viewWithTrend();
     view.root.children[0].kind = "IoMonitor";

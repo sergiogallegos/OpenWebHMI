@@ -20,6 +20,80 @@ use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
+async fn modbus_freshness_is_visible_across_resubscription_and_recovery() {
+    let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+    let device = sim_modbus::default_state();
+    let simulator = tokio::spawn(sim_modbus::serve(listener, device.clone()));
+    // Deliberately leave a quiet interval on an open connection between two real polls.
+    let project = serde_json::from_value(serde_json::json!({
+        "id":"freshness","name":"Freshness","version":1,"schema_version":1,"views":[],
+        "drivers":[{"id":"mb","type":"modbus","config":{
+            "host":"127.0.0.1","transport":"tcp","port":endpoint.port(),
+            "poll_rate_ms":60000,"freshness_timeout_ms":30000
+        }}],
+        "tags":[{"path":"mb/idle","driver":"mb","address":"1/coils/1"}]
+    }))
+    .unwrap();
+    let store = TagStore::new();
+    let handles = project::spawn_project(project, store.clone()).unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let gateway = tokio::spawn(server::serve_with_driver_handles(
+        listener,
+        store.clone(),
+        handles,
+    ));
+    let advance = |seconds| async move {
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(seconds)).await;
+        tokio::time::resume();
+    };
+    let sample = |message, expected| {
+        let ServerMessage::TagUpdate {
+            value,
+            quality,
+            driver_ts_ms: Some(time),
+            path,
+            ..
+        } = message
+        else {
+            panic!("expected a timestamped tag update");
+        };
+        assert_eq!(path.as_str(), "mb/idle");
+        assert_eq!(value, TagValue::Bool(false));
+        assert_eq!(quality, expected);
+        time
+    };
+    let limit = Duration::from_secs(5);
+    let (mut client, _) = connect_async(&url).await.unwrap();
+    subscribe(&mut client, &["mb/idle"]).await;
+    let first = sample(next_message(&mut client, limit).await, Quality::Good);
+    advance(31).await;
+    assert_eq!(
+        sample(next_message(&mut client, limit).await, Quality::Stale),
+        first
+    );
+    let (mut late, _) = connect_async(&url).await.unwrap();
+    subscribe(&mut late, &["mb/idle"]).await;
+    assert_eq!(
+        sample(next_message(&mut late, limit).await, Quality::Stale),
+        first
+    );
+    assert_eq!(device.lock().await.read_requests(), 1);
+    assert_eq!(
+        store.get("system/drivers/mb/status").unwrap().value,
+        TagValue::String("connected".into())
+    );
+    advance(30).await;
+    for reader in [&mut client, &mut late] {
+        sample(next_message(reader, limit).await, Quality::Good);
+    }
+    assert_eq!(device.lock().await.read_requests(), 2);
+    gateway.abort();
+    simulator.abort();
+}
+
+#[tokio::test]
 async fn modbus_polling_is_shared_by_one_and_ten_websocket_readers() {
     let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
     let device = sim_modbus::default_state();

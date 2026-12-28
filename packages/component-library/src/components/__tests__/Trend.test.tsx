@@ -1,5 +1,5 @@
 /* @vitest-environment jsdom */
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { HistoryPoint } from "@openwebhmi/protocol";
@@ -11,6 +11,74 @@ afterEach(() => {
 });
 
 describe("Trend", () => {
+  it("shows the current quality when the legend is hidden", () => {
+    const plot = (quality: HistoryPoint["quality"]) => (
+      <Trend.Render
+        props={{ ...Trend.defaultProps, tagPaths: ["pressure"], showLegend: false }}
+        bindings={{}}
+        context={{ ...runtimeContext(undefined), liveValues: {
+          pressure: { ts: 1000, value: { type: "real", value: 0 }, quality },
+        } }}
+      />
+    );
+    const { rerender } = render(plot("stale"));
+    expect(screen.getByText("pressure · STALE")).toBeTruthy();
+    rerender(plot("good"));
+    expect(screen.queryByText("pressure · STALE")).toBeNull();
+  });
+
+  it("breaks the healthy trace at quality gaps and string diagnostics", async () => {
+    const samples: HistoryPoint[] = [
+      point(1_000, 1, "good"),
+      point(2_000, 8000, "stale"),
+      point(3_000, 2, "good"),
+      { ...point(4_000, 0, "bad"), value: { type: "string", value: "driver lost" } },
+      point(5_000, 0, "good"),
+      point(6_000, 3, "good"),
+    ];
+    await act(async () => {
+      render(<Trend.Render props={Trend.defaultProps} bindings={{}} context={runtimeContext(async () => samples)} />);
+    });
+    const chart = screen.getByRole("img", { name: "Trend chart" });
+    const trace = chart.querySelector("path")!.getAttribute("d")!;
+    expect(trace.match(/M/g)).toHaveLength(3);
+    expect(trace.match(/L/g)).toHaveLength(1);
+    expect(chart.textContent).not.toContain("8000");
+    expect(trace).not.toMatch(/NaN|Infinity/);
+  });
+
+  it("keeps quality changes at the same timestamp while history loads", async () => {
+    const ts = Date.now();
+    let finish!: (points: HistoryPoint[]) => void;
+    const pending = new Promise<HistoryPoint[]>((resolve) => { finish = resolve; });
+    const context = runtimeContext(() => pending);
+    const chart = (quality?: HistoryPoint["quality"]) => (
+      <Trend.Render
+        props={{ ...Trend.defaultProps, tagPaths: ["pressure"] }}
+        bindings={{}}
+        context={{ ...context, liveValues: quality
+          ? { pressure: { ts, quality, value: { type: "real", value: 0 } } }
+          : {} }}
+      />
+    );
+    const { rerender } = render(chart("good"));
+    const legend = screen.getByRole("button", { name: /pressure/ });
+    expect(legend.textContent).toContain("0.00");
+    rerender(chart("stale"));
+    expect(legend.textContent).toContain("STALE");
+    await act(async () => finish([point(ts - 1000, 42, "good")]));
+    expect(legend.textContent).toContain("STALE");
+    rerender(chart("bad"));
+    expect(legend.textContent).toContain("BAD");
+    rerender(chart("good"));
+    expect(legend.textContent).toBe("pressure0.00");
+    rerender(chart());
+    expect(legend.textContent).toContain("UNAVAILABLE");
+    rerender(chart("good"));
+    const trace = screen.getByRole("img").querySelector("path")!.getAttribute("d")!;
+    expect(trace.match(/M/g)).toHaveLength(3);
+  });
+
   it("renders loading while initial history fetch is in flight", () => {
     render(
       <Trend.Render

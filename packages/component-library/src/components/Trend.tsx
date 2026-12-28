@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { HistoryPoint, Quality, TagValue } from "@openwebhmi/protocol";
 import type { BoundValue, ComponentDefinition } from "../types";
 import { baseFont, designerStyle } from "./shared";
@@ -14,13 +14,14 @@ export type TrendProps = {
 
 type ChartPoint = {
   tsMs: number;
-  value: number;
-  quality: Quality;
+  value: number | null;
+  quality: Quality | "unavailable";
 };
 
 type PenSeries = {
   path: string;
   points: ChartPoint[];
+  latest?: ChartPoint;
 };
 
 const COLORS = ["#2563eb", "#dc2626", "#059669", "#7c3aed", "#d97706", "#0891b2"];
@@ -57,7 +58,7 @@ export const Trend: ComponentDefinition<TrendProps> = {
     );
     const [loading, setLoading] = useState(true);
     const [hidden, setHidden] = useState<Set<string>>(() => new Set());
-    const lastLiveTs = useRef(new Map<string, number>());
+    const pathsKey = tagPaths.join("\n");
     const readHistory = context.mode === "runtime" ? context.onReadHistory : undefined;
     const liveValues = context.mode === "runtime" ? context.liveValues : undefined;
 
@@ -88,13 +89,17 @@ export const Trend: ComponentDefinition<TrendProps> = {
       )
         .then((next) => {
           if (!cancelled) {
-            setSeries(next);
+            // Live events (including quality-only changes) can arrive before the history reply.
+            setSeries((current) => current.map((pen, index) => {
+              const start = pen.points[0]?.tsMs ?? Infinity;
+              const history = next[index]!.points.filter((point) => point.tsMs < start);
+              return { ...pen, points: limitPoints([...history, ...pen.points], props.maxPoints) };
+            }));
             setLoading(false);
           }
         })
         .catch(() => {
           if (!cancelled) {
-            setSeries(tagPaths.map((path) => ({ path, points: [] })));
             setLoading(false);
           }
         });
@@ -106,7 +111,7 @@ export const Trend: ComponentDefinition<TrendProps> = {
       readHistory,
       props.maxPoints,
       props.windowSeconds,
-      tagPaths.join("\n"),
+      pathsKey,
     ]);
 
     useEffect(() => {
@@ -114,27 +119,30 @@ export const Trend: ComponentDefinition<TrendProps> = {
         return;
       }
       const cutoff = Date.now() - Math.max(1, props.windowSeconds) * 1_000;
-      let changed = false;
-      const nextSeries = series.map((pen) => {
-        const live = liveValues[pen.path];
-        const point = liveToPoint(live);
-        if (!point || lastLiveTs.current.get(pen.path) === point.tsMs) {
-          return pen;
-        }
-        lastLiveTs.current.set(pen.path, point.tsMs);
-        changed = true;
-        return {
-          ...pen,
-          points: limitPoints(
-            [...pen.points, point].filter((item) => item.tsMs >= cutoff),
-            props.maxPoints,
-          ),
-        };
+      setSeries((current) => {
+        let changed = false;
+        const next = current.map((pen) => {
+          const live = liveValues[pen.path];
+          const previous = pen.latest;
+          if (!live && !previous) return pen;
+          const point: ChartPoint = live
+            ? chartPoint(live.ts, live.value, live.quality)
+            : { tsMs: previous!.tsMs, value: null, quality: "unavailable" };
+          if (previous?.tsMs === point.tsMs && previous.quality === point.quality &&
+            previous.value === point.value) return pen;
+          changed = true;
+          return {
+            ...pen,
+            latest: point,
+            points: limitPoints(
+              [...pen.points, point].filter((item) => item.tsMs >= cutoff),
+              props.maxPoints,
+            ),
+          };
+        });
+        return changed ? next : current;
       });
-      if (changed) {
-        setSeries(nextSeries);
-      }
-    }, [liveValues, props.maxPoints, props.windowSeconds, series]);
+    }, [liveValues, props.maxPoints, props.windowSeconds, pathsKey, readHistory]);
 
     const visible = series.filter((pen) => !hidden.has(pen.path));
     const domain = useMemo(
@@ -146,8 +154,7 @@ export const Trend: ComponentDefinition<TrendProps> = {
         visible.map((pen, index) => ({
           path: pen.path,
           color: COLORS[index % COLORS.length],
-          good: pathForQuality(pen.points, domain, true),
-          bad: pathForQuality(pen.points, domain, false),
+          ...trace(pen.points, domain),
         })),
       [domain, visible],
     );
@@ -181,15 +188,17 @@ export const Trend: ComponentDefinition<TrendProps> = {
           </text>
           {paths.map((path) => (
             <g key={path.path}>
-              <path d={path.good} fill="none" stroke={path.color} strokeWidth="2" />
-              <path d={path.bad} fill="none" stroke={path.color} strokeWidth="2" strokeDasharray="5 4" />
+              <path d={path.good} fill="none" stroke={path.color} strokeWidth="2" strokeLinecap="round" />
+              <path d={path.gaps} fill="none" stroke={path.color} strokeWidth="2" strokeDasharray="5 4">
+                <title>Missing or invalid samples</title>
+              </path>
             </g>
           ))}
         </svg>
         {props.showLegend ? (
           <div style={styles.legend}>
             {series.map((pen, index) => {
-              const last = pen.points[pen.points.length - 1];
+              const last = pen.latest ?? pen.points[pen.points.length - 1];
               return (
                 <button
                   key={pen.path}
@@ -202,12 +211,20 @@ export const Trend: ComponentDefinition<TrendProps> = {
                 >
                   <span style={{ ...styles.swatch, background: COLORS[index % COLORS.length] }} />
                   <span>{pen.path}</span>
-                  <strong>{last ? formatNumber(last.value) : "--"}</strong>
+                  {last?.value != null && <strong>{formatNumber(last.value)}</strong>}
+                  {last?.quality !== "good" && <strong>{last?.quality.toUpperCase() ?? "UNAVAILABLE"}</strong>}
+                  {!pen.latest && last && liveValues && <small>HISTORY · LIVE UNAVAILABLE</small>}
                 </button>
               );
             })}
           </div>
-        ) : null}
+        ) : liveValues && visible.map((pen) =>
+          pen.latest?.quality === "good" ? null : (
+            <strong key={pen.path} className="ow-quality-text">
+              {pen.path} · {pen.latest?.quality.toUpperCase() ?? "UNAVAILABLE"}
+            </strong>
+          )
+        )}
       </section>
     );
   },
@@ -231,23 +248,14 @@ function splitPaths(value: string): string[] {
 }
 
 function historyToPoints(points: HistoryPoint[]): ChartPoint[] {
-  return points
-    .map((point) => ({ tsMs: point.ts_ms, value: numericValue(point.value), quality: point.quality }))
-    .filter((point) => Number.isFinite(point.value));
+  return points.map((point) => chartPoint(point.ts_ms, point.value, point.quality));
 }
 
-function liveToPoint(live: BoundValue | undefined): ChartPoint | null {
-  if (!live) {
-    return null;
-  }
-  const value = numericValue(live.value);
-  return Number.isFinite(value)
-    ? { tsMs: live.ts, value, quality: live.quality }
-    : null;
-}
-
-function numericValue(value: TagValue): number {
-  return typeof value.value === "number" ? value.value : Number.NaN;
+function chartPoint(tsMs: number, value: TagValue, quality: Quality): ChartPoint {
+  if (quality !== "good") return { tsMs, value: null, quality };
+  return typeof value.value === "number" && Number.isFinite(value.value)
+    ? { tsMs, value: value.value, quality }
+    : { tsMs, value: null, quality: "unavailable" };
 }
 
 function limitPoints(points: ChartPoint[], maxPoints: number): ChartPoint[] {
@@ -264,22 +272,33 @@ function computeDomain(
   const now = Date.now();
   const xMax = all.length > 0 ? Math.max(...all.map((point) => point.tsMs), now) : now;
   const xMin = xMax - Math.max(1, windowSeconds) * 1_000;
-  const values = all.map((point) => point.value);
+  const values = all.map((point) => point.value).filter((value) => value !== null);
   const min = yMin ?? (values.length ? Math.min(...values) : 0);
   const max = yMax ?? (values.length ? Math.max(...values) : 1);
   const pad = min === max ? 1 : (max - min) * 0.08;
   return { xMin, xMax, yMin: min - pad, yMax: max + pad };
 }
 
-function pathForQuality(
+function trace(
   points: ChartPoint[],
   domain: ReturnType<typeof computeDomain>,
-  good: boolean,
-): string {
-  return points
-    .filter((point) => (good ? point.quality === "good" : point.quality !== "good"))
-    .map((point, index) => `${index === 0 ? "M" : "L"} ${x(point.tsMs, domain)} ${y(point.value, domain)}`)
-    .join(" ");
+) {
+  const good: string[] = [];
+  const gaps: string[] = [];
+  let continuous = false;
+  for (const point of points) {
+    const position = x(point.tsMs, domain);
+    if (point.value === null) {
+      // Mark the gap at the axis without inventing a process value.
+      gaps.push(`M ${position} ${HEIGHT - PADDING.bottom} v -13`);
+      continuous = false;
+    } else {
+      const location = `${position} ${y(point.value, domain)}`;
+      good.push(continuous ? `L ${location}` : `M ${location} h 0`);
+      continuous = true;
+    }
+  }
+  return { good: good.join(" "), gaps: gaps.join(" ") };
 }
 
 function x(tsMs: number, domain: ReturnType<typeof computeDomain>): number {

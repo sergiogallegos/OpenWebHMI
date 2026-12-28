@@ -220,7 +220,7 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
                 {formatValue(event.value)}
                 {event.quality !== "good" ? (
                   <span title={`Quality: ${event.quality}`} style={styles.quality}>
-                    ?
+                    {event.quality.toUpperCase()}
                   </span>
                 ) : null}
               </span>
@@ -455,13 +455,17 @@ const styles = {
   },
   value: {
     display: "inline-flex",
+    flexWrap: "wrap" as const,
+    overflowWrap: "anywhere" as const,
     gap: 6,
     alignItems: "center",
   },
   quality: {
     display: "inline-flex",
     justifyContent: "center",
-    width: 18,
+    padding: "0 5px",
+    fontSize: 11,
+    alignItems: "center",
     height: 18,
     borderRadius: 999,
     background: "#fef3c7",

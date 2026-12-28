@@ -40,6 +40,23 @@ function reading(socket: MockWebSocket, path: string, quality = "good") {
 }
 
 describe("GatewayClient", () => {
+  it("keeps driver time separate from gateway time when supplied", () => {
+    const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
+    const receive = vi.fn();
+    client.subscribe("pressure", receive);
+    client.connect();
+    const socket = MockWebSocket.instances.at(-1)!;
+    socket.open();
+    const sample = { ts: 55, quality: "good", value: { type: "real", value: 0 } };
+    for (const times of [{ driver_ts_ms: 30 }, {}]) {
+      socket.onmessage?.(new MessageEvent("message", {
+        data: JSON.stringify({ kind: "tag.update", path: "pressure", ...sample, ...times }),
+      }));
+      expect(receive).toHaveBeenLastCalledWith({ ...sample, ...times });
+    }
+    client.disconnect();
+  });
+
   it.each(["close", "error", "disconnect", "replace"])(
     "invalidates each reading on %s until its own snapshot, without replaying writes",
     (loss) => {

@@ -54,11 +54,7 @@ impl RecorderHandle {
             if !self.handles.contains_key(&path) {
                 self.handles.insert(
                     path.clone(),
-                    spawn_one(
-                        self.tag_store.clone(),
-                        self.historian.clone(),
-                        config.clone(),
-                    ),
+                    spawn_one(&self.tag_store, self.historian.clone(), config.clone()),
                 );
             }
             self.configs.insert(path, config);
@@ -87,10 +83,7 @@ pub fn spawn_recorder(
         .cloned()
         .map(|config| {
             let path = config.path.clone();
-            (
-                path,
-                spawn_one(tag_store.clone(), historian.clone(), config),
-            )
+            (path, spawn_one(&tag_store, historian.clone(), config))
         })
         .collect();
     RecorderHandle {
@@ -102,20 +95,22 @@ pub fn spawn_recorder(
 }
 
 fn spawn_one(
-    tag_store: TagStore,
+    tag_store: &TagStore,
     historian: HistorianStore,
     config: HistoryTagConfig,
 ) -> AbortHandle {
-    tokio::spawn(async move {
-        run_one(tag_store, historian, config).await;
-    })
-    .abort_handle()
+    let (initial, receiver) = tag_store.subscribe_with_snapshot(&config.path);
+    tokio::spawn(run_one(initial, receiver, historian, config)).abort_handle()
 }
 
-async fn run_one(tag_store: TagStore, historian: HistorianStore, config: HistoryTagConfig) {
-    let mut rx = tag_store.subscribe(&config.path);
+async fn run_one(
+    initial: Option<TagSnapshot>,
+    mut rx: tokio::sync::broadcast::Receiver<TagSnapshot>,
+    historian: HistorianStore,
+    config: HistoryTagConfig,
+) {
     let mut state = FilterState::default();
-    if let Some(snapshot) = tag_store.get(&config.path) {
+    if let Some(snapshot) = initial {
         maybe_write(&historian, &config, &mut state, snapshot).await;
     }
     loop {
@@ -212,6 +207,9 @@ mod tests {
         let mut state = FilterState::default();
         for (ts, quality, value) in [
             (1, Quality::Good, TagValue::Real(20.0)),
+            (2, Quality::Stale, TagValue::Real(20.0)),
+            (3, Quality::Bad, TagValue::Real(20.0)),
+            (4, Quality::Good, TagValue::Real(20.0)),
             (101, Quality::Bad, TagValue::String("reconfiguring".into())),
             (102, Quality::Good, TagValue::Real(20.0)),
             (300, Quality::Good, TagValue::Real(20.0)),
@@ -222,6 +220,7 @@ mod tests {
                 &mut state,
                 TagSnapshot {
                     ts,
+                    driver_ts_ms: Some(999),
                     quality,
                     value,
                     path: config.path.clone(),
@@ -239,6 +238,9 @@ mod tests {
                 .collect::<Vec<_>>(),
             [
                 (1, Quality::Good),
+                (2, Quality::Stale),
+                (3, Quality::Bad),
+                (4, Quality::Good),
                 (101, Quality::Bad),
                 (102, Quality::Good)
             ]

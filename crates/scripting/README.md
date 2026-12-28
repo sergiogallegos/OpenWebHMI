@@ -67,6 +67,8 @@ The host test publishes good, stale, uncertain, bad and wrong-type samples to an
 
 ## Supported API
 
+On a tag change and in `system.tag.read`, `ts_ms` records when the gateway observed the value or quality change. The optional `driver_ts_ms` records the driver's time for the reading in Unix milliseconds. A driver may use its own clock. Both fields can move backwards after clock corrections. Check `quality` before using a value. A stale or bad sample can retain the prior reading and driver timestamp. The same value can return with good quality after recovery.
+
 | Python call | Behavior |
 |---|---|
 | `def job() -> None` | [Scheduled application job](../../docs/python-jobs.md) in a managed Linux release. Only granted paths can be read. Tag writes are denied. |

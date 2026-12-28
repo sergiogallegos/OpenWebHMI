@@ -14,6 +14,7 @@ export type TagUpdate = {
   value: TagValue;
   quality: Quality;
   ts: number;
+  driver_ts_ms?: number;
 };
 
 export type ViewDefinition = Extract<
@@ -598,6 +599,7 @@ export class GatewayClient {
       value: parsed.value,
       quality: parsed.quality,
       ts: parsed.ts,
+      ...(parsed.driver_ts_ms === undefined ? {} : { driver_ts_ms: parsed.driver_ts_ms }),
     };
     this.lastTagUpdates.set(parsed.path, update);
 

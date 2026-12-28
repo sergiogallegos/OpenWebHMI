@@ -1,5 +1,5 @@
 """Wire shapes shared by the Python bridge, editors and offline fixtures."""
-from typing import Literal, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 
 class BoolValue(TypedDict):
@@ -30,6 +30,7 @@ class _Sample(TypedDict):
     value: TagValue
     quality: Quality
     ts_ms: int
+    driver_ts_ms: NotRequired[int]
 
 
 class TagChange(_Sample):

@@ -3,6 +3,7 @@ import {
   badQualityStyle,
   baseFont,
   designerStyle,
+  entryDisabled,
   primitiveToTagValue,
   tagValueToPrimitive,
 } from "./shared";
@@ -50,7 +51,7 @@ export const Dropdown: ComponentDefinition<DropdownProps> = {
     const options = normalizeOptions(props.options);
     const current = tagValueToPrimitive(bound?.value) ?? props.value ?? "";
     const selected = options.find((option) => option.value === current);
-    const disabled = bound !== undefined && bound.quality !== "good";
+    const disabled = entryDisabled(context, bindings, "option");
 
     return (
       <select

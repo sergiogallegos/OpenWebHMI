@@ -33,7 +33,8 @@ def on_tag_change(
 
     Usable as either ``@system.on_tag_change("provider/Tag")`` or
     ``system.on_tag_change("provider/Tag", handler)``. The handler receives one
-    dictionary with ``tag_path``, ``value``, ``quality``, and ``ts_ms`` keys.
+    dictionary with ``tag_path``, ``value``, ``quality``, gateway ``ts_ms`` and
+    optional ``driver_ts_ms``. Check quality before using the retained value.
     """
 
     def decorator(handler: _Callback) -> _Callback:

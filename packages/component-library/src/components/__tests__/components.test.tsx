@@ -229,6 +229,40 @@ describe("ProgressBar", () => {
 });
 
 describe.each(["default", "material"])("%s operator edits", (pack) => {
+  it.each(["NumericInput", "Slider", "Dropdown", "ToggleSwitch"])(
+    "requires fresh feedback for bound %s and preserves write-only operation",
+    (kind) => {
+      const definition = getComponentDefinition(kind, pack)!;
+      const onWriteTag = vi.fn();
+      const field = (bindings: Record<string, BoundValue | undefined>, connected = true) => (
+        <definition.Render
+          props={{ ...definition.defaultProps, tagPath: "tank/setpoint" }}
+          bindings={bindings}
+          context={{ mode: "runtime", onWriteTag, connected }}
+        />
+      );
+      const { container, rerender } = render(field({ value: undefined }));
+      const control = container.querySelector<HTMLInputElement>("input, button, select")!;
+      expect(control.disabled).toBe(true);
+      const feedback = kind === "ToggleSwitch" ? goodBool : kind === "Dropdown" ? goodString : goodNumber;
+      for (const quality of ["bad", "stale", "uncertain"] as const) {
+        rerender(field({ value: { ...feedback, quality } }));
+        expect(control.disabled).toBe(true);
+      }
+      if (kind !== "Dropdown") {
+        rerender(field({ value: goodString }));
+        expect(control.disabled).toBe(true);
+      }
+      rerender(field({ value: feedback }));
+      expect(control.disabled).toBe(false);
+      rerender(field({}, false));
+      expect(control.disabled).toBe(true);
+      rerender(field({}));
+      expect(control.disabled).toBe(false);
+      expect(onWriteTag).not.toHaveBeenCalled();
+    },
+  );
+
   function control(kind: "NumericInput" | "Slider") {
     const definition = getComponentDefinition(kind, pack)!;
     const onWriteTag = vi.fn();
@@ -488,11 +522,11 @@ describe("ValueDisplay", () => {
     expectBadQuality(screen.getByLabelText("Value display"));
   });
 
-  it("renders correctly when the binding is missing", () => {
+  it("renders a static value when no binding is configured", () => {
     render(
       <ValueDisplay.Render
         props={{ ...ValueDisplay.defaultProps, value: { type: "int", value: 7 } }}
-        bindings={{ value: undefined }}
+        bindings={{}}
         context={runtimeContext}
       />,
     );

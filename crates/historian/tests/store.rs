@@ -6,6 +6,28 @@ use openwebhmi_tag_engine::TagStore;
 use tokio::time::{sleep, timeout};
 
 #[test]
+fn bucket_quality_cannot_hide_stale_or_bad_input_behind_recovery() {
+    let store = HistorianStore::memory().unwrap();
+    for (ts, quality) in [(1, Quality::Stale), (2, Quality::Bad), (3, Quality::Good)] {
+        store
+            .write_sample("flow", ts, &TagValue::Real(0.0), quality)
+            .unwrap();
+    }
+    let quality = |aggregation, end| store.read("flow", 0, end, aggregation, 1).unwrap()[0].quality;
+    assert_eq!(quality(Aggregation::First, 3), Quality::Stale);
+    assert_eq!(quality(Aggregation::Last, 3), Quality::Good);
+    for aggregation in [
+        Aggregation::Avg,
+        Aggregation::Sum,
+        Aggregation::Min,
+        Aggregation::Max,
+        Aggregation::Count,
+    ] {
+        assert_eq!(quality(aggregation, 3), Quality::Bad);
+    }
+}
+
+#[test]
 fn raw_round_trip_preserves_order_and_quality() {
     let store = HistorianStore::memory().unwrap();
     store
@@ -113,6 +135,30 @@ fn aggregations_match_known_dataset() {
             .collect::<Vec<_>>(),
         vec![TagValue::Int(2), TagValue::Int(2)]
     );
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn recorder_subscribes_before_returning_to_the_publisher() {
+    let tags = TagStore::new();
+    let mut handle = spawn_recorder(
+        tags.clone(),
+        HistorianStore::memory().unwrap(),
+        vec![HistoryTagConfig {
+            path: "flow".into(),
+            rate_ms: 0,
+            deadband: 0.0,
+        }],
+    );
+    // An unpublished tag has a slot only once the recorder has subscribed.
+    // No yield between registration and the first quality changes is guaranteed.
+    assert_eq!(tags.len(), 1);
+    handle.update_configs(vec![HistoryTagConfig {
+        path: "pressure".into(),
+        rate_ms: 0,
+        deadband: 0.0,
+    }]);
+    assert_eq!(tags.len(), 2);
+    handle.abort();
 }
 
 #[tokio::test(flavor = "current_thread")]

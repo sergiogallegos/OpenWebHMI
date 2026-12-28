@@ -146,7 +146,7 @@ The single source of truth for live tag values inside the gateway.
 - The project groups tags by driver. `TagStore::subscribe_with_snapshot` captures the latest value and a receiver for future publications under the same lock. A path with no cached value waits for its first publication. Existing future-only subscriptions remain available.
 - Each WebSocket tag forwarder recovers from broadcast lag or a full outbound queue by reserving capacity, then capturing the current value and a new receiver. Other readers can continue. Intermediate samples can be skipped. Use the appropriate journal for historical events. See the [shared scan fixture](gateway-drivers.md#verify-shared-modbus-reads).
 - Runtime marks cached readings bad on disconnect. Each subscribed write target needs a fresh good reading before Runtime writes to it. Connected write-only targets remain independent. This is a client guard. The gateway still enforces authorization. A refreshed snapshot reflects the gateway cache and can predate the connection. The wire carries no subscription generation, so rapid resubscription on the same socket relies on ordered delivery.
-- **Planned in FC** — preserve source time when supplied and distinguish a frozen periodic source from a healthy unchanged value. Change-only sources need independent health evidence or a refresh. Runtime, alarms, history and scripts must agree on quality.
+- **[Signal freshness](gateway-drivers.md#monitor-signal-freshness)** — optional per-driver expiry uses elapsed gateway time since the last good sample. `ts` records gateway publication in Unix milliseconds. Optional `driver_ts_ms` records the observation in the same units. OPC UA notifications prefer source time, then server time, then local observation. Quality changes retain the observation time. WebSocket messages omit driver timestamps outside the JavaScript safe integer range.
 - **Sources of values:**
   - **Driver tags** — backed by a driver instance, polled or subscribed via the driver's protocol.
   - **Memory tags** — gateway-owned, settable from scripts or operator inputs.
@@ -176,7 +176,7 @@ gateway → client:
   auth.result          { sessionId, roles }
   project.changed      { projectId, version }
   view.definition      { viewId, tree }
-  tag.update           { path, value, quality, ts }
+  tag.update           { path, value, quality, ts, driver_ts_ms? }
   alarm.event          { alarmId, kind, ... }
   script.result        { invocationId, result }
   error                { code, message }
@@ -227,7 +227,7 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 
 - Alarm definitions are tag-bound: `tag`, `condition` (high, low, deviation, equality, digital, etc.), `priority`, `messages`, `setpoint(s)`.
 - An alarm requiring acknowledgment can stay `Active` after the condition returns to normal. The engine applies a pending acknowledgment on a later snapshot. CF covers immediate reevaluation and duplicate transitions.
-- Subscribes to tag engine; transitions on edge.
+- Evaluates good, compatible inputs. Invalid input holds the alarm state. Active alarms publish quality changes with the last usable value and original transition time, without adding a journal transition.
 - SQLite journals transitions. Today `AlarmEngineHandle::ack` accepts an alarm definition ID and can journal an acknowledgment twice. FD will give each occurrence a durable identity so acknowledging an earlier trip cannot acknowledge a recurrence. Shelving is deferred.
 - v1 omits high/low hysteresis; a value oscillating around a threshold can flap until optional clear thresholds are added.
 - Notifications (email, webhook, SMS, MQTT publish) deferred to Phase 3+.
@@ -387,7 +387,7 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 
 | Failure | Behavior |
 |---|---|
-| Driver disconnect | The gateway can replace a numeric value with a diagnostic string of quality `Bad`. An unevaluable alarm condition can then appear false. Preserving typed values and preventing false clears remain open. |
+| Driver disconnect | Tags become `bad` and retain the previous observation when available. A diagnostic before the first sample cannot activate or clear an alarm. |
 | PLC slow / busy | Timeout behavior varies by driver. An open connection alone cannot establish signal freshness. |
 | Driver Rust panic (`panic = "unwind"`) | Supervisor catches, marks driver `Faulted`, restarts with backoff. Gateway stays up. |
 | Driver native fault (segfault, FFI abort, `unsafe` UB, `panic = "abort"` build) | Gateway process terminates. Recovery is the OS-level supervisor's job (systemd, Docker, k8s). On restart, clients reconnect and resubscribe. |

@@ -1,5 +1,5 @@
 import type { ComponentDefinition } from "../types";
-import { badQualityStyle, baseFont, designerStyle } from "./shared";
+import { badQualityStyle, baseFont, designerStyle, entryDisabled } from "./shared";
 
 export type ToggleSwitchProps = {
   value?: boolean;
@@ -33,7 +33,7 @@ export const ToggleSwitch: ComponentDefinition<ToggleSwitchProps> = {
   Render({ props, bindings, context }) {
     const bound = bindings.value;
     const value = bound?.value.type === "bool" ? bound.value.value : props.value ?? false;
-    const disabled = bound !== undefined && bound.quality !== "good";
+    const disabled = entryDisabled(context, bindings, "boolean");
 
     return (
       <button

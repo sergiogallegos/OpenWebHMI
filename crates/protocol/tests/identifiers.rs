@@ -69,6 +69,7 @@ fn non_exhaustive_messages_are_matched_with_wildcard_arms() {
         value: TagValue::Real(0.0),
         quality: Quality::Good,
         ts: 1,
+        driver_ts_ms: None,
     };
     let server_kind = match server {
         ServerMessage::TagUpdate { .. } => "tag.update",

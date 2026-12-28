@@ -263,6 +263,7 @@ impl WorkerProc {
                 value: snapshot.value,
                 quality: snapshot.quality,
                 ts_ms: snapshot.ts,
+                driver_ts_ms: snapshot.driver_ts_ms,
             },
         })
         .await
@@ -339,12 +340,18 @@ async fn handle_rpc(
         RpcMethod::TagRead => {
             let args: TagReadArgs = serde_json::from_value(args).map_err(|err| err.to_string())?;
             Ok(match store.get(&args.path) {
-                Some(snapshot) => serde_json::json!({
-                    "path": snapshot.path,
-                    "value": snapshot.value,
-                    "quality": snapshot.quality,
-                    "ts_ms": snapshot.ts,
-                }),
+                Some(snapshot) => {
+                    let mut sample = serde_json::json!({
+                        "path": snapshot.path,
+                        "value": snapshot.value,
+                        "quality": snapshot.quality,
+                        "ts_ms": snapshot.ts,
+                    });
+                    if let Some(time) = snapshot.driver_ts_ms {
+                        sample["driver_ts_ms"] = time.into();
+                    }
+                    sample
+                }
                 None => serde_json::Value::Null,
             })
         }

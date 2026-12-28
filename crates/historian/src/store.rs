@@ -45,7 +45,9 @@ impl HistorianStore {
         })
     }
 
-    /// Write one sample.
+    /// Write one sample at its gateway observation time. Only the last written
+    /// sample per tag and millisecond survives, including quality transitions
+    /// with identical timestamps. Driver timestamps are not stored.
     pub fn write_sample(
         &self,
         tag_path: impl Into<TagPath>,

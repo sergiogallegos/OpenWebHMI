@@ -210,6 +210,10 @@ describe("ServerMessage parsing", () => {
     expect(isServerMessage(parsed)).toBe(true);
     const message = parsed as ServerMessage;
     expect(message.kind).toBe("tag.update");
+    expect(isServerMessage({ ...parsed, driver_ts_ms: 1714127999998 })).toBe(true);
+    for (const driver_ts_ms of [-1, 0.5, "123", Number.NaN]) {
+      expect(isServerMessage({ ...parsed, driver_ts_ms })).toBe(false);
+    }
     if (message.kind === "tag.update") {
       expect(message.value).toEqual({ type: "real", value: 0.5 });
     }

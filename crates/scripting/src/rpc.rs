@@ -12,8 +12,11 @@ pub struct TagChangeArgs {
     pub value: TagValue,
     /// Current quality.
     pub quality: Quality,
-    /// Unix epoch milliseconds.
+    /// Gateway observation time in Unix epoch milliseconds.
     pub ts_ms: u64,
+    /// Driver time for the retained observation, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub driver_ts_ms: Option<u64>,
 }
 
 /// Frames written by the Rust host to a Python worker.

@@ -2,7 +2,7 @@
 
 use std::str::FromStr;
 
-use openwebhmi_protocol::TagValue;
+use openwebhmi_protocol::{Quality, TagValue};
 use thiserror::Error;
 
 use crate::store::HistoryPoint;
@@ -76,7 +76,8 @@ impl Aggregation {
 /// Apply an aggregation to already-loaded samples.
 ///
 /// Bucket boundaries are left-closed and right-open, except the final bucket
-/// includes `t_end_ms`.
+/// includes `t_end_ms`. First and last retain the selected sample's quality.
+/// Other summaries include all samples and report the worst input quality.
 pub fn aggregate(
     points: &[HistoryPoint],
     t_start_ms: u64,
@@ -142,10 +143,22 @@ fn aggregate_bucket(
                 .fold(f64::NEG_INFINITY, f64::max),
         ),
     };
+    let quality = match aggregation {
+        Aggregation::Raw | Aggregation::First => first.quality,
+        Aggregation::Last => last.quality,
+        _ => bucket
+            .iter()
+            .fold(Quality::Good, |worst, point| match (worst, point.quality) {
+                (Quality::Bad, _) | (_, Quality::Bad) => Quality::Bad,
+                (Quality::Stale, _) | (_, Quality::Stale) => Quality::Stale,
+                (Quality::Uncertain, _) | (_, Quality::Uncertain) => Quality::Uncertain,
+                (Quality::Good, Quality::Good) => Quality::Good,
+            }),
+    };
     Ok(HistoryPoint {
         ts_ms,
         value,
-        quality: last.quality,
+        quality,
     })
 }
 

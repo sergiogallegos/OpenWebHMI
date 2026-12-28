@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { BoundValue } from "../types";
+import type { BoundValue, DesignerContext, RuntimeContext } from "../types";
 import type { TagValue } from "@openwebhmi/protocol";
 
 export const baseFont =
@@ -18,6 +18,21 @@ export const chartPalette = [
 
 export function isBadQuality(bound: BoundValue | undefined): boolean {
   return bound !== undefined && bound.quality !== "good";
+}
+
+/** An absent binding permits write-only controls. A configured binding needs live feedback. */
+export function entryDisabled(
+  context: DesignerContext | RuntimeContext,
+  bindings: Record<string, BoundValue | undefined>,
+  expected: "number" | "boolean" | "option",
+): boolean {
+  const bound = bindings.value;
+  if (context.mode === "designer") return isBadQuality(bound);
+  if (context.connected === false) return true;
+  if (!("value" in bindings)) return false;
+  if (bound?.quality !== "good") return true;
+  if (expected === "number") return !Number.isFinite(bound.value.value);
+  return expected === "boolean" && bound.value.type !== "bool";
 }
 
 export function badQualityStyle(bound: BoundValue | undefined): CSSProperties {

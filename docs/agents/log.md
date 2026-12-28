@@ -547,3 +547,4 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-27 23:58  codex [GPT-6]  CODEX-FA  Added offline tag impact queries and unresolved reference checks to the approved scope.
 2026-12-28 00:01  codex [GPT-6]  CODEX-FB  Started live tag synchronization and shared acquisition checks after the approved main push.
 2026-12-28 00:04  codex [GPT-6]  CODEX-FB  Verified atomic handoff, lag recovery and Runtime invalidation. Three Windows Modbus simulator runs each measured three reads in three intervals with one and ten clients. Source freshness and the full operator pilot remain open.
+2026-12-28 00:40  codex [GPT-6]  CODEX-FC  Implemented opt-in freshness and quality propagation. Windows simulator checks covered silent periodic data and unchanged recovery. Browser, process restart and hardware checks remain open. Next is CF acknowledgment handling.

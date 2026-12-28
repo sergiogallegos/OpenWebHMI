@@ -19,6 +19,7 @@ import {
   badQualityStyle,
   baseFont,
   designerStyle,
+  entryDisabled,
   primitiveToTagValue,
   tagValueToPrimitive,
 } from "../../components/shared";
@@ -68,7 +69,7 @@ const materialToggleSwitch: ComponentDefinition<ToggleSwitchProps> = {
   Render({ props, bindings, context }) {
     const bound = bindings.value;
     const value = bound?.value.type === "bool" ? bound.value.value : props.value ?? false;
-    const disabled = bound !== undefined && bound.quality !== "good";
+    const disabled = entryDisabled(context, bindings, "boolean");
     return (
       <button
         className="mdc-switch"
@@ -162,7 +163,7 @@ const materialDropdown: ComponentDefinition<DropdownProps> = {
     const options = Array.isArray(props.options) ? props.options : [];
     const current = tagValueToPrimitive(bound?.value) ?? props.value ?? "";
     const selected = options.find((option) => option.value === current);
-    const disabled = bound !== undefined && bound.quality !== "good";
+    const disabled = entryDisabled(context, bindings, "option");
     return (
       <select
         className="mdc-select"

@@ -497,6 +497,8 @@ export type ServerMessage =
       value: TagValue;
       quality: Quality;
       ts: number;
+      /** Driver observation or source time for this value in Unix milliseconds. */
+      driver_ts_ms?: number;
     }
   | { kind: "pong" }
   | { kind: "error"; code: string; message: string }
@@ -829,6 +831,10 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         typeof value.path === "string" &&
         isTagValue(value.value) &&
         isQuality(value.quality) &&
+        (value.driver_ts_ms === undefined ||
+          (typeof value.driver_ts_ms === "number" &&
+            Number.isSafeInteger(value.driver_ts_ms) &&
+            value.driver_ts_ms >= 0)) &&
         typeof value.ts === "number" &&
         Number.isFinite(value.ts)
       );

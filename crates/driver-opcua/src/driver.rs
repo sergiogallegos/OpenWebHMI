@@ -381,6 +381,18 @@ fn bad_node(address: TagAddress, error: DriverError) -> DriverUpdate {
     }
 }
 
+fn notification_timestamp(notification: &DataValue) -> u64 {
+    [
+        notification.source_timestamp.as_ref(),
+        notification.server_timestamp.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    .filter(|timestamp| !timestamp.is_null())
+    .find_map(|timestamp| u64::try_from(timestamp.as_chrono().timestamp_millis()).ok())
+    .unwrap_or_else(now_ms)
+}
+
 struct SubscriptionForwarder {
     tx: Option<mpsc::Sender<DriverUpdate>>,
     names: Vec<TagAddress>,
@@ -388,7 +400,7 @@ struct SubscriptionForwarder {
 
 impl OnSubscriptionNotification for SubscriptionForwarder {
     fn on_data_value(&mut self, notification: DataValue, item: &MonitoredItem) {
-        let ts_ms = now_ms();
+        let ts_ms = notification_timestamp(&notification);
         let Some(address) = item
             .client_handle()
             .checked_sub(1)
@@ -560,6 +572,18 @@ fn now_ms() -> u64 {
 mod tests {
     use super::*;
     use openwebhmi_driver_api::Driver;
+
+    #[test]
+    fn subscription_retains_source_time_before_server_time() {
+        let mut sample = DataValue::from(true);
+        sample.source_timestamp = Some(DateTime::ymd(2000, 1, 1));
+        sample.server_timestamp = Some(DateTime::ymd(2001, 1, 1));
+        assert_eq!(notification_timestamp(&sample), 946_684_800_000);
+        sample.source_timestamp = Some(DateTime::null());
+        assert_eq!(notification_timestamp(&sample), 978_307_200_000);
+        sample.source_timestamp = None;
+        assert_eq!(notification_timestamp(&sample), 978_307_200_000);
+    }
 
     #[test]
     fn quality_mapping_covers_good_bad_uncertain() {

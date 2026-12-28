@@ -29,8 +29,11 @@ pub struct TagSnapshot {
     pub value: TagValue,
     /// Current quality.
     pub quality: Quality,
-    /// Unix epoch milliseconds.
+    /// Gateway publication time in Unix epoch milliseconds.
     pub ts: u64,
+    /// Driver-supplied observation time for the retained value, if available.
+    /// Some drivers use the host clock, so this need not be a PLC timestamp.
+    pub driver_ts_ms: Option<u64>,
 }
 
 /// Per-slot broadcast capacity. Lagging subscribers drop messages.
@@ -62,15 +65,68 @@ impl TagStore {
     /// If no slot exists yet for `path`, one is created. Sends to a slot with
     /// no subscribers are silently dropped — that's the broadcast contract.
     pub fn publish(&self, path: impl Into<TagPath>, value: TagValue, quality: Quality) {
-        let path = path.into();
-        let snap = TagSnapshot {
+        self.record(path.into(), value, quality, None, false);
+    }
+
+    /// Publish an acquisition. Invalid samples may carry diagnostic strings,
+    /// so retain the prior typed observation until a good sample arrives.
+    pub fn publish_driver(
+        &self,
+        path: impl Into<TagPath>,
+        value: TagValue,
+        quality: Quality,
+        driver_ts_ms: u64,
+    ) {
+        self.record(
+            path.into(),
+            value,
+            quality,
+            Some(driver_ts_ms),
+            quality != Quality::Good,
+        );
+    }
+
+    /// Invalidate an observation once per quality change. The diagnostic
+    /// is used only when no prior sample exists.
+    pub fn invalidate(&self, path: impl Into<TagPath>, quality: Quality, diagnostic: &str) {
+        if quality != Quality::Good {
+            self.record(
+                path.into(),
+                TagValue::String(diagnostic.into()),
+                quality,
+                None,
+                true,
+            );
+        }
+    }
+
+    fn record(
+        &self,
+        path: TagPath,
+        value: TagValue,
+        quality: Quality,
+        driver_ts_ms: Option<u64>,
+        retain: bool,
+    ) {
+        let mut snap = TagSnapshot {
             path: path.clone(),
             value,
             quality,
             ts: now_ms(),
+            driver_ts_ms,
         };
+        // invariant: a poisoned lock means a publisher panicked while updating the store.
         let mut guard = self.inner.write().expect("tag store rwlock poisoned");
         let slot = guard.entry(path).or_insert_with(make_empty_slot);
+        if retain && let Some(previous) = &slot.last {
+            if previous.quality == quality
+                || (quality == Quality::Stale && previous.quality != Quality::Good)
+            {
+                return;
+            }
+            snap.value = previous.value.clone();
+            snap.driver_ts_ms = previous.driver_ts_ms;
+        }
         slot.last = Some(snap.clone());
         let _ = slot.tx.send(snap);
     }
@@ -221,6 +277,27 @@ mod tests {
             .unwrap();
         assert_eq!(s1.value, TagValue::Real(2.5));
         assert_eq!(s2.value, TagValue::Real(2.5));
+    }
+
+    #[test]
+    fn invalid_driver_update_preserves_observation_until_recovery() {
+        let store = TagStore::new();
+        store.publish_driver("speed", TagValue::Real(1.5), Quality::Good, 321);
+        let mut reader = store.subscribe("speed");
+        store.publish_driver("speed", TagValue::String("fault".into()), Quality::Bad, 322);
+        store.invalidate("speed", Quality::Stale, "refresh overdue");
+        store.invalidate("speed", Quality::Bad, "disconnected");
+        let lost = reader.try_recv().unwrap();
+        assert_eq!(lost.quality, Quality::Bad);
+        assert_eq!(lost.value, TagValue::Real(1.5));
+        assert_eq!(lost.driver_ts_ms, Some(321));
+        assert!(reader.is_empty());
+        store.publish_driver("speed", TagValue::Real(1.5), Quality::Good, 333);
+        let recovered = reader.try_recv().unwrap();
+        assert_eq!(recovered.quality, Quality::Good);
+        assert_eq!(recovered.driver_ts_ms, Some(333));
+        store.publish("speed", TagValue::Int(1), Quality::Good);
+        assert_eq!(reader.try_recv().unwrap().driver_ts_ms, None);
     }
 
     #[test]

@@ -84,6 +84,95 @@ fn conditions_evaluate_boundaries_and_types() {
 }
 
 #[tokio::test]
+async fn invalid_inputs_hold_the_active_episode_until_good_feedback() {
+    let store = TagStore::new();
+    let journal = AlarmJournal::memory().unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(false)]);
+    let mut events = engine.subscribe_events();
+    let path = "rockwell-1/Pressure";
+    store.publish(path, TagValue::Real(250.0), Quality::Good);
+    let active = next_event(&mut events).await;
+    assert_eq!(active.state, AlarmState::Active);
+    for (value, quality, expected) in [
+        (TagValue::Real(0.0), Quality::Stale, Quality::Stale),
+        (TagValue::Real(0.0), Quality::Uncertain, Quality::Uncertain),
+        (TagValue::String("lost".into()), Quality::Bad, Quality::Bad),
+        (TagValue::Real(250.0), Quality::Good, Quality::Good),
+        (
+            TagValue::String("invalid".into()),
+            Quality::Good,
+            Quality::Bad,
+        ),
+    ] {
+        store.publish(path, value.clone(), quality);
+        store.publish(path, value, quality);
+        let update = next_event(&mut events).await;
+        assert_eq!(update.state, AlarmState::Active);
+        assert_eq!(update.quality, expected);
+        assert_eq!(update.value, active.value);
+        assert_eq!(update.activated_at_ms, active.activated_at_ms);
+        assert_eq!(update.transitioned_at_ms, active.transitioned_at_ms);
+    }
+    store.publish(path, TagValue::Real(0.0), Quality::Good);
+    let cleared = next_event(&mut events).await;
+    assert_eq!(cleared.state, AlarmState::Cleared);
+    assert_eq!(cleared.quality, Quality::Good);
+    assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 2);
+}
+
+#[tokio::test]
+async fn equality_alarm_requires_a_type_compatible_sample_to_clear() {
+    let store = TagStore::new();
+    let mut alarm = definition(false);
+    alarm.condition = AlarmCondition::Equals {
+        value: TagValue::Int(4),
+    };
+    let engine = spawn_alarm_engine(store.clone(), AlarmJournal::memory().unwrap(), vec![alarm]);
+    let mut events = engine.subscribe_events();
+    let path = "rockwell-1/Pressure";
+    store.publish(path, TagValue::Int(4), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Active);
+    store.publish(path, TagValue::String("missing".into()), Quality::Good);
+    let invalid = next_event(&mut events).await;
+    assert_eq!(invalid.state, AlarmState::Active);
+    assert_eq!(invalid.quality, Quality::Bad);
+    store.publish(path, TagValue::Int(0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Cleared);
+}
+
+#[tokio::test]
+async fn stale_input_cannot_activate_or_acknowledge_as_good() {
+    let store = TagStore::new();
+    let journal = AlarmJournal::memory().unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(true)]);
+    let mut events = engine.subscribe_events();
+    let path = "rockwell-1/Pressure";
+    store.publish(path, TagValue::Real(250.0), Quality::Stale);
+    store.publish(path, TagValue::Real(251.0), Quality::Good);
+    let active = next_event(&mut events).await;
+    assert_eq!(active.value, TagValue::Real(251.0));
+    assert_eq!(active.quality, Quality::Good);
+    store.publish(path, TagValue::Real(251.0), Quality::Stale);
+    engine.ack("pressure-high", "operator", None);
+    let ack = next_event(&mut events).await;
+    assert_eq!(ack.state, AlarmState::Acked);
+    assert_eq!(ack.quality, Quality::Stale);
+    store.publish(path, TagValue::Real(0.0), Quality::Bad);
+    store.publish(path, TagValue::Real(0.0), Quality::Good);
+    let mut seen_bad = false;
+    loop {
+        let update = next_event(&mut events).await;
+        if update.state == AlarmState::Cleared {
+            assert!(seen_bad);
+            assert_eq!(update.quality, Quality::Good);
+            break;
+        }
+        assert_eq!(update.state, AlarmState::Acked);
+        seen_bad |= update.quality == Quality::Bad;
+    }
+}
+
+#[tokio::test]
 async fn state_machine_active_acked_cleared_and_journaled() {
     let tag_store = TagStore::new();
     let journal = AlarmJournal::memory().unwrap();

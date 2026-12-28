@@ -671,14 +671,25 @@ impl Reports {
         Ok(())
     }
 
-    async fn calculate(&self, id: String, inputs: Inputs) -> anyhow::Result<Output> {
+    fn live_samples(&self) -> Inputs {
         let mut samples = serde_json::Map::new();
         for path in &self.config.tags {
-            let sample = self.store.get(path.as_str()).map(
-                |sample| json!({"value":sample.value,"quality":sample.quality,"ts_ms":sample.ts,"path":path}),
-            );
-            samples.insert(path.clone(), json!(sample));
+            let sample = self.store.get(path.as_str()).map(|sample| {
+                let mut reading = json!({"value":sample.value,"quality":sample.quality,"ts_ms":sample.ts,"path":path});
+                if let Some(time) = sample.driver_ts_ms {
+                    reading["driver_ts_ms"] = time.into();
+                }
+                reading
+            });
+            samples.insert(path.clone(), sample.unwrap_or(Value::Null));
         }
+        samples
+    }
+
+    async fn calculate(&self, id: String, inputs: Inputs) -> anyhow::Result<Output> {
+        let samples = self.live_samples();
+        #[cfg(feature = "project-db")]
+        let mut samples = samples;
         #[cfg(feature = "project-db")]
         if let Some(records) = &self.config.records {
             let databases = self
@@ -760,8 +771,27 @@ impl Reports {
 mod tests {
     use super::*;
     use futures_util::poll;
+    use openwebhmi_protocol::{Quality, TagValue};
     use std::future::{pending, ready};
     use std::pin::pin;
+
+    #[test]
+    fn report_preserves_driver_timestamp_on_stale_feedback() {
+        let (service, _) = fixture();
+        assert_eq!(service.live_samples()["flow"], Value::Null);
+        service
+            .store
+            .publish_driver("flow", TagValue::Int(0), Quality::Good, 42);
+        service.store.invalidate("flow", Quality::Stale, "overdue");
+        let samples = service.live_samples();
+        assert_eq!(samples["flow"]["driver_ts_ms"], 42);
+        assert_eq!(samples["flow"]["quality"], "stale");
+        assert_eq!(samples["flow"]["value"]["value"], 0);
+        service
+            .store
+            .publish("flow", TagValue::Int(0), Quality::Good);
+        assert!(service.live_samples()["flow"].get("driver_ts_ms").is_none());
+    }
     #[cfg(target_os = "linux")]
     #[tokio::test]
     async fn crash_isolated_and_shutdown_closes_running_worker() {

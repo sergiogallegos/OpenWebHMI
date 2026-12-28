@@ -11,6 +11,8 @@ current per-sample transaction implementation.
 
 The live schema is in `crates/historian/src/store.rs`: `tag_dictionary(tag_id, tag_path)` plus `tag_history(tag_id, ts_ms, value, quality)` with primary key `(tag_id, ts_ms)`.
 
+History uses gateway publication time. The last write for a tag in the same millisecond replaces the previous sample. Driver timestamps are available in live updates only. Quality changes bypass recorder rate and deadband filters. First and last aggregates report the selected sample’s quality. Numeric and count aggregates report the worst contributing quality, from bad through stale and uncertain to good. Retained values can contribute to a calculation during a gap. Check quality before interpreting results. Aggregation cannot recover missing transitions.
+
 Each sample stores `tag_id`, `ts_ms`, a JSON `TagValue` string, and a quality string. A realistic sizing estimate is:
 
 ```text

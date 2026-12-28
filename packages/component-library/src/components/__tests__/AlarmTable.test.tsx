@@ -1,5 +1,5 @@
 /* @vitest-environment jsdom */
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AlarmTable } from "../AlarmTable";
@@ -15,6 +15,27 @@ afterEach(() => {
 });
 
 describe("AlarmTable", () => {
+  it("shows same-state quality changes without clearing the active alarm", () => {
+    let receive!: (event: AlarmEvent) => void;
+    render(
+      <AlarmTable.Render
+        props={AlarmTable.defaultProps}
+        bindings={{}}
+        context={{ ...runtimeContext, onSubscribeAlarms: (_, callback) => {
+          receive = callback;
+          return () => {};
+        } }}
+      />,
+    );
+    for (const quality of ["good", "stale", "bad", "good"] as const) {
+      act(() => receive(event({ quality })));
+      const row = screen.getByRole("row", { name: /Pressure/ });
+      expect(row.textContent).toContain("active");
+      if (quality === "good") expect(row.textContent).not.toMatch(/BAD|STALE/);
+      else expect(row.textContent).toContain(quality.toUpperCase());
+    }
+  });
+
   it("renders synthetic alarm events sorted by priority", () => {
     render(
       <AlarmTable.Render

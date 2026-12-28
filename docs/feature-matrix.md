@@ -22,7 +22,7 @@ The [shared-server pilot](roadmap.md#shared-server-pilot) is pending. Windows de
 
 | Capability | Current limit | Planned acceptance |
 |---|---|---|
-| Shared tag feeds | Atomic handoff and recovery from queue pressure restore current state. Intermediate values can be skipped. [One and ten readers](gateway-drivers.md#verify-shared-modbus-reads) shared a simulated Modbus scan. | FC covers source freshness. DT still needs mixed-load measurements. |
+| Shared tag feeds | Atomic handoff and recovery from queue pressure restore current state. Intermediate values can be skipped. [One and ten readers](gateway-drivers.md#verify-shared-modbus-reads) shared a simulated Modbus scan. | [Optional expiry](gateway-drivers.md#monitor-signal-freshness) detects silent periodic inputs. DT still needs mixed-load measurements. |
 | Operator commands | A single-use offer belongs to one connection. Losing a reply can leave the physical outcome unknown. | CR and EM cover competing stations, typed setpoints and reconciliation without automatic replay. BT covers raw write queues. |
 | Agent change impact | Offline diagnostics do not yet establish all affected resources. | FA adds revision-specific reverse references with explicit unresolved results. |
 
@@ -63,7 +63,7 @@ The [shared-server pilot](roadmap.md#shared-server-pilot) is pending. Windows de
 | Tag-level alarms (built into the tag) | ✅ | ✅ | 🟢 v1 (Phase 3) |
 | Tag scaling / engineering units | ✅ | ✅ | 🟢 v1 |
 | Tag deadband (report-by-exception threshold) | ✅ | ✅ | 🟢 v1 |
-| Quality propagation (Good/Bad/Uncertain) | ✅ | ✅ | 🟢 v1 target. Gateway receipt time alone cannot detect frozen inputs. FC covers freshness and consistent quality across consumers. |
+| Quality propagation (Good/Bad/Uncertain/Stale) | ✅ | ✅ | 🟢 v1 target. Runtime, alarms, scripts and history carry quality. Identical replies renew freshness even if PLC logic has stopped. |
 | Tag tree / browse | ✅ | ✅ | 🟢 v1 |
 | Bulk tag editor | ✅ | ✅ | 🟢 v1 target through source editing and validation |
 | Tag import/export (CSV/JSON) | ✅ | ✅ | 🟢 v1 (Phase 2) |

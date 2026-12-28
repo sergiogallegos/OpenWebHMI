@@ -2931,6 +2931,8 @@ fn snapshot_to_message(snapshot: TagSnapshot) -> ServerMessage {
         value: snapshot.value,
         quality: snapshot.quality,
         ts: snapshot.ts,
+        // Browser decoders reject the entire sample for unsafe JSON integers.
+        driver_ts_ms: snapshot.driver_ts_ms.filter(|time| *time < (1_u64 << 53)),
     }
 }
 
@@ -2939,6 +2941,18 @@ mod tag_forwarding_tests {
     use super::*;
     use openwebhmi_protocol::{Quality, TagValue};
     use tokio::time::timeout;
+
+    #[test]
+    fn unsafe_driver_time_does_not_cost_the_browser_a_sample() {
+        let store = TagStore::new();
+        for timestamp in [(1_u64 << 53) - 1, 1_u64 << 53, u64::MAX] {
+            store.publish_driver("level", TagValue::Int(0), Quality::Good, timestamp);
+            let message = snapshot_to_message(store.get("level").unwrap());
+            assert!(matches!(message, ServerMessage::TagUpdate {
+                value: TagValue::Int(0), quality: Quality::Good, driver_ts_ms, ..
+            } if driver_ts_ms == (timestamp < (1_u64 << 53)).then_some(timestamp)));
+        }
+    }
 
     async fn expect_update(reader: &mut mpsc::Receiver<ServerMessage>, expected: i64) {
         let message = timeout(Duration::from_secs(1), reader.recv())
