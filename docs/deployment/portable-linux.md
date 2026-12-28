@@ -19,12 +19,17 @@ sha256sum openwebhmi-portable.tar > openwebhmi-portable.tar.sha256
 ```
 
 On the destination, verify checksums against a trusted copy before loading the image.
+Set and export `OPENWEBHMI_AUDIT_HMAC_KEY` from a private secret store in
+the launching shell. Use a random 64-character hexadecimal key. Reuse it
+for the same data volume and its backups. Keep it out of the Docker image
+and restrict access to the container configuration.
 
 ```sh
 sha256sum -c openwebhmi-portable.tar.sha256
 docker load -i openwebhmi-portable.tar
 docker volume create openwebhmi-portable-data
 docker run --rm -it --name openwebhmi-portable --network host --log-driver none \
+  --env OPENWEBHMI_AUDIT_HMAC_KEY \
   --mount type=volume,src=openwebhmi-portable-data,dst=/data \
   openwebhmi-portable:local
 ```

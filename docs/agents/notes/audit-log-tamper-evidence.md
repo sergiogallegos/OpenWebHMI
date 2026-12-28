@@ -1,18 +1,31 @@
-# Audit Log Tamper Evidence
+# Audit log tamper evidence
 
-`crates/audit-log` stores a SHA-256 hash chain across `audit_log` rows. Each row stores `prev_hash` and `hash`; `hash` is computed from the previous hash bytes plus canonical row bytes containing `id`, timestamp, actor metadata, event kind, payload JSON string, and `prev_hash`. The first row uses 32 zero bytes as its previous hash input.
+Schema v2 stores HMAC-SHA256 over the previous 32 digest bytes followed by
+the canonical JSON row. The row includes ID, timestamp, actor metadata,
+event kind, payload JSON string and previous hash in their original order.
+The first link uses 32 zero bytes as the prefix. The operator supplies
+the key separately from SQLite. Use one gateway writer per database.
 
-The insert path is single-writer through `AuditLog`'s SQLite mutex. It inserts a placeholder hash to reserve the SQLite id, computes the final hash while still holding the mutex, then updates the row before publishing the entry to subscribers. This is load-bearing: two independent writers to the same SQLite file can race the chain head and are outside the supported deployment model.
+On first open, the gateway checks the surviving legacy SHA-256 digests
+and links before re-keying in ID order. Old retention may have removed
+a prefix. A database predating hash columns has no digests to check.
+For nonempty histories the transaction appends `HmacMigrationCompleted`,
+plus `MigrationCompleted` for pre-hash data. Migration authenticates the
+snapshot accepted at upgrade time. It cannot establish whether the older
+history was accurate. Preserve a verified, independent backup.
 
-On startup, existing pre-hash-chain databases are migrated once. `init_schema()` adds `prev_hash` and `hash` when missing, backfills rows in `id` order, writes `meta.hash_chain_migrated = 1`, and appends a `MigrationCompleted { rows }` audit event linked to the migrated tail. The migration is one-way. If startup stops before the meta marker is written, the next startup recomputes rows still carrying the zero placeholder.
+`AuditLog::verify_chain()` checks the retained rows and their authenticated
+starting boundary. Retention expires a contiguous prefix and preserves
+the remaining digests. An edited row or broken internal link fails keyed
+verification. The read-only `audit-verify` CLI checks only linkage when
+the key is absent. Require an explicit authenticated result for acceptance.
 
-`AuditLog::verify_chain()` reads rows in `id` order and recomputes every link. A changed payload, changed actor/timestamp/kind, deleted row, or reordered id causes the first downstream mismatch to return `ChainBroken { first_bad_id, expected_hash, found_hash }`. The `audit-verify` CLI wraps this as:
+A valid local database can still be an older snapshot. An embedding host
+can call `AuditLog::write_anchor` periodically with an external append-only
+sink. It emits `<id> <hex digest>` and a newline for a verified nonempty
+chain. Protect checkpoints and reconcile them against the matching records
+before accepting recovery. See [operator instructions](../../deployment/gateway-data.md#verify-audit-history).
 
-```text
-OK: <n> entries verified
-BROKEN at id <n>: expected <hex>, found <hex>
-```
-
-The verifier proves integrity of the rows present in the SQLite file relative to their stored chain. It does not prove that the original system clock was correct, that the event should have been authorized, that an operator's electronic signature met Part 11 requirements, or that an attacker did not replace the entire database with a different internally consistent database. Those require deployment controls such as trusted time, backups, access control, and future e-signature work.
-
-Row retention is an operational consideration. Deleting old audit rows is detectable because the next retained row's `prev_hash` no longer matches the verifier's expected chain head. Regulated deployments should either retain the full audit DB for the required period or archive a complete DB plus its terminal hash before pruning.
+The chain does not establish authorization, clock accuracy, regulatory
+certification or custody of the key. Anyone holding the key can generate
+valid records. Use distinct keys across installations.

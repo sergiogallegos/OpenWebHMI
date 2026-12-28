@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import secrets
 import shutil
 import socket
 import subprocess
@@ -110,7 +111,8 @@ def verify(archive, browser=False):
         local = root / "Local AppData"
         local.mkdir()
         data = local / "OpenWebHMI" / "Portable"
-        env = dict(SystemRoot=os.environ["SystemRoot"], LOCALAPPDATA=str(local),
+        env = dict(OPENWEBHMI_AUDIT_HMAC_KEY=secrets.token_hex(32),
+                   SystemRoot=os.environ["SystemRoot"], LOCALAPPDATA=str(local),
                    USERPROFILE=folder, PATH=str(tools), TEMP=folder, TMP=folder)
         original = root / "first installation" / "OpenWebHMI.exe"
         candidate = root / "staged update" / "OpenWebHMI.exe"

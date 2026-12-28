@@ -119,6 +119,7 @@ cargo build --workspace</code></pre>
       <pre><code>cargo run -p sim-rockwell -- --bind 127.0.0.1 --port 44818</code></pre>
 
       <h3>2 · Start the gateway with the demo project</h3>
+      <p>In the gateway terminal, set <code>OPENWEBHMI_AUDIT_HMAC_KEY</code> to a private <a href={BLOB+"/docs/deployment/gateway-data.md#audit-key-and-session-secret"}>audit key</a>. Reuse it on restart.</p>
       <pre><code>cargo run -p openwebhmi-gateway -- \
   --dev-insecure \
   --project examples/projects/phase1-demo/project.toml</code></pre>

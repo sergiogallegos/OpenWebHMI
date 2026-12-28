@@ -6,7 +6,7 @@
 
 Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the board. Results below come from bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**159 briefs** · 57 merged · 16 submitted · 45 in progress · 40 open · 1 rejected (AP). The open count includes superseded BB.
+**159 briefs** · 57 merged · 16 submitted · 46 in progress · 39 open · 1 rejected (AP). The open count includes superseded BB.
 
 **[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
@@ -26,7 +26,7 @@ Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the boar
 | Deferred | Modbus qualification | Hardware writes, power cycle, 24-hour endurance and serial RTU remain untested. |
 | P0 | MQTT · BL | [Cell 1](../../examples/projects/cell1-mqtt/README.md) recovered all 53 signals from Good through Bad to Good in three plaintext loopback broker swaps. Retry and cache fixes landed in `232850f`. Remove the recovery test’s dependence on real retry time before submission. TLS, hardware and endurance remain unverified for this demo. |
 | P0 | ADS · BM, BN | TwinCAT simulation passed [Cell 1](../../examples/projects/cell1-ads/README.md) monitoring (53 tags) and Stop, Start and Reset alarm. [PackML](../../examples/projects/packml-ads/README.md) showed 21 good signals and four accepted cartons in five cycles. Both briefs remain open. The [ADS client](../../crates/driver-ads/src/driver.rs) still gets a receiver per subscription and [integer conversions](../../crates/driver-ads/src/symbols.rs) still use unchecked casts. |
-| P0 | Gateway hardening · BC–BH | BC–BG have implementation in `c6176c0` and need acceptance review. BH (audit tamper evidence) remains open. |
+| P0 | Gateway hardening · BC–BH | BC–BG have implementation in `c6176c0` and need acceptance review. BH added [keyed audit verification and recovery](../deployment/gateway-data.md#verify-audit-history). Windows passed migration, restart, wrong-key refusal and three simulated Chrome recovery runs. Independent review remains open. |
 | P1 | OPC UA kits · BP | [North Loop](../../examples/projects/cooling-plant/README.md) recorded 13 read-only measurements and a temperature excursion and recovery on CompactLogix with simulated equipment. [Orbit CNC](../../examples/projects/cnc-opcua/README.md) verified seven nodes and authenticated encrypted reads on CODESYS Control Win. Source loss was tested on a separate simulator. |
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
 | P1 | Python on Linux · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. [Live activation](../python-environments.md#publish-and-roll-back-live-on-linux) passed handler, dependency and report rollback on Linux. Experimental [SQLite batch records](../python-databases.md) (EE, Phase 5) survived live rollback and appeared in both report formats. [Offline backup, pruning and restore](../python-databases.md#offline-backup) passed a Linux gateway restart. [Scheduled jobs](../python-jobs.md) passed simulated tag reads, SQLite inserts, cancellation and timeout recovery. [On-demand jobs](../python-on-demand.md) returned matching private results in Runtime, Designer and the CLI. [Private job history](../python-on-demand.md#search-private-job-history) survived deployment and restart. Both browser clients refreshed active runs automatically and supported [role-filtered job catalogs](../python-on-demand.md#configure-a-job-catalog) with separate queues. [Typed inputs](../python-on-demand.md#declare-typed-job-parameters) passed offline, CLI and browser batch calculations. [Six capacity trials](../python-capacity.md) kept a 50 ms Modbus handler active alongside eight jobs and one report. Two logical CPUs had little spare capacity. [Project calculation limits](../python-capacity.md#configure-calculation-limits) now support shared slots, per-worker budgets and administrator diagnostics. [Scheduled history](../python-jobs.md#inspect-schedule-history) records attempts across restarts with optional retries, missed-period policies and shared calculation budgets. Additional targets and native packages remain open. |
@@ -51,7 +51,7 @@ The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leav
 | Scope | Open | In progress | Submitted | Merged | Rejected |
 |---|---:|---:|---:|---:|---:|
 | Phases 0–3 | 0 | 0 | 0 | 22 | 0 |
-| Phase 4 | 26 | 29 | 12 | 35 | 1 |
+| Phase 4 | 25 | 30 | 12 | 35 | 1 |
 | Phase 5 | 14 | 16 | 4 | 0 | 0 |
 
 **Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. Reuse EP for a two-drive template, the cooling loop and machine examples. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
@@ -64,10 +64,10 @@ review remain in the task rows below.
 
 | Role | Ongoing responsibilities | Next assignment |
 |---|---|---|
-| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Review CD evidence and coordinate the BH audit migration and recovery plan |
-| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Review audit-log key provisioning, storage and verification requirements for BH |
-| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Review operator-facing integrity diagnostics and accessible error text |
-| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Plan disposable audit migration, restart and verification tests |
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Review BC–BH acceptance evidence, starting with BC and the BH recovery procedure |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Check BC storage boundaries and BD startup requirements against all gateway modes |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Check portable startup guidance and error recovery against the packaged kit |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Repeat audit migration on Linux and reconcile a restored journal with a protected checkpoint |
 
 **Milestone handoff.** The architect assigns distinct files and identifies shared
 contracts before parallel work begins. Backend and frontend engineers pair Rust
@@ -83,7 +83,7 @@ Record simulator, browser and hardware evidence separately.
 2. **Prove source fidelity with DX, CC and EF.** Round-trip a project through files and existing Designer forms. Preserve Python source, IDs and unrelated settings. Run the binding and clipping scenarios against the resulting revision. Current migration covers generated machine and pump layouts only.
 3. **Prove submission with DR and ED.** Use the existing authenticated revision protocol. Reject stale or denied drafts, verify the active revision and rehearse rollback. A local simulation package or successful review grants no publication authority.
 
-Keep the separate P0 gateway and driver checks visible. BC–BG need acceptance review, BH remains open, and BL, BM and BN retain specific retry, subscription and integer-range work. Track the existing briefs before opening another milestone for these tasks.
+Keep the separate P0 gateway and driver checks visible. BC–BH need acceptance review, and BL, BM and BN retain specific retry, subscription and integer-range work. Track the existing briefs before opening another milestone for these tasks.
 
 ## Phase 4 — 1.0 release (in progress)
 
@@ -168,7 +168,7 @@ See ED and DR for deployment progress.
 | CODEX-BE | Backup HTTP side-channel hardening — pre-auth body cap, header-first auth, TLS parity | codex | in-progress | 2026-11-24 codex [GPT-6] | [`CODEX-BE-backup-http-hardening.md`](tasks/CODEX-BE-backup-http-hardening.md) |
 | CODEX-BF | Server-authoritative tag-write authorization — replace client-steerable view ACL | codex | in-progress | 2026-11-24 codex [GPT-6] | [`CODEX-BF-server-authoritative-write-acl.md`](tasks/CODEX-BF-server-authoritative-write-acl.md) |
 | CODEX-BG | Auth + connection hardening — login rate-limit/lockout, connection caps, message/subscription limits | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-BG-auth-rate-limit-conn-caps.md`](tasks/CODEX-BG-auth-rate-limit-conn-caps.md) |
-| CODEX-BH | Audit hash-chain tamper-evidence — HMAC keyed digest + external anchor option | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-BH-audit-hmac-hash-chain.md`](tasks/CODEX-BH-audit-hmac-hash-chain.md) |
+| CODEX-BH | Audit hash-chain tamper-evidence — HMAC keyed digest + external anchor option | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-BH-audit-hmac-hash-chain.md`](tasks/CODEX-BH-audit-hmac-hash-chain.md) |
 | CODEX-BI | Gateway driver dispatch — route driver_type to the correct driver and adopt DriverSupervisor | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BI-gateway-driver-dispatch.md`](tasks/CODEX-BI-gateway-driver-dispatch.md) |
 | CODEX-BJ | DriverUpdate connection-state signal — distinguish one bad tag from a lost connection | codex | submitted | 2026-12-20 codex [GPT-6] | [`CODEX-BJ-driverupdate-connection-state.md`](tasks/CODEX-BJ-driverupdate-connection-state.md) |
 | CODEX-BK | Rockwell rust-ethernet-ip 0.7 → 1.2 upgrade + target-type-aware writes | codex | submitted | 2026-08-25 codex [gpt-5] | [`CODEX-BK-rockwell-ethernet-ip-1.2-typed-writes.md`](tasks/CODEX-BK-rockwell-ethernet-ip-1.2-typed-writes.md) |

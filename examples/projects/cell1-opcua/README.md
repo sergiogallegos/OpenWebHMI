@@ -28,12 +28,14 @@ $gateway = (Resolve-Path target/debug/openwebhmi-gateway.exe).Path
 3. Browse the approved endpoint. Confirm the 53 names, read-only access, namespace and certificate identity. The tested NodeIds were `ns=6;s=TagName`. If only the namespace index differs, change the number below. For other differences stop and review the mapping.
 4. In the same PowerShell session, switch to the extracted opcua directory. Use a new private workspace outside the repo and ZIP. Replace the example address with the approved A1 address.
 
+Provision `OPENWEBHMI_AUDIT_HMAC_KEY` in the gateway terminal from a private secret store. Use a separate random 64-character hexadecimal key and keep it for every restart of this database.
+
 ```powershell
 python prepare.py ../ua-live --controller 192.0.2.1 --namespace 6
 if ($LASTEXITCODE) { throw "Staging failed" }
 Set-Location ../ua-live
 $env:OPENWEBHMI_JWT_SECRET = python -c "import secrets; print(secrets.token_hex(32))"
-& $gateway --bind 127.0.0.1:8080 --project projects/cell1-opcua/project.toml
+& $gateway --bind 127.0.0.1:8080 --data-dir . --project projects/cell1-opcua/project.toml
 ```
 
 Keep the first-run administrator password and terminal private. Use the same workspace for restarts. The client requests Basic256Sha256 with SignAndEncrypt, anonymous PLC identity and certificate verification. On first rejection, stop the gateway. Independently confirm the server SHA-256 fingerprint, application URI, validity and address with the engineer. Use `Get-FileHash -Algorithm SHA256` on the individual DER file. Only after approval move that exact file from pki-opcua-client/rejected to pki-opcua-client/trusted without renaming it. Restart with the last command. Keep automatic trust off. Investigate any change of identity.

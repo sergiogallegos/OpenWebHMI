@@ -20,7 +20,7 @@ pub struct AuditEntry {
     /// Previous entry hash in the append-only chain.
     #[serde(with = "optional_hash_hex")]
     pub prev_hash: Option<[u8; 32]>,
-    /// This entry's SHA-256 hash.
+    /// This entry's HMAC-SHA256 digest.
     #[serde(with = "hash_hex")]
     pub hash: [u8; 32],
     /// Structured event payload.
@@ -118,6 +118,13 @@ pub enum AuditEvent {
         /// Target username or user id.
         target_user: String,
     },
+    /// Authentication begins at the migration, with no assurance about earlier edits.
+    HmacMigrationCompleted {
+        /// Number of previously unauthenticated rows re-keyed.
+        rows: u64,
+        /// Historical trust boundary for operators reading the journal.
+        notice: String,
+    },
     /// One-way schema migration completed for the audit journal.
     MigrationCompleted {
         /// Rows backfilled into the tamper-evident hash chain.
@@ -166,6 +173,7 @@ impl AuditEvent {
             Self::ProjectExport { .. } => "ProjectExport",
             Self::ProjectImport { .. } => "ProjectImport",
             Self::UserAdmin { .. } => "UserAdmin",
+            Self::HmacMigrationCompleted { .. } => "HmacMigrationCompleted",
             Self::MigrationCompleted { .. } => "MigrationCompleted",
         }
     }

@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use openwebhmi_project_store::{ScriptConfig, ScriptTriggerConfig};
 use openwebhmi_protocol::{Quality, TagPath, TagValue};
+use openwebhmi_scripting::worker::WorkerProc;
 use openwebhmi_scripting::{
     MemorySink, ScriptEvent, ScriptHost, ScriptHostOptions, ScriptStatus, TagWriteError,
     TagWriteSink,
@@ -55,6 +56,37 @@ async fn wait_tag(store: &TagStore, path: &str, expected: TagValue) {
         assert!(Instant::now() < deadline, "timed out waiting for {path}");
         sleep(Duration::from_millis(25)).await;
     }
+}
+
+#[tokio::test]
+async fn local_worker_does_not_inherit_gateway_secrets() {
+    // Pass test credentials to a separate process so other tests never see them.
+    if std::env::var_os("OPENWEBHMI_TEST_WORKER_PARENT").is_none() {
+        let status = tokio::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "local_worker_does_not_inherit_gateway_secrets"])
+            .env("OPENWEBHMI_TEST_WORKER_PARENT", "1")
+            .env("OPENWEBHMI_AUDIT_HMAC_KEY", "test-audit-secret")
+            .env("OPENWEBHMI_JWT_SECRET", "test-jwt-secret")
+            .status()
+            .await
+            .unwrap();
+        assert!(status.success());
+        return;
+    }
+    let dir = TempDir::new().unwrap();
+    let script = write_script(
+        &dir,
+        "check_credentials.py",
+        r#"
+import os
+assert "OPENWEBHMI_AUDIT_HMAC_KEY" not in os.environ
+assert "OPENWEBHMI_JWT_SECRET" not in os.environ
+"#,
+    );
+    let mut worker = WorkerProc::spawn("check-credentials", script)
+        .await
+        .unwrap();
+    worker.kill().await.unwrap();
 }
 
 #[tokio::test]

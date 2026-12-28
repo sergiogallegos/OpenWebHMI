@@ -91,7 +91,7 @@ Store project files in `/var/lib/openwebhmi/projects`. The service uses `--data-
 ## systemd
 
 Create `/etc/openwebhmi/gateway.env` with `OPENWEBHMI_JWT_SECRET` set to a unique
-signing secret. Keep the file readable only by root.
+signing secret and a separate `OPENWEBHMI_AUDIT_HMAC_KEY` on its own line. Follow the [audit key and backup instructions](gateway-data.md#audit-key-and-session-secret). Keep the file readable only by root.
 
 Install the sample unit:
 

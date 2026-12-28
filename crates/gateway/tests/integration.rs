@@ -31,6 +31,34 @@ use tokio_util::sync::CancellationToken;
 type TestWs =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
+const TEST_AUDIT_KEY: &str = "gateway-integration-audit-key-for-tests";
+
+#[tokio::test]
+async fn invalid_audit_credentials_fail_before_database_creation() {
+    for key in [None, Some("short-key"), Some(TEST_AUDIT_KEY)] {
+        let root = TempDir::new().unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_openwebhmi-gateway"));
+        command
+            .current_dir(root.path())
+            .args(["--bind", "127.0.0.1:0", "--data-dir", "data"])
+            .env("OPENWEBHMI_JWT_SECRET", TEST_AUDIT_KEY)
+            .env_remove("OPENWEBHMI_AUDIT_HMAC_KEY")
+            .kill_on_drop(true);
+        if let Some(key) = key {
+            command.env("OPENWEBHMI_AUDIT_HMAC_KEY", key);
+        }
+        let output = timeout(Duration::from_secs(5), command.output())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(!output.status.success());
+        let message = String::from_utf8_lossy(&output.stderr);
+        assert!(message.contains("OPENWEBHMI_AUDIT_HMAC_KEY"), "{message}");
+        assert!(!message.contains(TEST_AUDIT_KEY));
+        assert!(!root.path().join("data").exists());
+    }
+}
+
 #[tokio::test]
 async fn json_logs_announce_a_live_observability_listener() {
     let root = TempDir::new().unwrap();
@@ -46,6 +74,7 @@ async fn json_logs_announce_a_live_observability_listener() {
         .arg("--data-dir")
         .arg(root.path())
         .env_remove("OPENWEBHMI_JWT_SECRET")
+        .env("OPENWEBHMI_AUDIT_HMAC_KEY", TEST_AUDIT_KEY)
         .env("OPENWEBHMI_LOG_FORMAT", "human")
         .env("RUST_LOG", "info")
         .stdout(Stdio::piped())
@@ -115,6 +144,7 @@ async fn data_directory_survives_restart_from_another_working_directory() {
             .arg("--data-dir")
             .arg(&data)
             .env_remove("OPENWEBHMI_JWT_SECRET")
+            .env("OPENWEBHMI_AUDIT_HMAC_KEY", TEST_AUDIT_KEY)
             .env("RUST_LOG", "info")
             .stdout(Stdio::piped())
             .kill_on_drop(true);

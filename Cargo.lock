@@ -3546,12 +3546,14 @@ name = "openwebhmi-audit-log"
 version = "0.0.1"
 dependencies = [
  "anyhow",
+ "hmac",
  "openwebhmi-auth",
  "openwebhmi-protocol",
+ "rand 0.10.3",
  "rusqlite",
  "serde",
  "serde_json",
- "sha2 0.11.1",
+ "sha2 0.10.9",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",

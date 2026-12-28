@@ -621,7 +621,8 @@ poll_rate_ms=100
     }));
     let auth = server::AuthContext::new(users, sessions);
     let audit_path = directory.path().join("audit.sqlite");
-    let audit = AuditLog::open(&audit_path, 30).unwrap();
+    let audit_key = b"phase-one-test-only-persistent-audit-key";
+    let audit = AuditLog::open(&audit_path, 30, audit_key).unwrap();
     for (field, value) in [
         ("scale", serde_json::json!(0)),
         ("max", serde_json::json!(-1)),
@@ -943,7 +944,7 @@ poll_rate_ms=100
         live.get("cell/speedActual").unwrap().value,
         TagValue::Real(21.0)
     );
-    let reopened_audit = AuditLog::open(audit_path, 30).unwrap();
+    let reopened_audit = AuditLog::open(audit_path, 30, audit_key).unwrap();
     assert_eq!(
         reopened_audit
             .command_decision(id, "machine", "machine.start", Some(start_id))

@@ -230,6 +230,8 @@ def report(db, out, run):
 def listening(binary, arguments, folder, marker):
     env = dict(os.environ, RUST_LOG="info", OPENWEBHMI_JWT_SECRET=secrets.token_hex(32))
     env.pop("OPENWEBHMI_STATION_PASSWORD", None)
+    if binary.stem == "openwebhmi-gateway":
+        env["OPENWEBHMI_AUDIT_HMAC_KEY"] = secrets.token_hex(32)
     with subprocess.Popen([binary, *arguments], cwd=folder, env=env,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as child:

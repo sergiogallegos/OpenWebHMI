@@ -28,6 +28,7 @@ const commands = [
       <strong>Local lab · No hardware required</strong>
       <h2>Run a simulated machine on one PC</h2>
       <p>Follow the <a href="/download/">source setup</a> through dependency installation. From the repository root, run each command in its own terminal. Keep this development login and both listeners on the local machine.</p>
+      <p>In the gateway terminal, set <code>OPENWEBHMI_AUDIT_HMAC_KEY</code> to a private <a href={docs+"/deployment/gateway-data.md#audit-key-and-session-secret"}>audit key</a>. Reuse it on restart.</p>
       <ol>
         {commands.map(([label, command]) => (
           <li><b>{label}</b><pre><code>{command}</code></pre></li>
@@ -41,7 +42,7 @@ const commands = [
       <h2>Give every screen one address</h2>
       <p>For a shared installation, host the browser files and gateway on the server PC. The example uses <code>hmi.example.com</code>. Substitute your internal hostname and configure its DNS and certificate.</p>
       <ol>
-        <li><b>Start the gateway on the server.</b> Configure the project, driver addresses, persistent storage, accounts and a private <code>OPENWEBHMI_JWT_SECRET</code>. With the gateway binary on your path and your project at the example location, run
+        <li><b>Start the gateway on the server.</b> Configure the project, driver addresses, persistent storage, accounts and distinct secrets for <code>OPENWEBHMI_JWT_SECRET</code> and <code>OPENWEBHMI_AUDIT_HMAC_KEY</code>. With the gateway binary on your path and your project at the example location, run
           <pre><code>openwebhmi-gateway --bind 127.0.0.1:8080 --data-dir "C:\ProgramData\OpenWebHMI\Cell01" --project projects/cell-01/project.toml</code></pre>
           Give each installation a private, persistent directory. Use an absolute path so service restarts find the same accounts, audit records, alarms and history. See <a href={`${docs}/deployment/gateway-data.md`}>database locations and upgrade steps</a> for Windows, Linux and macOS.
         </li>

@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -68,6 +68,7 @@ async function start(name: string, args: string[], marker: string) {
         ...process.env,
         RUST_LOG: "info",
         OPENWEBHMI_JWT_SECRET: randomUUID(),
+        OPENWEBHMI_AUDIT_HMAC_KEY: name === "openwebhmi-gateway" ? randomBytes(32).toString("hex") : undefined,
       },
       stdio: ["ignore", "pipe", "inherit"],
     },

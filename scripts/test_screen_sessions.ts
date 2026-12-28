@@ -1,7 +1,7 @@
 // Node 24+. Build openwebhmi-gateway and Designer first.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection, createServer, type Socket } from "node:net";
@@ -44,6 +44,7 @@ async function gateway() {
       env: {
         ...process.env,
         OPENWEBHMI_JWT_SECRET: randomUUID(),
+        OPENWEBHMI_AUDIT_HMAC_KEY: randomBytes(32).toString("hex"),
         RUST_LOG: "info",
       },
       stdio: ["ignore", "pipe", "inherit"],

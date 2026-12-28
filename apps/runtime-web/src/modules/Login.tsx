@@ -40,7 +40,8 @@ export function Login({ client, onAuthenticated, initialUser = "admin", portable
         <h1 style={styles.title}>OpenWebHMI</h1>
         {portable && (
           <p style={{ margin: 0, color: "#405466", fontSize: 14, lineHeight: 1.55 }}>
-            Start <strong>OpenWebHMI.exe</strong> and keep its window open.
+            Follow <strong>START-HERE.txt</strong> to launch the gateway with your audit key.
+            Keep the gateway window open.
             On first use, save the admin password shown there.
             Sign in to view the simulated signals.
           </p>

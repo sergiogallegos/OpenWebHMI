@@ -78,11 +78,13 @@ target/debug/sim-rockwell.exe --bind 127.0.0.1 --port 44818 --config "$bench/pro
 
 In a second terminal from the checkout, start the local gateway with the policy outside the editable project. Use this secret generation only for a disposable session. Restarting with a new secret invalidates prior sessions. Keep the generated admin password private.
 
+Provision `OPENWEBHMI_AUDIT_HMAC_KEY` in the gateway terminal from a private secret store. Use a separate random 64-character hexadecimal key and keep it for every restart of this database.
+
 ```powershell
 $gateway = (Resolve-Path target/debug/openwebhmi-gateway.exe).Path
 $env:OPENWEBHMI_JWT_SECRET = node -p "require('node:crypto').randomBytes(32).toString('hex')"
 Set-Location "$HOME/Cell1-Bench"
-& $gateway --bind 127.0.0.1:8080 --project projects/cell1/project.toml --machine-commands commands.json
+& $gateway --bind 127.0.0.1:8080 --data-dir . --project projects/cell1/project.toml --machine-commands commands.json
 ```
 
 In a third terminal, run `pnpm --dir apps/runtime-web exec vite --host 127.0.0.1` from the checkout. Append `/?project=cell1&view=machine` to the printed URL. Use the gateway runtime for this project. The browser-only demo has a separate simulation.

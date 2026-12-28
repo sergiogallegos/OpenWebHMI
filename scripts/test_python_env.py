@@ -9,6 +9,7 @@ import platform
 import queue
 import re
 import runpy
+import secrets
 import selectors
 import signal
 import socket
@@ -374,7 +375,8 @@ def job():
 
     def simulated_gateway(self, live_mode=True):
         binaries = Path("target/debug").resolve()
-        variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}
+        variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable,
+                     "OPENWEBHMI_AUDIT_HMAC_KEY": secrets.token_hex(32)}
         cwd = self.source.parent
         views = self.source / "views"
         views.mkdir()
@@ -1214,7 +1216,8 @@ wheels = [{{name="benchmath",version="1.0",file="{self.wheel.name}",sha256="{has
         binaries = Path(__file__).resolve().parents[1] / "target/debug"
         suffix = ".exe" if os.name == "nt" else ""
         gateway = binaries / ("openwebhmi-gateway" + suffix)
-        variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}
+        variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable,
+                     "OPENWEBHMI_AUDIT_HMAC_KEY": secrets.token_hex(32)}
         arguments = [gateway, "--bind", "127.0.0.1:0", "--dev-insecure", "--data-dir", "."]
         cwd = self.source.parent
 

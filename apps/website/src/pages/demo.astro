@@ -141,6 +141,7 @@ node scripts/verify_rockwell_cell.ts ac1.json</code></pre>
     <h3>Smaller seven-signal wizard example</h3>
     <p>This separate example uses the Rust gateway and an EtherNet/IP simulator on loopback. Install the <a href={source+"/rust-toolchain.toml"}>pinned Rust toolchain</a> and follow the <a href={source+"/docs/contributing.md"}>build prerequisites</a>. Run one command per terminal from the repository root. Stop any existing services using these ports first.</p>
     <pre><code>cargo run --locked -p sim-rockwell -- --bind 127.0.0.1 --port 44818 --config examples/machine-profiles/Sim.toml</code></pre>
+    <p>In the gateway terminal, set <code>OPENWEBHMI_AUDIT_HMAC_KEY</code> to a private <a href={source+"/docs/deployment/gateway-data.md#audit-key-and-session-secret"}>audit key</a>. Reuse it on restart.</p>
     <pre><code>cargo run --locked -p openwebhmi-gateway -- --dev-insecure --project examples/machine-profiles/cell-01/project.toml</code></pre>
     <pre><code>pnpm --dir apps/runtime-web exec vite --host 127.0.0.1</code></pre>
     <p>Append <code>/?project=cell-01&amp;view=machine</code> to the runtime address. Sign in with your local account. A fresh gateway database logs a one-time admin password. Check seven signals under I/O. In this fixture Running is true and Fault is false. Use the development secret option only on isolated loopback.</p>

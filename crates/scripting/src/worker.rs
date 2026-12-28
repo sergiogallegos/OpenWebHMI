@@ -78,6 +78,8 @@ impl WorkerProc {
             );
         }
         let mut child = command
+            .env_remove("OPENWEBHMI_AUDIT_HMAC_KEY")
+            .env_remove("OPENWEBHMI_JWT_SECRET")
             .kill_on_drop(true)
             .arg("-u")
             .arg(runner)

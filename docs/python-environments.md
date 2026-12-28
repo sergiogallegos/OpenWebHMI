@@ -70,7 +70,7 @@ Verification checks the snapshot and environment inventory. It does not install 
 python3 -I scripts/python_env.py smoke "$release"
 ```
 
-After approval, stop the previous gateway cleanly. Use the same protected [gateway data directory](deployment/gateway-data.md), authentication configuration and listener options. For example, the following starts a loopback listener using your configured JWT secret. Never start a second gateway against the same devices or live databases for a preview.
+After approval, stop the previous gateway cleanly. Use the same protected [gateway data directory](deployment/gateway-data.md), authentication configuration and listener options. For example, the following starts a loopback listener using your configured JWT secret and persistent `OPENWEBHMI_AUDIT_HMAC_KEY`. Never start a second gateway against the same devices or live databases for a preview.
 
 ```sh
 cargo build --locked -p openwebhmi-gateway
@@ -89,7 +89,7 @@ Enable this mode to change Python modules, handler registrations, the dependency
 
 ### Start once
 
-Prepare a release as above. Save its concrete path as `bootstrap`. Use your normal authentication and listener options. For a loopback test with a configured JWT secret, start the gateway with the following command.
+Prepare a release as above. Save its concrete path as `bootstrap`. Use your normal authentication and listener options. For a loopback test with both secrets configured, start the gateway with the following command.
 
 ```sh
 target/debug/openwebhmi-gateway --bind 127.0.0.1:0 --data-dir /var/lib/openwebhmi --python-release "$bootstrap" --python-live

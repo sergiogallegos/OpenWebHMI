@@ -3,9 +3,9 @@ id: CODEX-BH
 title: Audit hash-chain tamper-evidence — HMAC keyed digest + external anchor option
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BH — Audit hash-chain tamper-evidence: HMAC keyed digest (Tier-1 SECURITY)
@@ -99,6 +99,34 @@ The audit chain digest is `HMAC-SHA256(key, ...)` with a key provisioned from ou
 - **Coordinate merge order with BD.** If BD lands first, reuse its secret-provisioning helper; if BH lands first, note the shape so BD matches. Either way the two provisioning surfaces should look alike to the operator.
 
 ## Codex log
+
+### 2026-12-28 21:12  codex [GPT-6]
+
+Implemented schema v2 and bounded transactional migration, atomic appends,
+authenticated retention boundaries and a verified head writer for embedding
+hosts. The stock gateway does not schedule external checkpoints. Every mode
+requires a persistent audit key distinct from the JWT secret. Python workers
+and release verification exclude both secrets. The read-only verifier reports
+linkage only without the key. The lockfile reuses HMAC 0.12.1 with compatible
+SHA-256 from sha2 0.10.9 and rand 0.10.3 for ephemeral logs.
+
+The old verifier accepted an edited row with a recomputed legacy digest.
+Pre-fix tests also exposed missing-key startup, inherited worker secrets and
+verifier file creation. Independent Windows QA migrated a committed v1 login,
+checked the event and retained payload, verified subsequent logins across
+restart and checked refusal with missing and incorrect keys. A separate old
+gateway interruption left an unfinished zero digest. Migration rejected it.
+
+Windows passed locked workspace build, Clippy, docs, formatting and 393 tests
+with two test threads after an initial script readiness timeout. The audit
+suite and all 16 gateway integration tests each passed three consecutive runs.
+Pinned Node 24.22.1 and pnpm 12.14.0 passed recursive
+typecheck, 397 tests and builds. Three headless Chrome runs outside the sandbox
+passed simulated sign-in, live data, edits, restart and cold recovery after an
+initial sandbox disconnect. The QA ZIP contained a local debug gateway and
+browser assets. Release packaging, Linux migration, hardware and production
+checkpoint custody remain unverified. Earlier history cannot be authenticated
+retroactively. Rotation remains unsupported. Next review BC–BH acceptance.
 
 ## Claude review
 

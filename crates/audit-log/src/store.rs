@@ -4,8 +4,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use hmac::{Hmac, Mac};
 use openwebhmi_protocol::CommandStatus;
-use rusqlite::{Connection, OptionalExtension, params};
+use rand::Rng;
+use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
@@ -14,7 +16,23 @@ use tokio::sync::broadcast;
 use crate::event::{decode_hash, encode_hash};
 use crate::{AuditEntry, AuditEvent, AuditQuery};
 
-const SCHEMA_VERSION: u32 = 1;
+type AuditMac = Hmac<Sha256>;
+const SCHEMA_VERSION: &str = "2";
+
+/// Require a separate operator-provisioned secret for persistent logs.
+pub fn validate_audit_key(key: &[u8]) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        key.len() >= 32 && !key.iter().all(u8::is_ascii_whitespace),
+        "audit HMAC key must contain at least 32 bytes and cannot be blank"
+    );
+    Ok(())
+}
+
+fn audit_mac(key: &[u8]) -> anyhow::Result<AuditMac> {
+    validate_audit_key(key)?;
+    AuditMac::new_from_slice(key).map_err(|_| anyhow::anyhow!("invalid audit HMAC key"))
+}
+
 const MAX_LIMIT: usize = 1000;
 const ZERO_HASH: [u8; 32] = [0; 32];
 
@@ -26,9 +44,9 @@ const ZERO_HASH: [u8; 32] = [0; 32];
 pub struct ChainBroken {
     /// First row whose stored hash or previous hash did not match.
     pub first_bad_id: u64,
-    /// Expected hash for the row, hex encoded.
+    /// Expected integrity condition. Never expose the computed MAC for rejected data.
     pub expected_hash: String,
-    /// Stored hash found in the row, hex encoded.
+    /// Failure description from the database or integrity check.
     pub found_hash: String,
 }
 
@@ -37,30 +55,72 @@ pub struct ChainBroken {
 pub struct AuditLog {
     conn: Arc<Mutex<Connection>>,
     events: broadcast::Sender<AuditEntry>,
+    mac: AuditMac,
 }
 
 impl AuditLog {
-    /// Open an audit database and apply default retention.
-    pub fn open(path: impl AsRef<Path>, retention_days: u64) -> anyhow::Result<Self> {
-        let conn = Connection::open(path)?;
-        init_schema(&conn)?;
-        prune_retention(&conn, retention_days)?;
+    /// Authenticate or migrate a persistent journal before applying retention.
+    pub fn open(path: impl AsRef<Path>, retention_days: u64, key: &[u8]) -> anyhow::Result<Self> {
+        let mac = audit_mac(key)?;
+        Self::initialize(Connection::open(path)?, retention_days, mac)
+    }
+
+    /// Open an ephemeral journal with an independent random key.
+    pub fn memory() -> anyhow::Result<Self> {
+        let mut key = [0; 32];
+        rand::rng().fill_bytes(&mut key);
+        Self::initialize(Connection::open_in_memory()?, 0, audit_mac(&key)?)
+    }
+
+    fn initialize(
+        mut conn: Connection,
+        retention_days: u64,
+        mac: AuditMac,
+    ) -> anyhow::Result<Self> {
+        let transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        init_schema(&transaction, &mac)?;
+        verify_chain(&transaction, Some(&mac))??;
+        prune_retention(&transaction, retention_days, &mac)?;
+        transaction.commit()?;
         let (events, _) = broadcast::channel(1024);
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
             events,
+            mac,
         })
     }
 
-    /// Open an in-memory audit log.
-    pub fn memory() -> anyhow::Result<Self> {
-        let conn = Connection::open_in_memory()?;
-        init_schema(&conn)?;
-        let (events, _) = broadcast::channel(1024);
-        Ok(Self {
-            conn: Arc::new(Mutex::new(conn)),
-            events,
-        })
+    /// Inspect a read-only snapshot. Without a key only structural linkage is checked.
+    /// Database errors are separate from the first detected chain divergence.
+    pub fn verify_file(
+        path: impl AsRef<Path>,
+        key: Option<&[u8]>,
+    ) -> anyhow::Result<Result<u64, ChainBroken>> {
+        let mac = key.map(audit_mac).transpose()?;
+        let mut conn = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let snapshot = conn.transaction()?;
+        verify_chain(&snapshot, mac.as_ref())
+    }
+
+    /// Write a verified nonempty head as decimal id, space, hex MAC and newline.
+    /// The caller owns scheduling and the independently protected append-only sink.
+    pub fn write_anchor(&self, sink: &mut impl std::io::Write) -> anyhow::Result<()> {
+        let head = {
+            let mut conn = self.lock()?;
+            let snapshot = conn.transaction()?;
+            verify_chain(&snapshot, Some(&self.mac))??;
+            snapshot
+                .query_row(
+                    "SELECT id, hash FROM audit_log ORDER BY id DESC LIMIT 1",
+                    [],
+                    |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+                )
+                .optional()?
+        };
+        if let Some((id, hash)) = head {
+            writeln!(sink, "{id} {hash}")?;
+        }
+        Ok(())
     }
 
     /// Subscribe to newly appended entries.
@@ -88,8 +148,18 @@ impl AuditLog {
         source_ip: Option<String>,
         event: AuditEvent,
     ) -> anyhow::Result<AuditEntry> {
-        let conn = self.lock()?;
-        let entry = append_entry(&conn, ts_ms, user, session_id, source_ip, event)?;
+        let mut conn = self.lock()?;
+        let transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let entry = append_entry(
+            &transaction,
+            &self.mac,
+            ts_ms,
+            user,
+            session_id,
+            source_ip,
+            event,
+        )?;
+        transaction.commit()?;
         let _ = self.events.send(entry.clone());
         Ok(entry)
     }
@@ -135,25 +205,28 @@ impl AuditLog {
 
     /// Drop entries older than the retention cutoff.
     pub fn prune_retention(&self, retention_days: u64) -> anyhow::Result<()> {
-        let conn = self.lock()?;
-        prune_retention(&conn, retention_days)
+        let mut conn = self.lock()?;
+        let transaction = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        verify_chain(&transaction, Some(&self.mac))??;
+        prune_retention(&transaction, retention_days, &self.mac)?;
+        transaction.commit()?;
+        Ok(())
     }
 
-    /// Verify every audit row in id order against the tamper-evident hash chain.
+    /// Verify every audit row in id order against the authenticated chain.
     pub fn verify_chain(&self) -> Result<usize, ChainBroken> {
-        let conn = self.lock().map_err(|err| ChainBroken {
-            first_bad_id: 0,
-            expected_hash: "lock".to_string(),
-            found_hash: err.to_string(),
-        })?;
-        verify_chain(&conn).map_err(|err| match err {
-            VerifyError::Broken(broken) => broken,
-            VerifyError::Sql(err) | VerifyError::Json(err) => ChainBroken {
+        let check = || -> anyhow::Result<_> {
+            let mut conn = self.lock()?;
+            let snapshot = conn.transaction()?;
+            verify_chain(&snapshot, Some(&self.mac))
+        };
+        check()
+            .map_err(|error| ChainBroken {
                 first_bad_id: 0,
-                expected_hash: "valid audit database".to_string(),
-                found_hash: err,
-            },
-        })
+                expected_hash: "valid audit database".into(),
+                found_hash: error.to_string(),
+            })?
+            .map(|count| count as usize)
     }
 
     fn lock(&self) -> anyhow::Result<std::sync::MutexGuard<'_, Connection>> {
@@ -163,7 +236,7 @@ impl AuditLog {
     }
 }
 
-fn init_schema(conn: &Connection) -> anyhow::Result<()> {
+fn init_schema(conn: &Connection, mac: &AuditMac) -> anyhow::Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS meta (
             key TEXT PRIMARY KEY,
@@ -190,85 +263,124 @@ fn init_schema(conn: &Connection) -> anyhow::Result<()> {
         CREATE UNIQUE INDEX IF NOT EXISTS idx_command_decision ON audit_log(json_extract(payload,'$.request_id'))
             WHERE kind='MachineCommand' AND json_type(payload,'$.decision')='object';",
     )?;
-    let version: String = conn.query_row(
-        "SELECT value FROM meta WHERE key = 'schema_version'",
+    match schema_version(conn)?.as_str() {
+        SCHEMA_VERSION => Ok(()),
+        "1" => migrate_hash_chain(conn, mac),
+        version => anyhow::bail!("unsupported audit schema version {version}"),
+    }
+}
+
+fn schema_version(conn: &Connection) -> anyhow::Result<String> {
+    Ok(conn.query_row(
+        "SELECT value FROM meta WHERE key='schema_version'",
         [],
         |row| row.get(0),
-    )?;
-    if version != SCHEMA_VERSION.to_string() {
-        anyhow::bail!("unsupported audit schema version {version}");
-    }
-    ensure_hash_columns(conn)?;
-    migrate_hash_chain(conn)?;
-    Ok(())
+    )?)
 }
 
-fn ensure_hash_columns(conn: &Connection) -> anyhow::Result<()> {
-    let mut stmt = conn.prepare("PRAGMA table_info(audit_log)")?;
-    let columns = stmt
+fn migrate_hash_chain(conn: &Connection, mac: &AuditMac) -> anyhow::Result<()> {
+    let columns = conn
+        .prepare("PRAGMA table_info(audit_log)")?
         .query_map([], |row| row.get::<_, String>(1))?
         .collect::<Result<Vec<_>, _>>()?;
-    if !columns.iter().any(|column| column == "prev_hash") {
-        conn.execute("ALTER TABLE audit_log ADD COLUMN prev_hash TEXT", [])?;
-    }
-    if !columns.iter().any(|column| column == "hash") {
-        conn.execute(
-            "ALTER TABLE audit_log ADD COLUMN hash TEXT NOT NULL DEFAULT '0000000000000000000000000000000000000000000000000000000000000000'",
-            [],
-        )?;
-    }
-    Ok(())
-}
-
-fn migrate_hash_chain(conn: &Connection) -> anyhow::Result<()> {
-    let already_completed = conn.query_row(
-        "SELECT value FROM meta WHERE key = 'hash_chain_migrated'",
-        [],
-        |row| row.get::<_, String>(0),
-    );
-    if matches!(already_completed.as_deref(), Ok("1")) {
-        return Ok(());
-    }
-
-    let rows = read_rows_by_id(conn)?;
-    let needs_migration = rows
+    let pre_hash = !columns
         .iter()
-        .any(|row| row.hash == ZERO_HASH || row.hash_text == encode_hash(&ZERO_HASH));
-    if !needs_migration {
-        conn.execute(
-            "INSERT OR REPLACE INTO meta (key, value) VALUES ('hash_chain_migrated', '1')",
+        .any(|column| column == "prev_hash" || column == "hash");
+    anyhow::ensure!(
+        !conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM meta WHERE key='retention_mac')",
             [],
-        )?;
-        return Ok(());
+            |row| row.get::<_, bool>(0)
+        )?,
+        "refusing audit schema downgrade"
+    );
+    if pre_hash {
+        conn.execute_batch("ALTER TABLE audit_log ADD COLUMN prev_hash TEXT;
+            ALTER TABLE audit_log ADD COLUMN hash TEXT NOT NULL DEFAULT '0000000000000000000000000000000000000000000000000000000000000000';")?;
     }
-
-    let mut previous_hash = None;
+    anyhow::ensure!(
+        !conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM audit_log WHERE id <= 0)",
+            [],
+            |row| row.get::<_, bool>(0)
+        )?,
+        "invalid legacy audit id"
+    );
+    let mut legacy_previous = None;
     let mut migrated = 0_u64;
-    for row in rows {
-        let hash = compute_hash(previous_hash.as_ref(), &row)?;
-        conn.execute(
-            "UPDATE audit_log SET prev_hash = ?1, hash = ?2 WHERE id = ?3",
-            params![
+    let mut last_id = 0_i64;
+    let mut select = conn.prepare(
+        "SELECT id, ts_ms, user, session_id, source_ip, kind, payload, prev_hash, hash
+        FROM audit_log WHERE id > ?1 ORDER BY id LIMIT 512",
+    )?;
+    let mut update = conn.prepare("UPDATE audit_log SET prev_hash=?1,hash=?2 WHERE id=?3")?;
+    let mut previous_hash = None;
+    // Finish each bounded read before mutating the same table.
+    loop {
+        let rows = select
+            .query_map([last_id], raw_row_from_sql)?
+            .collect::<Result<Vec<_>, _>>()?;
+        if rows.is_empty() {
+            break;
+        }
+        for row in &rows {
+            if !pre_hash {
+                // Legacy retention may have removed a prefix. Check every surviving digest.
+                let legacy = Sha256::new()
+                    .chain_update(row.prev_hash.unwrap_or(ZERO_HASH))
+                    .chain_update(canonical_bytes(row.prev_hash.as_ref(), row)?)
+                    .finalize();
+                anyhow::ensure!(
+                    (migrated == 0 || row.prev_hash == legacy_previous) && legacy[..] == row.hash,
+                    "invalid legacy audit digest at id {}",
+                    row.id
+                );
+                legacy_previous = Some(row.hash);
+            }
+            let hash = compute_mac(mac, previous_hash.as_ref(), row)?
+                .finalize()
+                .into_bytes()
+                .into();
+            last_id = i64::try_from(row.id)?;
+            update.execute(params![
                 previous_hash.as_ref().map(encode_hash),
                 encode_hash(&hash),
-                row.id as i64
-            ],
-        )?;
-        previous_hash = Some(hash);
-        migrated += 1;
+                last_id
+            ])?;
+            previous_hash = Some(hash);
+            migrated += 1;
+        }
     }
     conn.execute(
-        "INSERT OR REPLACE INTO meta (key, value) VALUES ('hash_chain_migrated', '1')",
-        [],
+        "UPDATE meta SET value=?1 WHERE key='schema_version'",
+        [SCHEMA_VERSION],
     )?;
+    store_boundary(conn, mac, None)?;
     if migrated > 0 {
-        let _ = append_entry(
+        if pre_hash {
+            append_entry(
+                conn,
+                mac,
+                now_ms(),
+                None,
+                None,
+                None,
+                AuditEvent::MigrationCompleted { rows: migrated },
+            )?;
+        }
+        append_entry(
             conn,
+            mac,
             now_ms(),
             None,
             None,
             None,
-            AuditEvent::MigrationCompleted { rows: migrated },
+            AuditEvent::HmacMigrationCompleted {
+                rows: migrated,
+                notice:
+                    "HMAC authentication begins at migration. Earlier history was unauthenticated."
+                        .into(),
+            },
         )?;
     }
     Ok(())
@@ -317,12 +429,14 @@ fn read_all(conn: &Connection) -> anyhow::Result<Vec<AuditEntry>> {
 
 fn append_entry(
     conn: &Connection,
+    mac: &AuditMac,
     ts_ms: u64,
     user: Option<String>,
     session_id: Option<String>,
     source_ip: Option<String>,
     event: AuditEvent,
 ) -> anyhow::Result<AuditEntry> {
+    i64::try_from(ts_ms)?;
     let payload = serde_json::to_string(&event)?;
     let kind = event.kind_name();
     let previous_hash = latest_hash(conn)?;
@@ -352,9 +466,11 @@ fn append_entry(
         payload,
         prev_hash: previous_hash,
         hash: ZERO_HASH,
-        hash_text: encode_hash(&ZERO_HASH),
     };
-    let hash = compute_hash(row.prev_hash.as_ref(), &row)?;
+    let hash = compute_mac(mac, row.prev_hash.as_ref(), &row)?
+        .finalize()
+        .into_bytes()
+        .into();
     conn.execute(
         "UPDATE audit_log SET hash = ?1 WHERE id = ?2",
         params![encode_hash(&hash), id as i64],
@@ -395,7 +511,6 @@ struct RawAuditRow {
     payload: String,
     prev_hash: Option<[u8; 32]>,
     hash: [u8; 32],
-    hash_text: String,
 }
 
 #[derive(Serialize)]
@@ -410,10 +525,21 @@ struct CanonicalAuditRow<'a> {
     prev_hash: Option<String>,
 }
 
-fn compute_hash(
+fn compute_mac(
+    mac: &AuditMac,
     previous_hash: Option<&[u8; 32]>,
     row: &RawAuditRow,
-) -> Result<[u8; 32], serde_json::Error> {
+) -> Result<AuditMac, serde_json::Error> {
+    let mut digest = mac.clone();
+    digest.update(previous_hash.unwrap_or(&ZERO_HASH));
+    digest.update(&canonical_bytes(previous_hash, row)?);
+    Ok(digest)
+}
+
+fn canonical_bytes(
+    previous_hash: Option<&[u8; 32]>,
+    row: &RawAuditRow,
+) -> Result<Vec<u8>, serde_json::Error> {
     let canonical = CanonicalAuditRow {
         id: row.id,
         ts_ms: row.ts_ms,
@@ -424,20 +550,7 @@ fn compute_hash(
         payload: &row.payload,
         prev_hash: previous_hash.map(encode_hash),
     };
-    let mut hasher = Sha256::new();
-    hasher.update(previous_hash.unwrap_or(&ZERO_HASH));
-    hasher.update(serde_json::to_vec(&canonical)?);
-    Ok(hasher.finalize().into())
-}
-
-fn read_rows_by_id(conn: &Connection) -> anyhow::Result<Vec<RawAuditRow>> {
-    let mut stmt = conn.prepare(
-        "SELECT id, ts_ms, user, session_id, source_ip, kind, payload, prev_hash, hash
-         FROM audit_log
-         ORDER BY id ASC",
-    )?;
-    let rows = stmt.query_map([], raw_row_from_sql)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    serde_json::to_vec(&canonical)
 }
 
 fn raw_row_from_sql(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawAuditRow> {
@@ -463,46 +576,99 @@ fn raw_row_from_sql(row: &rusqlite::Row<'_>) -> rusqlite::Result<RawAuditRow> {
         payload: row.get(6)?,
         prev_hash,
         hash,
-        hash_text,
     })
 }
 
-enum VerifyError {
-    Broken(ChainBroken),
-    Sql(String),
-    Json(String),
+fn boundary_mac(mac: &AuditMac, boundary: &str) -> AuditMac {
+    let mut digest = mac.clone();
+    digest.update(b"OpenWebHMI audit retention v2:");
+    digest.update(boundary.as_bytes());
+    digest
 }
 
-fn verify_chain(conn: &Connection) -> Result<usize, VerifyError> {
-    let rows = read_rows_by_id(conn).map_err(|err| VerifyError::Sql(err.to_string()))?;
-    let mut previous_hash = None;
-    for row in &rows {
-        if row.prev_hash != previous_hash {
-            return Err(VerifyError::Broken(ChainBroken {
-                first_bad_id: row.id,
-                expected_hash: previous_hash
-                    .as_ref()
-                    .map(encode_hash)
-                    .unwrap_or_else(|| "NULL".to_string()),
-                found_hash: row
-                    .prev_hash
-                    .as_ref()
-                    .map(encode_hash)
-                    .unwrap_or_else(|| "NULL".to_string()),
-            }));
+fn store_boundary(
+    conn: &Connection,
+    mac: &AuditMac,
+    previous: Option<[u8; 32]>,
+) -> anyhow::Result<()> {
+    let boundary = previous.as_ref().map(encode_hash).unwrap_or_default();
+    let signature = boundary_mac(mac, &boundary).finalize().into_bytes().into();
+    conn.execute("INSERT OR REPLACE INTO meta(key,value) VALUES ('retention_boundary',?1),('retention_mac',?2)",
+        params![boundary,encode_hash(&signature)])?;
+    Ok(())
+}
+
+fn broken(id: u64, reason: &str) -> ChainBroken {
+    ChainBroken {
+        first_bad_id: id,
+        expected_hash: reason.into(),
+        found_hash: "invalid".into(),
+    }
+}
+
+fn verify_chain(
+    conn: &Connection,
+    mac: Option<&AuditMac>,
+) -> anyhow::Result<Result<u64, ChainBroken>> {
+    let version = schema_version(conn)?;
+    anyhow::ensure!(
+        version == SCHEMA_VERSION || (version == "1" && mac.is_none()),
+        "audit schema {version} cannot be authenticated; migrate with the gateway first"
+    );
+    let boundary: String = if version == SCHEMA_VERSION {
+        conn.query_row(
+            "SELECT value FROM meta WHERE key='retention_boundary'",
+            [],
+            |row| row.get(0),
+        )?
+    } else {
+        String::new()
+    };
+    let mut previous_hash = if boundary.is_empty() {
+        None
+    } else {
+        Some(decode_hash(&boundary).map_err(anyhow::Error::msg)?)
+    };
+    let mut statement = conn.prepare(
+        "SELECT id, ts_ms, user, session_id, source_ip, kind, payload, prev_hash, hash
+        FROM audit_log ORDER BY id",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut count = 0;
+    while let Some(record) = rows.next()? {
+        let Ok(row) = raw_row_from_sql(record) else {
+            return Ok(Err(broken(
+                record.get::<_, i64>(0)? as u64,
+                "valid audit row",
+            )));
+        };
+        if !(count == 0 && version == "1") && row.prev_hash != previous_hash {
+            return Ok(Err(broken(row.id, "linked predecessor")));
         }
-        let expected = compute_hash(previous_hash.as_ref(), row)
-            .map_err(|err| VerifyError::Json(err.to_string()))?;
-        if row.hash != expected {
-            return Err(VerifyError::Broken(ChainBroken {
-                first_bad_id: row.id,
-                expected_hash: encode_hash(&expected),
-                found_hash: row.hash_text.clone(),
-            }));
+        if let Some(mac) = mac
+            && compute_mac(mac, previous_hash.as_ref(), &row)?
+                .verify_slice(&row.hash)
+                .is_err()
+        {
+            return Ok(Err(broken(row.id, "valid HMAC-SHA256")));
         }
         previous_hash = Some(row.hash);
+        count += 1;
     }
-    Ok(rows.len())
+    if let Some(mac) = mac {
+        let signature: String = conn.query_row(
+            "SELECT value FROM meta WHERE key='retention_mac'",
+            [],
+            |row| row.get(0),
+        )?;
+        if boundary_mac(mac, &boundary)
+            .verify_slice(&decode_hash(&signature).map_err(anyhow::Error::msg)?)
+            .is_err()
+        {
+            return Ok(Err(broken(0, "authenticated retention boundary")));
+        }
+    }
+    Ok(Ok(count))
 }
 
 fn filter_entries(entries: Vec<AuditEntry>, query: &AuditQuery) -> Vec<AuditEntry> {
@@ -526,16 +692,38 @@ fn filter_entries(entries: Vec<AuditEntry>, query: &AuditQuery) -> Vec<AuditEntr
         .collect()
 }
 
-fn prune_retention(conn: &Connection, retention_days: u64) -> anyhow::Result<()> {
+fn prune_retention(conn: &Connection, retention_days: u64, mac: &AuditMac) -> anyhow::Result<()> {
     if retention_days == 0 {
         return Ok(());
     }
     let retention_ms = retention_days.saturating_mul(24 * 60 * 60 * 1000);
     let cutoff = now_ms().saturating_sub(retention_ms);
-    conn.execute(
-        "DELETE FROM audit_log WHERE ts_ms < ?1",
-        params![millis_to_i64(cutoff)],
+    // Expire only a contiguous prefix so retained rows keep their original MACs.
+    let removed = conn.execute(
+        "DELETE FROM audit_log WHERE id < (
+        SELECT min(id) FROM audit_log WHERE ts_ms >= ?1)
+        OR NOT EXISTS (SELECT 1 FROM audit_log WHERE ts_ms >= ?1)",
+        [millis_to_i64(cutoff)],
     )?;
+    if removed > 0 {
+        let boundary: Option<String> = conn
+            .query_row(
+                "SELECT prev_hash FROM audit_log ORDER BY id LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        store_boundary(
+            conn,
+            mac,
+            boundary
+                .as_deref()
+                .map(decode_hash)
+                .transpose()
+                .map_err(anyhow::Error::msg)?,
+        )?;
+    }
     Ok(())
 }
 

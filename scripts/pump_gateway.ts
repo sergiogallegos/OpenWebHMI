@@ -1,7 +1,7 @@
 // Exercise the selected simulation in a disposable store. Never attach to a running gateway.
 import { strict as assert } from "node:assert";
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { on, once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -93,6 +93,7 @@ async function start(
       NO_COLOR: "1",
       RUST_LOG: "info",
       OPENWEBHMI_JWT_SECRET: randomUUID(),
+      OPENWEBHMI_AUDIT_HMAC_KEY: name === "openwebhmi-gateway" ? randomBytes(32).toString("hex") : undefined,
     },
   });
   children.push(child);

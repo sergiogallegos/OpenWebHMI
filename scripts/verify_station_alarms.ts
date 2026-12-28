@@ -3,7 +3,7 @@
 // Both gateways use ephemeral loopback ports and disposable databases.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { withChrome } from "./headless_chrome.ts";
@@ -13,6 +13,7 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
 
+const auditKey = randomBytes(32).toString("hex");
 const work = mkdtempSync(join(tmpdir(), "station-alarms-"));
 const binaries = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
 const children: ReturnType<typeof spawn>[] = [];
@@ -106,7 +107,12 @@ async function launch(cwd: string, name: string, args: string[], marker: string)
   const child = spawn(binary, args, {
     cwd,
     windowsHide: true,
-    env: { ...process.env, OPENWEBHMI_JWT_SECRET: randomUUID(), RUST_LOG: "info" },
+    env: {
+      ...process.env,
+      OPENWEBHMI_JWT_SECRET: randomUUID(),
+      OPENWEBHMI_AUDIT_HMAC_KEY: name === "openwebhmi-gateway" ? auditKey : undefined,
+      RUST_LOG: "info",
+    },
     stdio: ["ignore", "pipe", "inherit"],
   });
   children.push(child);

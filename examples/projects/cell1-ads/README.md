@@ -27,6 +27,8 @@ Once the simulated PLC is running, install the workspace dependencies with `pnpm
 
 In PowerShell create a private workspace. The project name must match the folder. Only the gateway configuration and view are needed.
 
+Provision `OPENWEBHMI_AUDIT_HMAC_KEY` in the gateway terminal from a private secret store. Use a separate random 64-character hexadecimal key and keep it for every restart of this database.
+
 ```powershell
 $ErrorActionPreference = 'Stop'
 $gateway = (Resolve-Path target/debug/openwebhmi-gateway.exe).Path
@@ -46,7 +48,7 @@ $text = [IO.File]::ReadAllText($config)
 [IO.File]::WriteAllText($config, $text.Replace('127.0.0.1.1.1', $netId))
 $env:OPENWEBHMI_JWT_SECRET = node -p "require('node:crypto').randomBytes(32).toString('hex')"
 Set-Location $work
-& $gateway --bind 127.0.0.1:8080 --project projects/cell1-ads/project.toml --machine-commands commands.json
+& $gateway --bind 127.0.0.1:8080 --data-dir . --project projects/cell1-ads/project.toml --machine-commands commands.json
 ```
 
 In a second terminal start `pnpm --dir apps/designer exec vite --host 127.0.0.1`. Open the printed URL. Set Gateway URL to `ws://127.0.0.1:8080`, Project ID to `cell1-ads` and sign in as admin using the first-run password from the private gateway terminal. Under Users create a user with only Viewer selected. Save the user. For command testing, create a separate user with only Operator selected.

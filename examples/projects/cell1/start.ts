@@ -1,6 +1,6 @@
 /** Run from the matching checkout or extracted kit root with Node 24. */
 import { spawn, type ChildProcess } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import {
   mkdirSync,
@@ -160,7 +160,7 @@ async function launch() {
       ],
       "gateway listening",
       work,
-      { OPENWEBHMI_JWT_SECRET: randomUUID() },
+      { OPENWEBHMI_JWT_SECRET: randomUUID(), OPENWEBHMI_AUDIT_HMAC_KEY: randomBytes(32).toString("hex") },
     ));
   async function login(username: string, password: string) {
     const auth = await request(url, { kind: "auth.login", username, password });

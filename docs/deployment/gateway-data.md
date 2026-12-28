@@ -6,7 +6,26 @@ same users and history when a service or terminal changes working directory.
 Separate installations running as the same account otherwise share the
 account's default databases.
 
-With the gateway on the path and `OPENWEBHMI_JWT_SECRET` configured, start a
+## Audit key and session secret
+
+Provision `OPENWEBHMI_AUDIT_HMAC_KEY` for **every** launch, including
+`--dev-insecure` and portable simulations. Generate a private random value
+once per database. For example, use a password manager to generate 32 random
+bytes encoded as 64 hexadecimal characters. Supply the same text on each
+restart and after restoring a backup. The gateway uses the literal UTF-8
+bytes and requires at least 32 bytes. Keep the key in a separate secret
+store with a protected recovery copy, outside the project, data directory
+and database backups. A person with this key can authenticate changed rows.
+Key rotation is unsupported. A replacement key cannot verify existing history.
+
+Configure a separate `OPENWEBHMI_JWT_SECRET` for sessions. Local development
+can use `--dev-insecure` for a temporary session secret. The portable demo
+generates its own session secret. Neither option supplies an audit key.
+The gateway also accepts `--audit-hmac-key` and `--jwt-secret`. Prefer
+service-managed environment variables to avoid exposing secrets in process
+arguments or shell history.
+
+With the gateway on the path and both secrets configured, start a
 Windows installation from PowerShell.
 
 ```powershell
@@ -46,6 +65,31 @@ working-directory layout. A project store on its own does not activate a
 project. Project files, the store index, release journals and station recorder
 data keep their own paths.
 
+## Verify audit history
+
+Stop the gateway or use a consistent snapshot. With the audit key supplied
+in the environment, run the verifier from a trusted host. Replace the path
+with the actual `--audit-db` path if configured.
+
+```sh
+cargo run --locked -p openwebhmi-audit-log --bin audit-verify -- /var/lib/openwebhmi/openwebhmi-audit.sqlite
+```
+
+The verifier accepts the same audit key variable or `--audit-hmac-key`.
+It reads the database without migrating it. Without a key, it checks only
+that each row points to the preceding digest. This cannot authenticate row
+contents. Both checks can return success, so require a keyed result for
+authentication. Stop and investigate a failed check before resuming service.
+
+A valid chain alone cannot establish that the latest rows are present.
+For independent checkpoints, an embedding application can periodically
+call `AuditLog::write_anchor` with a protected append-only writer. Each
+checkpoint records the verified head ID and hexadecimal digest on one
+line. Schedule and monitor delivery separately. The stock gateway does
+not automatically publish checkpoints. Compare saved IDs and digests with
+the corresponding retained rows before accepting restored history. Archive
+verified snapshots before retention removes rows needed for comparison.
+
 ## Upgrade an existing installation
 
 1. Identify the previous service account, working directory, file overrides
@@ -55,9 +99,26 @@ data keep their own paths.
    as an absolute `--data-dir`. Keep existing per-file overrides. If moving
    the files, copy the stopped installation's databases and sidecars together
    into a dedicated directory and check ownership before starting the service.
-3. Start one gateway. Verify the existing administrator login, audit history,
+3. Confirm the source database against your protected backup or independent
+   records. First open upgrades schema v1 to v2 automatically. It computes
+   HMAC-SHA256 over the surviving rows after checking existing legacy digests.
+   Nonempty histories receive a `HmacMigrationCompleted` event. This
+   establishes integrity from migration onward. Earlier edits cannot be
+   ruled out. Preserve the original snapshot and the new audit key separately.
+4. Start one gateway. Verify the existing administrator login, audit history,
    alarm occurrences and historian samples. Restart from another working
    directory with the same absolute paths and verify the same records.
+
+After migration, verify a stopped copy with the provisioned key and keep a
+protected checkpoint. Investigate any unexpected new migration event or
+missing checkpoint before accepting the journal. A replacement legacy
+database can look like a first upgrade to the gateway.
+
+If the upgrade fails, preserve the failed database
+and sidecars, check the configured paths and recover the original key.
+To roll back, restore the **entire** stopped pre-upgrade backup with its
+matching gateway version. Reconcile later records separately. Never reset
+schema metadata or rebuild a failed chain to force startup.
 
 Without an explicit choice, startup stops if it finds a legacy database in
 the current working directory that would be bypassed. The check only covers

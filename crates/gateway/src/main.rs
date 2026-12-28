@@ -11,7 +11,7 @@ use std::time::Duration;
 use anyhow::Context;
 use clap::{CommandFactory, FromArgMatches, Parser, parser::ValueSource};
 use openwebhmi_alarm_engine::{AlarmJournal, spawn_project_alarm_engine};
-use openwebhmi_audit_log::AuditLog;
+use openwebhmi_audit_log::{AuditLog, validate_audit_key};
 use openwebhmi_auth::{SessionManager, UserStore};
 use openwebhmi_gateway::script_writes::GatewayTagWriteSink;
 use openwebhmi_gateway::{project, reports, server, sim_provider};
@@ -44,7 +44,7 @@ enum LogFormat {
     Json,
 }
 
-#[derive(Debug, Parser)]
+#[derive(Parser)]
 #[command(author, version, about)]
 struct Args {
     /// Print license and corresponding-source information, then exit.
@@ -116,6 +116,9 @@ struct Args {
     /// Audit event retention window in days.
     #[arg(long, default_value_t = 90)]
     audit_retention_days: u64,
+    /// Persistent audit key (at least 32 bytes). Required in every mode, separate from JWT.
+    #[arg(long, env = "OPENWEBHMI_AUDIT_HMAC_KEY", hide_env_values = true)]
+    audit_hmac_key: Option<String>,
     /// JWT signing secret. Required unless --dev-insecure or --portable is passed.
     #[arg(long, env = "OPENWEBHMI_JWT_SECRET", hide_env_values = true)]
     jwt_secret: Option<String>,
@@ -319,6 +322,8 @@ async fn verify_python_release(path: &std::path::Path) -> anyhow::Result<PythonR
     // The embedded verifier exceeds the Windows command-line length limit.
     let output = tokio::time::timeout(Duration::from_secs(30), async {
         let mut child = Command::new(python)
+            .env_remove("OPENWEBHMI_AUDIT_HMAC_KEY")
+            .env_remove("OPENWEBHMI_JWT_SECRET")
             .kill_on_drop(true)
             .args(["-I", "-B", "-S", "-", "verify"])
             .arg(path)
@@ -378,6 +383,15 @@ async fn run_gateway(
             .as_ref()
             .map(|directory| directory.join("projects"));
     }
+    let audit_key = args.audit_hmac_key.take().context(
+        "Audit key required. Set OPENWEBHMI_AUDIT_HMAC_KEY or pass --audit-hmac-key. Use the same key on restart.",
+    )?;
+    validate_audit_key(audit_key.as_bytes())
+        .context("Invalid OPENWEBHMI_AUDIT_HMAC_KEY or --audit-hmac-key")?;
+    anyhow::ensure!(
+        args.jwt_secret.as_ref() != Some(&audit_key),
+        "OPENWEBHMI_AUDIT_HMAC_KEY must be distinct from the JWT secret"
+    );
     let mut options = ScriptHostOptions::default();
     let mut reporting = Vec::new();
     let store = TagStore::new();
@@ -445,14 +459,19 @@ async fn run_gateway(
     let mut auth = init_auth(&args, &databases)?;
     let tls = tls_config(&args)?;
 
+    let audit_path = databases.audit.clone();
+    let retention_days = args.audit_retention_days;
+    let audit_log = tokio::task::spawn_blocking(move || {
+        AuditLog::open(&audit_path, retention_days, audit_key.as_bytes())
+            .with_context(|| format!("failed to open audit db {audit_path:?}"))
+    })
+    .await??;
     let mut tasks = JoinSet::new();
     spawn_cancellable(
         &mut tasks,
         shutdown.clone(),
         sim_provider::run(store.clone()),
     );
-    let audit_log = AuditLog::open(&databases.audit, args.audit_retention_days)
-        .with_context(|| format!("failed to open audit db {:?}", databases.audit))?;
     server::set_default_audit_log(audit_log.clone());
     let project_store_root = args.project_store.clone().or_else(|| {
         args.project
@@ -1177,6 +1196,7 @@ mod tests {
             let args = Args::try_parse_from([
                 "gateway",
                 "--portable",
+                "--audit-hmac-key=portable-test-only-persistent-audit-key",
                 "--bind",
                 &bind,
                 "--data-dir",
@@ -1202,6 +1222,7 @@ mod tests {
             let args = Args::try_parse_from([
                 "gateway",
                 "--portable",
+                "--audit-hmac-key=portable-test-only-persistent-audit-key",
                 "--bind=127.0.0.1:0",
                 "--data-dir",
                 data.to_str().unwrap(),
@@ -1409,6 +1430,7 @@ mod tests {
             history_db: None,
             audit_retention_days: 90,
             jwt_secret: Some("test-secret".to_string()),
+            audit_hmac_key: Some("shutdown-test-only-persistent-audit-key".into()),
             dev_insecure: false,
             admin_password: Some("admin-password".to_string()),
             tls_cert: None,
@@ -1453,6 +1475,7 @@ mod tests {
             "--history-db",
             history.to_str().unwrap(),
             "--jwt-secret=test-secret",
+            "--audit-hmac-key=shutdown-test-only-persistent-audit-key",
             "--admin-password=admin-password",
             "--log-level=off",
         ])
@@ -1565,6 +1588,7 @@ mod tests {
             history_db: None,
             audit_retention_days: 90,
             jwt_secret: Some("test-secret".to_string()),
+            audit_hmac_key: Some("shutdown-test-only-persistent-audit-key".into()),
             dev_insecure: false,
             admin_password: Some("admin-password".to_string()),
             tls_cert: None,

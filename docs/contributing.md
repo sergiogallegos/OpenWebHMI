@@ -175,7 +175,7 @@ For a browser-only HMI run `pnpm --dir apps/runtime-web demo:cell`. The [machine
 
 ### 4.3 Running the gateway with the simulator
 
-(Available from Phase 1 onward.)
+In the gateway terminal, provision a persistent [audit key](deployment/gateway-data.md#audit-key-and-session-secret) in `OPENWEBHMI_AUDIT_HMAC_KEY` before launch.
 
 ```bash
 # Terminal 1: simulated EtherNet/IP target

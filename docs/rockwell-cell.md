@@ -89,7 +89,7 @@ The generated `ac1-r1/tag-review.csv` gives the human reviewer the desired names
 
 ### 2. Inspect the loopback gateway in a browser
 
-Use three terminals after installing workspace dependencies with `pnpm install --frozen-lockfile`.
+Use three terminals after installing workspace dependencies with `pnpm install --frozen-lockfile`. In the gateway terminal, provision a persistent [audit key](deployment/gateway-data.md#audit-key-and-session-secret) in `OPENWEBHMI_AUDIT_HMAC_KEY` before launch.
 
 ```sh
 cargo run --locked -p sim-rockwell -- --bind 127.0.0.1 --port 44818 --config ac1-r1/Sim.toml
@@ -117,7 +117,7 @@ The checks reject duplicate names, missing signals, invalid endpoints and invent
 
 An agent with explicit authorization for a specific target and release can install the staged project using that site's deployment procedure. Preserve the previous immutable release and its service configuration. Keep secrets, audit data and the authentication database outside the revision. Keep the gateway on loopback for a local browser. Use site-managed credentials, a Viewer account and a protected gateway connection. Do not use `--dev-insecure` on a physical system.
 
-For a reviewed test host with the current directory set to the release root, existing auth provisioning in a [dedicated data directory](deployment/gateway-data.md) and `OPENWEBHMI_JWT_SECRET` supplied by the site, use this gateway command for a profile named `line1`.
+For a reviewed test host with the current directory set to the release root, existing auth provisioning in a [dedicated data directory](deployment/gateway-data.md) and distinct `OPENWEBHMI_JWT_SECRET` and `OPENWEBHMI_AUDIT_HMAC_KEY` values supplied by the site, use this gateway command for a profile named `line1`.
 
 ```sh
 openwebhmi-gateway --bind 127.0.0.1:8080 --data-dir /var/lib/openwebhmi/line1 --project projects/line1/project.toml
