@@ -78,6 +78,15 @@ assertion and provides no electronic signature.
    establishes driver success only. On `command.resync_required`, reconnect
    and refresh the view.
 
+### Rockwell commands during polling
+
+Group polls, command checks and writes share one EtherNet/IP session per driver.
+Each exchange waits for the preceding exchange to finish. Waiting for a poll
+uses part of the existing command deadline. Check the poll duration and
+packet limits on the target controller when commissioning a command.
+The driver does not retry a command after a lost reply. Check the command
+status and independent feedback before issuing another request.
+
 ### Lost replies
 
 Runtime retains the latest unresolved ID per action in the open view across

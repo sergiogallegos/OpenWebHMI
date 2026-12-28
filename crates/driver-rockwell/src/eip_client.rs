@@ -1,11 +1,14 @@
 //! Internal abstraction over `rust-ethernet-ip` for unit tests.
 
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use rust_ethernet_ip::{
-    EipClient, EtherNetIpError, PlcValue, RoutePath, TagGroupEvent, TagGroupSubscription,
+    EipClient, EtherNetIpError, PlcValue, RoutePath, TagGroupEvent, TagGroupEventKind,
+    TagGroupFailureDiagnostic, TagGroupSnapshot, TagGroupSubscription,
 };
+use tokio::sync::{Mutex, Notify};
 use tokio::time::timeout;
 
 use crate::config::RockwellConfig;
@@ -24,13 +27,14 @@ pub trait TagGroupSubscriptionLike: Send {
 }
 
 #[async_trait]
-impl TagGroupSubscriptionLike for TagGroupSubscription {
+impl TagGroupSubscriptionLike for GroupPoller {
     async fn wait_for_update(&self) -> Option<TagGroupEvent> {
-        TagGroupSubscription::wait_for_update(self).await
+        self.events.wait_for_update().await
     }
 
     fn stop(&self) {
-        TagGroupSubscription::stop(self);
+        self.events.stop();
+        self.stopped.notify_one();
     }
 }
 
@@ -59,7 +63,7 @@ pub trait EipClientLike: Send + Sync {
 }
 
 pub(crate) struct RealEipClient {
-    inner: EipClient,
+    inner: Arc<Mutex<EipClient>>,
 }
 
 impl RealEipClient {
@@ -87,18 +91,20 @@ impl RealEipClient {
             batch.max_operations_per_packet = batch.max_operations_per_packet.min(limit.get());
             inner.configure_batch_operations(batch);
         }
-        Ok(Self { inner })
+        Ok(Self {
+            inner: Arc::new(Mutex::new(inner)),
+        })
     }
 }
 
 #[async_trait]
 impl EipClientLike for RealEipClient {
     async fn read_tag(&mut self, tag_name: &str) -> EipResult<PlcValue> {
-        self.inner.read_tag(tag_name).await
+        self.inner.lock().await.read_tag(tag_name).await
     }
 
     async fn write_tag(&mut self, tag_name: &str, value: PlcValue) -> EipResult<()> {
-        self.inner.write_tag(tag_name, value).await
+        self.inner.lock().await.write_tag(tag_name, value).await
     }
 
     async fn upsert_tag_group(
@@ -108,6 +114,8 @@ impl EipClientLike for RealEipClient {
         update_rate_ms: u32,
     ) -> EipResult<()> {
         self.inner
+            .lock()
+            .await
             .upsert_tag_group(group_name, tags, update_rate_ms)
             .await
     }
@@ -116,7 +124,76 @@ impl EipClientLike for RealEipClient {
         &mut self,
         group_name: &str,
     ) -> EipResult<Box<dyn TagGroupSubscriptionLike>> {
-        Ok(Box::new(self.inner.subscribe_tag_group(group_name).await?))
+        let group = self
+            .inner
+            .lock()
+            .await
+            .list_tag_groups()
+            .await
+            .into_iter()
+            .find(|group| group.name == group_name)
+            .ok_or_else(|| EtherNetIpError::Protocol(format!("unknown group {group_name}")))?;
+        let poller = GroupPoller {
+            events: TagGroupSubscription::new(group.name, group.update_rate_ms),
+            stopped: Arc::new(Notify::new()),
+        };
+        tokio::spawn(poller.clone().run(Arc::clone(&self.inner)));
+        Ok(Box::new(poller))
+    }
+}
+
+#[derive(Clone)]
+struct GroupPoller {
+    events: TagGroupSubscription,
+    stopped: Arc<Notify>,
+}
+
+impl GroupPoller {
+    async fn run(self, session: Arc<Mutex<EipClient>>) {
+        let name = &self.events.group_name;
+        let interval = Duration::from_millis(self.events.update_rate_ms.into());
+        // The upstream 1.2.1 background poller checks for a poisoned stream
+        // before taking the socket lock. A concurrent request can trip that
+        // check mid-frame. Serialize whole exchanges, even across client clones.
+        while self.events.is_active() {
+            let result = {
+                let client = session.lock().await;
+                if !self.events.is_active() {
+                    break;
+                }
+                // Finish an in-flight exchange even if the gateway drops the
+                // stream or selects a command instead of polling for updates.
+                client.read_tag_group_once(name).await
+            };
+            match result {
+                Ok(snapshot) => {
+                    if self.events.publish(snapshot).await.is_err() {
+                        break;
+                    }
+                }
+                Err(error) => {
+                    let _ = self
+                        .events
+                        .publish_event(TagGroupEvent {
+                            kind: TagGroupEventKind::ReadFailure,
+                            snapshot: TagGroupSnapshot {
+                                group_name: name.clone(),
+                                sampled_at: SystemTime::now(),
+                                values: Vec::new(),
+                            },
+                            failure: Some(TagGroupFailureDiagnostic::from_error(&error)),
+                            error: Some(error.to_string()),
+                        })
+                        .await;
+                    break;
+                }
+            }
+            tokio::select! {
+                _ = self.stopped.notified() => break,
+                _ = tokio::time::sleep(interval) => {}
+            }
+        }
+        session.lock().await.remove_tag_group(name).await;
     }
 }
 

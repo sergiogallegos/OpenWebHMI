@@ -1,6 +1,6 @@
 ---
 status: active
-last-validated: 2026-12-21
+last-validated: 2026-12-28
 ---
 
 # `rust-ethernet-ip` integration
@@ -20,7 +20,7 @@ This page is the durable maintainer reference for that integration: what the cra
 - **`read_tags_batch()`, `write_tags_batch()`, `execute_batch()`** — batch operations (multi-tag round trip).
 - **`RoutePath`** — for routed connections through a ControlLogix backplane (slot/path).
 - **`PlcValue`** — enum for PLC data types.
-- **`upsert_tag_group()`, `subscribe_tag_group()`** — polling/subscription API. This is what we'll use to back `Driver::subscribe`.
+- **`upsert_tag_group()`, `read_tag_group_once()`** — register a scan group and read one batch snapshot.
 - **`TagGroupEventKind`** — event classification: `Data`, `PartialError`, `ReadFailure`.
 - **Async runtime:** Tokio 1.x with the runtime, macros, networking, time, synchronization, I/O, and signal features.
 - **Validated targets:** CompactLogix (`5069-L320ERMS3`, firmware 35; `5069-L330ERM`, firmware 38) and ControlLogix (`1756-L81ES`, firmware 37; `1756-L75`, firmware 33).
@@ -36,8 +36,14 @@ This page is the durable maintainer reference for that integration: what the cra
 | `disconnect()` | `EipClient::close` (or drop) |
 | `read(addr)` | `read_tag()` for single, `read_tags_batch()` if upper layer batches |
 | `write(addr, value)` | `read_tag()` to discover the target scalar type, range-checked `TagValue` conversion, then `write_tag()` |
-| `subscribe(addrs)` | `upsert_tag_group()` + `subscribe_tag_group()` → translate events to `TagUpdate` stream |
+| `subscribe(addrs)` | `upsert_tag_group()` and repeated `read_tag_group_once()` calls feed a bounded `TagGroupSubscription` |
 | `browse(path)` | TBD — depends on whether the crate exposes tag introspection at the version we pin |
+
+### Sharing a session with command traffic
+
+In 1.2.1 the [upstream subscription](https://github.com/sergiogallegos/rust-ethernet-ip/blob/v1.2.1/src/client/subscriptions.rs) polls on a cloned client. Its [transport](https://github.com/sergiogallegos/rust-ethernet-ip/blob/v1.2.1/src/client.rs) checks the shared stream state before taking the socket lock. An unfinished exchange can therefore make a concurrent read report `ConnectionLost`. A direct read during a healthy poll reproduced this on the Windows simulator.
+
+The [adapter](../../crates/driver-rockwell/src/eip_client.rs) serializes complete exchanges on one session. The poll task runs independently so it can finish and release the session while the gateway awaits a command. The task releases the lock before publishing a snapshot or waiting for the next poll. Stopping a subscription allows an active exchange to finish. Keep the [held-reply regression](../../crates/driver-rockwell/tests/integration.rs) when evaluating upstream upgrades. Controller timing under mixed reads and writes still needs bench validation.
 
 ### Configuration shape
 

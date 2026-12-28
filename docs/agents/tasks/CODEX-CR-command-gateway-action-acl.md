@@ -76,6 +76,12 @@ The first authorized dispatch claims an equipment generation through preflight a
 
 Before implementation the socket rejected watch frames and a lost Modbus reply reported failure. Regression checks also caught address collisions, REAL overflow and stray units on a rejected Boolean action. Windows passed 121 tests across gateway, protocol, audit and backup with all features and ignored tests included. Workspace Clippy and formatting passed. One additional Rockwell test returned timeout during concurrent Chrome testing. The cause remains open. Three isolated repeats passed at the same deadline, including all eight machine tests each time. No physical PLC or in-flight gateway crash test. BT still owns raw writes.
 
+### 2026-12-28 03:04  codex [GPT-6]
+
+Tracing a rejected 15 rpm request on Windows showed that the Rockwell driver returned `ConnectionLost` while reading `speedRequest`. Preflight reported `invalid_request_tag`. A loopback proxy held a real simulator batch reply and reproduced the false disconnect four times before the fix. The [driver](../../../crates/driver-rockwell/src/eip_client.rs) now serializes batch polls and direct exchanges on the same session. Polling runs independently so it can finish when the gateway selects a command. The existing deadline, authorization checks and single dispatch attempt still apply. See [commissioning guidance](../../machine-commands.md#rockwell-commands-during-polling).
+
+The held-reply test and simulator restart test passed together three consecutive times. The gateway command scenario passed 15 consecutive runs during compilation. Windows locked the running simulator during the initial workspace build attempt. After it exited, the full Rust suite passed 357 tests with simulator checks enabled. The ignored authenticated CLI publication and rollback test passed separately. Workspace build, documentation, formatting and strict Clippy passed. The physical Automated Cell 1 test was skipped. Hardware timing remains unverified and the cause of the earlier WebSocket message timeout remains open.
+
 ## Claude review
 
 ## Verdict

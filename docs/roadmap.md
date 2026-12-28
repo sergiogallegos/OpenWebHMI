@@ -150,7 +150,7 @@ Deliverables:
 
 Deliverables:
 - `driver-api` finalized: `Driver` trait, `TagAddress`, `TagValue`, `Quality`, error types, supervisor.
-- `driver-rockwell` crate wrapping `rust-ethernet-ip` (>= 0.7). Implements `connect`, `read`, `write`, `subscribe` (using `subscribe_tag_group`), `browse`. Reconnect-with-backoff.
+- `driver-rockwell` wraps `rust-ethernet-ip` for connection, reads, writes and grouped subscriptions. [Polls and direct operations share a session](machine-commands.md#rockwell-commands-during-polling). The gateway supervises reconnection with backoff. Browsing remains pending.
 - Driver supervisor in gateway: spawn, monitor, restart on panic.
 - Gateway-side driver config UI in the designer (form-based; no visual canvas yet): host, slot, route path, polling rate.
 - Tag binding model: a project with one view containing one `ValueDisplay` component bound to a tag.

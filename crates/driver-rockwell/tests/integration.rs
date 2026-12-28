@@ -1,15 +1,17 @@
 #![cfg(feature = "sim-tests")]
 
-use std::net::TcpListener;
 use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
-use futures_util::StreamExt;
+use futures_util::{StreamExt, poll};
 use openwebhmi_driver_api::{Driver, TagAddress};
 use openwebhmi_driver_rockwell::RockwellDriver;
 use openwebhmi_protocol::{Quality, TagValue};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader, copy_bidirectional};
+use tokio::net::TcpStream;
 use tokio::process::{Child, Command};
+use tokio::sync::oneshot;
 use tokio::time::{sleep, timeout};
 
 #[tokio::test]
@@ -50,11 +52,11 @@ async fn sim_reads_writes_and_subscribes() {
         return;
     }
 
-    let port = unused_port();
-    let mut sim = spawn_sim(port).await;
+    let (mut sim, port) = spawn_sim(0).await;
 
     let result = async {
-        let mut driver = connect_driver(port).await;
+        let mut driver = RockwellDriver::new();
+        driver.connect(config(port)).await.unwrap();
 
         let first = read_counter(&driver).await;
         sleep(Duration::from_millis(200)).await;
@@ -110,7 +112,7 @@ async fn sim_reads_writes_and_subscribes() {
         }
         assert!(saw_bad, "expected a Bad update after simulator shutdown");
 
-        sim = spawn_sim(port).await;
+        (sim, _) = spawn_sim(port).await;
         driver.disconnect().await.unwrap();
         driver
             .connect(config(port))
@@ -134,24 +136,74 @@ async fn sim_reads_writes_and_subscribes() {
     result.unwrap();
 }
 
-fn unused_port() -> u16 {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
-    listener.local_addr().expect("local addr").port()
+#[tokio::test]
+async fn direct_read_waits_for_in_flight_subscription_reply() {
+    if std::env::var("OPENWEBHMI_SIM_RUNNING").as_deref() != Ok("1") {
+        eprintln!("skipping sim test; set OPENWEBHMI_SIM_RUNNING=1");
+        return;
+    }
+
+    let (mut simulator, port) = spawn_sim(0).await;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let proxy_port = listener.local_addr().unwrap().port();
+    let (arm, mut armed) = oneshot::channel();
+    let (held, waiting) = oneshot::channel();
+    let (release, released) = oneshot::channel();
+    let proxy = tokio::spawn(async move {
+        let (mut driver, _) = listener.accept().await.unwrap();
+        let mut upstream = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        // Registration and packet-size negotiation finish before the caller arms the gate.
+        loop {
+            upstream
+                .write_all(&read_frame(&mut driver).await)
+                .await
+                .unwrap();
+            let reply = read_frame(&mut upstream).await;
+            if armed.try_recv().is_ok() {
+                held.send(()).unwrap();
+                released.await.unwrap();
+                driver.write_all(&reply).await.unwrap();
+                break;
+            }
+            driver.write_all(&reply).await.unwrap();
+        }
+        let _ = copy_bidirectional(&mut driver, &mut upstream).await;
+    });
+
+    let mut driver = RockwellDriver::new();
+    driver.connect(config(proxy_port)).await.unwrap();
+    arm.send(()).unwrap();
+    let mut subscription = driver
+        .subscribe(vec![
+            TagAddress::new("Pressure"),
+            TagAddress::new("Heartbeat"),
+        ])
+        .await
+        .unwrap();
+    waiting.await.unwrap();
+    let address = TagAddress::new("Setpoint");
+    let mut read = driver.read(&address);
+    let first = poll!(&mut read);
+    release.send(()).unwrap();
+    assert!(
+        first.is_pending(),
+        "read bypassed the active poll: {first:?}"
+    );
+    assert_eq!(read.await.unwrap(), TagValue::Real(0.0));
+    assert_eq!(subscription.next().await.unwrap().quality, Quality::Good);
+    proxy.abort();
+    assert!(proxy.await.unwrap_err().is_cancelled());
+    simulator.kill().await.unwrap();
 }
 
-async fn connect_driver(port: u16) -> RockwellDriver {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(3);
-    loop {
-        let mut driver = RockwellDriver::new();
-        match driver.connect(config(port)).await {
-            Ok(()) => return driver,
-            Err(err) if tokio::time::Instant::now() < deadline => {
-                let _ = err;
-                sleep(Duration::from_millis(50)).await;
-            }
-            Err(err) => panic!("driver should connect to simulator: {err}"),
-        }
-    }
+async fn read_frame(stream: &mut TcpStream) -> Vec<u8> {
+    let mut frame = vec![0; 24];
+    stream.read_exact(&mut frame).await.unwrap();
+    let length = u16::from_le_bytes([frame[2], frame[3]]);
+    frame.resize(24 + usize::from(length), 0);
+    stream.read_exact(&mut frame[24..]).await.unwrap();
+    frame
 }
 
 fn config(port: u16) -> serde_json::Value {
@@ -170,7 +222,7 @@ async fn read_counter(driver: &RockwellDriver) -> i64 {
     }
 }
 
-async fn spawn_sim(port: u16) -> Child {
+async fn spawn_sim(port: u16) -> (Child, u16) {
     let mut command = if let Some(exe) = sim_binary_path() {
         Command::new(exe)
     } else {
@@ -187,12 +239,29 @@ async fn spawn_sim(port: u16) -> Child {
         .arg("--config")
         .arg("does-not-exist.toml")
         .kill_on_drop(true)
-        .stdout(Stdio::null())
         .stderr(Stdio::null());
 
-    let child = command.spawn().expect("spawn simulator");
-    wait_for_port(port).await;
-    child
+    let mut simulator = command
+        .env("RUST_LOG", "info")
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut logs = BufReader::new(simulator.stdout.take().unwrap()).lines();
+    let listening = timeout(Duration::from_secs(5), logs.next_line())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    let port = listening
+        .split_once("127.0.0.1:")
+        .unwrap()
+        .1
+        .split(|character: char| !character.is_ascii_digit())
+        .next()
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    (simulator, port)
 }
 
 fn sim_binary_path() -> Option<PathBuf> {
@@ -211,18 +280,4 @@ fn sim_binary_path() -> Option<PathBuf> {
         .unwrap_or(directory);
     let binary = profile.join(format!("sim-rockwell{}", std::env::consts::EXE_SUFFIX));
     binary.is_file().then_some(binary)
-}
-
-async fn wait_for_port(port: u16) {
-    let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
-    while tokio::time::Instant::now() < deadline {
-        if tokio::net::TcpStream::connect(("127.0.0.1", port))
-            .await
-            .is_ok()
-        {
-            return;
-        }
-        sleep(Duration::from_millis(50)).await;
-    }
-    panic!("simulator did not listen on port {port}");
 }

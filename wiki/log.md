@@ -53,3 +53,4 @@ Use `-` for "no specific page" entries (e.g. project-wide events, repo bootstrap
 2026-12-21 codex drivers/rust-ethernet-ip-integration.md — Added 59-tag physical reads, six Boolean commands and three Ethernet cable recoveries on a 5069-L330ERM/A 37.11.
 2026-12-21 codex drivers/opcua-integration.md — Recorded the CompactLogix subscription transfer failure, clock comparison and pinned 0.19.0 behavior.
 2026-12-21 codex drivers/modbus-integration.md — Updated pinned version and documented gateway recovery on a silent TCP connection.
+2026-12-28 codex drivers/rust-ethernet-ip-integration.md — Recorded the shared-session race in 1.2.1, serialized polling and Windows loopback regression.
