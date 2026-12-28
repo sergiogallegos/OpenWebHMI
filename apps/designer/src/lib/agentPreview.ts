@@ -27,7 +27,7 @@ const propsByKind = new Map([
   ["IoMonitor", ["title", "tagPaths", "labels"]],
   ["Label", ["text"]],
   ["Container", ["gap", "padding", "background", "direction"]],
-  ["KpiCard", ["label"]],
+  ["KpiCard", ["label", "unit"]],
   [
     "DeviceCard",
     [

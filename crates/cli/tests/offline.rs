@@ -2,7 +2,14 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
 use openwebhmi_project_store::ProjectStore;
 use serde_json::{Value, json};
-use std::{fs, net::TcpListener, path::Path, process::Command, thread};
+use std::{
+    fs,
+    io::{BufRead, BufReader, Read, Write},
+    net::{TcpListener, TcpStream},
+    path::Path,
+    process::{Command, Stdio},
+    thread,
+};
 use tungstenite::{Message, accept};
 
 fn run(root: &Path, args: &[&str], status: i32) -> Value {
@@ -113,6 +120,104 @@ fn lost_stage_acknowledgement_can_be_checked_without_resubmitting() {
     assert_eq!(observation["reviewed_generation"], 2);
     assert_eq!(observation["generation"], 3);
     server.join().unwrap();
+}
+
+#[test]
+fn workspace_preview_limits_gateway_connections_to_the_selected_loopback_route() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let gateway = TcpListener::bind("127.0.0.1:0").unwrap();
+    let endpoint = format!("ws://{}", gateway.local_addr().unwrap());
+    let start = ["project", "serve", "draft", "--designer", "designer"];
+    draft(root, "draft", SPEC, "--spec");
+    fs::create_dir_all(root.join("designer/assets")).unwrap();
+    fs::write(
+        root.join("designer/index.html"),
+        r#"<script src="/assets/app.js"></script>"#,
+    )
+    .unwrap();
+    fs::write(root.join("designer/assets/app.js"), "export {};").unwrap();
+    for enabled in [false, true] {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_owhmi"));
+        // Windows needs SystemRoot to load the Winsock provider for this listener.
+        command.current_dir(root).args(start);
+        if enabled {
+            command.args(["--preview-gateway", &endpoint]);
+        }
+        let mut child = command.stdout(Stdio::piped()).spawn().unwrap();
+        let mut line = String::new();
+        BufReader::new(child.stdout.take().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        let ready: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(ready["ok"], true, "{ready}");
+        let host = ready["url"]
+            .as_str()
+            .unwrap()
+            .strip_prefix("http://")
+            .unwrap()
+            .split('/')
+            .next()
+            .unwrap();
+        let mut socket = TcpStream::connect(host).unwrap();
+        write!(
+            socket,
+            "GET /?preview&workspace HTTP/1.1\r\nHost: {host}\r\n\r\n"
+        )
+        .unwrap();
+        let mut reply = String::new();
+        socket.read_to_string(&mut reply).unwrap();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        let policy = reply
+            .lines()
+            .find(|line| line.starts_with("Content-Security-Policy:"))
+            .unwrap();
+        let extra = if enabled {
+            format!(" {endpoint}/preview")
+        } else {
+            String::new()
+        };
+        assert!(
+            policy.contains(&format!("connect-src ws://{host}{extra};")),
+            "{policy}"
+        );
+    }
+}
+
+#[test]
+fn workspace_preview_refuses_nonlocal_or_ambiguous_gateway_addresses() {
+    let temp = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let endpoint = format!("ws://127.0.0.1:{port}");
+    for invalid in [
+        format!("ws://localhost:{port}"),
+        format!("ws://192.0.2.1:{port}"),
+        format!("wss://127.0.0.1:{port}"),
+        format!("ws://127.0.0.1:0{port}"),
+        "ws://127.0.0.1:0".to_owned(),
+        "ws://127.0.0.1:65536".to_owned(),
+        format!("{endpoint}/preview"),
+        format!("{endpoint}?token=private"),
+        format!("{endpoint} ws://example.org"),
+    ] {
+        let result = run(
+            temp.path(),
+            &[
+                "project",
+                "serve",
+                "draft",
+                "--designer",
+                "designer",
+                "--preview-gateway",
+                &invalid,
+            ],
+            2,
+        );
+        assert_eq!(result["code"], "preview_gateway", "{result}");
+        assert!(!result.to_string().contains("private"));
+    }
 }
 
 #[test]

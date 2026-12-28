@@ -108,9 +108,10 @@ target/debug/owhmi.exe project serve target/assembly-review --designer apps/desi
 
 The service reads a trusted local project and a separate trusted Designer build.
 Use the build from this checkout. It serves the index and referenced JS/CSS
-assets from memory. It never serves arbitrary project files. The browser receives
-synthetic machine snapshots only. This workflow has no Python execution, PLC
-access, gateway login, editing or publication. Pump projects and remote workspaces
+assets from memory. It never serves arbitrary project files. The default workspace
+allows only its own simulation connection. Live inspection requires separate
+authorization. The workspace service cannot execute Python, contact PLCs,
+edit files or publish a project. Pump projects and remote workspaces
 are outside this mode. Use [file following](#follow-agent-saves) for an individual
 spec or requirements file.
 
@@ -128,6 +129,62 @@ The request limit is 1 KiB and the preview limit is 1 MiB.
 Run `node scripts/test_workspace.ts` after both builds to check the service and
 browser workflow using temporary projects under `target`. The test uses installed
 Chrome. Set `STATION_CHROME` to the executable path for a different installation.
+
+## Inspect live bindings
+
+Use a trusted gateway that already publishes the tag paths in your machine
+draft. For example, a gateway could map the Rockwell address `Cycles` to
+`cell/cycles`. Suggested PLC tag names in a draft never configure a driver.
+The portable starter project's `system/sim` signals do not supply `cell/*`.
+
+1. Build Designer and the CLI as above. For the local workspace, explicitly
+   allow the gateway's loopback address when starting the helper.
+
+   ```powershell
+   target/debug/owhmi.exe project serve target/assembly-review --designer apps/designer/dist --preview-gateway ws://127.0.0.1:8080
+   ```
+
+2. Open the returned workspace URL. Select **Inspect live bindings**, check
+   the gateway address matches the flag, and sign in with a tag reader account.
+   Select **Connect read-only**. The browser opens a separate socket at
+   `/preview`. No draft, workspace link or operator token is sent to the gateway.
+   For an imported preview in a separately hosted Designer, use a trusted
+   `wss://` origin for remote access or a local loopback address. Omit paths,
+   credentials and query strings. The CLI workspace accepts only
+   `ws://127.0.0.1:PORT` and reports `preview_gateway` for invalid endpoints.
+3. Check **Visible bindings** while switching pages. The table shows the
+   tag path, provider prefix, current value, configured KPI unit if present,
+   quality and gateway publication time in UTC. A gateway may itself use a
+   simulator. Verify the actual driver configuration before drawing conclusions
+   about a controller. The live indicator describes the connection.
+4. The browser subscribes to the current page, command bar and header, up to
+   64 distinct paths. A smaller gateway quota still applies. Missing paths
+   stay empty. After the gateway first publishes one, reconnect or leave and
+   re-enter the page to subscribe again. Samples with non-good quality are
+   hidden. A good sample becomes stale after ten seconds based on the browser
+   clock. Check clock synchronization and the source's update interval.
+5. Disconnect or stop the gateway. Values disappear and inspection stays
+   selected. Sign in again to reconnect. Choose **Return to simulation** to
+   explicitly start a new local simulation. **Pause updates** controls draft
+   rescans only. It does not pause the independent tag stream.
+
+The [gateway policy](architecture.md#read-only-preview-sessions) applies to
+every preview login, including administrators. The browser selects visible
+paths. The gateway enforces tag read permission and the session limit. It
+cannot verify which page an unpublished draft displays.
+
+To reproduce the paired browser check, build Designer, Runtime, the CLI,
+gateway and simulator from the same checkout, then run the following with
+Chrome installed. The script uses disposable projects and two separate
+browser profiles. It changes the draft and verifies that the operator view
+and its published source stay unchanged.
+
+```powershell
+pnpm --filter @openwebhmi/designer build
+pnpm --filter @openwebhmi/runtime-web build
+cargo build --locked -p openwebhmi-cli -p openwebhmi-gateway -p sim-rockwell
+node scripts/check_live_preview.ts
+```
 
 ## Follow agent saves
 

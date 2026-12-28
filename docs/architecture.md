@@ -205,7 +205,7 @@ client → gateway:
   script.invoke        { scriptId, args }
 
 gateway → client:
-  auth.result          { sessionId, roles }
+  auth.result          { session_token, user_id, roles, error }
   project.changed      { projectId, version }
   view.definition      { viewId, tree }
   tag.update           { path, value, quality, ts, driver_ts_ms? }
@@ -214,7 +214,24 @@ gateway → client:
   error                { code, message }
 ```
 
-Single duplex WebSocket per client. Messages are JSON envelopes: `{ id?, kind, payload }`. Request/response correlation via `id`.
+Messages use the shared JSON protocol with a `kind` discriminator. Individual operations define their own correlation fields.
+
+#### Read-only preview sessions
+
+The gateway recognizes the exact WebSocket path `/preview`. It ignores query
+tokens and requires a separate `auth.login` against an authenticated gateway.
+Success returns a user ID and roles with a null `session_token`. The verified
+identity and expiry stay on that socket. The browser rejects a reusable token
+from an older gateway. Keep reverse proxies configured to preserve the path.
+
+The gateway allows login, logout, ping and authorized tag subscription changes.
+It rejects every other operation before dispatch with `auth.forbidden`,
+including writes, commands, scripts, project changes and alarm acknowledgments.
+Each socket can hold at most 64 distinct subscriptions or the configured
+per-connection limit if lower. Unknown paths create no tag slots. A reader
+with tag access can inspect already published paths independently of any
+draft. The [browser](agent-projects.md#inspect-live-bindings) selects visible
+paths and handles freshness. Opening a draft never grants access to the gateway.
 
 ### 4.4 Driver model (`crates/driver-api` + `crates/driver-*`)
 

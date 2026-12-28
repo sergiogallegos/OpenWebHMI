@@ -6,7 +6,7 @@
 
 Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the board. Results below come from bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**159 briefs** · 57 merged · 16 submitted · 41 in progress · 44 open · 1 rejected (AP). The open count includes superseded BB.
+**159 briefs** · 57 merged · 16 submitted · 42 in progress · 43 open · 1 rejected (AP). The open count includes superseded BB.
 
 **[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
@@ -31,7 +31,7 @@ Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the boar
 | P1 | [Gateway integration](../planning/first-run-and-drivers.md) · BJ, BI, BP | Local certificate trust and restart tests passed. Verify external identities across targets, physical OPC UA certificate renewal and sustained recovery. |
 | P1 | Python on Linux · CL, EC, EB | [CPython workers](../../crates/scripting/README.md) support tag-change handlers, reads, writes, logging and time. [Managed releases](../python-environments.md) passed offline preparation, worker upgrade and rollback on Linux with a local wheel. [Bounded reports](../python-reports.md) passed Linux CLI, Runtime and browser Designer downloads. [Live activation](../python-environments.md#publish-and-roll-back-live-on-linux) passed handler, dependency and report rollback on Linux. Experimental [SQLite batch records](../python-databases.md) (EE, Phase 5) survived live rollback and appeared in both report formats. [Offline backup, pruning and restore](../python-databases.md#offline-backup) passed a Linux gateway restart. [Scheduled jobs](../python-jobs.md) passed simulated tag reads, SQLite inserts, cancellation and timeout recovery. [On-demand jobs](../python-on-demand.md) returned matching private results in Runtime, Designer and the CLI. [Private job history](../python-on-demand.md#search-private-job-history) survived deployment and restart. Both browser clients refreshed active runs automatically and supported [role-filtered job catalogs](../python-on-demand.md#configure-a-job-catalog) with separate queues. [Typed inputs](../python-on-demand.md#declare-typed-job-parameters) passed offline, CLI and browser batch calculations. [Six capacity trials](../python-capacity.md) kept a 50 ms Modbus handler active alongside eight jobs and one report. Two logical CPUs had little spare capacity. [Project calculation limits](../python-capacity.md#configure-calculation-limits) now support shared slots, per-worker budgets and administrator diagnostics. [Scheduled history](../python-jobs.md#inspect-schedule-history) records attempts across restarts with optional retries, missed-period policies and shared calculation budgets. Additional targets and native packages remain open. |
 | P1 | Python on Windows · EB, EC, EE | [Pinned handlers](../python-environments.md#reproduce-the-windows-test) passed offline installation and restart-based upgrade and rollback with a local wheel and simulated Modbus (2468 → 2469 → 2468). Rust tests cover SQLite maintenance locks, history, retries and queued cancellation across restart. The formatter test checks 24 PDF rows and CSV quoting. Windows worker budgets, live publication, database maintenance CLI and browser job execution remain open. |
-| P1 | Portable setup and browser inspection · EY, DQ, CN, EZ | [Windows kit](../deployment/portable-windows.md) from `39129ba` passed Chrome sign-in, live signals, browser simulation and recovery on a developer PC. [Checksum and limits](tasks/CODEX-EY-portable-first-run.md#codex-log). Clean offline hosts and container verification remain open. Next is EZ read-only binding inspection. |
+| P1 | Portable setup and browser inspection · EY, DQ, CN, EZ | [Windows kit](../deployment/portable-windows.md) from `39129ba` passed Chrome sign-in, live signals, browser simulation and recovery on a developer PC. [Checksum and limits](tasks/CODEX-EY-portable-first-run.md#codex-log). Clean offline hosts and container verification remain open. EZ [read-only inspection](../agent-projects.md#inspect-live-bindings) passed paired Chrome checks on Windows with a simulated Rockwell tag and independent operator and draft sessions. Hardware and other platforms remain unverified. |
 | P1 | Maintenance · CJ, FA | Add offline tag impact queries, provide bounded read-only diagnostics and reproduce faults offline against a known revision. |
 | Deferred | Desktop and editor expansion · DV | Retain existing forms and compatibility. Standalone IDE, canvas and desktop packaging work remain deferred. |
 | P1 | Logix inventory · EW | [Offline comparison](../logix-inventory.md) tested with synthetic L5X and both feedback contracts. Native ACD verification awaits a qualified Windows host. |
@@ -52,7 +52,7 @@ The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leav
 |---|---:|---:|---:|---:|---:|
 | Phases 0–3 | 0 | 0 | 0 | 22 | 0 |
 | Phase 4 | 29 | 26 | 12 | 35 | 1 |
-| Phase 5 | 15 | 15 | 4 | 0 | 0 |
+| Phase 5 | 14 | 16 | 4 | 0 | 0 |
 
 **Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. Reuse EP for a two-drive template, the cooling loop and machine examples. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
 
@@ -64,10 +64,10 @@ review remain in the task rows below.
 
 | Role | Ongoing responsibilities | Next assignment |
 |---|---|---|
-| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Review EY evidence and define the EZ preview permissions |
-| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Enforce read-only subscriptions and reject writes, commands and scripts from preview sessions |
-| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Show live quality, freshness and disconnects in the shared browser preview |
-| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Check permission denial, reconnect and separation of draft and operator sessions |
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Review EZ and align CJ gateway health signals with FA diagnostics |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Implement optional gateway health, readiness and metrics with bounded labels |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Review how driver health and readiness correspond to operator connection status |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Check disabled defaults, readiness changes, response limits and absence of sensitive data |
 
 **Milestone handoff.** The architect assigns distinct files and identifies shared
 contracts before parallel work begins. Backend and frontend engineers pair Rust
@@ -362,7 +362,7 @@ Use the [graphics catalog](../graphics-catalog.md) and [palette guide](../theme-
 | CODEX-EW | Optional Logix project inventory for agent mapping | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EW-logix-inventory.md`](tasks/CODEX-EW-logix-inventory.md) |
 | CODEX-EX | Native Siemens S7 after the five v1 driver targets | codex | open | 2026-12-20 codex [GPT-6] | [`CODEX-EX-siemens-s7.md`](tasks/CODEX-EX-siemens-s7.md) |
 | CODEX-EY | Portable local gateway and simulated first run | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-EY-portable-first-run.md`](tasks/CODEX-EY-portable-first-run.md) |
-| CODEX-EZ | Read-only live values in the authoring canvas | codex | open | 2026-12-26 codex [GPT-6] | [`CODEX-EZ-live-authoring-preview.md`](tasks/CODEX-EZ-live-authoring-preview.md) |
+| CODEX-EZ | Read-only live values in the authoring canvas | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-EZ-live-authoring-preview.md`](tasks/CODEX-EZ-live-authoring-preview.md) |
 
 ### Phase 5 dependency graph
 

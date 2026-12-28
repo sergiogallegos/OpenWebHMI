@@ -50,3 +50,116 @@
   border-radius: 4px;
   background: #edf3fa;
 }
+.binding-status {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 10px 3%;
+  color: #fff;
+  background: #143147;
+}
+.binding-status strong {
+  margin: 0;
+}
+.binding-status [role="status"] {
+  font-weight: 600;
+  text-transform: capitalize;
+  color: #ffcc86;
+}
+.binding-status [data-state="live"] {
+  color: #8df3cd;
+}
+.binding-status code {
+  overflow-wrap: anywhere;
+}
+.binding-status button:first-of-type {
+  margin-left: auto;
+}
+.binding-inspection {
+  flex: none;
+  padding: 0 3%;
+  background: #f5f8fb;
+  color: #162e40;
+  border-bottom: 1px solid #bdccda;
+}
+.binding-inspection [role="alert"] {
+  color: #9a2513;
+  overflow-wrap: anywhere;
+}
+.binding-login {
+  padding-top: 14px;
+  align-items: end;
+}
+.binding-login label {
+  display: grid;
+  flex: 1 1 150px;
+  gap: 5px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.binding-login label:first-child {
+  flex: 2 1 235px;
+}
+.binding-login input {
+  min-width: 0;
+  background: #fff;
+  color: #142639;
+  border: 1px solid #a5b8c6;
+  padding: 10px;
+  border-radius: 6px;
+  font: 14px system-ui, sans-serif;
+}
+.binding-login small,
+.binding-list p {
+  flex-basis: 100%;
+  color: #40566a;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.binding-list summary {
+  padding: 12px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.binding-list p {
+  margin: 0 0 8px;
+}
+.binding-list [role="region"] {
+  overflow: auto;
+  max-height: 23dvh;
+  margin-bottom: 12px;
+  border: 1px solid #c5d3df;
+  background: #fff;
+  border-radius: 6px;
+}
+.binding-list table {
+  width: 100%;
+  text-align: left;
+  border-spacing: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.binding-list th,
+.binding-list td {
+  padding: 7px 12px;
+  border-bottom: 1px solid #e4ebf1;
+  max-width: 26rem;
+  overflow-wrap: anywhere;
+}
+.binding-list thead th {
+  position: sticky;
+  top: 0;
+  background: #e6eef4;
+  white-space: nowrap;
+}
+.binding-list td:last-child {
+  white-space: nowrap;
+}
+.binding-list [data-quality] {
+  font-weight: 600;
+  color: #904600;
+}
+.binding-list [data-quality="good"] {
+  color: #04654d;
+}

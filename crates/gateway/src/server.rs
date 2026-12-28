@@ -50,6 +50,7 @@ use limits::{LoginLimiter, LoginRejection};
 type OutboundTx = mpsc::Sender<ServerMessage>;
 type Forwarder = AbortOnDropHandle<()>;
 const OUTBOUND_CAPACITY: usize = 256;
+const PREVIEW_TAG_LIMIT: usize = 64;
 const PING_INTERVAL: Duration = Duration::from_secs(20);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
@@ -581,13 +582,12 @@ where
         limits,
         ..
     } = config;
-    let token = Arc::new(Mutex::new(None::<String>));
-    let token_for_callback = token.clone();
-    let capture_token = move |request: &Request, response: Response| {
-        if let Some(value) = query_token(request.uri().query())
-            && let Ok(mut token) = token_for_callback.lock()
-        {
-            *token = Some(value.to_string());
+    let mut preview = false;
+    let mut token = None;
+    let capture_session = |request: &Request, response: Response| {
+        preview = request.uri().path() == "/preview";
+        if !preview {
+            token = query_token(request.uri().query()).map(str::to_owned);
         }
         Ok(response)
     };
@@ -595,7 +595,7 @@ where
     let websocket_config = WebSocketConfig::default()
         .max_message_size(max_bytes)
         .max_frame_size(max_bytes);
-    let handshake = accept_hdr_async_with_config(stream, capture_token, Some(websocket_config));
+    let handshake = accept_hdr_async_with_config(stream, capture_session, Some(websocket_config));
     let ws = tokio::select! {
         biased;
         _ = shutdown.cancelled() => return Ok(()),
@@ -675,7 +675,10 @@ where
         }
     }));
 
-    let token = token.lock().ok().and_then(|token| token.clone());
+    let mut subscription_limit = limits.max_subscriptions_per_connection as usize;
+    if preview {
+        subscription_limit = subscription_limit.min(PREVIEW_TAG_LIMIT);
+    }
     let authentication_deadline = tokio::time::sleep_until(deadline);
     tokio::pin!(authentication_deadline);
     let mut session = match (&auth, token.as_deref()) {
@@ -803,13 +806,40 @@ where
             }
         };
 
+        // Check before dispatch so future protocol additions stay unavailable to previews.
+        if preview {
+            if auth.is_none() {
+                send_error(
+                    &out_tx,
+                    "auth.unavailable",
+                    "preview requires authentication".into(),
+                )
+                .await;
+                continue;
+            }
+            if !matches!(
+                client_message,
+                ClientMessage::AuthLogin { .. }
+                    | ClientMessage::AuthLogout
+                    | ClientMessage::Ping
+                    | ClientMessage::TagSubscribe { .. }
+                    | ClientMessage::TagUnsubscribe { .. }
+            ) {
+                send_error(
+                    &out_tx,
+                    "auth.forbidden",
+                    "preview sessions are read-only".into(),
+                )
+                .await;
+                continue;
+            }
+        }
         let live = auth.as_ref().and_then(|context| context.live.as_ref());
         let project_store = match live {
             Some(current) => Some(current.read().await.store.clone()),
             None => project_store.clone(),
         };
-        let remaining_subscriptions =
-            limits.max_subscriptions_per_connection as usize - subscriptions.len();
+        let remaining_subscriptions = subscription_limit - subscriptions.len();
         match client_message {
             ClientMessage::AuthLogin { username, password } => {
                 let Some(auth) = auth.as_ref() else {
@@ -898,7 +928,10 @@ where
                                     .map(ToString::to_string)
                                     .collect::<Vec<_>>();
                                 let user_id = user.id.clone();
-                                command_token = Some(token.clone());
+                                // Keep the verified identity and expiry local to this socket.
+                                // Exporting this JWT would authorize a normal runtime session.
+                                let session_token = (!preview).then_some(token);
+                                command_token = session_token.clone();
                                 command_offer = None;
                                 subscriptions.commands = None;
                                 open_views = None;
@@ -911,7 +944,7 @@ where
                                 send_message(
                                     &out_tx,
                                     ServerMessage::AuthResult {
-                                        session_token: Some(token),
+                                        session_token,
                                         user_id: Some(user_id),
                                         roles,
                                         error: None,
@@ -1152,6 +1185,11 @@ where
                 }
                 for path in paths {
                     if subscriptions.tags.contains_key(&path) {
+                        continue;
+                    }
+                    // A draft may include unmapped bindings. Leave them unavailable
+                    // until the next subscribe instead of creating persistent tag slots.
+                    if preview && store.get(&path).is_none() {
                         continue;
                     }
 

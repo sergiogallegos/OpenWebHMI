@@ -8,6 +8,7 @@ use std::{
     fs,
     io::{self, Read, Write},
     net::{Ipv4Addr, TcpListener, TcpStream},
+    num::NonZeroU16,
     path::Path,
     sync::{Arc, Mutex, mpsc},
     thread,
@@ -38,10 +39,26 @@ struct PreviewRequest {
 
 struct Session {
     host: String,
+    connect_sources: String,
     origin: String,
     credential: String,
     assets: BTreeMap<String, String>,
     snapshot: Box<dyn Fn() -> Result<Value> + Send + Sync>,
+}
+
+pub(super) fn preview_gateway_port(endpoint: &str) -> Result<NonZeroU16> {
+    // Reconstruct the policy from a canonical port. Never place raw user input in a header.
+    if let Some(value) = endpoint.strip_prefix("ws://127.0.0.1:")
+        && let Ok(port) = value.parse::<NonZeroU16>()
+        && port.to_string() == value
+    {
+        return Ok(port);
+    }
+    Err(error(
+        "preview_gateway",
+        "",
+        "Expected ws://127.0.0.1:PORT with a port from 1 to 65535",
+    ))
 }
 
 fn load_assets(designer: &Path) -> Result<BTreeMap<String, String>> {
@@ -150,14 +167,20 @@ impl Connection {
         Ok(None)
     }
 
-    fn respond(&mut self, host: &str, status: &str, mime: &str, body: &str) -> io::Result<()> {
+    fn respond(
+        &mut self,
+        connect_sources: &str,
+        status: &str,
+        mime: &str,
+        body: &str,
+    ) -> io::Result<()> {
         write!(
             self,
             "HTTP/1.1 {status}\r\nContent-Type: {mime}; charset=utf-8\r\nContent-Length: {}\r\n\
             Connection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\n\
             X-Content-Type-Options: nosniff\r\nX-Frame-Options: DENY\r\n\
             Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
-            img-src data:; connect-src ws://{host}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n\r\n",
+            img-src data:; connect-src {connect_sources}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n\r\n",
             body.len()
         )?;
         self.write_all(body.as_bytes())
@@ -184,7 +207,7 @@ impl Write for Connection {
 impl Session {
     fn handle(&self, mut stream: Connection) -> io::Result<()> {
         let Some(request) = stream.request()? else {
-            return stream.respond(&self.host, "400 Bad Request", "text/plain", "");
+            return stream.respond(&self.connect_sources, "400 Bad Request", "text/plain", "");
         };
         let headers = request.headers();
         let origin = headers.get("origin");
@@ -193,7 +216,7 @@ impl Session {
             .is_some_and(|host| host == self.host.as_str())
             || origin.is_some_and(|value| value != self.origin.as_str())
         {
-            return stream.respond(&self.host, "403 Forbidden", "text/plain", "");
+            return stream.respond(&self.connect_sources, "403 Forbidden", "text/plain", "");
         }
         let path = request
             .uri()
@@ -211,10 +234,10 @@ impl Session {
                 || protocols.next() != Some(self.credential.as_str())
                 || protocols.next().is_some()
             {
-                return stream.respond(&self.host, "403 Forbidden", "text/plain", "");
+                return stream.respond(&self.connect_sources, "403 Forbidden", "text/plain", "");
             }
             let Ok(mut response) = create_response(&request) else {
-                return stream.respond(&self.host, "400 Bad Request", "text/plain", "");
+                return stream.respond(&self.connect_sources, "400 Bad Request", "text/plain", "");
             };
             response
                 .headers_mut()
@@ -231,7 +254,7 @@ impl Session {
             path
         };
         let Some(body) = self.assets.get(key) else {
-            return stream.respond(&self.host, "404 Not Found", "text/plain", "");
+            return stream.respond(&self.connect_sources, "404 Not Found", "text/plain", "");
         };
         let mime = if key == "/" {
             "text/html"
@@ -240,7 +263,7 @@ impl Session {
         } else {
             "text/css"
         };
-        stream.respond(&self.host, "200 OK", mime, body)
+        stream.respond(&self.connect_sources, "200 OK", mime, body)
     }
 
     fn preview(&self, stream: Connection) -> io::Result<()> {
@@ -276,6 +299,7 @@ impl Session {
 /// Serve a trusted Designer build and isolated read-only previews for this process's lifetime.
 pub(super) fn serve(
     designer: &Path,
+    preview_gateway: Option<NonZeroU16>,
     snapshot: impl Fn() -> Result<Value> + Sync + Send + 'static,
 ) -> Result<Value> {
     let assets = load_assets(designer)?;
@@ -283,10 +307,15 @@ pub(super) fn serve(
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).map_err(failure)?;
     let host = listener.local_addr().map_err(failure)?.to_string();
     let origin = format!("http://{host}");
+    let connect_sources = match preview_gateway {
+        Some(port) => format!("ws://{host} ws://127.0.0.1:{port}/preview"),
+        None => format!("ws://{host}"),
+    };
     let token = format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     let url = format!("{origin}/?preview&workspace#{token}");
     let session = Arc::new(Session {
         host,
+        connect_sources,
         origin,
         credential: format!("session.{token}"),
         assets,

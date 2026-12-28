@@ -214,7 +214,11 @@ export const MachineLayout: ComponentDefinition<LayoutProps> = {
   },
   bindableProps: ["message", "status", "alarms", "operator", "clock"],
   Render({ props, bindings, children, context }) {
-    const [selected, select] = useState(0);
+    const [selected, setSelected] = useState(0);
+    function select(index: number) {
+      setSelected(index);
+      if (context.mode === "runtime") context.onMachinePageChange?.(index);
+    }
     const [commands, ...slots] = Children.toArray(children);
     const content = props.customHeader ? slots.slice(1) : slots;
     const pages = content.map((_, index) =>

@@ -10,6 +10,7 @@ import {
 } from "../lib/agentPreview";
 import { paletteStyle } from "./ProjectPalette";
 import { LegalSource } from "./LegalSource";
+import { LiveInspection } from "./LiveInspection";
 import { watchWorkspace, type WorkspaceSession } from "../lib/workspacePreview";
 import "./MachineWizard.css";
 import "./AgentPreview.css";
@@ -71,6 +72,7 @@ export function AgentPreview({ close, workspace }: AgentPreviewProps) {
   const [loading, setLoading] = useState(false);
   const [handle, setHandle] = useState<PreviewHandle>();
   const [paused, setPaused] = useState(false);
+  const [inspecting, setInspecting] = useState(false);
   const accepted = useRef<string | undefined>(undefined);
   const revision = useRef<string | null>(null);
   const refresh = useRef<() => void>(() => {});
@@ -226,6 +228,11 @@ export function AgentPreview({ close, workspace }: AgentPreviewProps) {
             </label>
           </>
         )}
+        {snapshot && !inspecting && (
+          <button onClick={() => setInspecting(true)}>
+            Inspect live bindings
+          </button>
+        )}
         {close && <button onClick={close}>Back to Designer</button>}
       </div>
       {error && <p role="alert">Could not open preview. {error}</p>}
@@ -266,7 +273,13 @@ export function AgentPreview({ close, workspace }: AgentPreviewProps) {
           </div>
         </details>
       )}
-      {snapshot ? (
+      {snapshot && inspecting ? (
+        <LiveInspection
+          snapshot={snapshot}
+          instance={instance}
+          onExit={() => setInspecting(false)}
+        />
+      ) : snapshot ? (
         <Simulation key={instance} snapshot={snapshot} />
       ) : workspace ? (
         <section className="mw-shell">

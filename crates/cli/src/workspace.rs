@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::{
     fs::{self, File},
     io::Write,
+    num::NonZeroU16,
     path::{Path, PathBuf},
 };
 
@@ -69,7 +70,12 @@ fn stable_preview(mut load: impl FnMut() -> Result<Project>) -> Result<Value> {
     Ok(candidate.snapshot)
 }
 
-pub(super) fn serve(project: &Path, designer: &Path, palettes: Palettes) -> Result<Value> {
+pub(super) fn serve(
+    project: &Path,
+    designer: &Path,
+    palettes: Palettes,
+    preview_gateway: Option<NonZeroU16>,
+) -> Result<Value> {
     let root = selected_root(project)?;
     let build = selected_root(designer)?;
     if root.starts_with(&build) || build.starts_with(&root) {
@@ -81,7 +87,7 @@ pub(super) fn serve(project: &Path, designer: &Path, palettes: Palettes) -> Resu
     }
     let snapshot = move || stable_preview(|| load_machine(&root, &palettes));
     snapshot()?;
-    crate::serve::serve(&build, snapshot)
+    crate::serve::serve(&build, preview_gateway, snapshot)
 }
 
 pub(super) fn migrate(source: &Path, dest: &Path, palettes: &Palettes) -> Result<Value> {

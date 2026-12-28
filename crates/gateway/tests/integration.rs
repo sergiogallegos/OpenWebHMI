@@ -10,7 +10,9 @@ use openwebhmi_audit_log::{AuditEvent, AuditLog};
 use openwebhmi_auth::{Role, SessionManager, UserStore};
 use openwebhmi_gateway::{server, sim_provider};
 use openwebhmi_project_store::{ProjectStore, ScriptConfig, ScriptTriggerConfig};
-use openwebhmi_protocol::{ClientMessage, Quality, ServerMessage, TagPath, TagValue};
+use openwebhmi_protocol::{
+    ArtifactKind, ClientMessage, CommandRequest, Quality, ServerMessage, TagPath, TagValue,
+};
 use openwebhmi_scripting::{MemorySink, ScriptEvent, ScriptHost, ScriptHostOptions, ScriptStatus};
 use openwebhmi_tag_engine::TagStore;
 use rusqlite::{Connection, OpenFlags};
@@ -221,6 +223,19 @@ async fn websocket_subscription_limit_counts_unique_paths_and_project_subscripti
     }
     let (address, shutdown, gateway) =
         start_limited_gateway(limits, tags, Some(projects), None).await;
+    let (mut preview, _) = connect_async(format!("ws://{address}/preview"))
+        .await
+        .unwrap();
+    send_client(
+        &mut preview,
+        ClientMessage::TagSubscribe {
+            paths: vec![TagPath::new("pressure")],
+        },
+    )
+    .await;
+    assert!(
+        matches!(next_message(&mut preview, Duration::from_secs(2)).await, ServerMessage::Error {code, ..} if code == "auth.unavailable")
+    );
     let (mut ws, _) = connect_async(format!("ws://{address}")).await.unwrap();
     send_client(
         &mut ws,
@@ -766,6 +781,156 @@ async fn websocket_gateway_handles_subscription_ping_parse_errors_and_unsubscrib
     );
 
     server.abort();
+}
+
+#[tokio::test]
+async fn preview_login_restricts_admin_and_preserves_the_operator_session() {
+    let users = UserStore::memory().unwrap();
+    users
+        .create_user("admin", "admin-pass", vec![Role::Administrator])
+        .unwrap();
+    let sessions = SessionManager::new(b"test-secret".to_vec(), Duration::from_secs(60));
+    let tags = TagStore::new();
+    tags.publish("station/pressure", TagValue::Int(42), Quality::Good);
+    let (address, shutdown, gateway) = start_limited_gateway(
+        server::WebSocketLimits::default(),
+        tags.clone(),
+        None,
+        Some(server::AuthContext::new(users, sessions)),
+    )
+    .await;
+    let wait = Duration::from_secs(5);
+    let login = || ClientMessage::AuthLogin {
+        username: "admin".into(),
+        password: "admin-pass".into(),
+    };
+    let subscribe = || ClientMessage::TagSubscribe {
+        paths: vec![TagPath::new("station/pressure")],
+    };
+    let (mut operator, _) = connect_async(format!("ws://{address}")).await.unwrap();
+    send_client(&mut operator, login()).await;
+    let ServerMessage::AuthResult {
+        session_token: Some(token),
+        ..
+    } = next_message(&mut operator, wait).await
+    else {
+        panic!("operator did not receive a session");
+    };
+    send_client(&mut operator, subscribe()).await;
+    expect_pressure(&mut operator, 42, Quality::Good).await;
+    let (mut preview, _) = connect_async(format!("ws://{address}/preview?token={token}"))
+        .await
+        .unwrap();
+    send_client(&mut preview, subscribe()).await;
+    assert!(
+        matches!(next_message(&mut preview, wait).await, ServerMessage::Error {code, ..} if code == "auth.required")
+    );
+    send_client(&mut preview, login()).await;
+    assert!(matches!(
+        next_message(&mut preview, wait).await,
+        ServerMessage::AuthResult {
+            session_token: None,
+            user_id: Some(_),
+            error: None,
+            ..
+        }
+    ));
+    for message in [
+        ClientMessage::TagWrite {
+            path: TagPath::new("station/pressure"),
+            value: TagValue::Int(99),
+        },
+        ClientMessage::CommandRequest(CommandRequest {
+            request_id: "offer".into(),
+            action: "pump.start".into(),
+        }),
+        ClientMessage::ScriptRun {
+            request_id: None,
+            script_id: "control".into(),
+            trigger: "manual".into(),
+            args: serde_json::json!({}),
+        },
+        ClientMessage::ProjectSaveArtifact {
+            request_id: None,
+            project_id: "pump".into(),
+            artifact: ArtifactKind::View { id: "home".into() },
+            body: serde_json::json!({}),
+        },
+    ] {
+        send_client(&mut preview, message).await;
+        assert!(
+            matches!(next_message(&mut preview, wait).await, ServerMessage::Error {code, ..} if code == "auth.forbidden")
+        );
+    }
+    send_client(
+        &mut preview,
+        ClientMessage::TagSubscribe {
+            paths: vec![TagPath::new("unknown"), TagPath::new("station/pressure")],
+        },
+    )
+    .await;
+    expect_pressure(&mut preview, 42, Quality::Good).await;
+    tag_stream_barrier(&mut preview).await;
+    assert_eq!(tags.len(), 1, "draft typos should not allocate tag slots");
+    send_client(
+        &mut preview,
+        ClientMessage::TagSubscribe {
+            paths: (0..64)
+                .map(|index| TagPath::new(format!("pump/{index}")))
+                .collect(),
+        },
+    )
+    .await;
+    assert!(
+        matches!(next_message(&mut preview, wait).await, ServerMessage::Error {code, ..} if code == "subscription.limit")
+    );
+    send_client(&mut preview, ClientMessage::AuthLogout).await;
+    assert!(matches!(
+        next_message(&mut preview, wait).await,
+        ServerMessage::AuthResult { user_id: None, .. }
+    ));
+    tags.publish("station/pressure", TagValue::Int(43), Quality::Good);
+    expect_pressure(&mut operator, 43, Quality::Good).await;
+    send_client(&mut preview, subscribe()).await;
+    assert!(
+        matches!(next_message(&mut preview, wait).await, ServerMessage::Error {code, ..} if code == "auth.required")
+    );
+    preview.close(None).await.unwrap();
+    let (mut fresh, _) = connect_async(format!("ws://{address}/preview"))
+        .await
+        .unwrap();
+    send_client(&mut fresh, subscribe()).await;
+    assert!(
+        matches!(next_message(&mut fresh, wait).await, ServerMessage::Error {code, ..} if code == "auth.required")
+    );
+    send_client(&mut fresh, login()).await;
+    assert!(matches!(
+        next_message(&mut fresh, wait).await,
+        ServerMessage::AuthResult {
+            session_token: None,
+            user_id: Some(_),
+            error: None,
+            ..
+        }
+    ));
+    send_client(&mut fresh, subscribe()).await;
+    expect_pressure(&mut fresh, 43, Quality::Good).await;
+    tags.invalidate("station/pressure", Quality::Stale, "overdue");
+    expect_pressure(&mut fresh, 43, Quality::Stale).await;
+    send_client(
+        &mut fresh,
+        ClientMessage::TagUnsubscribe {
+            paths: vec![TagPath::new("station/pressure")],
+        },
+    )
+    .await;
+    tag_stream_barrier(&mut fresh).await;
+    tags.publish("station/pressure", TagValue::Int(44), Quality::Good);
+    expect_pressure(&mut operator, 43, Quality::Stale).await;
+    expect_pressure(&mut operator, 44, Quality::Good).await;
+    tag_stream_barrier(&mut fresh).await;
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
 }
 
 #[tokio::test]

@@ -89,6 +89,7 @@ export type RuntimeContext = {
   cameras?: ReadonlyMap<string, CameraSource>;
   connected?: boolean;
   simulation?: boolean;
+  onMachinePageChange?: (index: number) => void;
   machineActions?: ReadonlyMap<string, MachineAction>;
   mode: "runtime";
   onWriteTag: (path: string, value: TagValue) => void;

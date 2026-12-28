@@ -358,7 +358,10 @@ fn commands() -> Value {
         ),
         (
             "loopback_preview",
-            &[("project serve", "DIR --designer DIST")][..],
+            &[(
+                "project serve",
+                "DIR --designer DIST [--preview-gateway ws://127.0.0.1:PORT]",
+            )][..],
         ),
         (
             "update_local_target",
@@ -495,7 +498,19 @@ fn run(args: &[String]) -> Result<Value> {
         }
         ["project", "validate", dir] => Ok(load(dir)?.summary()),
         ["project", "serve", dir, "--designer", designer] => {
-            workspace::serve(Path::new(dir), Path::new(designer), palettes)
+            workspace::serve(Path::new(dir), Path::new(designer), palettes, None)
+        }
+        [
+            "project",
+            "serve",
+            dir,
+            "--designer",
+            designer,
+            "--preview-gateway",
+            endpoint,
+        ] => {
+            let port = serve::preview_gateway_port(endpoint)?;
+            workspace::serve(Path::new(dir), Path::new(designer), palettes, Some(port))
         }
         ["project", "validate", dir, "--revision", expected] => {
             let project = load(dir)?;

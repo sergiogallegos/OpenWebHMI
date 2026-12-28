@@ -143,6 +143,8 @@ the build-script change alone does not prove offline editor operation.
 88. In Runtime, subscribe to the same AlarmTable from two signed-in Operator sessions and one Viewer. Use a simulator to trip a fault, return it to normal without acknowledgment and trip it again. Check that **Normal · needs ack** and the new active row have different trip IDs, even with **Max completed events** set to one. Restart the gateway and sign back in. Both Operators should select the older trip and acknowledge it. Confirm that all three displays agree on the winning operator in All, that the newer trip stays active, and that the Viewer cannot acknowledge. See [journal migration](../../docs/architecture.md#alarm-journal-migration-and-recovery).
 89. Use the [machine command simulator](../../docs/machine-commands.md#reproduce-without-hardware) in Runtime. Review 15 rpm and 19 rpm in separate Operator sessions before confirming both. Check for one acceptance and one rejection, independent actual feedback and a read-only Viewer with the observed decision. Verify that a rejected request never replaces the actual value.
 
+90. [Inspect live bindings](../../docs/agent-projects.md#inspect-live-bindings) beside an operator browser. Confirm the same good value, check the command buttons stay disabled and switch pages. Change a draft label and confirm the published screen stays unchanged. Disconnect and verify that values disappear until a fresh sign-in. Select **Return to simulation** to resume synthetic feedback.
+
 ## Resolve screen edits
 
 In editable projects Designer keeps a separate save queue for each screen.

@@ -982,11 +982,12 @@ describe("Machine controls", () => {
 
   it("preserves fault instructions and the command slot during keyboard navigation", async () => {
     const user = userEvent.setup();
+    const onMachinePageChange = vi.fn();
     const layout = componentRegistry.MachineLayout;
     const display = (status: BoundValue) => (
       <layout.Render
         props={layout.defaultProps}
-        context={{ ...runtimeContext, connected: true }}
+        context={{ ...runtimeContext, connected: true, onMachinePageChange }}
         bindings={{ status, message: goodString }}
       >
         <button type="button">Reset</button>
@@ -1003,6 +1004,7 @@ describe("Machine controls", () => {
     screen.getByRole("button", { name: "Diagnostics" }).focus();
     await user.keyboard("{Enter}");
     expect(screen.getByText("Drive detail")).toBeTruthy();
+    expect(onMachinePageChange).toHaveBeenCalledWith(1);
     expect(screen.getByRole("button", { name: "Reset" })).toBe(reset);
     expect(screen.getByRole("status").textContent).toBe("Bound");
     expect(screen.getByText("Faulted")).toBeTruthy();

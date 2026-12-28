@@ -43,7 +43,7 @@ Treat the order below as the order for demonstrating working gateway connections
 | Priority | Deliverable | Done when |
 |---|---|---|
 | P1 | Portable first run (EY) | Unpack, start locally, authenticate, open a sample and retain a project across restart without a development toolchain. Package the same build for containers after this path works. |
-| P1 | Read-only live binding preview (EZ) | Authors can see value, quality, source and freshness on a draft. Preview credentials cannot issue writes or commands. Loss of connection is explicit. |
+| P1 | Read-only live binding preview (EZ) | [Inspect draft bindings](../agent-projects.md#inspect-live-bindings) on a restricted gateway socket. Repeat the paired browser checks for other host platforms and authorized sources. |
 | P0 | Source and CLI (DX, DY, DZ) | Preserve stable IDs and readable JSON and TOML. Reproduce an agent edit in a code editor, validate offline and retain both conflicting revisions. |
 | P1 | Deployment and maintenance (DR, ED, CJ, FA) | Verify target, revision, proposal and rollback before extending activation beyond screen text. Reproduce a fault from read-only diagnostics. |
 | P0 | Reusable graphics (EU, EV, EF) | Share versioned examples with purpose, compatible bindings, access mode, theme behavior, license and tests. Use the catalog before adding a component. |

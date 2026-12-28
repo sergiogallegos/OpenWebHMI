@@ -15,7 +15,7 @@ import type {
   RuntimeContext,
 } from "./types";
 
-type ViewRendererProps = Pick<RuntimeContext, "cameras" | "operatorSession" | "machineFrame" | "projectTheme" | "onLogout"> & {
+type ViewRendererProps = Pick<RuntimeContext, "cameras" | "operatorSession" | "machineFrame" | "projectTheme" | "onLogout" | "onMachinePageChange"> & {
   connected?: boolean;
   simulation?: boolean;
   machineActions?: ReadonlyMap<string, MachineAction>;

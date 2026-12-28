@@ -25,6 +25,7 @@ import { DesignerClient, type DesignerProject } from "../lib/designerClient";
 import { App } from "../App";
 import { StrictMode } from "react";
 import { AgentPreview } from "../modules/AgentPreview";
+import { LiveInspection } from "../modules/LiveInspection";
 import { workspaceSession } from "../lib/workspacePreview";
 
 afterEach(cleanup);
@@ -36,6 +37,82 @@ describe("local machine workspace", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it("withdraws stale gateway values from both the binding list and draft", () => {
+    vi.useFakeTimers();
+    const snapshot = parseSnapshot(JSON.stringify(preview));
+    const metric = snapshot.view.root.children[1].children[0];
+    metric.props = { label: "Completed cycles", unit: "pcs" };
+    const socket = {
+      send: vi.fn(),
+      close: vi.fn(),
+      onopen: () => {},
+      onmessage: (_event: { data: string }) => {},
+      onclose: () => {},
+    };
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor() {
+          return socket;
+        }
+      },
+    );
+    render(
+      <LiveInspection snapshot={snapshot} instance={1} onExit={() => {}} />,
+    );
+    fireEvent.change(screen.getByLabelText("Username"), {
+      target: { value: "reader" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "secret" },
+    });
+    fireEvent.click(screen.getByText("Connect read-only"));
+    const frame = (data: object) =>
+      socket.onmessage({ data: JSON.stringify(data) });
+    const ts = Date.now();
+    act(() => {
+      socket.onopen();
+      frame({
+        kind: "auth.result",
+        session_token: null,
+        user_id: "reader",
+        roles: ["Viewer"],
+        error: null,
+      });
+    });
+    expect(JSON.parse(socket.send.mock.calls[1][0]).paths).toContain("cell/cycles");
+    act(() => {
+      frame({
+        kind: "tag.update",
+        path: "cell/cycles",
+        value: { type: "int", value: 52 },
+        quality: "good",
+        ts,
+      });
+    });
+    const row = within(screen.getByRole("row", { name: /cell\/cycles/ }));
+    expect(row.getByText("52")).toBeTruthy();
+    expect(row.getByText("pcs")).toBeTruthy();
+    expect(row.getByText(new Date(ts).toISOString())).toBeTruthy();
+    expect(screen.getByLabelText("Completed cycles").textContent).toContain(
+      "52",
+    );
+    expect(
+      (screen.getByRole("button", { name: "Start" }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    act(() => socket.onclose());
+    expect(row.getByText("stale")).toBeTruthy();
+    expect(row.queryByText("52")).toBeNull();
+    expect(screen.getByLabelText("Completed cycles").textContent).not.toContain(
+      "52",
+    );
+    expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe(
+      "",
+    );
+    expect(screen.queryByText("Advance one cycle")).toBeNull();
   });
 
   it("scrubs invalid sessions and never falls back to login or an importer", () => {
@@ -550,6 +627,38 @@ it("keeps project branding scoped to the wizard and offers a standalone theme", 
   expect(
     screen.getByRole("button", { name: "Download theme.json" }),
   ).toBeTruthy();
+});
+
+it("keeps live inspection separate from simulation across draft replacements", async () => {
+  const user = userEvent.setup();
+  render(<AgentPreview close={() => {}} />);
+  const upload = (revision: string) =>
+    user.upload(
+      screen.getByLabelText("Preview JSON"),
+      new File([JSON.stringify({ ...preview, revision })], "draft.json", {
+        type: "application/json",
+      }),
+    );
+  const button = (name: string) =>
+    screen.getByRole("button", { name }) as HTMLButtonElement;
+  await upload(preview.revision);
+  await screen.findByText("Assembly Cell");
+  await user.click(button("Inspect live bindings"));
+  expect(screen.queryByText("Simulate fault")).toBeNull();
+  expect(button("Start").disabled).toBe(true);
+  expect(screen.getByLabelText("Gateway")).toBeTruthy();
+  expect(screen.getByLabelText("Password")).toBeTruthy();
+  await user.click(button("Inspection"));
+  expect(screen.getByText("Inspection camera")).toBeTruthy();
+  const changed = "v".repeat(43);
+  await upload(changed);
+  await screen.findByTitle(changed);
+  expect(button("Start").disabled).toBe(true);
+  expect(button("Connect read-only")).toBeTruthy();
+  expect(screen.queryByText("Advance one cycle")).toBeNull();
+  await user.click(button("Return to simulation"));
+  expect(button("Start").disabled).toBe(false);
+  expect(screen.queryByLabelText("Password")).toBeNull();
 });
 
 it("runs the CLI fixture offline and stops on a simulated fault", async () => {
