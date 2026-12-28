@@ -5,6 +5,29 @@ import type { ComponentNode } from "@openwebhmi/protocol";
 import { exportWidgetJson, importWidget } from "../modules/widget-io";
 
 describe("widget-io", () => {
+  it("pins nested pressure badges and rejects altered versions or unrecognized props", () => {
+    const widget: ComponentNode = {
+      id: "page", kind: "Container", bindings: [], props: {},
+      children: [{
+        id: "line", kind: "PressureBadge", children: [],
+        props: { packageVersion: "1.0.0", label: "Header" },
+        bindings: [{ prop: "value", source: { kind: "tag", path: "header/pressure" } }],
+      }],
+    };
+    const text = exportWidgetJson(widget);
+    const file = JSON.parse(text);
+    expect(file.extensions.PressureBadge.version).toBe("1.0.0");
+    const imported = importWidget(text, { tagPaths: ["header/pressure"] });
+    expect(imported.widget.children[0].bindings).toEqual(widget.children[0].bindings);
+    expect(() => importWidget(JSON.stringify({ ...file, extensions: {} }))).toThrow("PressureBadge");
+    const malformed = JSON.parse(text);
+    malformed.children[0].bindings[0].source = {};
+    expect(() => importWidget(JSON.stringify(malformed))).toThrow("PressureBadge");
+    malformed.children[0].bindings[0].source = { kind: "tag", path: 42 };
+    expect(() => importWidget(JSON.stringify(malformed))).toThrow("PressureBadge");
+    file.children[0].props.script = "unexpected";
+    expect(() => importWidget(JSON.stringify(file))).toThrow("PressureBadge");
+  });
   it("round-trips a complex widget without changing props", () => {
     const widget = sampleWidget();
     const json = exportWidgetJson(widget, {

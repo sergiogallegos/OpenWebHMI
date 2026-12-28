@@ -3,9 +3,9 @@ id: CODEX-EF
 title: Prove paired custom component authoring and packaging
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-29
-last-update: 2026-09-29 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-EF — Prove paired custom component authoring and packaging
@@ -50,14 +50,14 @@ component and editor tests; SDK documentation and example package.
 
 ### Acceptance and validation
 
-- [ ] An example component is created from the SDK, built/installed explicitly,
+- [x] An example component is created from the SDK, built/installed explicitly,
   placed manually, bound through a source edit and rendered in preview/runtime.
-- [ ] Designer saves preserve externally authored supported props, bindings and IDs.
-- [ ] Missing versions/assets, unknown fields and incompatible manifests fail
+- [x] Designer saves preserve externally authored supported props, bindings and IDs.
+- [x] Missing versions/assets, unknown fields and incompatible manifests fail
   clearly; export/import preserves the component identity and requirements.
-- [ ] Paired existing Designer/runtime tests prove equivalent behavior and catch
+- [x] Paired existing Designer/runtime tests prove equivalent behavior and catch
   a pre-fix failure; optional agent-equivalent fixtures need no LLM.
-- [ ] Applicable Rust/TS checks, package build and dependency-license gate pass;
+- [x] Applicable Rust/TS checks, package build and dependency-license gate pass;
   browser and three-platform manual checks are recorded separately.
 
 ### Out of scope
@@ -73,6 +73,40 @@ does not establish code safety. Keep exact renderer compatibility and package
 identity explicit across drafts, published revisions and offline transfers.
 
 ## Codex log
+
+### 2026-12-28 04:15  codex [GPT-6]
+
+The [PressureBadge guide](../../component-authoring.md) covers explicit
+TypeScript compilation, source review, installation by artifact digest and
+paired browser builds. This is a statically registered read-only component.
+Adding a new kind requires source integration. Project data cannot install
+code. The generated pump source binds header pressure and pins the identity
+in the project revision. CLI catalog, source inspection, export/import,
+target preflight, selection and preview use the same installed identity.
+Widget transfer carries it too. Ordinary view nodes require packageVersion.
+The gateway does not distribute or verify the browser bundle.
+
+The old CLI rejected the opt-in specification. Tests also reproduced stale
+target preview after removing the installed extension, hidden subscriptions
+under unknown kinds, invalid labels, missing placement and invalid transfers.
+The final reference revision is R2j-eOGGC5d0vBu9znPwgxJjy8gOYoOvRTVO3HLiXis.
+The CLI rebuilt the five-file package byte for byte. A wrong artifact digest
+failed installation without changing the lock. A stale build failed the
+library check. No dependencies or lockfiles changed.
+
+Windows automated checks passed 47 CLI tests, CLI Clippy with warnings denied,
+formatting, pnpm 12.14.0 recursive type checks, builds and 355 test executions
+including compiled protocol copies. The two new CLI tests and the component,
+Designer and Runtime suites each passed three runs. License validation with
+self-test passed. The full Rust workspace was not rerun for this CLI-only Rust
+change.
+
+Windows browser checks used headless Chrome three times per application.
+Designer opened the checked package with 320.0 kPa, Good and no live controls.
+Runtime received changing simulated values from an authenticated disposable
+gateway alongside a rejected version. Placement and label save preservation
+used automated form tests. Human manual checks on Windows, Linux and macOS
+remain open, as do physical-device checks. See Designer checklist step 91.
 
 ## Claude review
 

@@ -43,11 +43,13 @@ import { Tabs } from "./components/Tabs";
 import { ToggleSwitch } from "./components/ToggleSwitch";
 import { Trend } from "./components/Trend";
 import { ValueDisplay } from "./components/ValueDisplay";
+import { PressureBadge } from "./extensions/pressure-badge/PressureBadge";
 import { materialPack } from "./packs/material";
 
 export const components: readonly ComponentDefinition[] = [
   Label,
   ValueDisplay,
+  PressureBadge,
   NumericInput,
   Indicator,
   InspectionConveyor,
@@ -107,9 +109,11 @@ export function getComponentDefinition(
 ): ComponentDefinition | undefined {
   const normalizedPackId = packId || "default";
   const pack = packs[normalizedPackId] ?? componentRegistry;
-  const definition = pack[typeId];
-  if (definition) {
-    return definition;
+  if (Object.prototype.hasOwnProperty.call(pack, typeId)) {
+    return pack[typeId];
+  }
+  if (!Object.prototype.hasOwnProperty.call(componentRegistry, typeId)) {
+    return undefined;
   }
   const fallback = componentRegistry[typeId];
   if (fallback && normalizedPackId !== "default") {

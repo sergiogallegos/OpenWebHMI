@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { View } from "@openwebhmi/protocol";
 import type { DesignerClient } from "../lib/designerClient";
+import { extensionIssue } from "../lib/installedExtensions";
 
 interface Draft {
   base: View | null;
@@ -61,8 +62,9 @@ function PendingView({
   const { base, latest } = draft;
   const id = latest.id;
   const unfinished = hasUnfinishedJson?.(id);
+  const issue = extensionIssue(latest.root);
   useEffect(() => {
-    if (busy || error) return;
+    if (busy || error || issue) return;
     const timer = window.setTimeout(async () => {
       setBusy(true);
       try {
@@ -76,7 +78,7 @@ function PendingView({
       }
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [client, projectId, base, latest, busy, error, advance, onSaved]);
+  }, [client, projectId, base, latest, busy, error, issue, advance, onSaved]);
 
   async function compare() {
     setBusy(true);
@@ -90,11 +92,13 @@ function PendingView({
       setBusy(false);
     }
   }
+  if (issue && !error) return <p role="alert">Screen {id} has unsaved edits. {issue}</p>;
   if (!error) return null;
   return (
     <section role="alert" style={{ maxHeight: 260, overflow: "auto" }}>
       <p>
         Screen {id} was not saved. {error}
+        {issue && ` ${issue}`}
       </p>
       <button disabled={busy} onClick={compare}>
         Compare with gateway
@@ -131,7 +135,7 @@ function PendingView({
             Discard local screen edits
           </button>
           <button
-            disabled={unfinished}
+            disabled={unfinished || Boolean(issue)}
             onClick={() => {
               advance(latest, true);
               // The reviewed snapshot becomes the guard for the next attempt.

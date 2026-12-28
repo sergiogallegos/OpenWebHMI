@@ -5,6 +5,7 @@ import {
   initial,
   transition,
   parseSnapshot,
+  parsePreviewFile,
   values,
 } from "../lib/agentPreview";
 import preview from "../../../../examples/authoring/assembly.preview.json";
@@ -852,6 +853,49 @@ it("rejects redirected faceplate actions and forbids sensor or camera output", (
   expect(
     transition(active, { device: valve, enable: false }).activeDevice,
   ).toBe("");
+});
+
+it("rejects an unavailable pump component build before preview", () => {
+  expect(() => parseSnapshot(JSON.stringify({
+    ok: true, schema_version: 1, simulation: true,
+    pump: { pressure_badge: { version: "1.0.0", label: "Header" } },
+    extensions: { PressureBadge: { version: "2.0.0" } },
+  }))).toThrow("PressureBadge");
+});
+
+it("opens a verified passive pressure package and rejects changed bindings and package requirements", async () => {
+  vi.stubGlobal("crypto", webcrypto);
+  try {
+    const text = readFileSync("../../examples/authoring/pressure-badge.owhmi", "utf8");
+    const user = userEvent.setup();
+    render(<AgentPreview close={() => {}} />);
+    await user.upload(screen.getByLabelText("Preview JSON"), new File([text], "pump.owhmi"));
+    const badge = await screen.findByRole("group", { name: "Header pressure" });
+    expect(within(badge).getByText("320.0 kPa")).toBeTruthy();
+    expect(screen.queryByText("Inspect live bindings")).toBeNull();
+    expect(screen.queryByText("Simulate fault")).toBeNull();
+    const { manifest, files } = JSON.parse(text);
+    const snapshot = {
+      ok: true, schema_version: 1, simulation: true,
+      revision: manifest.revision, extensions: manifest.requirements.extensions,
+      pump: JSON.parse(files["pump.spec.json"]), signals: JSON.parse(files["mapping.json"]),
+      view: JSON.parse(files["views/diagnostics.json"]),
+    };
+    expect(parseSnapshot(JSON.stringify(snapshot)).view).toEqual(snapshot.view);
+    expect(() => parseSnapshot(JSON.stringify({
+      ...snapshot,
+      pump: {
+        ...snapshot.pump,
+        pressure_badge: { ...snapshot.pump.pressure_badge, script: "unknown" },
+      },
+    }))).toThrow("PressureBadge");
+    snapshot.view.root.children[0].bindings[0].source.path = "header/flow";
+    expect(() => parseSnapshot(JSON.stringify(snapshot))).toThrow("PressureBadge");
+    manifest.requirements.extensions.PressureBadge.artifact_sha256 = "changed";
+    await expect(parsePreviewFile(JSON.stringify({ manifest, files }))).rejects.toThrow("PressureBadge");
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it("opens an offline package and keeps the last valid preview on a damaged file", async () => {

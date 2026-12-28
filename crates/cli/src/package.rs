@@ -39,7 +39,7 @@ pub(super) fn manifest(project: &Project) -> Result<Value> {
             })
         })
         .collect::<Vec<_>>();
-    Ok(json!({
+    let mut manifest = json!({
         "format":"openwebhmi.simulation","package_version":1,"project_schema":1,
         "revision":project.revision,"name":project.name(),"simulation":true,
         "requirements":{
@@ -47,7 +47,11 @@ pub(super) fn manifest(project: &Project) -> Result<Value> {
             "components":kinds,"drivers":[],"services":[],"python":false,"secret_refs":[]
         },
         "resources":resources
-    }))
+    });
+    if let Some(extensions) = project.snapshot.get("extensions") {
+        manifest["requirements"]["extensions"] = extensions.clone();
+    }
+    Ok(manifest)
 }
 
 pub(super) fn encode(project: &Project) -> Result<String> {
@@ -71,6 +75,13 @@ pub(super) fn decode(text: &str, palettes: &Palettes) -> Result<Project> {
         let machine = serde_json::from_str(spec).map_err(|_| invalid())?;
         Project::generate(machine, palettes)?
     };
+    if package["manifest"]["requirements"]["extensions"] != project.snapshot["extensions"] {
+        return Err(error(
+            "component_incompatible",
+            "manifest",
+            "Component identity differs from the installed build. Review project catalog and re-export",
+        ));
+    }
     // Rebuilding the allowlisted tree also rejects duplicate keys, extra paths and modified scripts.
     if encode(&project)? != text {
         return Err(invalid());

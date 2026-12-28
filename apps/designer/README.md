@@ -145,6 +145,8 @@ the build-script change alone does not prove offline editor operation.
 
 90. [Inspect live bindings](../../docs/agent-projects.md#inspect-live-bindings) beside an operator browser. Confirm the same good value, check the command buttons stay disabled and switch pages. Change a draft label and confirm the published screen stays unchanged. Disconnect and verify that values disappear until a fresh sign-in. Select **Return to simulation** to resume synthetic feedback.
 
+91. From **Preview project**, open [the pressure package](../../examples/authoring/pressure-badge.owhmi) and check that **Header pressure** shows **320.0 kPa** and **Good** with fixed simulation values. Verify no live inspection or cycle controls appear. In a disposable authenticated project, open a Container and select **Add child** → **PressureBadge**. Bind **value** to an existing numeric pressure tag. Change the label, wait for the save, reopen the view and verify its ID, package version and binding are unchanged. Check the same label and feedback in Runtime. A blank label must keep the edit unsaved until corrected.
+
 ## Resolve screen edits
 
 In editable projects Designer keeps a separate save queue for each screen.

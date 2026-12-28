@@ -1,6 +1,7 @@
 //! Offline machine authoring and authenticated gateway screen drafts.
 #![deny(missing_docs)]
 mod diagnostics;
+mod extensions;
 mod gateway;
 mod impact;
 mod machine;
@@ -303,6 +304,7 @@ fn commands() -> Value {
             "read_only",
             &[
                 ("project catalog", ""),
+                ("component inspect", "DIR"),
                 ("project changes", "DRAFT.json"),
                 (
                     "project plan",
@@ -403,6 +405,7 @@ fn run(args: &[String]) -> Result<Value> {
             screens::reconcile(file, reviewed)
         }
         ["package", rest @ ..] => package::run(rest, &palettes),
+        ["component", "inspect", dir] => extensions::inspect(Path::new(dir)),
         ["project", "catalog"] => {
             let graphics: Value =
                 serde_json::from_str(GRAPHICS).map_err(|e| error("catalog", "graphics.json", e))?;
@@ -411,6 +414,7 @@ fn run(args: &[String]) -> Result<Value> {
             let names = palettes.keys().collect::<Vec<_>>();
             schema["properties"]["palette"]["enum"] = json!(names);
             Ok(json!({
+                "extensions":extensions::catalog()?,
                 "commands":commands(),"pump_schema":pump::schema(),"graphics": graphics, "palettes": names, "machine_schema": schema,
                 "requirements_schema": machine::requirements::schema(&schema),
                 "patch_schema": machine::patch_schema(&schema)

@@ -16,6 +16,25 @@ pub(super) struct Pump {
     speed_pct: u32,
     pressure_limit_kpa: u32,
     pressure_binding: String,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "badge"
+    )]
+    pressure_badge: Option<PressureBadge>,
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct PressureBadge {
+    version: String,
+    label: String,
+}
+
+fn badge<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> std::result::Result<Option<PressureBadge>, D::Error> {
+    PressureBadge::deserialize(input).map(Some)
 }
 
 pub(super) fn schema() -> Value {
@@ -30,7 +49,9 @@ pub(super) fn schema() -> Value {
             "pumps":{"type":"array","items":label,"minItems":3,"maxItems":3,"uniqueItems":true},
             "speed_pct":{"type":"integer","minimum":40,"maximum":100},
             "pressure_limit_kpa":{"type":"integer","minimum":350,"maximum":500},
-            "pressure_binding":{"const":"header/pressure"}
+            "pressure_binding":{"const":"header/pressure"},
+            "pressure_badge":{"type":"object","additionalProperties":false,"required":["version","label"],
+                "properties":{"version":{"const":"1.0.0"},"label":{"type":"string","minLength":1,"maxLength":48,"pattern":"^\\S(?:[^\\x00-\\x1f\\x7f-\\x9f]*\\S)?$"}}}
         }
     })
 }
@@ -95,16 +116,43 @@ pub(super) fn generate(text: &str, file: &str) -> Result<Project> {
             "bool",
         );
     }
-    let view = json!({"schema_version":1,"id":"diagnostics","title":"Maintenance",
+    let mut view = json!({"schema_version":1,"id":"diagnostics","title":"Maintenance",
         "root":{"id":"signals","kind":"IoMonitor","bindings":[],"children":[],"props":{
         "title":"Simulated inputs","tagPaths":signals.iter().map(|item|&item["path"]).collect::<Vec<_>>(),
         "labels":signals.iter().map(|item|&item["label"]).collect::<Vec<_>>()}}});
-    let snapshot = json!({"pump":spec,"signals":signals,"view":view,"simulation":true});
-    let files = BTreeMap::from([
+    let mut extension = None;
+    if let Some(badge) = &spec.pressure_badge {
+        let identity = crate::extensions::identity()?;
+        if badge.version != identity["version"] {
+            return Err(error(
+                "component_incompatible",
+                file,
+                "Use PressureBadge version 1.0.0 from project catalog",
+            ));
+        }
+        if !crate::machine::label_valid(&badge.label) {
+            return Err(invalid(
+                "pressure_badge.label must be a trimmed label of 1–48 characters".into(),
+            ));
+        }
+        let monitor = view["root"].take();
+        view["root"] = json!({"id":"maintenance","kind":"Container","bindings":[],
+            "props":{"direction":"column","gap":8,"padding":12,"background":"#ffffff"},
+            "children":[{"id":"pressure","kind":"PressureBadge","children":[],
+                "props":{"packageVersion":badge.version,"label":badge.label},
+                "bindings":[{"prop":"value","source":{"kind":"tag","path":spec.pressure_binding}}]},monitor]});
+        extension = Some(identity);
+    }
+    let mut snapshot = json!({"pump":spec,"signals":signals,"view":view,"simulation":true});
+    let mut files = BTreeMap::from([
         (SOURCE, pretty(&spec)?),
         ("views/diagnostics.json", pretty(&view)?),
         ("mapping.json", pretty(&signals)?),
         ("AGENTS.md", include_str!("pump.md").replace("\r\n", "\n")),
     ]);
+    if let Some(identity) = extension {
+        files.insert("extensions/pressure-badge.json", pretty(&identity)?);
+        snapshot["extensions"] = json!({"PressureBadge":identity});
+    }
     Project::assemble(Blueprint::Pump(spec), snapshot, files)
 }

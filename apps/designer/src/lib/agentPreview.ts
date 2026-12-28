@@ -2,6 +2,7 @@ import { isView, type ComponentNode, type View } from "@openwebhmi/protocol";
 import { projectPalettes } from "@openwebhmi/component-library";
 import { validLogo } from "./machineProfile";
 import { previewValue } from "./previewValue";
+import { checkExtensions, checkPressureIdentity, extensionIssue, installedExtensions } from "./installedExtensions";
 
 interface Signal {
   station: string;
@@ -10,6 +11,7 @@ interface Signal {
   suggested_tag: string;
 }
 export interface Snapshot {
+  pump?: boolean;
   packageFiles?: number;
   target?: { name: string; generation: number };
   revision?: string;
@@ -228,6 +230,9 @@ function readReview(input: unknown, current: string | undefined): Review {
 
 export function parseSnapshot(text: string): Snapshot {
   const data: unknown = JSON.parse(text);
+  if (record(data) && "pump" in data) return pumpSnapshot(data);
+  if (record(data) && "extensions" in data)
+    throw Error("Unexpected machine preview extension requirements.");
   if (
     !record(data) ||
     data.schema_version !== 1 ||
@@ -371,6 +376,19 @@ export function parseSnapshot(text: string): Snapshot {
   if (paths.size) throw Error("Missing simulation bindings");
   const current =
     data.revision === undefined ? undefined : revision(data.revision);
+  return {
+    target: readTarget(data, current),
+    revision: current,
+    review:
+      data.review === undefined ? undefined : readReview(data.review, current),
+    view: data.view,
+    signals: data.signals,
+    palette: data.palette,
+    mode: data.mode,
+  };
+}
+
+function readTarget(data: Record<string, unknown>, current: string | undefined) {
   let target: Snapshot["target"];
   if (data.target !== undefined) {
     const status = data.target;
@@ -389,15 +407,73 @@ export function parseSnapshot(text: string): Snapshot {
       throw Error("Invalid target revision or generation");
     target = { name: status.target, generation: status.generation };
   }
+  return target;
+}
+
+const pumpSamples = {
+  "tank/0/level": 72,
+  "tank/1/level": 45,
+  "header/pressure": 320,
+  "header/flow": 85,
+  "pump/0/running": true,
+  "pump/0/fault": false,
+  "pump/1/running": false,
+  "pump/1/fault": false,
+  "pump/2/running": false,
+  "pump/2/fault": false,
+};
+
+function matches(actual: unknown, expected: unknown): boolean {
+  if (Array.isArray(expected))
+    return Array.isArray(actual) && actual.length === expected.length &&
+      expected.every((item, index) => matches(actual[index], item));
+  if (record(expected))
+    return record(actual) && Object.keys(expected).length === Object.keys(actual).length &&
+      Object.entries(expected).every(([key, value]) => matches(actual[key], value));
+  return expected === actual;
+}
+
+function pumpSnapshot(data: Record<string, unknown>): Snapshot {
+  checkExtensions(data.extensions);
+  const { pump, view, signals } = data;
+  const { version } = installedExtensions.PressureBadge;
+  if (data.schema_version !== 1 || data.ok !== true || data.simulation !== true ||
+    !record(pump) || pump.schema_version !== 1 || pump.pressure_binding !== "header/pressure" ||
+    !record(pump.pressure_badge) ||
+    !matches(pump.pressure_badge, { version, label: pump.pressure_badge.label }) ||
+    !isView(view) || view.schema_version !== 1 || !Array.isArray(signals))
+    throw Error("Expected a generated PressureBadge simulation with the installed version.");
+  const tagPaths = Object.keys(pumpSamples);
+  if (signals.length !== tagPaths.length || !signals.every((signal, index) =>
+    record(signal) && typeof signal.label === "string" && signal.label.length <= 100 &&
+    matches(signal, {
+      path: tagPaths[index], access: "simulation", label: signal.label,
+      type: index < 4 ? "real" : "bool",
+    })))
+    throw Error("Unexpected pump simulation signals.");
+  const issue = extensionIssue(view.root);
+  if (issue) throw Error(issue);
+  if (!matches(view.root, {
+    id: "maintenance", kind: "Container",
+    props: { direction: "column", gap: 8, padding: 12, background: "#ffffff" },
+    bindings: [],
+    children: [
+      {
+        id: "pressure", kind: "PressureBadge",
+        props: { packageVersion: version, label: pump.pressure_badge.label },
+        bindings: [{ prop: "value", source: { kind: "tag", path: pump.pressure_binding } }],
+        children: [],
+      },
+      {
+        id: "signals", kind: "IoMonitor", bindings: [], children: [],
+        props: { title: "Simulated inputs", tagPaths, labels: signals.map((signal) => signal.label) },
+      },
+    ],
+  })) throw Error("Expected the generated PressureBadge view bound to header/pressure.");
+  const current = revision(data.revision);
   return {
-    target,
-    revision: current,
-    review:
-      data.review === undefined ? undefined : readReview(data.review, current),
-    view: data.view,
-    signals: data.signals,
-    palette: data.palette,
-    mode: data.mode,
+    pump: true, revision: current, target: readTarget(data, current),
+    view, signals: [], palette: "OpenWebHMI", mode: "light",
   };
 }
 
@@ -412,6 +488,13 @@ const packagePaths = [
   "scripts/summary.py",
   "theme/theme.json",
   "views/machine.json",
+];
+const pumpPackagePaths = [
+  "AGENTS.md",
+  "extensions/pressure-badge.json",
+  "mapping.json",
+  "pump.spec.json",
+  "views/diagnostics.json",
 ];
 const encoder = new TextEncoder();
 async function checksum(bytes: Uint8Array<ArrayBuffer>) {
@@ -430,6 +513,8 @@ export async function parsePreviewFile(text: string): Promise<Snapshot> {
     throw Error(data.message.slice(0, 512));
   if (!record(data) || !("manifest" in data)) return parseSnapshot(text);
   const { manifest, files } = data;
+  const pump = record(files) && Object.hasOwn(files, "pump.spec.json");
+  const paths = pump ? pumpPackagePaths : packagePaths;
   if (
     !record(manifest) ||
     !record(files) ||
@@ -445,12 +530,14 @@ export async function parsePreviewFile(text: string): Promise<Snapshot> {
       manifest.requirements.secret_refs,
     ].every((list) => Array.isArray(list) && !list.length) ||
     !Array.isArray(manifest.resources) ||
-    manifest.resources.length !== packagePaths.length ||
-    Object.keys(files).length !== packagePaths.length
+    manifest.resources.length !== paths.length ||
+    Object.keys(files).length !== paths.length
   )
     throw Error("Unsupported simulation package");
   const contents: Record<string, string> = {};
-  for (const [index, path] of packagePaths.entries()) {
+  if (!pump && "extensions" in manifest.requirements)
+    throw Error("Unexpected machine package extension requirements.");
+  for (const [index, path] of paths.entries()) {
     const resource: unknown = manifest.resources[index];
     const source = files[path];
     if (
@@ -472,6 +559,22 @@ export async function parsePreviewFile(text: string): Promise<Snapshot> {
     manifest.revision
   )
     throw Error("Package revision mismatch");
+  if (pump) {
+    const requirements = manifest.requirements;
+    const identity = installedExtensions.PressureBadge;
+    if (requirements.engine_version !== identity.engine_version ||
+        requirements.component_version !== identity.renderer_version ||
+        !matches(requirements.components, ["Container", "IoMonitor", "PressureBadge"]))
+      throw Error("Incompatible PressureBadge engine, renderer or component requirements.");
+    checkPressureIdentity(JSON.parse(contents["extensions/pressure-badge.json"]));
+    const snapshot = pumpSnapshot({
+      simulation: true, ok: true, schema_version: 1, revision: manifest.revision,
+      extensions: requirements.extensions, pump: JSON.parse(contents["pump.spec.json"]),
+      view: JSON.parse(contents["views/diagnostics.json"]),
+      signals: JSON.parse(contents["mapping.json"]),
+    });
+    return { ...snapshot, packageFiles: paths.length };
+  }
   const machine = JSON.parse(contents["machine.spec.json"]);
   const snapshot = parseSnapshot(
     JSON.stringify({
@@ -612,6 +715,10 @@ export function simulationActions(
 }
 
 export function values(snapshot: Snapshot, state: typeof initial) {
+  if (snapshot.pump)
+    return Object.fromEntries(
+      Object.entries(pumpSamples).map(([path, value]) => [path, previewValue(value)]),
+    );
   const { running, fault, cycles, manual } = state;
   const rejected = Math.floor(cycles / 5);
   const trend = Array.from({ length: Math.min(8, cycles) }, (_, index) => {

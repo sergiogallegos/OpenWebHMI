@@ -22,15 +22,21 @@ function Simulation({ snapshot }: SimulationProps) {
   const [state, send] = useReducer(transition, initial);
   return (
     <>
-      <div className="mw-row mw-top">
-        <strong>Local simulation · {snapshot.palette}</strong>
-        <button disabled={!state.running} onClick={() => send("tick")}>
-          Advance one cycle
-        </button>
-        <button onClick={() => send(state.fault ? "clear" : "fault")}>
-          {state.fault ? "Clear fault" : "Simulate fault"}
-        </button>
-      </div>
+      {snapshot.pump ? (
+        <div className="mw-row mw-top">
+          <strong>PressureBadge · fixed simulation values</strong>
+        </div>
+      ) : (
+        <div className="mw-row mw-top">
+          <strong>Local simulation · {snapshot.palette}</strong>
+          <button disabled={!state.running} onClick={() => send("tick")}>
+            Advance one cycle
+          </button>
+          <button onClick={() => send(state.fault ? "clear" : "fault")}>
+            {state.fault ? "Clear fault" : "Simulate fault"}
+          </button>
+        </div>
+      )}
       <ViewRenderer
         view={snapshot.view}
         projectTheme={snapshot.palette}
@@ -38,7 +44,7 @@ function Simulation({ snapshot }: SimulationProps) {
         connected
         simulation
         boundValues={values(snapshot, state)}
-        machineActions={simulationActions(snapshot, state, send)}
+        machineActions={snapshot.pump ? undefined : simulationActions(snapshot, state, send)}
         onWriteTag={() => {}}
         onReadHistory={async () => []}
         onSubscribeAlarms={() => () => {}}
@@ -106,6 +112,7 @@ export function AgentPreview({ close, workspace }: AgentPreviewProps) {
       const next = await parsePreviewFile(source);
       if (!active()) return;
       accepted.current = source;
+      if (next.pump) setInspecting(false);
       setSnapshot(next);
       setInstance((value) => value + 1);
       setError("");
@@ -228,7 +235,7 @@ export function AgentPreview({ close, workspace }: AgentPreviewProps) {
             </label>
           </>
         )}
-        {snapshot && !inspecting && (
+        {snapshot && !snapshot.pump && !inspecting && (
           <button onClick={() => setInspecting(true)}>
             Inspect live bindings
           </button>
@@ -273,7 +280,7 @@ export function AgentPreview({ close, workspace }: AgentPreviewProps) {
           </div>
         </details>
       )}
-      {snapshot && inspecting ? (
+      {snapshot && !snapshot.pump && inspecting ? (
         <LiveInspection
           snapshot={snapshot}
           instance={instance}

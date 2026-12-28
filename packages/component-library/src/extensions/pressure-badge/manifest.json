@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "kind": "PressureBadge",
+  "version": "1.0.0",
+  "engine_version": "0.0.1",
+  "renderer_version": "0.0.1",
+  "entry": "PressureBadge.tsx",
+  "assets": ["styles.css"],
+  "style_scope": "owh-pressure-badge",
+  "props": {
+    "packageVersion": { "const": "1.0.0" },
+    "label": { "type": "string", "minLength": 1, "maxLength": 48 },
+    "value": { "type": "number" }
+  },
+  "required": ["packageVersion", "label"],
+  "bindings": [{ "prop": "value", "source": "tag" }],
+  "events": []
+}

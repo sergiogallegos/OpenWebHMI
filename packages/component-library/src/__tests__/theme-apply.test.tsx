@@ -1,12 +1,82 @@
 /* @vitest-environment jsdom */
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { ComponentNode } from "@openwebhmi/protocol";
+import { collectTagPaths, ViewRenderer } from "../ViewRenderer";
+import type { BoundValue } from "../types";
 import graphics from "../graphics.json";
 import { components } from "../registry";
 import { NumericInput } from "../components/NumericInput";
 import { DEFAULT_THEME, themeProperties } from "@openwebhmi/protocol";
 import { graphicsCatalog, projectPalettes } from "../catalog";
 import { Button } from "../components/Button";
+
+describe("trusted pressure badge", () => {
+  const props = { packageVersion: "1.0.0", label: "Header pressure", value: 12 };
+  const node: ComponentNode = {
+    id: "header", kind: "PressureBadge", props, children: [],
+    bindings: [{ prop: "value", source: { kind: "tag", path: "header/pressure" } }],
+  };
+  const view = { id: "pump", title: "Pump", schema_version: 1, root: node };
+  const write = vi.fn();
+  const badge = (root: ComponentNode, sample?: BoundValue) => (
+    <ViewRenderer view={{ ...view, root }} projectId="demo"
+      boundValues={{ "header/pressure": sample }} onWriteTag={write}
+      onReadHistory={async () => []} onSubscribeAlarms={() => () => {}} />
+  );
+
+  it("uses a static example only while unbound and hides degraded samples", () => {
+    const { container, rerender, unmount } = render(badge({ ...node, bindings: [] }));
+    expect(container.textContent).toContain("12.0 kPa");
+    expect(container.textContent).toContain("Static");
+    expect(collectTagPaths(view)).toEqual(["header/pressure"]);
+    rerender(badge(node));
+    expect(container.textContent).toContain("— kPa");
+    const sample: BoundValue = { value: { type: "real", value: 385.68 }, quality: "good", ts: 1 };
+    rerender(badge(node, sample));
+    expect(screen.getByRole("group", { name: props.label }).textContent).toContain("385.7 kPa");
+    for (const quality of ["stale", "bad", "uncertain"] as const) {
+      rerender(badge(node, { ...sample, quality }));
+      expect(container.textContent).toContain("— kPa");
+      expect(container.querySelector("[data-quality]")?.getAttribute("data-quality")).toBe(quality);
+    }
+    rerender(badge(node, { ...sample, value: { type: "string", value: "123" } }));
+    expect(container.textContent).toContain("Unavailable");
+    expect(write).not.toHaveBeenCalled();
+    unmount();
+  });
+
+  it("rejects invalid pins, unknown props, child nodes and unsupported bindings", () => {
+    const { container, rerender, unmount } = render(badge(node));
+    const invalid: Partial<ComponentNode>[] = [
+      { props: { label: "No version" } },
+      { props: { ...props, packageVersion: "2.0.0" } },
+      { props: { ...props, label: "x".repeat(49) } },
+      { props: { ...props, label: " Header" } },
+      { props: { ...props, label: "Header\npressure" } },
+      { props: { ...props, html: "<script/>" } },
+      { props: { ...props, value: "0" } },
+      { children: [node] },
+      { bindings: [...node.bindings, ...node.bindings] },
+      { bindings: [{ prop: "value", source: { kind: "expression", code: "x" } }] },
+    ];
+    for (const override of invalid) {
+      const root = { ...node, ...override };
+      rerender(badge(root));
+      expect(container.querySelector('[role="alert"]')?.textContent).toMatch(/PressureBadge (requires|has|accepts)/);
+      expect(collectTagPaths({ ...view, root })).toEqual([]);
+    }
+    unmount();
+  });
+
+  it("does not collect tag subscriptions for a missing component or its children", () => {
+    const root = { ...node, kind: "PressureBadgeLegacy", children: [node] };
+    const { getByRole, unmount } = render(badge(root));
+    expect(getByRole("alert").textContent).toContain("Install a compatible reviewed package");
+    expect(collectTagPaths({ ...view, root })).toEqual([]);
+    unmount();
+  });
+});
 
 describe("theme variables", () => {
   it("uses the primary color CSS variable for Button", () => {

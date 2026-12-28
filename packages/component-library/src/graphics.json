@@ -84,6 +84,11 @@
     "purpose": "Keep machine commands and mode selectors together.",
     "access": "command-group"
   },
+  "PressureBadge": {
+    "group": "Status",
+    "purpose": "Show header pressure in kPa with signal quality.",
+    "access": "display"
+  },
   "ValueDisplay": {
     "group": "Status",
     "purpose": "Read a value with units and precision.",

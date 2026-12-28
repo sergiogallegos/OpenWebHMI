@@ -1,0 +1,42 @@
+.owh-pressure-badge {
+  display: inline-grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border, #acbccc);
+  border-inline-start: 4px solid currentColor;
+  border-radius: 0.5rem;
+  background: var(--surface, #fff);
+  color: var(--text-primary, #192f45);
+  font: 500 0.875rem/1.25 system-ui, sans-serif;
+}
+
+.owh-pressure-badge > span {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.owh-pressure-badge > strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.5rem;
+  white-space: nowrap;
+}
+
+.owh-pressure-badge > small {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.25rem;
+  background: #fce5be;
+  color: #663500;
+  font-weight: 650;
+}
+
+.owh-pressure-badge[data-quality="good"] > small {
+  background: #d6f5e8;
+  color: #034937;
+}
+
+.owh-pressure-badge[data-quality="static"] > small {
+  background: #e0e8ef;
+  color: #273c50;
+}

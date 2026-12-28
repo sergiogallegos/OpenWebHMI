@@ -124,9 +124,11 @@ export function PropertyPanel({
                   style={styles.select}
                 >
                   <option value="none">None</option>
-                  <option value="tag">Tag</option>
-                  <option value="constant">Constant</option>
-                  <option value="expression">Expression</option>
+                  <option value="tag" disabled={node.kind === "PressureBadge" && !sourceTag}>Tag</option>
+                  {node.kind !== "PressureBadge" && <>
+                    <option value="constant">Constant</option>
+                    <option value="expression">Expression</option>
+                  </>}
                 </select>
                 <button
                   type="button"

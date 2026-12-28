@@ -89,6 +89,7 @@ describe("componentRegistry", () => {
       "OperatorSession",
       "PermissiveList",
       "PieChart",
+      "PressureBadge",
       "ProgressBar",
       "ResultIndicator",
       "SignalChip",

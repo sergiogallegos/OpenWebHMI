@@ -6,6 +6,7 @@ import type {
   View,
 } from "@openwebhmi/protocol";
 import { getComponentDefinition } from "./registry";
+import { pressureBadgeIssue } from "./extensions/pressure-badge/PressureBadge";
 import type {
   AlarmEvent,
   AlarmSubscribeOptions,
@@ -67,10 +68,11 @@ function renderNode(
   runtime: Omit<ViewRendererProps, "view" | "boundValues">,
 ) {
   const definition = getComponentDefinition(node.kind, runtime.packId);
-  if (!definition) {
+  const issue = pressureBadgeIssue(node);
+  if (!definition || issue) {
     return (
       <div key={node.id} role="alert" style={styles.unknown}>
-        Unknown component: {node.kind}
+        {issue ?? `Unknown component: ${node.kind}. Install a compatible reviewed package.`}
       </div>
     );
   }
@@ -151,6 +153,7 @@ function listedTagPaths(value: unknown): string[] {
 }
 
 function walk(node: ComponentNode, visit: (node: ComponentNode) => void) {
+  if (!getComponentDefinition(node.kind) || pressureBadgeIssue(node)) return;
   visit(node);
   for (const child of node.children) {
     walk(child, visit);

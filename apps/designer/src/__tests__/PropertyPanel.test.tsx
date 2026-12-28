@@ -15,7 +15,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function openProject() {
+function openProject(initialView = view) {
   const other = { ...view, id: "detail", title: "Detail" };
   const project: DesignerProject = {
     id: "phase1-demo",
@@ -26,7 +26,7 @@ function openProject() {
     alarms: [],
     scripts: [],
     tags: [],
-    views: [view, other],
+    views: [initialView, other],
   };
   const client = DesignerClient.prototype;
   vi.spyOn(client, "login").mockResolvedValue(undefined);
@@ -42,6 +42,48 @@ function openProject() {
 }
 
 describe("PropertyPanel", () => {
+  it("places an installed PressureBadge with its pinned defaults", async () => {
+    const { project, save } = openProject();
+    save.mockResolvedValue(2);
+    const add = await screen.findByLabelText("Add child to root");
+    vi.useFakeTimers();
+    fireEvent.change(add, { target: { value: "PressureBadge" } });
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(save).toHaveBeenCalledWith(project.id, expect.objectContaining({
+      root: expect.objectContaining({ children: expect.arrayContaining([
+        expect.objectContaining({
+          kind: "PressureBadge",
+          props: expect.objectContaining({ packageVersion: "1.0.0", label: "Header pressure" }),
+          bindings: [],
+        }),
+      ]) }),
+    }), view);
+  });
+
+  it("preserves the pressure badge ID, version, static value and source binding when editing its label", async () => {
+    const source: View = {
+      ...view,
+      root: {
+        id: "header-pressure", kind: "PressureBadge",
+        props: { packageVersion: "1.0.0", label: "Supply", value: 123.4 },
+        bindings: [{ prop: "value", source: { kind: "tag", path: "header/pressure" } }],
+        children: [],
+      },
+    };
+    const { project, save } = openProject(source);
+    save.mockResolvedValue(2);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    vi.useFakeTimers();
+    const field = screen.getByDisplayValue("Supply");
+    expect(screen.getByLabelText("Binding mode for value").textContent).toBe("NoneTag");
+    fireEvent.change(field, { target: { value: "" } });
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("PressureBadge");
+    fireEvent.change(field, { target: { value: "Return" } });
+    await act(async () => vi.advanceTimersByTimeAsync(300));
+    expect(save).toHaveBeenCalledWith(project.id, setProp(source, source.root.id, "label", "Return"), source);
+  });
   it("keeps newer local edits when an earlier widget import finishes reading", async () => {
     const { project, save } = openProject();
     save.mockResolvedValue(2);

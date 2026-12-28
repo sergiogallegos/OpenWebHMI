@@ -13,7 +13,9 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node component.mts check",
+    "component:build": "tsc -p tsconfig.json && node component.mts build",
+    "component:install": "tsc -p tsconfig.json && node component.mts install",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
   },

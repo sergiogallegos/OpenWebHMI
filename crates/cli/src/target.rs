@@ -23,6 +23,8 @@ struct Profile {
     engine_version: String,
     component_version: String,
     components: BTreeSet<String>,
+    #[serde(default)]
+    extensions: serde_json::Map<String, Value>,
     capacity_bytes: usize,
     allow_changes: bool,
 }
@@ -72,6 +74,9 @@ fn init(dir: &Path, name: &str, capacity: &str) -> Result<Value> {
         engine_version: env!("CARGO_PKG_VERSION").into(),
         component_version: package::component_version()?,
         components: catalog.into_iter().map(|(kind, _)| kind).collect(),
+        extensions: [("PressureBadge".to_owned(), crate::extensions::identity()?)]
+            .into_iter()
+            .collect(),
         capacity_bytes,
         allow_changes: true,
     };
@@ -190,6 +195,19 @@ impl Rehearsal {
 
 fn compatible(profile: &Profile, project: &Project) -> Result<Value> {
     let manifest = package::manifest(project)?;
+    if let Some(required) = manifest["requirements"]["extensions"].as_object() {
+        for (kind, identity) in required {
+            if profile.extensions.get(kind) != Some(identity) {
+                return Err(error(
+                    "incompatible",
+                    PROFILE,
+                    format!(
+                        "Missing or incompatible {kind} package. Check the installed artifact identity"
+                    ),
+                ));
+            }
+        }
+    }
     let missing = manifest["requirements"]["components"]
         .as_array()
         .into_iter()
@@ -250,12 +268,12 @@ fn execute(dir: &Path, operation: &str, rest: &[&str], palettes: &Palettes) -> R
             return Ok(result);
         }
         ("preview", []) => {
-            let mut snapshot = rehearsal
+            let project = rehearsal
                 .current
                 .as_ref()
-                .ok_or_else(|| error("empty", STATE, "No selected package"))?
-                .snapshot
-                .clone();
+                .ok_or_else(|| error("empty", STATE, "No selected package"))?;
+            compatible(&profile, project)?;
+            let mut snapshot = project.snapshot.clone();
             snapshot["target"] = rehearsal.status(&profile);
             return Ok(snapshot);
         }

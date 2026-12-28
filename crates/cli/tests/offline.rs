@@ -1395,6 +1395,128 @@ fn locked_target_rejects_competing_updates_and_verifies_the_selected_revision() 
 }
 
 #[test]
+fn pressure_badge_inspection_checks_the_installed_files_without_running_code() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../packages/component-library/src/extensions/pressure-badge");
+    for file in ["manifest.json", "identity.json", "PressureBadge.tsx"] {
+        fs::copy(source.join(file), root.join(file)).unwrap();
+    }
+    let inspect = |status| run(root, &["component", "inspect", "."], status);
+    assert_eq!(inspect(2)["file"], "styles.css");
+    fs::copy(source.join("styles.css"), root.join("styles.css")).unwrap();
+    assert_eq!(inspect(0)["verified_source"], true);
+    let manifest = fs::read_to_string(root.join("manifest.json")).unwrap();
+    for key in [
+        "engine_version",
+        "renderer_version",
+        "unexpected",
+        "assets",
+        "version",
+    ] {
+        let mut edited: Value = serde_json::from_str(&manifest).unwrap();
+        edited[key] = "other".into();
+        fs::write(root.join("manifest.json"), edited.to_string()).unwrap();
+        assert_eq!(inspect(2)["code"], "component_incompatible");
+    }
+    fs::write(root.join("manifest.json"), manifest).unwrap();
+    fs::write(root.join("PressureBadge.tsx"), "throw Error('unreviewed')").unwrap();
+    assert_eq!(inspect(2)["code"], "component_incompatible");
+}
+
+#[test]
+fn pressure_badge_requires_exact_package_and_target_identity() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let source = include_str!("../../../examples/authoring/pressure-badge.json");
+    fs::write(root.join("input.json"), source).unwrap();
+    let plan = run(
+        root,
+        &["project", "init", "station", "--pump", "input.json"],
+        0,
+    );
+    let snapshot = run(root, &["project", "preview", "station"], 0);
+    let badge = &snapshot["view"]["root"]["children"][0];
+    assert_eq!(badge["kind"], "PressureBadge");
+    assert_eq!(badge["bindings"][0]["source"]["path"], "header/pressure");
+    let catalog = run(root, &["project", "catalog"], 0);
+    let identity = &catalog["extensions"]["PressureBadge"]["identity"];
+    assert_eq!(identity["version"], "1.0.0");
+    assert_eq!(identity["artifact_sha256"].as_str().unwrap().len(), 43);
+    let exported = run(
+        root,
+        &["package", "export", "station", "--out", "badge.owhmi"],
+        0,
+    );
+    let bytes = fs::read_to_string(root.join("badge.owhmi")).unwrap();
+    assert_eq!(
+        bytes,
+        include_str!("../../../examples/authoring/pressure-badge.owhmi")
+    );
+    let mut damaged: Value = serde_json::from_str(&bytes).unwrap();
+    damaged["manifest"]["requirements"]["extensions"]["PressureBadge"]["artifact_sha256"] =
+        "wrong".into();
+    fs::write(root.join("damaged.owhmi"), damaged.to_string()).unwrap();
+    assert_eq!(
+        run(
+            root,
+            &["package", "import", "damaged.owhmi", "--out", "rejected"],
+            2
+        )["code"],
+        "component_incompatible"
+    );
+    assert!(!root.join("rejected").exists());
+    assert_eq!(
+        &exported["requirements"]["extensions"]["PressureBadge"],
+        identity
+    );
+    let imported = run(
+        root,
+        &["package", "import", "badge.owhmi", "--out", "copy"],
+        0,
+    );
+    assert_eq!(imported["revision"], plan["revision"]);
+    init_target(root, "bench", "4000000");
+    let profile_path = root.join("bench/profile.json");
+    let original = fs::read(&profile_path).unwrap();
+    let mut profile: Value = serde_json::from_slice(&original).unwrap();
+    for incompatible in [
+        serde_json::json!({}),
+        serde_json::json!({"PressureBadge":{"version":"0.1.0"}}),
+    ] {
+        profile["extensions"] = incompatible;
+        fs::write(&profile_path, profile.to_string()).unwrap();
+        assert_eq!(
+            run(root, &["target", "preflight", "bench", "badge.owhmi"], 2)["code"],
+            "incompatible"
+        );
+    }
+    fs::write(&profile_path, original).unwrap();
+    assert_eq!(install(root, "badge.owhmi")["revision"], plan["revision"]);
+    assert_eq!(
+        run(root, &["target", "preview", "bench"], 0)["extensions"],
+        snapshot["extensions"]
+    );
+    profile.as_object_mut().unwrap().remove("extensions");
+    fs::write(&profile_path, profile.to_string()).unwrap();
+    assert_eq!(
+        run(root, &["target", "preview", "bench"], 2)["code"],
+        "incompatible"
+    );
+    for bad in [
+        serde_json::json!({"label":"Pressure"}),
+        serde_json::json!({"label":"Pressure","version":"2.0.0"}),
+        serde_json::json!({"label":"Pressure","version":"1.0.0","onclick":"untrusted"}),
+    ] {
+        let mut spec: Value = serde_json::from_str(source).unwrap();
+        spec["pressure_badge"] = bad;
+        fs::write(root.join("input.json"), spec.to_string()).unwrap();
+        run(root, &["project", "plan", "--pump", "input.json"], 2);
+    }
+}
+
+#[test]
 fn pump_source_round_trips_through_review_and_local_rollback() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();

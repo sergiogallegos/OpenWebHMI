@@ -37,6 +37,56 @@ it("does not reuse an old reading when a binding is resubscribed", () => {
 });
 
 describe("ViewRenderer", () => {
+  it("renders a trusted pressure badge from a runtime tag and hides stale or absent data", () => {
+    const view = pressureView({ packageVersion: "1.0.0", label: "Header pressure", value: 999 });
+    expect(collectTagPaths(view)).toEqual(["header/pressure"]);
+    const write = vi.fn();
+    const runtime = (sample?: BoundValue) => (
+      <ViewRenderer
+        view={view}
+        projectId="pump"
+        connected
+        boundValues={{ "header/pressure": sample }}
+        onWriteTag={write}
+        onSubscribeAlarms={vi.fn()}
+        onReadHistory={vi.fn()}
+      />
+    );
+    const { rerender } = render(runtime());
+    const badge = () => screen.getByRole("group", { name: "Header pressure" });
+    expect(badge().textContent).toContain("Unavailable");
+    expect(badge().textContent).not.toContain("999");
+    rerender(runtime(realValue(123.42, "good")));
+    expect(badge().textContent).toContain("123.4 kPa");
+    rerender(runtime(realValue(123.42, "stale")));
+    expect(badge().textContent).toContain("Stale");
+    expect(badge().textContent).not.toContain("123.4");
+    expect(badge().textContent).not.toContain("999");
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ label: "Header pressure" }, /packageVersion 1\.0\.0/],
+    [{ label: "Header pressure", packageVersion: "2.0.0" }, /packageVersion 1\.0\.0/],
+    [{ label: "Header pressure", packageVersion: "1.0.0", html: "<script>" }, /unsupported properties/],
+  ] as const)("rejects unsupported pressure badge properties %j", (props, problem) => {
+    const view = pressureView(props);
+    expect(collectTagPaths(view)).toEqual([]);
+    render(
+      <ViewRenderer
+        view={view}
+        projectId="pump"
+        connected
+        boundValues={{ "header/pressure": realValue(123.42, "good") }}
+        onWriteTag={vi.fn()}
+        onSubscribeAlarms={vi.fn()}
+        onReadHistory={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("alert").textContent).toMatch(problem);
+    expect(screen.queryByRole("group", { name: "Header pressure" })).toBeNull();
+  });
+
   it.each([
     ["OPC UA", "cell1-opcua", uaAssembly],
     ["Modbus TCP", "cell1-modbus", modbusAssembly],
@@ -397,6 +447,21 @@ function viewWithDisplay(label: string): View {
           children: [],
         },
       ],
+    },
+  };
+}
+
+function pressureView(props: Record<string, unknown>): View {
+  return {
+    id: "pump",
+    title: "Pump station",
+    schema_version: 1,
+    root: {
+      id: "header",
+      kind: "PressureBadge",
+      props,
+      bindings: [{ prop: "value", source: { kind: "tag", path: "header/pressure" } }],
+      children: [],
     },
   };
 }

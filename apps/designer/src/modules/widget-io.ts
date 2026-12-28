@@ -1,5 +1,6 @@
 import { componentRegistry } from "@openwebhmi/component-library";
-import type { Binding, ComponentNode } from "@openwebhmi/protocol";
+import { isView, type Binding, type ComponentNode } from "@openwebhmi/protocol";
+import { checkExtensions, extensionIssue, installedExtensions, usesPressureBadge } from "../lib/installedExtensions";
 
 export const WIDGET_EXPORT_SCHEMA_VERSION = 1;
 
@@ -11,6 +12,7 @@ export type ExportedWidgetChild = {
 };
 
 export type ExportedWidget = {
+  extensions?: typeof installedExtensions;
   schema_version: number;
   widget_type: string;
   props: unknown;
@@ -36,7 +38,10 @@ export function exportWidget(
   widget: ComponentNode,
   options: ImportWidgetOptions = {},
 ): ExportedWidget {
+  const issue = extensionIssue(widget);
+  if (issue) throw Error(issue);
   return {
+    ...(usesPressureBadge(widget) ? { extensions: installedExtensions } : {}),
     schema_version: WIDGET_EXPORT_SCHEMA_VERSION,
     widget_type: widget.kind,
     props: cloneValue(widget.props),
@@ -65,10 +70,20 @@ export function importWidget(
     );
   }
   validateKnownWidget(value.widget_type);
+  const widget = exportedToComponent(value, options.idFactory ?? defaultId);
+  if (usesPressureBadge(widget)) {
+    checkExtensions(value.extensions);
+    if (!isView({ id: "widget", title: "Import", schema_version: 1, root: widget }))
+      throw Error("Invalid PressureBadge widget or binding.");
+  } else if (value.extensions !== undefined) {
+    throw Error("Unexpected widget package requirements.");
+  }
+  const issue = extensionIssue(widget);
+  if (issue) throw Error(issue);
   const tagPaths = new Set(options.tagPaths ?? []);
   const warnings = bindingWarnings(value, tagPaths);
   return {
-    widget: exportedToComponent(value, options.idFactory ?? defaultId),
+    widget,
     warnings,
   };
 }
@@ -93,7 +108,12 @@ function parseExport(json: string): ExportedWidget {
   if (typeof value.widget_type !== "string" || value.widget_type.length === 0) {
     throw new Error("Widget export is missing widget_type.");
   }
+  if (value.widget_type === "PressureBadge" &&
+      (!Array.isArray(value.bindings) || !Array.isArray(value.children))) {
+    throw Error("PressureBadge requires bindings and children arrays.");
+  }
   return {
+    extensions: value.extensions,
     schema_version: value.schema_version,
     widget_type: value.widget_type,
     props: value.props ?? {},
@@ -119,6 +139,8 @@ function exportedToComponent(
   idFactory: (kind: string) => string,
 ): ComponentNode {
   validateKnownWidget(exported.widget_type);
+  if (exported.widget_type === "PressureBadge" && !Array.isArray(exported.children))
+    throw Error("PressureBadge requires a children array.");
   return {
     id: idFactory(exported.widget_type),
     kind: exported.widget_type,

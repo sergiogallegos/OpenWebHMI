@@ -17,6 +17,7 @@ export type {
   HistoryReadOptions,
 } from "./types";
 export { componentRegistry, components, getComponentDefinition } from "./registry";
+export { PressureBadge, pressureBadgeIssue } from "./extensions/pressure-badge/PressureBadge";
 export type { AlarmTableProps } from "./components/AlarmTable";
 export { AlarmTable } from "./components/AlarmTable";
 export type { AlarmBannerProps } from "./components/AlarmBanner";
