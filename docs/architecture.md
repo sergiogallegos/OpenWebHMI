@@ -169,7 +169,7 @@ client → gateway:
   tag.subscribe        { paths: [...] }
   tag.unsubscribe      { paths: [...] }
   tag.write            { path, value }
-  alarm.ack            { alarmId, note }
+  alarm.ack            { alarm_id, occurrence_id, note? }
   script.invoke        { scriptId, args }
 
 gateway → client:
@@ -177,7 +177,7 @@ gateway → client:
   project.changed      { projectId, version }
   view.definition      { viewId, tree }
   tag.update           { path, value, quality, ts, driver_ts_ms? }
-  alarm.event          { alarmId, kind, ... }
+  alarm.event          { alarm_id, occurrence_id, state, value, quality, activated_at_ms, cleared_at_ms?, acknowledged_at_ms?, transitioned_at_ms, ... }
   script.result        { invocationId, result }
   error                { code, message }
 ```
@@ -228,8 +228,21 @@ Any of those will terminate the gateway process. **In-process restart-on-Rust-pa
 - Alarm definitions are tag-bound: `tag`, `condition` (high, low, deviation, equality, digital, etc.), `priority`, `messages`, `setpoint(s)`.
 - An alarm requiring acknowledgment stays `Active` after a good normal reading. Acknowledgment then clears it immediately and records the operator and note on `Active → Cleared`. A condition still present or of uncertain validity moves to `Acked` until a good normal reading clears it. Both paths preserve the activation time.
 - Evaluates good, compatible inputs. Invalid input holds the alarm state. Active alarms publish quality changes with the last usable value and original transition time, without adding a journal transition.
-- Each tag path serializes queued samples and acknowledgments. If processing the queue crosses a lost sample or an automatic clear, the pending operator action is discarded. Acknowledging an inactive or already acknowledged alarm has no effect. SQLite writes and event broadcasts follow transition order outside the state lock. Journal errors are logged and do not prevent live updates.
-- The wire request still identifies an alarm definition. A delayed request can acknowledge a newer trip if the engine has already processed the recurrence. FD will add durable occurrence identity. Shelving is deferred.
+- Each path serializes samples and acknowledgments on blocking workers. SQLite commits the occurrence snapshot and any transition in one transaction before the engine publishes the change. On journal failure a failed sample remains queued for the next drain. A failed acknowledgment returns `alarm.journal` and leaves the occurrence available for retry.
+- Each trip has a UUID. A good normal reading records `cleared_at_ms` independently of `acknowledged_at_ms`. A latch awaiting acknowledgment is still `active` with a recorded clear time. A later trip gets a separate row. The older row retains the sample that established its return to normal. Its acknowledgment cannot change the newer occurrence.
+- `alarm.subscribe` replays outstanding occurrences in the selected gateway project and priority range before forwarding live events. The engine takes the snapshot and opens the receiver under one lock. On subscriber lag, `alarm.resync_required` prompts Runtime to reconnect and rebuild its cache. The table's All filter can retain completed rows during a session.
+- `alarm.ack` requires a signed-in user with WriteTags and the exact alarm and occurrence IDs. `alarm.stale` covers mismatched, unknown, completed and previously acknowledged requests. Legacy frames without an occurrence ID still decode. The gateway rejects definition-only requests with `alarm.occurrence_required`. New Runtime clients display older events read-only. Upgrade the gateway and Runtime together.
+
+#### Alarm journal migration and recovery
+
+Back up the journal before upgrading. Opening or replacing a legacy SQLite journal adds nullable occurrence IDs and project scope to the transition history. Historical rows keep their original data and have no inferred live state. The first observed trip after migration starts a new occurrence. Existing SQL readers should name their columns.
+
+The `alarm_occurrences` table stores the project, exact serialized alarm definition and latest committed event. The engine restores outstanding rows for an identical definition in that project. A previously good live value starts stale until a new sample confirms it. A previously normalized row retains its historical value and quality. Definition changes leave the previous records in history. Value changes within the same state and quality update the live cache without rewriting SQLite on every scan.
+
+A replacement restore loads outstanding state on engine startup. Restart the gateway after replacing its journal. Merging imports history only and keeps local active occurrences authoritative. Journal backups include the full database. Shelving and acknowledgment routing remain deferred.
+
+#### Remaining alarm features
+
 - v1 omits high/low hysteresis; a value oscillating around a threshold can flap until optional clear thresholds are added.
 - Notifications (email, webhook, SMS, MQTT publish) deferred to Phase 3+.
 
@@ -393,7 +406,7 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 | Driver Rust panic (`panic = "unwind"`) | Supervisor catches, marks driver `Faulted`, restarts with backoff. Gateway stays up. |
 | Driver native fault (segfault, FFI abort, `unsafe` UB, `panic = "abort"` build) | Gateway process terminates. Recovery is the OS-level supervisor's job (systemd, Docker, k8s). On restart, clients reconnect and resubscribe. |
 | Script error | Caught by worker; written to script log; tag value unaffected. Worker process restarts on segfault. |
-| Gateway crash | Runtime reconnects and resubscribes. Recovery of alarm occurrences and uncertain command outcomes still needs a multi-session restart test. |
+| Gateway crash | Runtime reconnects and resubscribes. Windows simulation verified separate alarm trips across restart with competing operators. Recovery of uncertain command outcomes still needs a multi-session restart test. |
 | Client disconnect | The gateway releases the session's subscriptions. Project driver polling runs independently of the browser count. |
 | Project corruption | Project store keeps the last-known-good version; corrupted save is rejected before `project.changed` fires. |
 

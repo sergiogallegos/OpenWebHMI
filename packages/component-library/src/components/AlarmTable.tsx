@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type React from "react";
-import type { AlarmEvent, ComponentDefinition } from "../types";
+import { alarmEventKey } from "@openwebhmi/protocol";
+import type { AlarmEvent, ComponentDefinition, RuntimeContext } from "../types";
 import { baseFont, designerStyle } from "./shared";
 
 export type AlarmTableProps = {
@@ -11,7 +12,7 @@ export type AlarmTableProps = {
   clearRetentionMs: number;
   maxEvents: number;
   events?: AlarmEvent[];
-  onAck?: (alarmId: string, note?: string | null) => void;
+  onAck?: RuntimeContext["onAckAlarm"];
 };
 
 type SortKey = "priority" | "state" | "time";
@@ -50,16 +51,18 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
       default: "active",
     },
     clearRetentionMs: { type: "number", label: "Clear retention ms", default: 5_000 },
-    maxEvents: { type: "number", label: "Max events", default: 500 },
+    maxEvents: { type: "number", label: "Max completed events", default: 500 },
     events: { type: "string", label: "Events" },
     onAck: { type: "string", label: "Ack callback" },
   },
   bindableProps: [],
   Render({ props, context }) {
     const projectId =
-      props.projectId ||
       (context.mode === "runtime" ? context.projectId : undefined) ||
+      props.projectId ||
       "phase1-demo";
+    const subscribe = context.mode === "runtime" ? context.onSubscribeAlarms : undefined;
+    const offline = context.mode === "runtime" && context.connected === false;
     const [events, setEvents] = useState<AlarmEvent[]>(() => props.events ?? []);
     const [priorityBand, setPriorityBand] = useState(props.priorityBand);
     const [stateFilter, setStateFilter] = useState(props.stateFilter);
@@ -83,21 +86,24 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
     }, [props.events, props.maxEvents]);
 
     useEffect(() => {
-      if (context.mode !== "runtime" || !context.onSubscribeAlarms || props.events) {
-        return undefined;
-      }
-      return context.onSubscribeAlarms(
+      if (props.events) return;
+      setEvents([]);
+      setSelectedId(null);
+      setNote("");
+      setPinned(new Set());
+      if (!subscribe || offline) return;
+      return subscribe(
         { projectId, priorityMin: 1, priorityMax: 5 },
         (event) => {
           setEvents((current) => mergeEvent(current, event, props.maxEvents));
         },
       );
-    }, [context, projectId, props.events, props.maxEvents]);
+    }, [subscribe, projectId, props.events, props.maxEvents, offline]);
 
     useEffect(() => {
       const retentionMs = Math.max(0, props.clearRetentionMs);
       const cleared = events.filter(
-        (event) => event.state === "cleared" && !pinned.has(event.alarm_id),
+        (event) => event.state === "cleared" && !pinned.has(alarmEventKey(event)),
       );
       if (retentionMs === 0 || cleared.length === 0) {
         return undefined;
@@ -108,7 +114,7 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
           current.filter(
             (event) =>
               event.state !== "cleared" ||
-              pinned.has(event.alarm_id) ||
+              pinned.has(alarmEventKey(event)) ||
               event.transitioned_at_ms > cutoff,
           ),
         );
@@ -129,8 +135,12 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
       [events, priorityBand, sortKey, stateFilter],
     );
 
-    const selected = visible.find((event) => event.alarm_id === selectedId) ?? null;
+    const selected = visible.find((event) => alarmEventKey(event) === selectedId) ?? null;
     const onAck = props.onAck ?? (context.mode === "runtime" ? context.onAckAlarm : undefined);
+    const roles = context.mode === "runtime" ? context.operatorSession?.roles : undefined;
+    const authorized = !roles || roles.some((role) => ["Operator", "Designer", "Administrator"].includes(role));
+    const canAck = !offline && authorized && !!onAck && selected?.state === "active" &&
+      selected.acknowledged_at_ms == null && !!selected.occurrence_id?.trim();
 
     return (
       <section
@@ -201,20 +211,28 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
           </div>
           {visible.map((event) => (
             <button
-              key={event.alarm_id}
+              key={alarmEventKey(event)}
+              data-occurrence-id={event.occurrence_id}
               type="button"
               role="row"
-              onClick={() => setSelectedId(event.alarm_id)}
+              onClick={() => {
+                const key = alarmEventKey(event);
+                if (key !== selectedId) setNote("");
+                setSelectedId(key);
+              }}
               style={{
                 ...styles.row,
                 ...(event.state === "cleared" ? styles.cleared : null),
-                ...(selectedId === event.alarm_id ? styles.selected : null),
+                ...(selectedId === alarmEventKey(event) ? styles.selected : null),
               }}
             >
               <span style={priorityStyle(event.priority)}>{event.priority}</span>
               <span>
                 <strong>{event.label}</strong>
                 <small style={styles.path}>{event.tag_path}</small>
+                {event.occurrence_id && (
+                  <small style={styles.path}>Trip {event.occurrence_id}</small>
+                )}
               </span>
               <span style={styles.value}>
                 {formatValue(event.value)}
@@ -224,35 +242,46 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
                   </span>
                 ) : null}
               </span>
-              <span>{event.state}</span>
+              <span>{event.state === "active" && event.cleared_at_ms != null
+                ? "Normal · needs ack" : event.state}</span>
               <span>{formatTime(event.transitioned_at_ms)}</span>
             </button>
           ))}
         </div>
 
-        {visible.length === 0 ? <div style={styles.empty}>No matching alarms.</div> : null}
+        {visible.length === 0 ? <div style={styles.empty}>
+          {offline ? "Alarms unavailable while disconnected." : "No matching alarms."}
+        </div> : null}
 
         {selected ? (
           <form
             style={styles.ackPanel}
             onSubmit={(event) => {
               event.preventDefault();
-              onAck?.(selected.alarm_id, note || null);
-              setNote("");
+              if (!canAck || !selected.occurrence_id) return;
+              onAck(selected.alarm_id, selected.occurrence_id, note || null);
             }}
           >
             <div>
               <strong>{selected.label}</strong>
               <div style={styles.meta}>{selected.message}</div>
+              <div style={styles.meta}>{selected.occurrence_id
+                ? `Trip ${selected.occurrence_id}` : "Missing occurrence ID. Acknowledgment unavailable."}</div>
+              {selected.activated_at_ms != null && <div style={styles.meta}>Activated {formatTime(selected.activated_at_ms)}</div>}
+              {selected.cleared_at_ms != null && <div style={styles.meta}>Normal {formatTime(selected.cleared_at_ms)}</div>}
+              {selected.acknowledged_at_ms != null && (
+                <div style={styles.meta}>Acknowledged {formatTime(selected.acknowledged_at_ms)} {selected.who} {selected.note}</div>
+              )}
             </div>
             <input
               aria-label="Ack note"
+              disabled={!canAck}
               placeholder="Ack note"
-              value={note}
+              value={canAck ? note : ""}
               onChange={(event) => setNote(event.currentTarget.value)}
               style={styles.note}
             />
-            <button type="submit" disabled={!onAck || selected.state === "cleared"} style={styles.ack}>
+            <button type="submit" disabled={!canAck} style={styles.ack}>
               Ack
             </button>
             <button
@@ -261,16 +290,17 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
               onClick={() =>
                 setPinned((current) => {
                   const next = new Set(current);
-                  if (next.has(selected.alarm_id)) {
-                    next.delete(selected.alarm_id);
+                  const key = alarmEventKey(selected);
+                  if (next.has(key)) {
+                    next.delete(key);
                   } else {
-                    next.add(selected.alarm_id);
+                    next.add(key);
                   }
                   return next;
                 })
               }
             >
-              {pinned.has(selected.alarm_id) ? "Unpin" : "Pin"}
+              {pinned.has(alarmEventKey(selected)) ? "Unpin" : "Pin"}
             </button>
           </form>
         ) : null}
@@ -285,13 +315,21 @@ function mergeEvent(
   maxEvents: number,
 ): AlarmEvent[] {
   return limitEvents(
-    [event, ...current.filter((item) => item.alarm_id !== event.alarm_id)],
+    [event, ...current.filter((item) =>
+      item.alarm_id !== event.alarm_id || item.occurrence_id !== event.occurrence_id
+    )],
     maxEvents,
   );
 }
 
 function limitEvents(events: AlarmEvent[], maxEvents: number): AlarmEvent[] {
-  return events.slice(0, Math.max(1, maxEvents || 500));
+  const limit = Math.max(1, maxEvents || 500);
+  if (events.length <= limit) return events;
+  // Evicting an outstanding occurrence would hide it until the next replay.
+  let completed = 0;
+  return events.filter((event) =>
+    event.state === "active" || event.state === "acked" || ++completed <= limit
+  );
 }
 
 function compareAlarm(left: AlarmEvent, right: AlarmEvent, key: SortKey): number {
@@ -368,6 +406,7 @@ const styles = {
     fontSize: 16,
   },
   meta: {
+    overflowWrap: "anywhere" as const,
     marginTop: 3,
     color: "var(--text-secondary, #697586)",
     fontSize: 12,
@@ -449,6 +488,7 @@ const styles = {
   },
   path: {
     display: "block",
+    overflowWrap: "anywhere" as const,
     marginTop: 2,
     color: "var(--text-secondary, #697586)",
     fontSize: 11,

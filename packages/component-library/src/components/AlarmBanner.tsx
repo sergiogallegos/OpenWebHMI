@@ -32,7 +32,9 @@ export const AlarmBanner: ComponentDefinition<AlarmBannerProps> = {
   },
   bindableProps: [],
   Render({ props, context }) {
-    const projectId = props.projectId || (context.mode === "runtime" ? context.projectId : "") || "phase1-demo";
+    const projectId = (context.mode === "runtime" ? context.projectId : "") || props.projectId || "phase1-demo";
+    const subscribe = context.mode === "runtime" ? context.onSubscribeAlarms : undefined;
+    const offline = context.mode === "runtime" && context.connected === false;
     const [events, setEvents] = useState<AlarmEvent[]>(props.events ?? []);
 
     useEffect(() => {
@@ -42,14 +44,14 @@ export const AlarmBanner: ComponentDefinition<AlarmBannerProps> = {
     }, [props.events]);
 
     useEffect(() => {
-      if (context.mode !== "runtime" || !context.onSubscribeAlarms || props.events) {
-        return undefined;
-      }
-      return context.onSubscribeAlarms(
+      if (props.events) return;
+      setEvents([]);
+      if (!subscribe || offline) return;
+      return subscribe(
         { projectId, priorityMin: 1, priorityMax: 5 },
         (event) => setEvents((current) => mergeEvent(current, event)),
       );
-    }, [context, projectId, props.events]);
+    }, [subscribe, projectId, props.events, offline]);
 
     const counts = useMemo(() => countBands(events), [events]);
     const bands = (["critical", "warning", "info"] as const).filter(
@@ -64,8 +66,9 @@ export const AlarmBanner: ComponentDefinition<AlarmBannerProps> = {
           ...designerStyle(context.mode === "designer" ? context.isSelected : false),
         }}
       >
-        {bands.length === 0 ? <span style={styles.empty}>No active alarms</span> : null}
-        {bands.map((band) => (
+        {offline ? <span style={styles.empty}>Alarms unavailable while disconnected.</span>
+          : bands.length === 0 ? <span style={styles.empty}>No active alarms</span> : null}
+        {!offline && bands.map((band) => (
           <button
             key={band}
             type="button"
@@ -87,7 +90,10 @@ export const AlarmBanner: ComponentDefinition<AlarmBannerProps> = {
 };
 
 function mergeEvent(current: AlarmEvent[], event: AlarmEvent): AlarmEvent[] {
-  return [event, ...current.filter((item) => item.alarm_id !== event.alarm_id)];
+  const other = current.filter((item) =>
+    item.alarm_id !== event.alarm_id || item.occurrence_id !== event.occurrence_id
+  );
+  return event.state === "active" || event.state === "acked" ? [event, ...other] : other;
 }
 
 function countBands(events: AlarmEvent[]): Record<Band, number> {

@@ -10,7 +10,9 @@ The Station 01 launcher starts a Viewer recorder on the same gateway and prints 
 
 In **Alarms**, check the live latch before consulting **Alarm history**. The table reads the newest 100 jam (101) and low-air (202) transitions from the gateway journal. It shows local time, the event, user and note where recorded. It refreshes on entry, on fault code changes, every ten seconds while open and on **Refresh history**. Acknowledgment records who saw an alarm. The PLC latch can still require reset. Reading history never acknowledges or resets anything.
 
-If a good reading has already returned to normal, acknowledging a latched alarm immediately clears it. Look for your name and note on the clear entry. If the fault is still present or the signal is stale, the alarm stays acknowledged until a good normal reading arrives. Repeating an acknowledgment on the same acknowledged alarm adds no entry. Check the current fault before retrying because the gateway still identifies alarms by definition.
+If a good reading has already returned to normal, acknowledging a latched alarm immediately clears it. Look for your name and note on the clear entry. If the fault is still present or the signal is stale, the alarm stays acknowledged until a good normal reading arrives. Repeating an acknowledgment on the same acknowledged alarm adds no entry. If the same fault trips again, select the intended **Trip** in the live table. **Normal · needs ack** identifies the earlier occurrence. Its acknowledgment leaves the new fault active. A second operator attempting to acknowledge the same trip receives a stale request error. If the gateway reports a journal error, verify the trip and retry after storage recovers.
+
+Sign in as Operator, Designer or Administrator to acknowledge. Viewer sessions are read-only. Update both gateway and Runtime for [occurrence IDs and journal migration](architecture.md#alarm-journal-migration-and-recovery). A legacy event without a trip ID cannot be acknowledged from the updated table.
 
 The static launcher starts with an empty journal and deletes its temporary gateway workspace on shutdown. An unavailable journal shows an error. The recorder database survives separately. Reports contain observed PLC results and can include gaps. Do not interpret earlier aggregate PLC counts as a complete serial history.
 
@@ -74,4 +76,13 @@ The report command uses Python's standard library and opens the database read-on
 
 From source, run `python scripts/test_station_production.py`. Set `OPENWEBHMI_TEST_STATION=1` to include the authenticated loopback test with the two debug binaries and WebSocket client installed.
 
-With the two debug binaries, Node and Python installed, run `node scripts/verify_station_alarms.ts`. This uses disposable simulator and gateway instances to check Viewer and Operator access, both simulated faults, acknowledgments, recovery, six journal transitions and the standalone service with sample static content and a temporary production record. It checks that invalid tokens and cross-site report requests are rejected.
+With the two debug binaries, Node and Python installed, run `node scripts/verify_station_alarms.ts`. This uses disposable simulator and gateway instances to check Viewer and legacy request denial, a repeated jam across gateway restart, two operators acknowledging the earlier jam concurrently, two observers seeing the same results, an independent low-air fault, eight journal transitions and the standalone service with sample static content and a temporary production record. It checks that invalid tokens and cross-site report requests are rejected.
+
+For a browser check, also build Runtime and run the same test with `--browser` on a machine with Chrome. Set `STATION_CHROME` to the browser executable if needed.
+
+```sh
+pnpm --filter @openwebhmi/runtime-web build
+node scripts/verify_station_alarms.ts --browser
+```
+
+This adds a temporary AlarmTable view with a one-row history limit and launches separate Operator and Viewer profiles. Both see the original normalized jam and the recurrence. Only the Operator can enter a note. Two authenticated WebSocket clients race the acknowledgment. Both browsers must then show just the recurring trip in the active list. The test uses loopback ports and a simulated controller. It does not operate a physical machine.

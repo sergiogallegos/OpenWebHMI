@@ -499,6 +499,9 @@ pub enum ClientMessage {
     AlarmAck {
         /// Alarm id.
         alarm_id: String,
+        /// Exact occurrence displayed to the operator. Legacy requests decode for explicit rejection.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        occurrence_id: Option<String>,
         /// Optional note.
         #[serde(default)]
         note: Option<String>,
@@ -807,6 +810,15 @@ pub enum ServerMessage {
     AlarmEvent {
         /// Alarm id.
         alarm_id: String,
+        /// Stable identity of the individual trip.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        occurrence_id: Option<String>,
+        /// First good normal reading, independent of operator acknowledgment.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cleared_at_ms: Option<u64>,
+        /// Committed operator acknowledgment time.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        acknowledged_at_ms: Option<u64>,
         /// Label.
         label: String,
         /// Priority.
@@ -1169,8 +1181,16 @@ mod tests {
     }
 
     #[test]
+    fn alarm_occurrence_survives_roundtrip() {
+        let input = serde_json::json!({"kind":"alarm.ack","alarm_id":"pressure-high","occurrence_id":"trip-1","note":null});
+        let parsed: ClientMessage = serde_json::from_value(input.clone()).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(), input);
+    }
+
+    #[test]
     fn alarm_ack_and_event_wire_form_is_stable() {
         let ack = ClientMessage::AlarmAck {
+            occurrence_id: None,
             alarm_id: "pressure-high".into(),
             note: Some("checked".into()),
         };
@@ -1180,6 +1200,9 @@ mod tests {
         );
 
         let event = ServerMessage::AlarmEvent {
+            occurrence_id: None,
+            cleared_at_ms: None,
+            acknowledged_at_ms: None,
             alarm_id: "pressure-high".into(),
             label: "High pressure".into(),
             priority: 2,

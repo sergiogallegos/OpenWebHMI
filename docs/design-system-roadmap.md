@@ -36,7 +36,7 @@ The component-library currently exports 25 components as a flat list (`packages/
 
 `crates/alarm-engine` already supports `note: Option<String>` on the ack path (CODEX-Q). The `AlarmTable` component does not surface notes as an editable column. Award-winning HMIs in the cutting / packaging space have made commentable alarms a recognized pattern: alarms become shift-handover artifacts that inherit context from the previous operator, not just notifications. This is a small UI change against an existing crate.
 
-**What changes:** `AlarmTable` gains a notes column (read-only by default; editable when the user has the `Operator` role). The ack flow opens an inline editor; the note round-trips through the existing `system.alarm.ack` path.
+**What changes:** `AlarmTable` gains a notes column (read-only by default; editable when the user has the `Operator` role). The ack flow opens an inline editor; the note round-trips through the existing `alarm.ack` request with the selected occurrence ID.
 
 **Why it matters:** turns alarms from "notifications" into "shift-handover artifacts" — directly matching the operator workflow that the high-end industrial UX studios productize.
 

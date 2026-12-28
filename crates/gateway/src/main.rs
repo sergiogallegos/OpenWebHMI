@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use anyhow::Context;
 use clap::Parser;
-use openwebhmi_alarm_engine::{AlarmJournal, spawn_alarm_engine};
+use openwebhmi_alarm_engine::{AlarmJournal, spawn_project_alarm_engine};
 use openwebhmi_audit_log::AuditLog;
 use openwebhmi_auth::{SessionManager, UserStore};
 use openwebhmi_gateway::script_writes::GatewayTagWriteSink;
@@ -590,7 +590,12 @@ fn spawn_alarm_runtime(
 ) -> anyhow::Result<()> {
     let journal = AlarmJournal::open("openwebhmi-alarms.sqlite")?;
     server::set_default_alarm_journal(journal.clone());
-    let engine = spawn_alarm_engine(store, journal, project::alarm_definitions(project)?);
+    let engine = spawn_project_alarm_engine(
+        project.id.clone(),
+        store,
+        journal,
+        project::alarm_definitions(project)?,
+    );
     let Some(project_store) = project_store else {
         let engine = Arc::new(std::sync::Mutex::new(engine));
         server::set_default_alarm_engine(engine.clone());

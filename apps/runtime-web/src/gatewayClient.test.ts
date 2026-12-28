@@ -480,6 +480,7 @@ describe("GatewayClient", () => {
       data: JSON.stringify({
         kind: "alarm.event",
         alarm_id: "pressure-high",
+        occurrence_id: "trip-1",
         label: "High pressure",
         priority: 2,
         state: "active",
@@ -495,15 +496,17 @@ describe("GatewayClient", () => {
     } as MessageEvent<string>);
     expect(events).toHaveLength(1);
 
-    client.ackAlarm("pressure-high", "seen");
+    client.ackAlarm("pressure-high", "trip-1", "seen");
     expect(first.sent.at(-1)).toBe(
-      '{"kind":"alarm.ack","alarm_id":"pressure-high","note":"seen"}',
+      '{"kind":"alarm.ack","alarm_id":"pressure-high","occurrence_id":"trip-1","note":"seen"}',
     );
 
     first.close();
     await vi.advanceTimersByTimeAsync(250);
     const second = MockWebSocket.instances[1]!;
     second.open();
+    client.ackAlarm("pressure-high", "trip-1", "late");
+    expect(second.sent.some((frame) => frame.includes("alarm.ack"))).toBe(false);
     expect(second.sent).toContain(
       '{"kind":"alarm.subscribe","project_id":"phase1-demo","priority_min":1,"priority_max":2}',
     );
@@ -511,6 +514,47 @@ describe("GatewayClient", () => {
     client.disconnect();
     vi.mocked(Math.random).mockRestore();
     vi.useRealTimers();
+  });
+
+  it("replays open occurrences only and resets them on alarm resync", () => {
+    const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
+    const options = { projectId: "station" };
+    client.connect();
+    const socket = MockWebSocket.instances.at(-1)!;
+    socket.open();
+    const deliver = (frame: object) => socket.onmessage?.(
+      new MessageEvent("message", { data: JSON.stringify(frame) }),
+    );
+    const trip = {
+      kind: "alarm.event", alarm_id: "pressure", label: "Pressure", priority: 1,
+      state: "active", tag_path: "tank/pressure", value: { type: "real", value: 15 },
+      quality: "good", transitioned_at_ms: 1, message: "High",
+    };
+    const remove = client.subscribeAlarms(options, vi.fn());
+    deliver({ ...trip, occurrence_id: "one", cleared_at_ms: 2 });
+    deliver({ ...trip, occurrence_id: "two" });
+    remove();
+    deliver({ ...trip, occurrence_id: "one", state: "cleared", acknowledged_at_ms: 3 });
+    const receive = vi.fn();
+    client.subscribeAlarms(options, receive);
+    expect(receive).toHaveBeenCalledExactlyOnceWith({ ...trip, occurrence_id: "two" });
+    client.ackAlarm("pressure", "one");
+    client.ackAlarm("other", "two");
+    client.ackAlarm("pressure", "");
+    deliver({ ...trip, occurrence_id: "two", state: "acked", acknowledged_at_ms: 4 });
+    client.ackAlarm("pressure", "two");
+    expect(socket.sent.some((frame) => frame.includes("alarm.ack"))).toBe(false);
+    deliver({ kind: "error", code: "alarm.resync_required", message: "lag" });
+    expect(client.state).toBe("reconnecting");
+    expect(socket.readyState).toBe(3);
+    client.connect();
+    const next = MockWebSocket.instances.at(-1)!;
+    next.open();
+    const late = vi.fn();
+    client.subscribeAlarms(options, late);
+    expect(late).not.toHaveBeenCalled();
+    expect(next.sent.map((frame) => JSON.parse(frame).kind)).toEqual(["alarm.subscribe"]);
+    client.disconnect();
   });
 });
 

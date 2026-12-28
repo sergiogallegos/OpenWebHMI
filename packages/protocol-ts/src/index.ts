@@ -383,7 +383,7 @@ export type ClientMessage =
       priority_min?: number | null;
       priority_max?: number | null;
     }
-  | { kind: "alarm.ack"; alarm_id: string; note?: string | null }
+  | { kind: "alarm.ack"; alarm_id: string; occurrence_id?: string; note?: string | null }
   | { kind: "script.subscribe"; project_id: string }
   | { kind: "script.unsubscribe"; project_id: string }
   | { kind: "tag.subscribe"; paths: string[] }
@@ -479,6 +479,7 @@ export type ServerMessage =
   | {
       kind: "alarm.event";
       alarm_id: string;
+      occurrence_id?: string;
       label: string;
       priority: number;
       state: AlarmState;
@@ -486,6 +487,8 @@ export type ServerMessage =
       value: TagValue;
       quality: Quality;
       activated_at_ms?: number | null;
+      cleared_at_ms?: number | null;
+      acknowledged_at_ms?: number | null;
       transitioned_at_ms: number;
       who?: string | null;
       note?: string | null;
@@ -648,6 +651,7 @@ export function isClientMessage(value: unknown): value is ClientMessage {
     case "alarm.ack":
       return (
         typeof value.alarm_id === "string" &&
+        validOccurrence(value.occurrence_id) &&
         ("note" in value
           ? value.note === null || typeof value.note === "string"
           : true)
@@ -808,6 +812,7 @@ export function isServerMessage(value: unknown): value is ServerMessage {
     case "alarm.event":
       return (
         typeof value.alarm_id === "string" &&
+        validOccurrence(value.occurrence_id) &&
         typeof value.label === "string" &&
         typeof value.priority === "number" &&
         Number.isFinite(value.priority) &&
@@ -816,6 +821,8 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         isTagValue(value.value) &&
         isQuality(value.quality) &&
         optionalFiniteNumber(value, "activated_at_ms") &&
+        optionalFiniteNumber(value, "cleared_at_ms") &&
+        optionalFiniteNumber(value, "acknowledged_at_ms") &&
         typeof value.transitioned_at_ms === "number" &&
         Number.isFinite(value.transitioned_at_ms) &&
         ("who" in value
@@ -1048,6 +1055,15 @@ function isAlarmState(value: unknown): value is AlarmState {
     value === "acked" ||
     value === "cleared"
   );
+}
+
+function validOccurrence(value: unknown): boolean {
+  return value === undefined || (typeof value === "string" && value.trim().length > 0);
+}
+
+/** Legacy frames can only distinguish definitions. Keep their keys separate. */
+export function alarmEventKey(event: { alarm_id: string; occurrence_id?: string }): string {
+  return JSON.stringify([event.alarm_id, event.occurrence_id]);
 }
 
 function optionalFiniteNumber(

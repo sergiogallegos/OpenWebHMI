@@ -84,6 +84,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
   const client = clientRef.current;
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("connecting");
+  const [operatorError, setOperatorError] = useState<string>();
   const [packId, setPackId] = useState<string | null>(null);
   const [projectTheme, setProjectTheme] = useState<string>();
   const logout = useCallback(() => {
@@ -104,6 +105,9 @@ function RuntimeSession({ reset }: { reset: () => void }) {
     const offError = client.onError((error) => {
       if (error.code === "auth.required") {
         logout();
+      } else if (error.code === "auth.forbidden" ||
+        (error.code.startsWith("alarm.") && error.code !== "alarm.resync_required")) {
+        setOperatorError(error.message);
       }
     });
     client.connect();
@@ -163,7 +167,8 @@ function RuntimeSession({ reset }: { reset: () => void }) {
     [client],
   );
   const ackAlarm = useCallback(
-    (alarmId: string, note?: string | null) => client.ackAlarm(alarmId, note),
+    (alarmId: string, occurrenceId: string, note?: string | null) =>
+      client.ackAlarm(alarmId, occurrenceId, note),
     [client],
   );
   const readHistory = useCallback(
@@ -239,6 +244,12 @@ function RuntimeSession({ reset }: { reset: () => void }) {
         </div>
       ) : null}
 
+      {operatorError && (
+        <div role="alert" style={styles.banner}>
+          {operatorError} <button type="button" onClick={() => setOperatorError(undefined)}>Dismiss</button>
+        </div>
+      )}
+
       {error ? (
         <section role="alert" style={styles.error}>
           {error}
@@ -256,7 +267,7 @@ function RuntimeSession({ reset }: { reset: () => void }) {
           boundValues={boundValues}
           onWriteTag={monitorOnly ? () => {} : writeTag}
           onSubscribeAlarms={subscribeAlarms}
-          onAckAlarm={monitorOnly ? () => {} : ackAlarm}
+          onAckAlarm={monitorOnly ? undefined : ackAlarm}
           onReadHistory={readHistory}
           packId={packId}
         />

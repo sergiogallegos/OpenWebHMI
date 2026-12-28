@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use futures_util::{SinkExt, StreamExt};
-use openwebhmi_alarm_engine::{AlarmEngineHandle, AlarmEvent, AlarmJournal};
+use openwebhmi_alarm_engine::{AckError, AlarmEngineHandle, AlarmEvent, AlarmJournal};
 use openwebhmi_audit_log::{
     AuditEntry as StoredAuditEntry, AuditEvent, AuditLog, AuditQuery as StoredAuditQuery,
     UserAdminAction, WriteSource,
@@ -874,19 +874,30 @@ where
                 {
                     continue;
                 }
-                let rx = match engine.lock() {
-                    Ok(engine) => engine.subscribe_events(),
-                    Err(_) => {
+                let engine = engine.clone();
+                let requested = project_id.clone();
+                let subscription = tokio::task::spawn_blocking(move || {
+                    let engine = engine.lock().ok()?;
+                    if !engine.project_id().is_empty() && engine.project_id() != requested {
+                        return None;
+                    }
+                    engine.subscribe_with_snapshot().ok()
+                })
+                .await;
+                let (initial, rx) = match subscription {
+                    Ok(Some(subscription)) => subscription,
+                    _ => {
                         send_error(
                             &out_tx,
                             "alarm.unavailable",
-                            "alarm engine lock poisoned".into(),
+                            "alarm project unavailable".into(),
                         );
                         continue;
                     }
                 };
                 let handle = spawn_alarm_forwarder(
                     project_id.clone(),
+                    initial,
                     rx,
                     priority_min.unwrap_or(1),
                     priority_max.unwrap_or(5),
@@ -894,7 +905,11 @@ where
                 );
                 subscriptions.alarms.insert(project_id, handle);
             }
-            ClientMessage::AlarmAck { alarm_id, note } => {
+            ClientMessage::AlarmAck {
+                alarm_id,
+                occurrence_id,
+                note,
+            } => {
                 if !authorize(
                     &out_tx,
                     auth.as_ref(),
@@ -911,22 +926,36 @@ where
                     );
                     continue;
                 };
+                let Some(occurrence_id) = occurrence_id.filter(|id| !id.trim().is_empty()) else {
+                    send_error(
+                        &out_tx,
+                        "alarm.occurrence_required",
+                        "select an alarm occurrence before acknowledging".into(),
+                    );
+                    continue;
+                };
                 let engine = engine.clone();
-                let who = session
-                    .as_ref()
-                    .map(|session| session.username.clone())
-                    .unwrap_or_else(|| "anonymous".to_string());
+                let Some(who) = session.as_ref().map(|session| session.username.clone()) else {
+                    send_error(
+                        &out_tx,
+                        "auth.required",
+                        "alarm acknowledgment requires a signed-in operator".into(),
+                    );
+                    continue;
+                };
                 let ack_result = tokio::task::spawn_blocking(move || match engine.lock() {
-                    Ok(engine) => {
-                        engine.ack(&alarm_id, &who, note);
-                        Ok(())
-                    }
-                    Err(_) => Err(anyhow::anyhow!("alarm engine lock poisoned")),
+                    Ok(engine) => engine.ack_occurrence(&alarm_id, &occurrence_id, &who, note),
+                    Err(_) => Err(AckError::Journal),
                 })
                 .await;
                 match ack_result {
                     Ok(Ok(())) => {}
-                    Ok(Err(err)) => send_error(&out_tx, "alarm.ack", err.to_string()),
+                    Ok(Err(err @ AckError::Stale)) => {
+                        send_error(&out_tx, "alarm.stale", err.to_string())
+                    }
+                    Ok(Err(err @ AckError::Journal)) => {
+                        send_error(&out_tx, "alarm.journal", err.to_string())
+                    }
                     Err(err) => {
                         warn!(error = %err, "alarm ack task failed");
                         send_error(&out_tx, "alarm.ack", "internal alarm error".into());
@@ -2747,20 +2776,36 @@ fn spawn_forwarder(path: TagPath, store: TagStore, out_tx: OutboundTx) -> Forwar
 
 fn spawn_alarm_forwarder(
     project_id: String,
+    initial: Vec<AlarmEvent>,
     mut rx: tokio::sync::broadcast::Receiver<AlarmEvent>,
     priority_min: u8,
     priority_max: u8,
     out_tx: OutboundTx,
 ) -> Forwarder {
     Forwarder::new(tokio::spawn(async move {
+        let visible = |event: &AlarmEvent| (priority_min..=priority_max).contains(&event.priority);
+        for event in initial.into_iter().filter(visible) {
+            if out_tx.send(alarm_event_to_message(event)).await.is_err() {
+                return;
+            }
+        }
         loop {
             match rx.recv().await {
-                Ok(event) if event.priority >= priority_min && event.priority <= priority_max => {
-                    try_send_message(&out_tx, alarm_event_to_message(event));
+                Ok(event) if visible(&event) => {
+                    if out_tx.send(alarm_event_to_message(event)).await.is_err() {
+                        break;
+                    }
                 }
                 Ok(_) => {}
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
                     warn!(%project_id, skipped, "alarm subscriber lagged");
+                    let _ = out_tx
+                        .send(ServerMessage::Error {
+                            code: "alarm.resync_required".into(),
+                            message: "alarm events missed, reconnect for a fresh snapshot".into(),
+                        })
+                        .await;
+                    break;
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
@@ -2846,6 +2891,9 @@ fn script_status_wire(status: ScriptStatus) -> &'static str {
 
 fn alarm_event_to_message(event: AlarmEvent) -> ServerMessage {
     ServerMessage::AlarmEvent {
+        occurrence_id: Some(event.occurrence_id),
+        cleared_at_ms: event.cleared_at_ms,
+        acknowledged_at_ms: event.acknowledged_at_ms,
         alarm_id: event.alarm_id,
         label: event.label,
         priority: event.priority,

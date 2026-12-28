@@ -92,7 +92,7 @@ export type RuntimeContext = {
     options: AlarmSubscribeOptions,
     callback: (event: AlarmEvent) => void,
   ) => () => void;
-  onAckAlarm?: (alarmId: string, note?: string | null) => void;
+  onAckAlarm?: (alarmId: string, occurrenceId: string, note?: string | null) => void;
 };
 
 export type DesignerContext = {

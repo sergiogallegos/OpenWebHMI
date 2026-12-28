@@ -1,6 +1,7 @@
 import { ReportRequests } from "@openwebhmi/component-library";
 import type { MachineAction } from "@openwebhmi/component-library";
 import {
+  alarmEventKey,
   isServerMessage,
   type ClientMessage,
   type HistoryPoint,
@@ -102,6 +103,7 @@ export class GatewayClient {
   private readonly viewCallbacks = new Map<string, Set<ViewCallback>>();
   private readonly projectCallbacks = new Map<string, Set<ProjectChangeCallback>>();
   private readonly alarmCallbacks = new Map<string, AlarmSubscription>();
+  private readonly openAlarms = new Map<string, AlarmEvent>();
   private readonly errorCallbacks = new Set<ErrorCallback>();
   private readonly pendingHistory = new Map<
     string,
@@ -412,6 +414,10 @@ export class GatewayClient {
       this.send(alarmSubscribeMessage(subscription.options));
     }
 
+    // A shared gateway subscription can outlive an individual table or banner.
+    for (const event of this.openAlarms.values()) {
+      if (alarmMatches(event, subscription.options)) callback(event);
+    }
     return () => this.unsubscribeAlarms(options, callback);
   }
 
@@ -433,8 +439,12 @@ export class GatewayClient {
     }
   }
 
-  ackAlarm(alarmId: string, note?: string | null) {
-    this.send({ kind: "alarm.ack", alarm_id: alarmId, note: note ?? null });
+  ackAlarm(alarmId: string, occurrenceId: string, note?: string | null) {
+    if (this.state !== "connected" || !occurrenceId?.trim()) return;
+    const target = { alarm_id: alarmId, occurrence_id: occurrenceId };
+    const event = this.openAlarms.get(alarmEventKey(target));
+    if (event?.state !== "active" || event.acknowledged_at_ms != null) return;
+    this.send({ kind: "alarm.ack", ...target, note: note ?? null });
   }
 
   readHistory(options: HistoryReadOptions): Promise<HistoryPoint[]> {
@@ -582,7 +592,8 @@ export class GatewayClient {
         this.dispatchAlarmEvent(parsed);
         break;
       case "error":
-        this.rejectOldestHistory(parsed);
+        if (parsed.code === "alarm.resync_required") this.scheduleReconnect();
+        else if (!parsed.code.startsWith("alarm.")) this.rejectOldestHistory(parsed);
         for (const callback of this.errorCallbacks) {
           callback(parsed);
         }
@@ -636,6 +647,9 @@ export class GatewayClient {
   }
 
   private dispatchAlarmEvent(event: AlarmEvent) {
+    const key = alarmEventKey(event);
+    if (event.state === "active" || event.state === "acked") this.openAlarms.set(key, event);
+    else this.openAlarms.delete(key);
     for (const subscription of this.alarmCallbacks.values()) {
       if (!alarmMatches(event, subscription.options)) {
         continue;
@@ -744,6 +758,7 @@ export class GatewayClient {
   private setState(state: ConnectionState) {
     this.currentState = state;
     if (state !== "connected") {
+      this.openAlarms.clear();
       this.markBindingsBad();
       this.reports.close();
       this.clearCommands();

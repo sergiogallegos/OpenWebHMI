@@ -103,6 +103,12 @@ pub struct ActiveAlarm {
 /// Alarm event emitted to clients and journaled on transitions.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct AlarmEvent {
+    /// Stable identity of this trip across restarts and recurrence.
+    pub occurrence_id: String,
+    /// First good normal reading, even if awaiting acknowledgment.
+    pub cleared_at_ms: Option<u64>,
+    /// Committed acknowledgment time.
+    pub acknowledged_at_ms: Option<u64>,
     /// Alarm id.
     pub alarm_id: String,
     /// Alarm label.

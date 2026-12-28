@@ -27,7 +27,7 @@ type ViewRendererProps = Pick<RuntimeContext, "cameras" | "operatorSession" | "m
     options: AlarmSubscribeOptions,
     callback: (event: AlarmEvent) => void,
   ) => () => void;
-  onAckAlarm: (alarmId: string, note?: string | null) => void;
+  onAckAlarm?: RuntimeContext["onAckAlarm"];
   onReadHistory: (options: HistoryReadOptions) => Promise<HistoryPoint[]>;
   packId?: string | null;
 };

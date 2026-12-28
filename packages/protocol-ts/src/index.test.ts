@@ -282,6 +282,27 @@ describe("ServerMessage parsing", () => {
     ).toBe(true);
   });
 
+  it("validates occurrence fields while retaining legacy alarm frames", () => {
+    const ack = { kind: "alarm.ack", alarm_id: "pressure", occurrence_id: "trip-1" };
+    const event = {
+      ...ack, kind: "alarm.event", label: "Pressure", state: "active", priority: 2,
+      tag_path: "tank/pressure", value: { type: "real", value: 0 }, quality: "good",
+      activated_at_ms: 10, cleared_at_ms: 20, acknowledged_at_ms: null,
+      transitioned_at_ms: 20, message: "High pressure",
+    };
+    expect(isClientMessage(ack)).toBe(true);
+    expect(isServerMessage(event)).toBe(true);
+    for (const occurrence_id of ["", "  ", null, 54]) {
+      expect(isClientMessage({ ...ack, occurrence_id })).toBe(false);
+      expect(isServerMessage({ ...event, occurrence_id })).toBe(false);
+    }
+    for (const field of ["cleared_at_ms", "acknowledged_at_ms"]) {
+      expect(isServerMessage({ ...event, [field]: "0" })).toBe(false);
+      expect(isServerMessage({ ...event, [field]: Infinity })).toBe(false);
+      expect(isServerMessage({ ...event, [field]: 0 })).toBe(true);
+    }
+  });
+
   it("parses alarm.event into a typed value", () => {
     expect(
       isServerMessage({

@@ -1,10 +1,32 @@
 import { projectPalettes } from "@openwebhmi/component-library";
 /* @vitest-environment jsdom */
 import { describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { GatewayClient } from "../gatewayClient";
 import { DEFAULT_THEME } from "@openwebhmi/protocol";
 import { App, applyRuntimeTheme, removeRuntimeTheme } from "../App";
+
+it("shows alarm rejections without dismissing the operator's session", () => {
+  localStorage.setItem("openwebhmi.sessionToken", "test-session");
+  vi.spyOn(GatewayClient.prototype, "connect").mockImplementation(() => {});
+  const errors = vi.spyOn(GatewayClient.prototype, "onError");
+  try {
+    render(<App />);
+    for (const code of ["alarm.stale", "alarm.journal", "alarm.unavailable"]) {
+      act(() => {
+        for (const [notify] of errors.mock.calls) notify({ kind: "error", code, message: "Review alarms" });
+      });
+      expect(screen.getByRole("alert").textContent).toContain("Review alarms");
+      fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
+    }
+  } finally {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  }
+});
 
 it("signs in, clears the local session and returns to login on logout", async () => {
   const login = vi.spyOn(GatewayClient.prototype, "login").mockResolvedValue({

@@ -750,6 +750,7 @@ async fn websocket_gateway_forwards_alarm_events_with_priority_filter() {
     match next_message(&mut ws, Duration::from_millis(500)).await {
         ServerMessage::AlarmEvent {
             alarm_id,
+            occurrence_id: Some(occurrence_id),
             priority,
             state,
             ..
@@ -757,6 +758,19 @@ async fn websocket_gateway_forwards_alarm_events_with_priority_filter() {
             assert_eq!(alarm_id, "pressure-high");
             assert_eq!(priority, 2);
             assert_eq!(state, openwebhmi_protocol::AlarmState::Active);
+            send_client(
+                &mut ws,
+                ClientMessage::AlarmAck {
+                    alarm_id,
+                    occurrence_id: Some(occurrence_id),
+                    note: None,
+                },
+            )
+            .await;
+            assert!(
+                matches!(next_message(&mut ws, Duration::from_millis(500)).await,
+                ServerMessage::Error { code, .. } if code == "auth.required")
+            );
         }
         other => panic!("expected alarm.event, got {other:?}"),
     }

@@ -1,8 +1,9 @@
 /* @vitest-environment jsdom */
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AlarmTable } from "../AlarmTable";
+import { AlarmBanner } from "../AlarmBanner";
 import type { AlarmEvent, RuntimeContext } from "../../types";
 
 const runtimeContext: RuntimeContext = {
@@ -15,6 +16,82 @@ afterEach(() => {
 });
 
 describe("AlarmTable", () => {
+  it("targets the selected trip across a recurrence without reusing another note", () => {
+    const listeners = new Set<(value: AlarmEvent) => void>();
+    const onSubscribeAlarms = vi.fn<NonNullable<RuntimeContext["onSubscribeAlarms"]>>((_, callback) => {
+      listeners.add(callback);
+      return () => listeners.delete(callback);
+    });
+    const onAckAlarm = vi.fn();
+    const panel = (connected: boolean) => {
+      const context = { ...runtimeContext, connected, projectId: "station", onSubscribeAlarms, onAckAlarm };
+      return (
+        <>
+          <AlarmTable.Render props={{ ...AlarmTable.defaultProps, maxEvents: 1 }} bindings={{}} context={context} />
+          <AlarmBanner.Render props={AlarmBanner.defaultProps} bindings={{}} context={context} />
+        </>
+      );
+    };
+    const { rerender } = render(panel(true));
+    const emit = (overrides: Partial<AlarmEvent>) => act(() => {
+      for (const receive of listeners) receive(event(overrides));
+    });
+    const first = { occurrence_id: "trip-one", cleared_at_ms: 2_000 };
+    const second = { occurrence_id: "trip-two", activated_at_ms: 3_000 };
+    emit(first);
+    const firstRow = screen.getByRole("row", { name: /Normal · needs ack/ });
+    fireEvent.click(firstRow);
+    const note = () => screen.getByLabelText<HTMLInputElement>("Ack note");
+    fireEvent.change(note(), { target: { value: "Inspect first" } });
+    emit(second);
+    const secondRow = screen.getByRole("row", { name: /active/ });
+    expect(screen.getByRole("button", { name: "warning alarms" }).textContent).toContain("2");
+    expect(note().value).toBe("Inspect first");
+    fireEvent.click(screen.getByRole("button", { name: "Ack" }));
+    expect(onAckAlarm).toHaveBeenCalledExactlyOnceWith("alarm", "trip-one", "Inspect first");
+    expect(note().value).toBe("Inspect first");
+    fireEvent.change(note(), { target: { value: "Unrelated text" } });
+    fireEvent.click(secondRow);
+    expect(note().value).toBe("");
+    emit({ occurrence_id: "old", state: "cleared" });
+    expect(firstRow.isConnected).toBe(true);
+    emit({ ...first, state: "cleared", acknowledged_at_ms: 4_000 });
+    expect(firstRow.isConnected).toBe(false);
+    expect(secondRow.isConnected).toBe(true);
+    expect(screen.getByRole("button", { name: "warning alarms" }).textContent).toContain("1");
+    expect(onSubscribeAlarms.mock.calls.map(([options]) => options.projectId)).toEqual(["station", "station"]);
+    rerender(panel(false));
+    expect(screen.queryByLabelText("Ack note")).toBeNull();
+    expect(secondRow.isConnected).toBe(false);
+    expect(screen.queryByRole("button", { name: "warning alarms" })).toBeNull();
+    rerender(panel(true));
+    emit(second);
+    expect(screen.getAllByRole("row", { name: /Pressure/ })).toHaveLength(1);
+    expect(screen.queryByLabelText("Ack note")).toBeNull();
+    expect(onAckAlarm).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables legacy and already acknowledged rows including direct form submission", () => {
+    const onAck = vi.fn();
+    const table = (alarm: AlarmEvent) => (
+      <AlarmTable.Render
+        props={{ ...AlarmTable.defaultProps, events: [alarm], onAck }}
+        bindings={{}}
+        context={runtimeContext}
+      />
+    );
+    const { rerender } = render(table(event({})));
+    for (const value of [event({}), event({ occurrence_id: "two", state: "acked" }),
+      event({ occurrence_id: "three", acknowledged_at_ms: 2_000 })]) {
+      rerender(table(value));
+      fireEvent.click(screen.getByRole("row", { name: /Pressure/ }));
+      const button = screen.getByRole<HTMLButtonElement>("button", { name: "Ack" });
+      expect(button.disabled).toBe(true);
+      fireEvent.submit(button.form!);
+    }
+    expect(onAck).not.toHaveBeenCalled();
+  });
+
   it("shows same-state quality changes without clearing the active alarm", () => {
     let receive!: (event: AlarmEvent) => void;
     render(
@@ -65,7 +142,7 @@ describe("AlarmTable", () => {
     await user.type(screen.getByLabelText("Ack note"), "checked");
     await user.click(screen.getByRole("button", { name: "Ack" }));
 
-    expect(onAck).toHaveBeenCalledWith("pressure-high", "checked");
+    expect(onAck).toHaveBeenCalledWith("pressure-high", "trip-1", "checked");
   });
 
   it("priority filtering hides out-of-range rows", async () => {
@@ -95,6 +172,7 @@ const events: AlarmEvent[] = [
   }),
   event({
     alarm_id: "pressure-high",
+    occurrence_id: "trip-1",
     label: "High pressure",
     priority: 1,
     value: { type: "real", value: 250 },

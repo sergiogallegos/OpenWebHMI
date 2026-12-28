@@ -103,7 +103,7 @@ The [shared-server pilot](roadmap.md#shared-server-pilot) is pending. Windows de
 | Priority / severity | ✅ | ✅ | 🟢 v1 |
 | Alarm journal (history) | ✅ | ✅ | 🟢 v1 |
 | AlarmTable / live alarm view | ✅ | ✅ | 🟢 v1 |
-| Acknowledgement with note | ✅ | ✅ | 🟢 v1 target. Acknowledgment currently identifies a definition. FD adds durable occurrence IDs and duplicate handling across sessions. |
+| Acknowledgement with note | ✅ | ✅ | 🟢 v1 target. [Durable occurrence IDs](architecture.md#alarm-journal-migration-and-recovery) separate recurring trips. Windows simulator checks covered restart and competing operators. |
 | Alarm shelving | ✅ | ✅ | 🟡 post-1.0 |
 | Pipeline notifications (email) | ✅ | ✅ | 🟡 post-1.0 |
 | Pipeline notifications (SMS, voice) | ✅ (Voice module) | ❔ | 🔵 maybe |

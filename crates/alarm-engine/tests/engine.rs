@@ -3,8 +3,8 @@ use std::thread;
 use std::time::Duration;
 
 use openwebhmi_alarm_engine::{
-    AlarmCondition, AlarmDefinition, AlarmJournal, AlarmState, AlarmTransition, evaluate,
-    spawn_alarm_engine,
+    AckError, AlarmCondition, AlarmDefinition, AlarmJournal, AlarmState, AlarmTransition, evaluate,
+    spawn_alarm_engine, spawn_project_alarm_engine,
 };
 use openwebhmi_protocol::{Quality, TagValue};
 use openwebhmi_tag_engine::TagStore;
@@ -180,6 +180,114 @@ async fn stale_input_cannot_activate_or_acknowledge_as_good() {
 }
 
 #[tokio::test]
+async fn restored_ack_is_scoped_to_the_project_and_occurrence() {
+    let journal = AlarmJournal::memory().unwrap();
+    let store = TagStore::new();
+    let mut engine = spawn_project_alarm_engine(
+        "cell".into(),
+        store.clone(),
+        journal.clone(),
+        vec![definition(true)],
+    );
+    let mut events = engine.subscribe_events();
+    let tag = "rockwell-1/Pressure";
+    store.publish(tag, TagValue::Real(251.0), Quality::Good);
+    let original = next_event(&mut events).await;
+    engine
+        .ack_occurrence(
+            "pressure-high",
+            &original.occurrence_id,
+            "operator",
+            Some("reviewed".into()),
+        )
+        .unwrap();
+    let acknowledged = next_event(&mut events).await;
+    engine.abort();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("snapshot.sqlite");
+    journal.backup_to_path(&path).unwrap();
+    let restored = AlarmJournal::memory().unwrap();
+    restored.restore_from_path(&path).unwrap();
+    let other = spawn_project_alarm_engine(
+        "other".into(),
+        TagStore::new(),
+        restored.clone(),
+        vec![definition(true)],
+    );
+    assert!(matches!(
+        other.ack_occurrence("pressure-high", &original.occurrence_id, "other", None),
+        Err(AckError::Stale)
+    ));
+    assert!(other.subscribe_with_snapshot().unwrap().0.is_empty());
+    let store = TagStore::new();
+    let engine = spawn_project_alarm_engine(
+        "cell".into(),
+        store.clone(),
+        restored.clone(),
+        vec![definition(true)],
+    );
+    let (initial, mut events) = engine.subscribe_with_snapshot().unwrap();
+    let recovered = match initial.first() {
+        Some(event) => event.clone(),
+        None => next_event(&mut events).await,
+    };
+    assert_eq!(recovered.state, AlarmState::Acked);
+    assert_eq!(recovered.quality, Quality::Stale);
+    assert_eq!(recovered.occurrence_id, original.occurrence_id);
+    assert_eq!(
+        recovered.acknowledged_at_ms,
+        acknowledged.acknowledged_at_ms
+    );
+    assert_eq!(recovered.who, acknowledged.who);
+    assert_eq!(recovered.note, acknowledged.note);
+    assert!(matches!(
+        engine.ack_occurrence("pressure-high", &original.occurrence_id, "retry", None),
+        Err(AckError::Stale)
+    ));
+    store.publish(tag, TagValue::Real(251.0), Quality::Good);
+    assert_eq!(next_event(&mut events).await.quality, Quality::Good);
+    store.publish(tag, TagValue::Real(0.0), Quality::Good);
+    let clear = next_event(&mut events).await;
+    assert_eq!(clear.state, AlarmState::Cleared);
+    assert_eq!(clear.occurrence_id, original.occurrence_id);
+    assert!(engine.subscribe_with_snapshot().unwrap().0.is_empty());
+    let rows = restored
+        .read_alarm_for_project("pressure-high", "cell")
+        .unwrap();
+    assert_eq!(rows.len(), 3);
+    assert!(
+        rows.iter()
+            .all(|row| row.occurrence_id.as_ref() == Some(&original.occurrence_id))
+    );
+}
+
+#[tokio::test]
+async fn failed_ack_journal_write_does_not_publish_or_consume_ack() {
+    let store = TagStore::new();
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("alarms.sqlite");
+    let journal = AlarmJournal::open(&path).unwrap();
+    let engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(true)]);
+    let mut events = engine.subscribe_events();
+    store.publish("rockwell-1/Pressure", TagValue::Real(250.0), Quality::Good);
+    let active = next_event(&mut events).await;
+    let database = rusqlite::Connection::open(path).unwrap();
+    database.execute_batch("CREATE TRIGGER fail_ack BEFORE INSERT ON alarm_journal BEGIN SELECT RAISE(ABORT, 'full'); END;").unwrap();
+    assert!(matches!(
+        engine.ack_occurrence("pressure-high", &active.occurrence_id, "first", None),
+        Err(AckError::Journal)
+    ));
+    assert!(events.is_empty());
+    database.execute_batch("DROP TRIGGER fail_ack").unwrap();
+    engine.ack("pressure-high", "retry", None);
+    let ack = events.try_recv().unwrap();
+    assert_eq!(ack.state, AlarmState::Acked);
+    assert_eq!(ack.activated_at_ms, active.activated_at_ms);
+    assert_eq!(ack.who.as_deref(), Some("retry"));
+    assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 2);
+}
+
+#[tokio::test]
 async fn simultaneous_operators_record_only_the_winning_ack() {
     let store = TagStore::new();
     let journal = AlarmJournal::memory().unwrap();
@@ -248,8 +356,15 @@ async fn queued_normalization_precedes_ack_without_acknowledging_the_next_trip()
     engine.ack("pressure-high", "first", None);
     engine.ack("pressure-high", "second", None);
     store.publish(path, TagValue::Real(260.0), Quality::Good);
-    assert_eq!(events.try_recv().unwrap().state, AlarmState::Cleared);
-    assert_eq!(next_event(&mut events).await.state, AlarmState::Active);
+    let normalized = events.try_recv().unwrap();
+    assert_eq!(normalized.state, AlarmState::Active);
+    assert!(normalized.cleared_at_ms.is_some());
+    let cleared = events.try_recv().unwrap();
+    assert_eq!(cleared.state, AlarmState::Cleared);
+    assert_eq!(normalized.occurrence_id, cleared.occurrence_id);
+    let next = next_event(&mut events).await;
+    assert_eq!(next.state, AlarmState::Active);
+    assert_ne!(next.occurrence_id, cleared.occurrence_id);
     assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 3);
 }
 
