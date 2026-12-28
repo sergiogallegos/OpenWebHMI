@@ -4,7 +4,7 @@ pub mod revisions;
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{ErrorKind, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,6 +23,7 @@ use crate::types::{
 use crate::version::{ChangeAction, ProjectChange};
 
 const CHANGE_CAPACITY: usize = 1024;
+static NEXT_TEMPORARY_FILE: AtomicU64 = AtomicU64::new(0);
 
 /// Project artifact selector.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -589,18 +590,44 @@ impl ProjectStore {
     }
 
     fn atomic_write(&self, path: &Path, bytes: &[u8]) -> anyhow::Result<()> {
-        let tmp = self.checked_path(path.with_extension(format!(
-            "{}tmp",
-            path.extension()
-                .and_then(|ext| ext.to_str())
-                .map(|ext| format!("{ext}."))
-                .unwrap_or_default()
-        )))?;
-        fs::write(&tmp, bytes)?;
-        if path.exists() {
-            let _ = fs::remove_file(path);
+        let parent = self.resolve_path(path.parent().context("artifact path has no parent")?)?;
+        let (temporary, mut file) = loop {
+            let nonce = NEXT_TEMPORARY_FILE.fetch_add(1, Ordering::Relaxed);
+            let name = format!(".openwebhmi-{}-{nonce}.tmp", std::process::id());
+            // Script source paths can have arbitrary extensions, including .tmp.
+            if path
+                .file_name()
+                .is_some_and(|target| target.eq_ignore_ascii_case(&name))
+            {
+                continue;
+            }
+            let candidate = parent.join(name);
+            // A reused process ID can still have staging files from an interrupted save.
+            match fs::File::create_new(&candidate) {
+                Ok(file) => break (candidate, file),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+                Err(error) => {
+                    return Err(error).with_context(|| format!("failed to stage {path:?}"));
+                }
+            }
+        };
+        let result = (|| {
+            file.write_all(bytes)?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&temporary, path)
+        })();
+        if let Err(error) = result {
+            let _ = fs::remove_file(&temporary);
+            return Err(error).with_context(|| format!("failed to replace {path:?}"));
         }
-        fs::rename(&tmp, path)?;
+
+        // The rename has committed. Some Unix filesystems reject directory sync,
+        // and Windows has no portable directory flush through std.
+        #[cfg(unix)]
+        if let Ok(directory) = fs::File::open(parent) {
+            let _ = directory.sync_all();
+        }
         Ok(())
     }
 

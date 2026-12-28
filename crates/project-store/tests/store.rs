@@ -1,4 +1,6 @@
-use std::sync::Arc;
+#[cfg(windows)]
+use std::os::windows::fs::OpenOptionsExt;
+use std::sync::{Arc, Barrier};
 
 use openwebhmi_project_store::{
     ArtifactKind, Binding, BindingSource, ChangeAction, Component, ProjectStore, RevisionAction,
@@ -316,6 +318,57 @@ async fn concurrent_saves_do_not_lose_version_updates() {
     assert_eq!(store.list().unwrap()[0].version, 2);
 }
 
+#[tokio::test]
+async fn concurrent_saves_replace_the_same_view_without_sharing_staging_files() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    store
+        .save_artifact("p", ArtifactKind::ProjectMeta, meta_body())
+        .unwrap();
+    let kind = ArtifactKind::View { id: "home".into() };
+    store
+        .save_artifact("p", kind.clone(), json!(sample_view()))
+        .unwrap();
+    let views = dir.path().join("p/views");
+    let legacy = views.join("home.json.tmp");
+    std::fs::write(&legacy, "another writer").unwrap();
+
+    let bodies = (0..4)
+        .map(|index| {
+            let mut view = sample_view();
+            view.title = format!("Writer {index}");
+            view.root.props = json!({"payload": index.to_string().repeat(16_384)});
+            json!(view)
+        })
+        .collect::<Vec<_>>();
+    // Clones share the writer lock. Separate stores exercise competing replacements.
+    let stores = (0..bodies.len())
+        .map(|_| ProjectStore::open(dir.path()).unwrap())
+        .collect::<Vec<_>>();
+    let barrier = Arc::new(Barrier::new(bodies.len()));
+    let mut writers = Vec::new();
+    for (writer, body) in stores.into_iter().zip(&bodies) {
+        let barrier = Arc::clone(&barrier);
+        let kind = kind.clone();
+        let body = body.clone();
+        writers.push(task::spawn_blocking(move || {
+            barrier.wait();
+            writer.save_artifact("p", kind, body)
+        }));
+    }
+    for writer in writers {
+        writer.await.unwrap().unwrap();
+    }
+    let committed = store.read_artifact("p", kind).unwrap().unwrap();
+    assert!(bodies.contains(&committed));
+    let loaded = store.load("p").unwrap();
+    assert_eq!(loaded.version, 2 + bodies.len() as u64);
+    assert_eq!(json!(loaded.views), json!([committed]));
+    assert_eq!(std::fs::read_to_string(&legacy).unwrap(), "another writer");
+    std::fs::remove_file(legacy).unwrap();
+    assert_eq!(std::fs::read_dir(views).unwrap().count(), 1);
+}
+
 #[test]
 fn stray_tmp_file_does_not_replace_committed_artifact() {
     let dir = tempdir().unwrap();
@@ -324,9 +377,84 @@ fn stray_tmp_file_does_not_replace_committed_artifact() {
         .save_artifact("p", ArtifactKind::ProjectMeta, meta_body())
         .unwrap();
     let project_path = dir.path().join("p/project.toml");
-    std::fs::write(project_path.with_extension("toml.tmp"), "not valid").unwrap();
+    let interrupted = [
+        project_path.with_extension("toml.tmp"),
+        project_path.with_file_name(".openwebhmi-4321-7.tmp"),
+    ];
+    for path in &interrupted {
+        std::fs::write(path, "name = \"incomplete").unwrap();
+    }
 
     assert_eq!(store.load("p").unwrap().name, "Demo");
+    let mut replacement = meta_body();
+    replacement["name"] = json!("Replacement");
+    store
+        .save_artifact("p", ArtifactKind::ProjectMeta, replacement)
+        .unwrap();
+    assert_eq!(store.load("p").unwrap().name, "Replacement");
+    for path in interrupted {
+        assert_eq!(
+            std::fs::read_to_string(path).unwrap(),
+            "name = \"incomplete"
+        );
+    }
+}
+
+#[test]
+fn failed_replacement_cleans_up_only_its_own_temporary_file() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    store
+        .save_artifact("p", ArtifactKind::ProjectMeta, meta_body())
+        .unwrap();
+    let parent = dir.path().join("p/tags");
+    // Replacing a directory with a regular file fails even under elevated privileges.
+    let destination = parent.join("tags.json");
+    std::fs::create_dir_all(&destination).unwrap();
+    let other = parent.join(".openwebhmi-4321-7.tmp");
+    std::fs::write(&other, "pending").unwrap();
+    assert!(
+        store
+            .save_artifact("p", ArtifactKind::Tags, json!([]))
+            .is_err()
+    );
+    assert!(destination.is_dir());
+    assert_eq!(std::fs::read_to_string(other).unwrap(), "pending");
+    assert_eq!(std::fs::read_dir(parent).unwrap().count(), 2);
+}
+
+#[cfg(windows)]
+#[test]
+fn locked_artifact_preserves_committed_version_and_allows_retry_after_release() {
+    let dir = tempdir().unwrap();
+    let store = ProjectStore::open(dir.path()).unwrap();
+    let version = store
+        .save_artifact("p", ArtifactKind::ProjectMeta, meta_body())
+        .unwrap();
+    let parent = dir.path().join("p");
+    let initial_entries = std::fs::read_dir(&parent).unwrap().count();
+    let reader = std::fs::OpenOptions::new()
+        .read(true)
+        .share_mode(0x1 | 0x2) // FILE_SHARE_READ | FILE_SHARE_WRITE, deliberately excluding delete.
+        .open(parent.join("project.toml"))
+        .unwrap();
+    let mut replacement = meta_body();
+    replacement["name"] = json!("Replacement");
+    assert!(
+        store
+            .save_artifact("p", ArtifactKind::ProjectMeta, replacement.clone())
+            .is_err()
+    );
+    assert_eq!(store.load("p").unwrap().name, "Demo");
+    assert_eq!(store.list().unwrap()[0].version, version);
+    assert_eq!(std::fs::read_dir(&parent).unwrap().count(), initial_entries);
+    drop(reader);
+    let next = store
+        .save_artifact("p", ArtifactKind::ProjectMeta, replacement)
+        .unwrap();
+    assert_eq!(next, version + 1);
+    assert_eq!(store.load("p").unwrap().name, "Replacement");
+    assert_eq!(std::fs::read_dir(parent).unwrap().count(), initial_entries);
 }
 
 #[test]

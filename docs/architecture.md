@@ -310,6 +310,12 @@ A replacement restore loads outstanding state on engine startup. Restart the gat
 
 [Screen revisions](screen-revisions.md) describe the opt-in SQLite overlay for published titles and static label text, including its backup and legacy editing limits.
 
+#### Single-file saves
+
+The project store creates an exclusive temporary file beside the destination, writes and syncs its contents, then renames it directly over the destination. On filesystems with atomic replacement, a reader opening an existing artifact sees the previous file or the complete replacement. A failed replacement leaves the previous file in place. The writer tries to remove only its own temporary file. After an interruption, loading a project ignores leftover staging files.
+
+On Unix the store also attempts to sync the containing directory. Some filesystems reject this operation, and Rust's standard library has no portable Windows directory flush. A successful save therefore cannot guarantee that a rename survives sudden power loss on every platform. SQLite version updates and change notifications follow replacement. An interruption between those steps can leave metadata behind the file. Each file commits independently.
+
 ### 4.9 Auth (`crates/auth`)
 
 - v1: username/password (bcrypt), session tokens (JWT), 4 built-in roles: `Administrator, Designer, Operator, Viewer`.
@@ -442,7 +448,7 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 | Script error | Caught by worker; written to script log; tag value unaffected. Worker process restarts on segfault. |
 | Gateway crash | Runtime reconnects and resubscribes. Windows simulation verified separate alarm trips across restart with competing operators. Committed command decisions survive reopening the audit store within retention. A missing decision leaves the outcome unknown. Runtime never automatically resends a named action. A multi-session crash during dispatch remains untested. |
 | Client disconnect | The gateway releases the session's subscriptions. Project driver polling runs independently of the browser count. |
-| Project corruption | Project store keeps the last-known-good version; corrupted save is rejected before `project.changed` fires. |
+| Project save failure | [Single-file saves](#single-file-saves) preserve the prior artifact if replacement fails. Restore a backup for corruption discovered after replacement. |
 
 ## 7. Security boundaries
 

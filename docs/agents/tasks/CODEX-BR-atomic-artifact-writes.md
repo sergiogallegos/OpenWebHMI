@@ -3,9 +3,9 @@ id: CODEX-BR
 title: Atomic artifact writes — real rename atomicity, fsync, non-colliding temp files
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BR — Atomic artifact writes
@@ -82,6 +82,14 @@ last-update: 2026-07-12 claude [Fable 5]
 - **`if let` chains over nested `if let`** and top-level imports only, per CLAUDE.md Rust discipline.
 
 ## Codex log
+
+### 2026-12-28 02:42  codex [GPT-6]
+
+Each save creates an exclusive sibling using the process ID and a counter, syncs its contents and replaces the destination directly. Failed writes attempt to remove only their own staging file. [Single-file saves](../../architecture.md#single-file-saves) describes the separate SQLite version update and best-effort Unix directory sync. The Windows tests cover replacement and retry. Unix directory sync and actual power loss remain untested.
+
+Before the fix, four independent stores writing one view collided on `home.json.tmp` with Windows error 2. A later save consumed the simulated interrupted writer's legacy file. Both a directory at the destination and a Windows handle denying deletion left an extra file after failure. With the fix, each regression passed. The concurrency test checks that all saves succeed, the loaded view matches one complete submitted body and the version accounts for every save. The locked-file test checks that the old body and version survive and that retry succeeds after release.
+
+Windows passed 18 project-store tests and three consecutive runs of all four save regressions. Workspace build, docs, formatting and strict Clippy passed. The first workspace test run failed the CR Rockwell loopback command with `invalid_request_tag`. Targeted reruns also saw this rejection and a message timeout. The second workspace run passed 356 tests, followed by three consecutive isolated command passes. CR remains open for diagnosis. The ignored authenticated CLI publication and rollback test passed separately. The physical Automated Cell 1 bench test was skipped.
 
 ## Claude review
 
