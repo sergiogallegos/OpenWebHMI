@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::net::SocketAddr;
+use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -12,9 +13,11 @@ use openwebhmi_project_store::{ProjectStore, ScriptConfig, ScriptTriggerConfig};
 use openwebhmi_protocol::{ClientMessage, Quality, ServerMessage, TagPath, TagValue};
 use openwebhmi_scripting::{MemorySink, ScriptEvent, ScriptHost, ScriptHostOptions, ScriptStatus};
 use openwebhmi_tag_engine::TagStore;
+use rusqlite::{Connection, OpenFlags};
 use tempfile::TempDir;
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
+use tokio::process::Command;
 use tokio::task::{JoinHandle, JoinSet};
 use tokio::time::timeout;
 use tokio_tungstenite::connect_async;
@@ -25,6 +28,108 @@ use tokio_util::sync::CancellationToken;
 
 type TestWs =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+#[tokio::test]
+async fn data_directory_survives_restart_from_another_working_directory() {
+    let root = TempDir::new().unwrap();
+    let project = root.path().join("projects/demo");
+    std::fs::create_dir_all(project.join("views")).unwrap();
+    let manifest = project.join("project.toml");
+    std::fs::write(
+        &manifest,
+        "schema_version = 1\nname = \"Demo\"\ndrivers = []\ntags = []\n",
+    )
+    .unwrap();
+    let data = root.path().join("persistent data");
+    let password = "gateway-restart-test-password";
+    let limit = Duration::from_secs(15);
+    let mut identity = None;
+    for directory in ["first", "second"] {
+        let working = root.path().join(directory);
+        std::fs::create_dir(&working).unwrap();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_openwebhmi-gateway"));
+        command
+            .current_dir(&working)
+            .args(["--bind", "127.0.0.1:0", "--dev-insecure", "--project"])
+            .arg(&manifest)
+            .arg("--data-dir")
+            .arg(&data)
+            .env_remove("OPENWEBHMI_JWT_SECRET")
+            .env("RUST_LOG", "info")
+            .stdout(Stdio::piped())
+            .kill_on_drop(true);
+        if directory == "first" {
+            command.args(["--admin-password", password]);
+        }
+        let mut gateway = command.spawn().unwrap();
+        let mut lines = BufReader::new(gateway.stdout.take().unwrap()).lines();
+        let address = timeout(limit, async {
+            while let Some(line) = lines.next_line().await.unwrap() {
+                if line.contains("gateway listening")
+                    && let Some((_, suffix)) = line.split_once("127.0.0.1:")
+                {
+                    let port: u16 = suffix
+                        .chars()
+                        .take_while(char::is_ascii_digit)
+                        .collect::<String>()
+                        .parse()
+                        .unwrap();
+                    return SocketAddr::from(([127, 0, 0, 1], port));
+                }
+            }
+            panic!("gateway exited before startup")
+        })
+        .await
+        .unwrap();
+        let (mut socket, _) = connect_async(format!("ws://{address}")).await.unwrap();
+        send_client(
+            &mut socket,
+            ClientMessage::AuthLogin {
+                username: "admin".into(),
+                password: password.into(),
+            },
+        )
+        .await;
+        let ServerMessage::AuthResult {
+            session_token: Some(_),
+            user_id: Some(user),
+            ..
+        } = next_message(&mut socket, limit).await
+        else {
+            panic!("persisted credentials rejected")
+        };
+        if let Some(original) = identity.replace(user.clone()) {
+            assert_eq!(original, user);
+        }
+        socket.close(None).await.unwrap();
+        gateway.kill().await.unwrap();
+        for (name, table) in [
+            ("auth", "users"),
+            ("audit", "audit_log"),
+            ("alarms", "alarm_journal"),
+            ("history", "tag_history"),
+        ] {
+            let database = data.join(format!("openwebhmi-{name}.sqlite"));
+            let connection =
+                Connection::open_with_flags(&database, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+            let initialized: bool = connection
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1)",
+                    [table],
+                    |row| row.get(0),
+                )
+                .unwrap();
+            assert!(initialized, "missing {table} in {database:?}");
+        }
+        assert!(std::fs::read_dir(&working).unwrap().all(|entry| {
+            !entry
+                .unwrap()
+                .file_name()
+                .to_string_lossy()
+                .contains(".sqlite")
+        }));
+    }
+}
 
 #[tokio::test]
 async fn websocket_connection_limit_releases_a_slot_after_close() {

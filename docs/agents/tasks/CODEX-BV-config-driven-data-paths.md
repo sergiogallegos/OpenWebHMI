@@ -3,9 +3,9 @@ id: CODEX-BV
 title: Config-driven data paths — stop hardcoding sqlite files into the working directory
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BV — Config-driven data paths
@@ -81,6 +81,14 @@ The alarm-journal and historian database paths are configurable on the command l
 - **Startup path creation.** If the default data dir doesn't exist, decide whether the gateway creates it or errors clearly; match whatever the auth/audit opens do today (don't introduce a novel behavior).
 
 ## Codex log
+
+### 2026-12-28 02:34  codex [GPT-6]
+
+Chose one data directory so the four databases follow the same service account across restarts. Existing auth and audit flags still take exact file paths. Their implicit defaults now move under the same account directory as alarm and history. An explicit file override takes priority for each database. The gateway creates the shared directory when needed. Existing installations can pin their previous directory, and startup checks for bypassed legacy files in the launch directory. No files were moved or removed. No stray root databases were present, and the existing SQLite ignore rule already applies.
+
+Updated [upgrade guidance](../../deployment/gateway-data.md), deployment examples, website and isolated demo launchers. The Windows binary rejected the flags before implementation. The restart test then passed three times, reusing administrator credentials, checking all four SQLite schemas and leaving two different working directories clean. A separate Windows smoke check verified the account default and legacy guard. The Cell 1 simulator reported 59 good signals. All eight station checks and 334 TypeScript tests passed. No physical PLC, Linux service or macOS launch tested.
+
+The serial all-feature Rust workspace run passed 353 tests. The authenticated CLI publication and rollback test passed separately. Workspace build, documentation, formatting and strict Clippy passed. Website build and workspace type checks passed. The Python release suite on Windows had six passes, eight skips and nine failures on Linux schema requirements. Repeating it with the previous test file produced the same nine failures.
 
 ## Claude review
 

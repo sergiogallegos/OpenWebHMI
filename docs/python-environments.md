@@ -70,11 +70,11 @@ Verification checks the snapshot and environment inventory. It does not install 
 python3 -I scripts/python_env.py smoke "$release"
 ```
 
-After approval, stop the previous gateway cleanly. Use the normal protected gateway working directory, authentication configuration and listener options. For example, the following starts a loopback listener using your configured JWT secret. Never start a second gateway against the same devices or live databases for a preview.
+After approval, stop the previous gateway cleanly. Use the same protected [gateway data directory](deployment/gateway-data.md), authentication configuration and listener options. For example, the following starts a loopback listener using your configured JWT secret. Never start a second gateway against the same devices or live databases for a preview.
 
 ```sh
 cargo build --locked -p openwebhmi-gateway
-target/debug/openwebhmi-gateway --bind 127.0.0.1:0 --python-release "$release"
+target/debug/openwebhmi-gateway --bind 127.0.0.1:0 --data-dir /var/lib/openwebhmi --python-release "$release"
 ```
 
 Use `--python-release` in place of `--project` and `--project-store`. A managed source project with enabled scripts refuses ordinary startup. The gateway verifies the selected release before driver startup, logs its revision and environment, and pins the project against editing. Each managed worker starts with `-I -B` and a cleared environment with a minimal PATH and unbuffered I/O. Isolation does not sandbox the worker. Scripts can use the existing gateway write sink and have host access. Confirm the worker becomes ready and observe its response to a known simulated input. Startup alone does not prove the handler works.
@@ -92,7 +92,7 @@ Enable this mode to change Python modules, handler registrations, the dependency
 Prepare a release as above. Save its concrete path as `bootstrap`. Use your normal authentication and listener options. For a loopback test with a configured JWT secret, start the gateway with the following command.
 
 ```sh
-target/debug/openwebhmi-gateway --bind 127.0.0.1:0 --python-release "$bootstrap" --python-live
+target/debug/openwebhmi-gateway --bind 127.0.0.1:0 --data-dir /var/lib/openwebhmi --python-release "$bootstrap" --python-live
 ```
 
 Use a private project directory with mode 0700 and a short path that fits the Linux Unix socket limit. The gateway locks this directory and checks the connecting process UID on `live.sock`. The gateway and CLI must run as the store owner. WebSocket users cannot publish Python. Limit access to this account, including agent access. Trusted scripts run under the same account with access to the host.

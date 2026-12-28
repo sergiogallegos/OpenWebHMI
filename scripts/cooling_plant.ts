@@ -246,6 +246,8 @@ async function launch() {
     [
       "--bind",
       "127.0.0.1:0",
+      "--data-dir",
+      ".",
       "--project",
       join(project, "project.toml"),
       "--admin-password",

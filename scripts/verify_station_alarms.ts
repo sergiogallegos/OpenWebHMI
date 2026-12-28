@@ -224,7 +224,7 @@ poll_rate_ms=100
     setpoint: { unit: "rpm", min: 0, max: 50, scale: 2, offset: 1 },
   }] }));
   const { port } = await launch(work, "openwebhmi-gateway", [
-    "--bind", "127.0.0.1:0", "--admin-password", password, "--project", projectFile, "--machine-commands", policy,
+    "--bind", "127.0.0.1:0", "--data-dir", ".", "--admin-password", password, "--project", projectFile, "--machine-commands", policy,
   ], "gateway listening");
   const admin = await connect(port, "admin");
   async function login(username: string, role: string) {
@@ -325,7 +325,7 @@ address = "Cell_faultCode"
     id: "set", title: "Fixture", schema_version: 1,
     root: { id: "set", kind: "NumericInput", props: { tagPath: "cell/Cell_faultCode" }, bindings: [], children: [] },
   }));
-  const args = ["--bind", "127.0.0.1:0", "--admin-password", password, "--project"];
+  const args = ["--bind", "127.0.0.1:0", "--data-dir", ".", "--admin-password", password, "--project"];
   const station = () => launch(work, "openwebhmi-gateway", [
     ...args, join(sample, "project.toml"), "--machine-commands", join(sample, "commands.json"),
   ], "gateway listening");

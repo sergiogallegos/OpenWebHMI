@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+#[cfg(unix)]
+use std::os::unix::fs::DirBuilderExt;
+use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
@@ -70,12 +72,21 @@ struct Args {
     /// Optional project-store root for designer/runtime project protocol.
     #[arg(long)]
     project_store: Option<PathBuf>,
-    /// SQLite auth database path.
-    #[arg(long, default_value = "openwebhmi-auth.sqlite")]
-    auth_db: PathBuf,
-    /// SQLite audit journal path.
-    #[arg(long, default_value = "openwebhmi-audit.sqlite")]
-    audit_db: PathBuf,
+    /// Gateway database directory. Defaults to the current user's local OpenWebHMI data directory.
+    #[arg(long)]
+    data_dir: Option<PathBuf>,
+    /// Override the auth database path (default: openwebhmi-auth.sqlite under --data-dir).
+    #[arg(long)]
+    auth_db: Option<PathBuf>,
+    /// Override the audit journal path (default: openwebhmi-audit.sqlite under --data-dir).
+    #[arg(long)]
+    audit_db: Option<PathBuf>,
+    /// Override the alarm journal path (default: openwebhmi-alarms.sqlite under --data-dir).
+    #[arg(long)]
+    alarm_db: Option<PathBuf>,
+    /// Override the historian path (default: openwebhmi-history.sqlite under --data-dir).
+    #[arg(long)]
+    history_db: Option<PathBuf>,
     /// Audit event retention window in days.
     #[arg(long, default_value_t = 90)]
     audit_retention_days: u64,
@@ -94,6 +105,98 @@ struct Args {
     /// TLS private key PEM path. Must be supplied with --tls-cert.
     #[arg(long)]
     tls_key: Option<PathBuf>,
+}
+
+fn default_data_dir() -> anyhow::Result<PathBuf> {
+    #[cfg(windows)]
+    let directory = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .map(|root| root.join("OpenWebHMI"));
+    #[cfg(target_os = "macos")]
+    let directory =
+        std::env::home_dir().map(|home| home.join("Library/Application Support/OpenWebHMI"));
+    #[cfg(not(any(windows, target_os = "macos")))]
+    let directory = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|root| root.is_absolute())
+        .or_else(|| std::env::home_dir().map(|home| home.join(".local/share")))
+        .map(|root| root.join("openwebhmi"));
+    directory
+        .filter(|path| path.is_absolute())
+        .context("cannot determine the gateway data directory, specify --data-dir")
+}
+
+struct DatabasePaths {
+    directory: Option<PathBuf>,
+    auth: PathBuf,
+    audit: PathBuf,
+    project: Option<ProjectDatabases>,
+}
+
+struct ProjectDatabases {
+    alarm: PathBuf,
+    history: PathBuf,
+}
+
+impl DatabasePaths {
+    fn resolve(args: &Args, working_directory: &Path) -> anyhow::Result<Self> {
+        let mut directory = None;
+        let mut resolve = |explicit: &Option<PathBuf>, name: &str| -> anyhow::Result<PathBuf> {
+            if let Some(path) = explicit {
+                return Ok(path.clone());
+            }
+            let root = match &directory {
+                Some(root) => root,
+                None => directory.insert(match &args.data_dir {
+                    Some(path) => path.clone(),
+                    None => default_data_dir()?,
+                }),
+            };
+            let path = root.join(name);
+            if args.data_dir.is_none() {
+                let legacy = working_directory.join(name);
+                if legacy != path
+                    && legacy
+                        .try_exists()
+                        .with_context(|| format!("cannot check {legacy:?}"))?
+                    && !(path.try_exists()? && path.canonicalize()? == legacy.canonicalize()?)
+                {
+                    anyhow::bail!(
+                        "found legacy database {legacy:?}. To keep using it, pass --data-dir {working_directory:?}. To use a separate deployment, specify its --data-dir explicitly"
+                    );
+                }
+            }
+            Ok(path)
+        };
+        let auth = resolve(&args.auth_db, "openwebhmi-auth.sqlite")?;
+        let audit = resolve(&args.audit_db, "openwebhmi-audit.sqlite")?;
+        let project = if args.project.is_some() {
+            Some(ProjectDatabases {
+                alarm: resolve(&args.alarm_db, "openwebhmi-alarms.sqlite")?,
+                history: resolve(&args.history_db, "openwebhmi-history.sqlite")?,
+            })
+        } else {
+            None
+        };
+        Ok(Self {
+            directory,
+            auth,
+            audit,
+            project,
+        })
+    }
+
+    fn prepare(&self) -> anyhow::Result<()> {
+        if let Some(directory) = &self.directory {
+            let mut builder = std::fs::DirBuilder::new();
+            #[cfg(unix)]
+            builder.mode(0o700);
+            builder.recursive(true).create(directory).with_context(|| {
+                format!("failed to create gateway data directory {directory:?}")
+            })?;
+        }
+        Ok(())
+    }
 }
 
 #[tokio::main]
@@ -244,7 +347,8 @@ async fn run_gateway(
             ));
         }
     }
-    let mut auth = init_auth(&args)?;
+    let databases = DatabasePaths::resolve(&args, &std::env::current_dir()?)?;
+    let mut auth = init_auth(&args, &databases)?;
     let tls = tls_config(&args)?;
 
     let mut tasks = JoinSet::new();
@@ -253,8 +357,8 @@ async fn run_gateway(
         shutdown.clone(),
         sim_provider::run(store.clone()),
     );
-    let audit_log = AuditLog::open(&args.audit_db, args.audit_retention_days)
-        .with_context(|| format!("failed to open audit db {:?}", args.audit_db))?;
+    let audit_log = AuditLog::open(&databases.audit, args.audit_retention_days)
+        .with_context(|| format!("failed to open audit db {:?}", databases.audit))?;
     server::set_default_audit_log(audit_log.clone());
     let project_store_root = args.project_store.clone().or_else(|| {
         args.project
@@ -342,7 +446,11 @@ async fn run_gateway(
             let json = std::fs::read_to_string(policy).context("reading machine commands")?;
             auth = auth.with_machine_commands(&project, &json, audit_log.clone())?;
         }
+        let project_databases = databases
+            .project
+            .context("missing project database paths")?;
         spawn_history_recorder(
+            &project_databases.history,
             &mut tasks,
             shutdown.clone(),
             store.clone(),
@@ -350,6 +458,7 @@ async fn run_gateway(
             &project,
         )?;
         spawn_alarm_runtime(
+            &project_databases.alarm,
             &mut tasks,
             shutdown.clone(),
             store.clone(),
@@ -582,13 +691,15 @@ async fn reload_project(
 /// Cancel-safe: the project-change receiver uses Tokio broadcast `recv`, and
 /// shutdown cancellation aborts owned alarm subscription tasks.
 fn spawn_alarm_runtime(
+    path: &Path,
     tasks: &mut JoinSet<()>,
     shutdown: CancellationToken,
     store: TagStore,
     project_store: Option<ProjectStore>,
     project: &openwebhmi_project_store::Project,
 ) -> anyhow::Result<()> {
-    let journal = AlarmJournal::open("openwebhmi-alarms.sqlite")?;
+    let journal =
+        AlarmJournal::open(path).with_context(|| format!("failed to open alarm db {path:?}"))?;
     server::set_default_alarm_journal(journal.clone());
     let engine = spawn_project_alarm_engine(
         project.id.clone(),
@@ -650,13 +761,15 @@ fn spawn_alarm_runtime(
 /// Cancel-safe: the project-change receiver uses Tokio broadcast `recv`, and
 /// shutdown cancellation aborts owned historian recorder tasks.
 fn spawn_history_recorder(
+    path: &Path,
     tasks: &mut JoinSet<()>,
     shutdown: CancellationToken,
     store: TagStore,
     project_store: Option<ProjectStore>,
     project: &openwebhmi_project_store::Project,
 ) -> anyhow::Result<()> {
-    let historian = HistorianStore::open("openwebhmi-history.sqlite")?;
+    let historian = HistorianStore::open(path)
+        .with_context(|| format!("failed to open history db {path:?}"))?;
     server::set_default_historian(historian.clone());
 
     let mut recorder = spawn_recorder(store, historian, project::history_configs(project));
@@ -713,10 +826,11 @@ async fn run_server(
     server::serve_websocket(listener, config, shutdown, tasks).await
 }
 
-fn init_auth(args: &Args) -> anyhow::Result<server::AuthContext> {
+fn init_auth(args: &Args, databases: &DatabasePaths) -> anyhow::Result<server::AuthContext> {
     let secret = resolve_jwt_secret(args.jwt_secret.as_deref(), args.dev_insecure)?;
-    let users = UserStore::open(&args.auth_db)
-        .with_context(|| format!("failed to open auth db {:?}", args.auth_db))?;
+    databases.prepare()?;
+    let users = UserStore::open(&databases.auth)
+        .with_context(|| format!("failed to open auth db {:?}", databases.auth))?;
     let bootstrap = users.bootstrap_admin(args.admin_password.as_deref())?;
     if let Some(password) = bootstrap.generated_password {
         info!(
@@ -804,6 +918,75 @@ mod tests {
     use super::*;
 
     #[test]
+    fn database_defaults_are_stable_and_legacy_files_require_an_explicit_choice() {
+        let first = tempfile::tempdir().unwrap();
+        let second = tempfile::tempdir().unwrap();
+        let mut args = Args::try_parse_from(["gateway", "--project=demo/project.toml"]).unwrap();
+        let root = default_data_dir().unwrap();
+        assert!(root.is_absolute());
+        #[cfg(windows)]
+        assert_eq!(
+            root,
+            PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap()).join("OpenWebHMI")
+        );
+        for cwd in [first.path(), second.path()] {
+            let paths = DatabasePaths::resolve(&args, cwd).unwrap();
+            assert_eq!(paths.auth, root.join("openwebhmi-auth.sqlite"));
+            assert_eq!(paths.audit, root.join("openwebhmi-audit.sqlite"));
+            let project = paths.project.unwrap();
+            assert_eq!(project.alarm, root.join("openwebhmi-alarms.sqlite"));
+            assert_eq!(project.history, root.join("openwebhmi-history.sqlite"));
+        }
+        let legacy = first.path().join("openwebhmi-alarms.sqlite");
+        std::fs::write(&legacy, b"existing").unwrap();
+        let error = DatabasePaths::resolve(&args, first.path())
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(error.contains("--data-dir") && error.contains("openwebhmi-alarms.sqlite"));
+        args.project = None;
+        assert!(
+            DatabasePaths::resolve(&args, first.path())
+                .unwrap()
+                .project
+                .is_none()
+        );
+        args.project = Some("demo/project.toml".into());
+        args.data_dir = Some(first.path().into());
+        assert_eq!(
+            DatabasePaths::resolve(&args, first.path())
+                .unwrap()
+                .project
+                .unwrap()
+                .alarm,
+            legacy
+        );
+        assert_eq!(std::fs::read(legacy).unwrap(), b"existing");
+    }
+
+    #[test]
+    fn explicit_database_paths_stay_independent_of_the_data_directory() {
+        let root = tempfile::tempdir().unwrap();
+        let args = Args::try_parse_from([
+            "gateway",
+            "--project=demo/project.toml",
+            "--data-dir=unused",
+            "--auth-db=users.sqlite",
+            "--audit-db=events.sqlite",
+            "--alarm-db=alarms.sqlite",
+            "--history-db=history.sqlite",
+        ])
+        .unwrap();
+        let paths = DatabasePaths::resolve(&args, root.path()).unwrap();
+        assert!(paths.directory.is_none());
+        assert_eq!(paths.auth, Path::new("users.sqlite"));
+        assert_eq!(paths.audit, Path::new("events.sqlite"));
+        let project = paths.project.unwrap();
+        assert_eq!(project.alarm, Path::new("alarms.sqlite"));
+        assert_eq!(project.history, Path::new("history.sqlite"));
+    }
+
+    #[test]
     fn websocket_limits_parse_defaults_and_overrides() {
         let defaults = Args::try_parse_from(["gateway"]).unwrap().websocket_limits;
         assert_eq!(defaults.max_connections, 50);
@@ -842,14 +1025,15 @@ mod tests {
         );
         args.jwt_secret = None;
 
-        let error = init_auth(&args)
+        let databases = DatabasePaths::resolve(&args, tempdir.path()).unwrap();
+        let error = init_auth(&args, &databases)
             .err()
             .expect("a signing secret is required");
         let message = error.to_string();
         for option in ["OPENWEBHMI_JWT_SECRET", "--jwt-secret", "--dev-insecure"] {
             assert!(message.contains(option));
         }
-        assert!(!args.auth_db.exists());
+        assert!(!databases.auth.exists());
     }
 
     #[test]
@@ -893,8 +1077,11 @@ mod tests {
             python_live: false,
             machine_commands: None,
             project_store: None,
-            auth_db: tempdir.path().join("auth.sqlite"),
-            audit_db: tempdir.path().join("audit.sqlite"),
+            data_dir: Some(tempdir.path().to_owned()),
+            auth_db: None,
+            audit_db: None,
+            alarm_db: None,
+            history_db: None,
             audit_retention_days: 90,
             jwt_secret: Some("test-secret".to_string()),
             dev_insecure: false,
@@ -923,17 +1110,28 @@ mod tests {
         let project_path = write_shutdown_project_fixture(tempdir.path());
         let shutdown = CancellationToken::new();
         let cancel = shutdown.clone();
-        let args = test_args(
-            tempdir.path(),
-            SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0),
-        );
-        let args = Args {
-            project: Some(project_path),
-            machine_commands: None,
-            project_store: Some(tempdir.path().to_path_buf()),
-            backup_bind: Some(SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0)),
-            ..args
-        };
+        let data = tempdir.path().join("station data");
+        let alarm = tempdir.path().join("custom-alarms.sqlite");
+        let history = tempdir.path().join("custom-history.sqlite");
+        let args = Args::try_parse_from([
+            "gateway",
+            "--bind=127.0.0.1:0",
+            "--backup-bind=127.0.0.1:0",
+            "--project",
+            project_path.to_str().unwrap(),
+            "--project-store",
+            tempdir.path().to_str().unwrap(),
+            "--data-dir",
+            data.to_str().unwrap(),
+            "--alarm-db",
+            alarm.to_str().unwrap(),
+            "--history-db",
+            history.to_str().unwrap(),
+            "--jwt-secret=test-secret",
+            "--admin-password=admin-password",
+            "--log-level=off",
+        ])
+        .unwrap();
 
         let gateway = tokio::spawn(run_gateway(
             args,
@@ -947,6 +1145,11 @@ mod tests {
             .expect("gateway should drain project tasks before the shutdown deadline")
             .expect("gateway task should not panic")
             .expect("gateway should shut down cleanly");
+        assert!(data.join("openwebhmi-auth.sqlite").is_file());
+        assert!(data.join("openwebhmi-audit.sqlite").is_file());
+        assert!(alarm.is_file() && history.is_file());
+        assert!(!data.join("openwebhmi-alarms.sqlite").exists());
+        assert!(!data.join("openwebhmi-history.sqlite").exists());
     }
 
     #[tokio::test]
@@ -956,7 +1159,9 @@ mod tests {
         let bind = listener.local_addr().unwrap();
         let shutdown = CancellationToken::new();
         let cancel = shutdown.clone();
-        let auth = init_auth(&test_args(tempdir.path(), bind)).unwrap();
+        let args = test_args(tempdir.path(), bind);
+        let databases = DatabasePaths::resolve(&args, tempdir.path()).unwrap();
+        let auth = init_auth(&args, &databases).unwrap();
         let mut tasks = JoinSet::new();
         let server_shutdown = shutdown.clone();
         let gateway = tokio::spawn(async move {
@@ -1025,8 +1230,11 @@ mod tests {
             python_live: false,
             machine_commands: None,
             project_store: None,
-            auth_db: root.join("auth.sqlite"),
-            audit_db: root.join("audit.sqlite"),
+            data_dir: Some(root.to_owned()),
+            auth_db: Some(root.join("auth.sqlite")),
+            audit_db: Some(root.join("audit.sqlite")),
+            alarm_db: None,
+            history_db: None,
             audit_retention_days: 90,
             jwt_secret: Some("test-secret".to_string()),
             dev_insecure: false,

@@ -359,7 +359,7 @@ def job():
         self.assertEqual(path.read_bytes(), backup.read_bytes())
 
         binary = Path("target/debug/openwebhmi-gateway").resolve()
-        with subprocess.Popen([binary, "--bind", "127.0.0.1:0", "--dev-insecure",
+        with subprocess.Popen([binary, "--bind", "127.0.0.1:0", "--dev-insecure", "--data-dir", ".",
                                "--python-release", release["release"]], cwd=self.source.parent,
                               env=variables, stdout=subprocess.PIPE) as gateway:
             try:
@@ -409,14 +409,15 @@ def job():
         self.manifest.write_text(self.manifest.read_text().replace("port = 0", "port = " + port)
                                  .replace("1/input/0", "1/input/10"))
         release = self.prepare()
-        gateway = start("openwebhmi-gateway", "--dev-insecure", "--python-release", release["release"],
+        gateway = start("openwebhmi-gateway", "--dev-insecure", "--data-dir", ".", "--python-release", release["release"],
                         *(["--python-live"] if live_mode else []))
         port, output = address(gateway, b"gateway listening")
         variables.update(OWHMI_GATEWAY="ws://127.0.0.1:" + port, OWHMI_USER="admin",
                          OWHMI_PASSWORD=re.search(rb"password=(\S+)", output)[1].decode())
 
         def restart():
-            process = start("openwebhmi-gateway", "--dev-insecure", "--python-release", release["release"], "--python-live")
+            process = start("openwebhmi-gateway", "--dev-insecure", "--data-dir", ".",
+                            "--python-release", release["release"], "--python-live")
             port, _ = address(process, b"gateway listening")
             variables["OWHMI_GATEWAY"] = "ws://127.0.0.1:" + port
             return process
@@ -1214,7 +1215,7 @@ wheels = [{{name="benchmath",version="1.0",file="{self.wheel.name}",sha256="{has
         suffix = ".exe" if os.name == "nt" else ""
         gateway = binaries / ("openwebhmi-gateway" + suffix)
         variables = {**os.environ, "NO_COLOR": "1", "RUST_LOG": "info", "OPENWEBHMI_PYTHON": sys.executable}
-        arguments = [gateway, "--bind", "127.0.0.1:0", "--dev-insecure"]
+        arguments = [gateway, "--bind", "127.0.0.1:0", "--dev-insecure", "--data-dir", "."]
         cwd = self.source.parent
 
         def line(process, stream):

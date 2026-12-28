@@ -18,7 +18,7 @@ The static launcher starts with an empty journal and deletes its temporary gatew
 
 ## Serve a built Station 01 runtime locally
 
-Use a trusted, dedicated loopback gateway serving only the Station 01 demo. Keep its working directory private and persistent to retain alarm history between sessions. Identify its actual WebSocket port, its `openwebhmi-alarms.sqlite` file and the separate recorder database. Start the recorder as described under **Collect from an existing gateway**. The reporting service reads existing files and never starts a recorder or a gateway.
+Use a trusted, dedicated loopback gateway serving only the Station 01 demo. Use a private, persistent [gateway data directory](deployment/gateway-data.md) such as `--data-dir /private/gateway` to retain alarm history between sessions. If using `--alarm-db`, pass that path to the recorder as `--journal`. Identify its actual WebSocket port, its `openwebhmi-alarms.sqlite` file and the separate recorder database. Start the recorder as described under **Collect from an existing gateway**. The reporting service reads existing files and never starts a recorder or a gateway.
 
 With the checkout dependencies installed and Node from `.node-version`, run these commands from the checkout root in PowerShell. Replace `PORT` and the two file paths. The run name must match the recorder. In a POSIX shell use `export VITE_GATEWAY_URL="ws://127.0.0.1:PORT"` for the first line.
 

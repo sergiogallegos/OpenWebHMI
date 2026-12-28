@@ -189,6 +189,8 @@ async function verify() {
     [
       "--bind",
       "127.0.0.1:0",
+      "--data-dir",
+      ".",
       "--admin-password",
       password,
       "--project",

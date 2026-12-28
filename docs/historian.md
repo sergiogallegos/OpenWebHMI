@@ -66,4 +66,4 @@ If retention is enabled operationally, take backups before pruning can remove da
 
 ## File Location
 
-The gateway owns the concrete historian file path when it creates the `HistorianStore`. For project backups, the historian SQLite file is exported as `historian.sqlite` inside the `.owhmi` archive. For local inspection, use SQLite tools against a stopped gateway or a copied online-backup snapshot, not the hot live file.
+An active project writes `openwebhmi-history.sqlite` in the [gateway data directory](deployment/gateway-data.md) unless you set `--history-db`. For project backups, the historian SQLite file is exported as `historian.sqlite` inside the `.owhmi` archive. For local inspection, use SQLite tools against a stopped gateway or a copied online-backup snapshot, not the hot live file.

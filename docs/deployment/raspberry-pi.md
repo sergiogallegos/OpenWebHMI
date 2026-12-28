@@ -80,12 +80,13 @@ Create a service user and directories:
 
 ```sh
 sudo useradd --system --home /var/lib/openwebhmi --shell /usr/sbin/nologin openwebhmi
+sudo install -d -m 0700 -o openwebhmi -g openwebhmi /var/lib/openwebhmi
 sudo install -d -o openwebhmi -g openwebhmi /var/lib/openwebhmi/projects
 sudo install -d -o openwebhmi -g openwebhmi /opt/openwebhmi/bin
 sudo install -m 0755 target/release/openwebhmi-gateway /opt/openwebhmi/bin/openwebhmi-gateway
 ```
 
-Store project files in `/var/lib/openwebhmi/projects`. Store historian data in `/var/lib/openwebhmi/historian.sqlite` and audit events in `/var/lib/openwebhmi/audit.sqlite`. Keep TLS certificates under a reverse proxy such as Caddy or nginx rather than in the gateway service directory. Logs go to journald through systemd.
+Store project files in `/var/lib/openwebhmi/projects`. The service uses `--data-dir /var/lib/openwebhmi` and retains its explicit `audit.sqlite` path. Activating a project with `--project` opens `openwebhmi-history.sqlite` and `openwebhmi-alarms.sqlite` in that directory. See [database locations and upgrades](gateway-data.md). Keep TLS certificates under a reverse proxy such as Caddy or nginx. Logs go to journald through systemd.
 
 ## systemd
 

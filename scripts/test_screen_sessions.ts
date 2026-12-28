@@ -31,6 +31,8 @@ async function gateway() {
     [
       "--bind",
       host + ":0",
+      "--data-dir",
+      ".",
       "--admin-password",
       password,
       "--project-store",

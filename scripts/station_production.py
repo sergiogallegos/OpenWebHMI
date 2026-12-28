@@ -283,7 +283,7 @@ def demo(out, binaries):
                 (project/"project.toml").write_text(config, encoding="utf-8")
                 admin, password = secrets.token_hex(24), secrets.token_hex(24)
                 with listening(gateway, ["--bind", "127.0.0.1:0", "--admin-password", admin,
-                                         "--project", str(project/"project.toml")],
+                                         "--data-dir", ".", "--project", str(project/"project.toml")],
                                work, "gateway listening") as ws_port:
                     with login(ws_port, "admin", admin) as socket:
                         socket.send(json.dumps(dict(kind="user.upsert", username="recorder",

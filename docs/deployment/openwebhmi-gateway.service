@@ -9,9 +9,10 @@ Type=simple
 User=openwebhmi
 Group=openwebhmi
 WorkingDirectory=/var/lib/openwebhmi
+UMask=0077
 Environment=OPENWEBHMI_PYTHON=/usr/bin/python3
 EnvironmentFile=/etc/openwebhmi/gateway.env
-ExecStart=/opt/openwebhmi/bin/openwebhmi-gateway --bind 0.0.0.0:8080 --project-store /var/lib/openwebhmi/projects --audit-db /var/lib/openwebhmi/audit.sqlite
+ExecStart=/opt/openwebhmi/bin/openwebhmi-gateway --bind 0.0.0.0:8080 --data-dir /var/lib/openwebhmi --project-store /var/lib/openwebhmi/projects --audit-db /var/lib/openwebhmi/audit.sqlite
 Restart=on-failure
 RestartSec=2s
 LimitNOFILE=65536

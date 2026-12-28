@@ -475,7 +475,7 @@ async function run() {
   );
   const gateway = await start(
     "openwebhmi-gateway",
-    ["--project", configure(simulator.address)],
+    ["--data-dir", ".", "--project", configure(simulator.address)],
     "gateway listening",
   );
   assert(gateway.password, "Missing first-run login");

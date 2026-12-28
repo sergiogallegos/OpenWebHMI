@@ -137,6 +137,10 @@ The gateway binary is the planned composition host for a reusable Rust engine. C
 
 **Process model.** Single OS process. Tokio multi-thread runtime. Drivers run on the same runtime. Scripts run in **separate worker subprocesses** managed by the scripting host.
 
+#### Gateway database locations
+
+Use an absolute `--data-dir` per installation for authentication, audit, alarm and historian SQLite files. An explicit file path overrides the directory for that database. The default follows the service account's local application data directory. See [platform defaults and upgrade checks](deployment/gateway-data.md) before switching an existing service.
+
 #### Connection lifecycle
 
 The WebSocket and backup HTTP listeners retry transient accept errors after

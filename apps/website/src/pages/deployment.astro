@@ -5,7 +5,7 @@ import DeploymentTopologies from "../components/DeploymentTopologies.astro";
 const docs = "https://github.com/sergiogallegos/OpenWebHMI/blob/main/docs";
 const commands = [
   ["Simulate a Logix controller", "cargo run --locked -p sim-rockwell -- --bind 127.0.0.1 --port 44818 --config examples/machine-profiles/Sim.toml"],
-  ["Start the local gateway", "cargo run --locked -p openwebhmi-gateway -- --dev-insecure --project examples/machine-profiles/cell-01/project.toml"],
+  ["Start the local gateway", "cargo run --locked -p openwebhmi-gateway -- --dev-insecure --data-dir target/cell-01-demo --project examples/machine-profiles/cell-01/project.toml"],
   ["Serve the browser interface", "pnpm --dir apps/runtime-web exec vite --host 127.0.0.1"],
 ];
 ---
@@ -42,7 +42,8 @@ const commands = [
       <p>For a shared installation, host the browser files and gateway on the server PC. The example uses <code>hmi.example.com</code>. Substitute your internal hostname and configure its DNS and certificate.</p>
       <ol>
         <li><b>Start the gateway on the server.</b> Configure the project, driver addresses, persistent storage, accounts and a private <code>OPENWEBHMI_JWT_SECRET</code>. With the gateway binary on your path and your project at the example location, run
-          <pre><code>openwebhmi-gateway --bind 127.0.0.1:8080 --project projects/cell-01/project.toml</code></pre>
+          <pre><code>openwebhmi-gateway --bind 127.0.0.1:8080 --data-dir "C:\ProgramData\OpenWebHMI\Cell01" --project projects/cell-01/project.toml</code></pre>
+          Give each installation a private, persistent directory. Use an absolute path so service restarts find the same accounts, audit records, alarms and history. See <a href={`${docs}/deployment/gateway-data.md`}>database locations and upgrade steps</a> for Windows, Linux and macOS.
         </li>
         <li><b>Build the browser app.</b> Set the build environment variable <code>VITE_GATEWAY_URL</code> to <code>wss://hmi.example.com/ws</code>. Run <code>pnpm --filter @openwebhmi/runtime-web build</code>.</li>
         <li><b>Configure the web server.</b> Serve <code>apps/runtime-web/dist</code> over HTTPS. Configure the reverse proxy to forward WebSocket upgrades from <code>/ws</code> to <code>http://127.0.0.1:8080/</code>. The loopback address belongs to the server.</li>

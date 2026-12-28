@@ -117,10 +117,10 @@ The checks reject duplicate names, missing signals, invalid endpoints and invent
 
 An agent with explicit authorization for a specific target and release can install the staged project using that site's deployment procedure. Preserve the previous immutable release and its service configuration. Keep secrets, audit data and the authentication database outside the revision. Keep the gateway on loopback for a local browser. Use site-managed credentials, a Viewer account and a protected gateway connection. Do not use `--dev-insecure` on a physical system.
 
-For a reviewed test host with the current directory set to the release root, existing auth provisioning and `OPENWEBHMI_JWT_SECRET` supplied by the site, use this gateway command for a profile named `line1`.
+For a reviewed test host with the current directory set to the release root, existing auth provisioning in a [dedicated data directory](deployment/gateway-data.md) and `OPENWEBHMI_JWT_SECRET` supplied by the site, use this gateway command for a profile named `line1`.
 
 ```sh
-openwebhmi-gateway --bind 127.0.0.1:8080 --project projects/line1/project.toml
+openwebhmi-gateway --bind 127.0.0.1:8080 --data-dir /var/lib/openwebhmi/line1 --project projects/line1/project.toml
 ```
 
 The installed binary must be on PATH. Use the approved runtime origin with `/?project=line1&view=machine`. Stop the simulator first. Compare all 18 readings and quality with an independent engineering display. Record the release, endpoint, unit, signal source, observed value and timestamp. If any check fails, stop the new gateway, restore the previous approved release and service settings, and recheck. Never substitute simulated values. Report staged, deployed and verified states separately.
