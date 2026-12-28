@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { ComponentDefinition, RenderProps } from "../types";
 import {
   badQualityStyle,
@@ -47,11 +47,16 @@ export function NumericField({
   style,
 }: RenderProps<NumericInputProps> & { style?: CSSProperties }) {
   const bound = bindings.value;
+  const disabled = props.disabled || (context.mode === "runtime" &&
+    (context.connected === false || ("value" in bindings && bound?.quality !== "good")));
   const feedback = String(tagValueToNumber(bound?.value) ?? props.value ?? 0);
   const [draft, setDraft] = useState<{ text: string; dirty: boolean }>();
+  useEffect(() => {
+    if (disabled) setDraft(undefined);
+  }, [disabled]);
 
   const commit = () => {
-    if (!draft?.dirty || context.mode !== "runtime" || props.disabled) return;
+    if (!draft?.dirty || context.mode !== "runtime" || disabled) return;
     const parsed = Number(draft.text);
     if (!draft.text.trim() || !Number.isFinite(parsed)) {
       setDraft(undefined);
@@ -65,7 +70,7 @@ export function NumericField({
   return (
     <input
       aria-label="Numeric input"
-      disabled={props.disabled}
+      disabled={disabled}
       min={props.min}
       max={props.max}
       step={props.step}
@@ -88,7 +93,7 @@ export function NumericField({
           padding: "6px 8px",
           border: "1px solid #9aa5b1",
           borderRadius: 6,
-          background: props.disabled ? "var(--background, #f5f7fa)" : "var(--surface, #ffffff)",
+          background: disabled ? "var(--background, #f5f7fa)" : "var(--surface, #ffffff)",
           color: "var(--text-primary, #1f2933)",
           fontFamily: baseFont,
           fontVariantNumeric: "tabular-nums",

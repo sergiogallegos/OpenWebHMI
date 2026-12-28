@@ -78,6 +78,12 @@ struct Subscriptions {
 }
 
 impl Subscriptions {
+    async fn clear(&mut self) {
+        let tags = std::mem::take(&mut self.tags);
+        *self = Self::default();
+        stop_tag_forwarders(tags.into_values()).await;
+    }
+
     fn len(&self) -> usize {
         self.tags.len()
             + self.projects.len()
@@ -791,7 +797,7 @@ where
                                 if session.as_ref().is_some_and(|current| {
                                     current.user_id != user_id || current.roles != user.roles
                                 }) {
-                                    subscriptions = Subscriptions::default();
+                                    subscriptions.clear().await;
                                 }
                                 session = Some(verified);
                                 try_send_message(
@@ -830,7 +836,7 @@ where
                 command_offer = None;
                 open_views = None;
                 if auth.is_some() {
-                    subscriptions = Subscriptions::default();
+                    subscriptions.clear().await;
                 }
                 try_send_message(
                     &out_tx,
@@ -993,10 +999,6 @@ where
                         continue;
                     }
 
-                    if let Some(snapshot) = store.get(&path) {
-                        try_send_message(&out_tx, snapshot_to_message(snapshot));
-                    }
-
                     let handle = spawn_forwarder(path.clone(), store.clone(), out_tx.clone());
                     subscriptions.tags.insert(path, handle);
                 }
@@ -1010,9 +1012,12 @@ where
                 ) {
                     continue;
                 }
-                for path in paths {
-                    subscriptions.tags.remove(&path);
-                }
+                stop_tag_forwarders(
+                    paths
+                        .into_iter()
+                        .filter_map(|path| subscriptions.tags.remove(&path)),
+                )
+                .await;
             }
             ClientMessage::ReportRequest(request) => {
                 let result = async {
@@ -2703,19 +2708,39 @@ fn spawn_project_change_forwarder(
     }))
 }
 
+async fn stop_tag_forwarders(tasks: impl Iterator<Item = Forwarder>) {
+    // Aborting is asynchronous. Finish cancellation before a replacement
+    // subscription or session can queue its first snapshot on this socket.
+    let tasks = tasks.inspect(|task| task.abort());
+    futures_util::future::join_all(tasks).await;
+}
+
 fn spawn_forwarder(path: TagPath, store: TagStore, out_tx: OutboundTx) -> Forwarder {
+    let (initial, mut rx) = store.subscribe_with_snapshot(&path);
+    let mut refresh =
+        initial.is_some_and(|snapshot| out_tx.try_send(snapshot_to_message(snapshot)).is_err());
     Forwarder::new(tokio::spawn(async move {
-        let mut rx = store.subscribe(&path);
         loop {
-            match rx.recv().await {
-                Ok(snapshot) => {
-                    try_send_message(&out_tx, snapshot_to_message(snapshot));
+            if refresh {
+                // Wait only in this reader's task. Take a fresh snapshot after
+                // capacity returns so the last update survives even on silence.
+                let Ok(permit) = out_tx.reserve().await else {
+                    break;
+                };
+                let (latest, next) = store.subscribe_with_snapshot(&path);
+                rx = next;
+                if let Some(snapshot) = latest {
+                    permit.send(snapshot_to_message(snapshot));
                 }
+            }
+            refresh = match rx.recv().await {
+                Ok(snapshot) => out_tx.try_send(snapshot_to_message(snapshot)).is_err(),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
-                    warn!(%path, skipped, "tag subscriber lagged");
+                    warn!(%path, skipped, "tag subscriber lagged, refreshing snapshot");
+                    true
                 }
                 Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-            }
+            };
         }
     }))
 }
@@ -2906,5 +2931,86 @@ fn snapshot_to_message(snapshot: TagSnapshot) -> ServerMessage {
         value: snapshot.value,
         quality: snapshot.quality,
         ts: snapshot.ts,
+    }
+}
+
+#[cfg(test)]
+mod tag_forwarding_tests {
+    use super::*;
+    use openwebhmi_protocol::{Quality, TagValue};
+    use tokio::time::timeout;
+
+    async fn expect_update(reader: &mut mpsc::Receiver<ServerMessage>, expected: i64) {
+        let message = timeout(Duration::from_secs(1), reader.recv())
+            .await
+            .expect("forwarder left the reader stale")
+            .unwrap();
+        assert!(
+            matches!(message, ServerMessage::TagUpdate {
+            value: TagValue::Int(value), quality: Quality::Good, ..
+        } if value == expected),
+            "{message:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn first_publish_before_the_forwarder_runs_is_delivered() {
+        let store = TagStore::new();
+        let (sender, mut reader) = mpsc::channel(2);
+        let _task = spawn_forwarder("level".into(), store.clone(), sender);
+        // This current-thread test has not yielded to the forwarding task.
+        store.publish("level", TagValue::Int(1), Quality::Good);
+        expect_update(&mut reader, 1).await;
+        assert!(reader.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn broadcast_overflow_resumes_from_latest_then_only_newer_values() {
+        let store = TagStore::new();
+        let (sender, mut reader) = mpsc::channel(4);
+        store.publish("level", TagValue::Int(0), Quality::Good);
+        let _task = spawn_forwarder("level".into(), store.clone(), sender);
+        expect_update(&mut reader, 0).await;
+        for value in 1..=2048 {
+            store.publish("level", TagValue::Int(value), Quality::Good);
+        }
+        expect_update(&mut reader, 2048).await;
+        store.publish("level", TagValue::Int(2049), Quality::Good);
+        expect_update(&mut reader, 2049).await;
+        assert!(reader.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn full_reader_recovers_final_value_without_blocking_its_peer() {
+        let store = TagStore::new();
+        let (blocked, mut slow) = mpsc::channel(1);
+        blocked.try_send(ServerMessage::Pong).unwrap();
+        let (sender, mut healthy) = mpsc::channel(1);
+        let _slow_task = spawn_forwarder("level".into(), store.clone(), blocked);
+        let _healthy_task = spawn_forwarder("level".into(), store.clone(), sender);
+        for value in 1..=4 {
+            store.publish("level", TagValue::Int(value), Quality::Good);
+            expect_update(&mut healthy, value).await;
+        }
+        assert!(matches!(slow.try_recv(), Ok(ServerMessage::Pong)));
+        expect_update(&mut slow, 4).await;
+        assert!(slow.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn cancelled_reader_releases_pending_refresh_before_resubscribe() {
+        let store = TagStore::new();
+        let (sender, mut reader) = mpsc::channel(1);
+        store.publish("level", TagValue::Int(1), Quality::Good);
+        sender.try_send(ServerMessage::Pong).unwrap();
+        let previous = spawn_forwarder("level".into(), store.clone(), sender.clone());
+        stop_tag_forwarders(std::iter::once(previous)).await;
+        store.publish("level", TagValue::Int(2), Quality::Good);
+        let _replacement = spawn_forwarder("level".into(), store.clone(), sender);
+        assert!(matches!(reader.try_recv(), Ok(ServerMessage::Pong)));
+        expect_update(&mut reader, 2).await;
+        store.publish("level", TagValue::Int(3), Quality::Good);
+        expect_update(&mut reader, 3).await;
+        assert!(reader.is_empty());
     }
 }

@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -395,6 +396,169 @@ async fn start_limited_gateway(
         Ok(())
     });
     (address, shutdown, gateway)
+}
+
+#[tokio::test]
+async fn tag_stream_initial_snapshot_exceeds_one_outbound_queue() {
+    // On the current-thread executor a single subscription fills the 256-slot
+    // outbound queue before its writer can drain the first batch.
+    let tags = TagStore::new();
+    let paths: Vec<_> = (0..300)
+        .map(|index| TagPath::new(format!("station/{index}")))
+        .collect();
+    let payload = "a".repeat(16 * 1024);
+    for path in &paths {
+        tags.publish(path, TagValue::String(payload.clone()), Quality::Good);
+    }
+    let (address, shutdown, gateway) =
+        start_limited_gateway(Default::default(), tags.clone(), None, None).await;
+    let (mut reader, _) = connect_async(format!("ws://{address}")).await.unwrap();
+    let (mut healthy, _) = connect_async(format!("ws://{address}")).await.unwrap();
+    send_client(
+        &mut healthy,
+        ClientMessage::TagSubscribe {
+            paths: vec![TagPath::new("station/pressure")],
+        },
+    )
+    .await;
+    tag_stream_barrier(&mut healthy).await;
+    let mut pending: HashSet<_> = paths.iter().cloned().collect();
+    send_client(&mut reader, ClientMessage::TagSubscribe { paths }).await;
+    let mut changed = None;
+    let mut final_received = false;
+    while !pending.is_empty() || !final_received {
+        match next_message(&mut reader, Duration::from_secs(3)).await {
+            ServerMessage::TagUpdate {
+                path,
+                value: TagValue::String(value),
+                quality: Quality::Good,
+                ..
+            } => {
+                assert_eq!(value, payload);
+                assert!(
+                    pending.remove(&path),
+                    "duplicate initial snapshot for {path}"
+                );
+                if changed.is_none() {
+                    tags.publish(&path, TagValue::Int(2), Quality::Bad);
+                    changed = Some(path);
+                    // Leave the rest of the multi-megabyte response unread until
+                    // a separate reader has received a live value.
+                    tags.publish("station/pressure", TagValue::Int(1), Quality::Good);
+                    expect_pressure(&mut healthy, 1, Quality::Good).await;
+                }
+            }
+            ServerMessage::TagUpdate {
+                path,
+                value: TagValue::Int(2),
+                quality: Quality::Bad,
+                ..
+            } => {
+                assert_eq!(Some(path), changed);
+                assert!(!final_received);
+                final_received = true;
+            }
+            unexpected => panic!("unexpected message: {unexpected:?}"),
+        }
+    }
+    tag_stream_barrier(&mut reader).await;
+    shutdown.cancel();
+    gateway.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+async fn tag_stream_overflow_resubscription_and_stalled_peer() {
+    for count in [1, 10] {
+        let tags = TagStore::new();
+        let (address, shutdown, gateway) =
+            start_limited_gateway(Default::default(), tags.clone(), None, None).await;
+        let path = TagPath::new("station/pressure");
+        let subscribe = ClientMessage::TagSubscribe {
+            paths: vec![path.clone()],
+        };
+        let mut readers = Vec::new();
+        for _ in 0..count {
+            let (mut reader, _) = connect_async(format!("ws://{address}")).await.unwrap();
+            send_client(&mut reader, subscribe.clone()).await;
+            // The path is empty. A pong confirms the subscription without a synthetic sample.
+            tag_stream_barrier(&mut reader).await;
+            readers.push(reader);
+        }
+        tags.publish(&path, TagValue::Int(0), Quality::Uncertain);
+        for reader in &mut readers {
+            expect_pressure(reader, 0, Quality::Uncertain).await;
+        }
+        // No await in this loop: every forwarder must overflow its 1024-sample
+        // broadcast ring and refresh the current value without another publish.
+        for value in 1..=2048 {
+            tags.publish(&path, TagValue::Int(value), Quality::Good);
+        }
+        let stalled = (count > 1).then(|| readers.pop().unwrap());
+        for reader in &mut readers {
+            expect_pressure(reader, 2048, Quality::Good).await;
+        }
+        tags.publish(&path, TagValue::Int(2049), Quality::Bad);
+        for reader in &mut readers {
+            expect_pressure(reader, 2049, Quality::Bad).await;
+        }
+        if let Some(mut reader) = stalled {
+            // Its resnapshot may already include the final update.
+            let sample = pressure(&mut reader).await;
+            if sample == (2048, Quality::Good) {
+                expect_pressure(&mut reader, 2049, Quality::Bad).await;
+            } else {
+                assert_eq!(sample, (2049, Quality::Bad));
+            }
+            readers.push(reader);
+        }
+        for reader in &mut readers {
+            send_client(
+                reader,
+                ClientMessage::TagUnsubscribe {
+                    paths: vec![path.clone()],
+                },
+            )
+            .await;
+            tag_stream_barrier(reader).await;
+        }
+        tags.publish(&path, TagValue::Int(2050), Quality::Stale);
+        for reader in &mut readers {
+            tag_stream_barrier(reader).await;
+            send_client(reader, subscribe.clone()).await;
+            expect_pressure(reader, 2050, Quality::Stale).await;
+        }
+        tags.publish(&path, TagValue::Int(2051), Quality::Good);
+        for reader in &mut readers {
+            expect_pressure(reader, 2051, Quality::Good).await;
+            tag_stream_barrier(reader).await;
+        }
+        shutdown.cancel();
+        gateway.await.unwrap().unwrap();
+    }
+}
+
+async fn tag_stream_barrier(reader: &mut TestWs) {
+    send_client(reader, ClientMessage::Ping).await;
+    assert_eq!(
+        next_message(reader, Duration::from_secs(3)).await,
+        ServerMessage::Pong
+    );
+}
+
+async fn expect_pressure(reader: &mut TestWs, expected: i64, expected_quality: Quality) {
+    assert_eq!(pressure(reader).await, (expected, expected_quality));
+}
+
+async fn pressure(reader: &mut TestWs) -> (i64, Quality) {
+    match next_message(reader, Duration::from_secs(3)).await {
+        ServerMessage::TagUpdate {
+            path,
+            value: TagValue::Int(value),
+            quality,
+            ..
+        } if path.as_str() == "station/pressure" => (value, quality),
+        unexpected => panic!("expected pressure, got {unexpected:?}"),
+    }
 }
 
 #[tokio::test]

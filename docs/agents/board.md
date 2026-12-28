@@ -4,9 +4,9 @@
 
 ## Delivery and review queue
 
-Updated 2026-12-27 codex [GPT-6] after checking all task briefs against the board. Results below come from bench reports and task logs. [Task files](tasks/) track formal review separately.
+Updated 2026-12-28 codex [GPT-6] after checking all task briefs against the board. Results below come from bench reports and task logs. [Task files](tasks/) track formal review separately.
 
-**159 briefs** · 57 merged · 16 submitted · 31 in progress · 54 open · 1 rejected (AP). The open count includes superseded BB.
+**159 briefs** · 57 merged · 16 submitted · 32 in progress · 53 open · 1 rejected (AP). The open count includes superseded BB.
 
 **[Engineering priorities](../roadmap.md#engineering-priorities)** · Start with [editable files and CLI checks](../engineering.md). Use Designer for browser verification and existing forms. The latest Codex scope notes clarify older Designer briefs. Deferral changes priority only.
 
@@ -14,7 +14,7 @@ Updated 2026-12-27 codex [GPT-6] after checking all task briefs against the boar
 
 | Priority | Work | Evidence and next action |
 |---|---|---|
-| P0 | Shared gateway · FB, FC, FD, CR | [Approved capability review](../../output/OpenWebHMI_Capability_Review.md). Start with atomic snapshot handoff and recovery under pressure, then signal age and quality. Repair acknowledgment behavior under CF before adding durable alarm occurrences under FD. Extend CR for competing operators and lost replies. Use two Runtime operators and a read-only observer against a simulator. The Designer tests below cover a separate workflow. |
+| P0 | Shared gateway · FB, FC, FD, CR | [Approved capability review](../../output/OpenWebHMI_Capability_Review.md). FB passed Windows handoff, 300-path recovery, overflow and [shared Modbus scans](../gateway-drivers.md#verify-shared-modbus-reads) with one and ten readers. Intermediate updates can be skipped. FC is next for source age and quality. Repair acknowledgment behavior under CF before adding durable alarm occurrences under FD. Extend CR for competing operators and lost replies. Use two Runtime operators and a read-only observer against a simulator. The Designer tests below cover a separate workflow. |
 | P0 | Source and CLI · DX, DY, DZ | The Windows CLI passed 36 tests. [Standalone checkout](../agent-projects.md#create-a-standalone-workspace), [saved merges](../agent-edits.md#merge-saved-revisions) and [CI review conditions](../requirements.md#review-reported-simulation-results) cover offline simulation projects. [Follow agent saves](../agent-projects.md#follow-agent-saves) retains the last valid simulation through invalid edits. [Connected Python drafts](../../apps/designer/README.md#resolve-python-source-conflicts) now compare against gateway source before autosave (CC, DZ). [Screen drafts](../../apps/designer/README.md#resolve-screen-edits) reject stale replacements and retain unfinished JSON across navigation. Windows automated checks covered reconnect and input races. [Authenticated local preview](../agent-projects.md#preview-a-workspace-in-designer) passed three Windows Chrome runs. [Screen text synchronization](../screen-revisions.md#pull-and-stage-from-the-cli) passed three Windows runs against a disposable gateway, including access denial, staging, administrator publication and rollback. [Interrupted submission recovery](../screen-revisions.md#recover-an-interrupted-submission) is read-only. Three Windows Chrome runs verified two Designer sessions through conflicts, disconnect and renewed sign-in. Local WSS tests covered trust and IP matching. Production routing and broader project editing remain open. See [parallel assignments](#parallel-engineering-assignments) and [backlog analysis](#backlog-analysis). |
 | P0 | Rendered acceptance · DY, CD, EF | [Machine previews](../agent-projects.md#verify-the-rendered-machine) passed three Windows Chrome correction runs. The eight-page candidate produced 18 captures and all 13 dark assembly palettes passed device-label contrast checks. [Transfer station](../pump-station.md) passed Linux Chromium simulation and package rollback. General layouts, live draft reconciliation and full project publication remain open. |
 | P0 | Operator demo · EL | [Station 01](../../examples/projects/cell1-station/README.md) adds the [Compact design system](../design/README.md) and a 67-signal EtherNet/IP kit in `cc98e2a`. The isolated CompactLogix bench confirmed all 67 signals across a client reconnect, mode changes, device commands and a single cycle with simulated equipment. Network outage testing below applies to the separate 59-signal kit. |
@@ -51,7 +51,7 @@ The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leav
 | Scope | Open | In progress | Submitted | Merged | Rejected |
 |---|---:|---:|---:|---:|---:|
 | Phases 0–3 | 0 | 0 | 0 | 22 | 0 |
-| Phase 4 | 38 | 17 | 12 | 35 | 1 |
+| Phase 4 | 37 | 18 | 12 | 35 | 1 |
 | Phase 5 | 16 | 14 | 4 | 0 | 0 |
 
 **Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. Reuse EP for a two-drive template, the cooling loop and machine examples. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
@@ -64,10 +64,10 @@ review remain in the task rows below.
 
 | Role | Ongoing responsibilities | Next assignment |
 |---|---|---|
-| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate FB and FC with DT, review data quality and verify convergence |
-| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Capture tag snapshots and receivers atomically and handle lagged subscribers |
-| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Invalidate stale Runtime values through reconnect and test per-path recovery |
-| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Reproduce the final-update race and verify independent clients on Windows |
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Review FB and coordinate FC freshness semantics across consumers |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Separate source and receipt time and evaluate periodic source loss |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Distinguish stale, disconnected and unavailable readings across controls |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Freeze periodic data with an open socket and test unchanged values on recovery |
 
 **Milestone handoff.** The architect assigns distinct files and identifies shared
 contracts before parallel work begins. Backend and frontend engineers pair Rust
@@ -140,7 +140,7 @@ See ED and DR for deployment progress.
 | CODEX-EK | Evaluate and standardize compatible frontend tooling on Bun | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-EK-bun-tooling-compatibility.md`](tasks/CODEX-EK-bun-tooling-compatibility.md) |
 | CODEX-EA | Reconcile project engineering scripting and deployment direction | codex | submitted | 2026-09-29 codex [GPT-6] | [`CODEX-EA-project-engineering-direction.md`](tasks/CODEX-EA-project-engineering-direction.md) |
 | CODEX-FA | Reproduce gateway faults from read-only diagnostic reports | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FA-maintenance-diagnostics.md`](tasks/CODEX-FA-maintenance-diagnostics.md) |
-| CODEX-FB | Keep live tag snapshots and updates consistent across reconnects | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FB-live-tag-resynchronization.md`](tasks/CODEX-FB-live-tag-resynchronization.md) |
+| CODEX-FB | Keep live tag snapshots and updates consistent across reconnects | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-FB-live-tag-resynchronization.md`](tasks/CODEX-FB-live-tag-resynchronization.md) |
 | CODEX-FC | Propagate signal age and quality across acquisition and consumers | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FC-signal-freshness.md`](tasks/CODEX-FC-signal-freshness.md) |
 | CODEX-FD | Persist alarm occurrence identity and coordinate acknowledgments | codex | open | 2026-12-27 codex [GPT-6] | [`CODEX-FD-alarm-occurrences.md`](tasks/CODEX-FD-alarm-occurrences.md) |
 | CODEX-EB | Implement bounded Python jobs and PDF CSV report artifacts | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-EB-script-jobs-report-artifacts.md`](tasks/CODEX-EB-script-jobs-report-artifacts.md) |

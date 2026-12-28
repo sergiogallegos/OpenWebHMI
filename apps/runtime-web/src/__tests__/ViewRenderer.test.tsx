@@ -4,6 +4,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
 } from "@testing-library/react";
 import modbusAssembly from "../../../../examples/projects/cell1-modbus/views/machine.json";
@@ -15,8 +16,25 @@ import type { BoundValue } from "@openwebhmi/component-library";
 import type { View } from "@openwebhmi/protocol";
 import { collectTagPaths, ViewRenderer } from "../ViewRenderer";
 import { assemblyFrame } from "../cell/assemblyFrame";
+import { GatewayClient } from "../gatewayClient";
+import { useTagBindings } from "../useTagBindings";
 
 afterEach(cleanup);
+
+it("does not reuse an old reading when a binding is resubscribed", () => {
+  const client = new GatewayClient({ url: "ws://localhost" });
+  const subscribe = vi.spyOn(client, "subscribe");
+  const { result, rerender } = renderHook((paths) => useTagBindings(client, paths), {
+    initialProps: ["tank/level"],
+  });
+  const receive = subscribe.mock.calls[0]![1];
+  act(() => receive(realValue(12, "good")));
+  expect(result.current.boundValues["tank/level"]?.quality).toBe("good");
+  rerender(["tank/level", "tank/flow"]);
+  expect(result.current.boundValues["tank/level"]).toBeUndefined();
+  act(() => receive(realValue(13, "good")));
+  expect(result.current.boundValues["tank/level"]).toBeUndefined();
+});
 
 describe("ViewRenderer", () => {
   it.each([

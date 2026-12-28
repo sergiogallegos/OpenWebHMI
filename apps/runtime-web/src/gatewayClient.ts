@@ -135,6 +135,7 @@ export class GatewayClient {
   connect() {
     this.manuallyClosed = false;
     this.clearReconnectTimer();
+    this.releaseSocket();
     this.setState(
       this.currentState === "idle" || this.currentState === "closed"
         ? "connecting"
@@ -386,6 +387,9 @@ export class GatewayClient {
   }
 
   writeTag(path: string, value: TagValue) {
+    if (this.currentState !== "connected") return;
+    // Write-only commands are independent of the quality of other feedback paths.
+    if (this.callbacks.has(path) && this.lastTagUpdates.get(path)?.quality !== "good") return;
     this.send({ kind: "tag.write", path, value });
   }
 
@@ -476,9 +480,14 @@ export class GatewayClient {
   disconnect() {
     this.manuallyClosed = true;
     this.clearReconnectTimer();
-    this.ws?.close();
-    this.ws = null;
+    this.releaseSocket();
     this.setState("closed");
+  }
+
+  private releaseSocket() {
+    const socket = this.ws;
+    this.ws = null;
+    if (socket && socket.readyState <= OPEN) socket.close();
   }
 
   ping() {
@@ -583,17 +592,14 @@ export class GatewayClient {
   }
 
   private dispatchTagUpdate(parsed: Extract<ServerMessage, { kind: "tag.update" }>) {
+    const callbacks = this.callbacks.get(parsed.path);
+    if (!callbacks) return;
     const update = {
       value: parsed.value,
       quality: parsed.quality,
       ts: parsed.ts,
     };
     this.lastTagUpdates.set(parsed.path, update);
-
-    const callbacks = this.callbacks.get(parsed.path);
-    if (!callbacks) {
-      return;
-    }
 
     for (const callback of callbacks) {
       callback(update);
@@ -696,7 +702,7 @@ export class GatewayClient {
       return;
     }
 
-    this.markBindingsBad();
+    this.releaseSocket();
     this.setState("reconnecting");
     const delay = withJitter(this.reconnectDelayMs);
     this.reconnectDelayMs = Math.min(this.reconnectDelayMs * 2, 8_000);
@@ -735,8 +741,11 @@ export class GatewayClient {
 
   private setState(state: ConnectionState) {
     this.currentState = state;
-    if (state !== "connected") this.reports.close();
-    if (state !== "connected") this.clearCommands();
+    if (state !== "connected") {
+      this.markBindingsBad();
+      this.reports.close();
+      this.clearCommands();
+    }
     for (const callback of this.stateCallbacks) {
       callback(state);
     }

@@ -22,7 +22,7 @@ The [shared-server pilot](roadmap.md#shared-server-pilot) is pending. Windows de
 
 | Capability | Current limit | Planned acceptance |
 |---|---|---|
-| Shared tag feeds | A change can fall between cache read and subscription. Slow readers can lose updates. | FB covers atomic handoff and stale-reader recovery. DT measures device reads and load. |
+| Shared tag feeds | Atomic handoff and recovery from queue pressure restore current state. Intermediate values can be skipped. [One and ten readers](gateway-drivers.md#verify-shared-modbus-reads) shared a simulated Modbus scan. | FC covers source freshness. DT still needs mixed-load measurements. |
 | Operator commands | A single-use offer belongs to one connection. Losing a reply can leave the physical outcome unknown. | CR and EM cover competing stations, typed setpoints and reconciliation without automatic replay. BT covers raw write queues. |
 | Agent change impact | Offline diagnostics do not yet establish all affected resources. | FA adds revision-specific reverse references with explicit unresolved results. |
 

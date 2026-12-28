@@ -33,7 +33,79 @@ class MockWebSocket {
   }
 }
 
+function reading(socket: MockWebSocket, path: string, quality = "good") {
+  socket.onmessage?.(new MessageEvent("message", {
+    data: JSON.stringify({ kind: "tag.update", path, value: { type: "int", value: 10 }, quality, ts: 1 }),
+  }));
+}
+
 describe("GatewayClient", () => {
+  it.each(["close", "error", "disconnect", "replace"])(
+    "invalidates each reading on %s until its own snapshot, without replaying writes",
+    (loss) => {
+      const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
+      const qualities: string[] = [];
+      client.subscribe("speed", (update) => qualities.push(update.quality));
+      client.subscribe("pressure", vi.fn());
+      client.subscribe("empty", vi.fn());
+      client.connect();
+      const first = MockWebSocket.instances.at(-1)!;
+      first.open();
+      reading(first, "speed");
+      reading(first, "pressure");
+      const write = (path: string) => client.writeTag(path, { type: "int", value: 12 });
+      write("speed");
+      if (loss === "close") first.close();
+      if (loss === "error") first.onerror?.(new Event("error"));
+      if (loss === "disconnect") client.disconnect();
+      if (loss === "replace") client.connect();
+      expect(qualities).toEqual(["good", "bad"]);
+      write("speed");
+      write("stop");
+      expect(first.sent.filter((frame) => frame.includes("tag.write"))).toHaveLength(1);
+      if (loss !== "replace") client.connect();
+      const second = MockWebSocket.instances.at(-1)!;
+      second.open();
+      reading(first, "speed");
+      expect(qualities).toEqual(["good", "bad"]);
+      const late = vi.fn();
+      client.subscribe("speed", late);
+      expect(late).toHaveBeenCalledWith(expect.objectContaining({ quality: "bad" }));
+      write("speed");
+      reading(second, "pressure");
+      write("pressure");
+      write("empty");
+      reading(second, "speed", "uncertain");
+      write("speed");
+      write("stop");
+      reading(second, "speed");
+      write("speed");
+      expect(second.sent.map((frame) => JSON.parse(frame))).toEqual([
+        { kind: "tag.subscribe", paths: ["speed", "pressure", "empty"] },
+        ...["pressure", "stop", "speed"].map((path) => ({ kind: "tag.write", path, value: { type: "int", value: 12 } })),
+      ]);
+      expect(qualities).toEqual(["good", "bad", "uncertain", "good"]);
+      client.disconnect();
+    },
+  );
+
+  it("ignores readings received after the last listener leaves", () => {
+    const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
+    client.connect();
+    const socket = MockWebSocket.instances.at(-1)!;
+    socket.open();
+    const stop = client.subscribe("speed", vi.fn());
+    reading(socket, "speed");
+    stop();
+    reading(socket, "speed");
+    const listener = vi.fn();
+    client.subscribe("speed", listener);
+    expect(listener).not.toHaveBeenCalled();
+    reading(socket, "speed");
+    expect(listener).toHaveBeenCalledTimes(1);
+    client.disconnect();
+  });
+
   it("rejects interrupted reports and never replays a start on reconnect", async () => {
     const client = new GatewayClient({ url: "ws://localhost", webSocketImpl: MockWebSocket });
     client.connect();

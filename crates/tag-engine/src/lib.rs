@@ -6,17 +6,10 @@
 //! ## Subscription semantics
 //!
 //! Updates are delivered to subscribers via [`tokio::sync::broadcast`].
-//! Lagging subscribers drop intermediate messages and receive the latest —
-//! for HMI clients this is the desired report-by-exception behavior: the
-//! current value matters, the history of changes does not.
-//!
-//! ## Subscribe-then-read pattern
-//!
-//! [`TagStore::subscribe`] returns a stream of *future* updates only. To
-//! prime a UI with the current value, callers should call [`TagStore::get`]
-//! immediately after subscribing. This deliberately keeps the subscription
-//! channel as a pure event stream and avoids spurious replays to existing
-//! subscribers when a new subscriber joins.
+//! [`TagStore::subscribe`] returns future updates only. Use
+//! [`TagStore::subscribe_with_snapshot`] to prime a display or recover from
+//! broadcast lag without racing a separate cache read. A fresh snapshot
+//! restores the latest state, not the missed history.
 
 #![deny(missing_docs)]
 
@@ -84,13 +77,27 @@ impl TagStore {
 
     /// Subscribe to *future* updates for `path`.
     ///
-    /// Does not replay the last-known value. Use [`get`](Self::get) to read
-    /// the current snapshot after subscribing, if one is needed.
+    /// Does not replay the last-known value. For an initial value and ordered
+    /// updates, use [`Self::subscribe_with_snapshot`].
     pub fn subscribe(&self, path: impl Into<TagPath>) -> broadcast::Receiver<TagSnapshot> {
         let path = path.into();
         let mut guard = self.inner.write().expect("tag store rwlock poisoned");
         let slot = guard.entry(path).or_insert_with(make_empty_slot);
         slot.tx.subscribe()
+    }
+
+    /// Capture the last value (if published) and subscribe to later publications.
+    ///
+    /// Both operations share the publisher's lock. The publication represented
+    /// by the snapshot cannot also appear as the receiver's first update.
+    pub fn subscribe_with_snapshot(
+        &self,
+        path: impl Into<TagPath>,
+    ) -> (Option<TagSnapshot>, broadcast::Receiver<TagSnapshot>) {
+        // invariant: a poisoned lock means a publisher panicked while updating the store.
+        let mut guard = self.inner.write().expect("tag store rwlock poisoned");
+        let slot = guard.entry(path.into()).or_insert_with(make_empty_slot);
+        (slot.last.clone(), slot.tx.subscribe())
     }
 
     /// Read the current snapshot for `path`, if any has been published.
@@ -214,6 +221,23 @@ mod tests {
             .unwrap();
         assert_eq!(s1.value, TagValue::Real(2.5));
         assert_eq!(s2.value, TagValue::Real(2.5));
+    }
+
+    #[test]
+    fn snapshot_subscription_separates_current_and_future_updates() {
+        let store = TagStore::new();
+        let (initial, mut first) = store.subscribe_with_snapshot("level");
+        assert!(initial.is_none());
+        store.publish("level", TagValue::Int(1), Quality::Good);
+        let (current, mut second) = store.subscribe_with_snapshot("level");
+        assert_eq!(current, Some(first.try_recv().unwrap()));
+        assert!(first.is_empty());
+        assert!(second.is_empty());
+        store.publish("level", TagValue::Int(2), Quality::Bad);
+        let update = second.try_recv().unwrap();
+        assert_eq!(update.value, TagValue::Int(2));
+        assert_eq!(update.quality, Quality::Bad);
+        assert_eq!(first.try_recv().unwrap(), update);
     }
 
     #[tokio::test]

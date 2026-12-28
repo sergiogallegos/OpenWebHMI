@@ -30,6 +30,7 @@ const EX_ILLEGAL_DATA_VALUE: u8 = 3;
 /// Shared simulator state.
 #[derive(Debug)]
 pub struct SimState {
+    read_requests: u64,
     holding: Vec<u16>,
     input: Vec<u16>,
     coils: Vec<bool>,
@@ -58,6 +59,7 @@ impl Default for SimState {
         discrete[0] = true;
 
         Self {
+            read_requests: 0,
             holding,
             input,
             coils,
@@ -70,6 +72,11 @@ impl Default for SimState {
 }
 
 impl SimState {
+    /// Count FC1–FC4 requests received across all connections, including rejected reads.
+    pub fn read_requests(&self) -> u64 {
+        self.read_requests
+    }
+
     /// Replace the read-only pump image with four big-endian floats and six flags.
     pub fn set_pump(&mut self, frame: &str) -> Result<()> {
         let mut fields = frame.split_ascii_whitespace();
@@ -223,6 +230,15 @@ async fn handle_connection(mut stream: TcpStream, state: SharedSimState) -> Resu
 
 fn handle_pdu(state: &mut SimState, pdu: &[u8]) -> Result<Vec<u8>, u8> {
     let function = *pdu.first().ok_or(EX_ILLEGAL_DATA_VALUE)?;
+    if matches!(
+        function,
+        FC_READ_COILS
+            | FC_READ_DISCRETE_INPUTS
+            | FC_READ_HOLDING_REGISTERS
+            | FC_READ_INPUT_REGISTERS
+    ) {
+        state.read_requests = state.read_requests.saturating_add(1);
+    }
     if state.pump {
         return match function {
             FC_READ_DISCRETE_INPUTS => read_bits(function, &state.discrete[..6], pdu),

@@ -9,38 +9,37 @@ export function useTagBindings(client: GatewayClient, paths: string[]) {
     () => (stableKey.length === 0 ? [] : stableKey.split("\n")),
     [stableKey],
   );
-  const [boundValues, setBoundValues] = useState<
-    Record<string, BoundValue | undefined>
-  >({});
+  const [snapshot, setSnapshot] = useState<{
+    client: GatewayClient;
+    paths: string[];
+    values: Record<string, BoundValue | undefined>;
+  }>();
 
   useEffect(() => {
-    const allowed = new Set(stablePaths);
-    setBoundValues((current) => {
-      const next: Record<string, BoundValue | undefined> = {};
-      for (const path of stablePaths) {
-        next[path] = current[path];
-      }
-      return next;
-    });
+    let active = true;
+    setSnapshot({ client, paths: stablePaths, values: {} });
 
     const unsubscribers = stablePaths.map((path) =>
       client.subscribe(path, (update) => {
-        if (!allowed.has(path)) {
-          return;
-        }
-        setBoundValues((current) => ({
-          ...current,
-          [path]: update,
+        if (!active) return;
+        setSnapshot((current) => ({
+          client,
+          paths: stablePaths,
+          values: { ...current?.values, [path]: update },
         }));
       }),
     );
 
     return () => {
+      active = false;
       for (const unsubscribe of unsubscribers) {
         unsubscribe();
       }
     };
-  }, [client, stableKey]);
+  }, [client, stablePaths]);
+
+  const boundValues =
+    snapshot?.client === client && snapshot.paths === stablePaths ? snapshot.values : {};
 
   const writeTag = (path: string, value: TagValue) => {
     client.writeTag(path, value);

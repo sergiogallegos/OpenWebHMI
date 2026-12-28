@@ -20,6 +20,95 @@ use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 
 #[tokio::test]
+async fn modbus_polling_is_shared_by_one_and_ten_websocket_readers() {
+    let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+    let device = sim_modbus::default_state();
+    let simulator = tokio::spawn(sim_modbus::serve(listener, device.clone()));
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path().join("shared");
+    std::fs::create_dir_all(root.join("views")).unwrap();
+    let path = root.join("project.toml");
+    std::fs::write(
+        &path,
+        format!(
+            r#"
+schema_version = 1
+name = "Shared scan"
+[[drivers]]
+id = "mb"
+type = "modbus"
+[drivers.config]
+transport = "tcp"
+host = "127.0.0.1"
+port = {}
+poll_rate_ms = 60000
+[[tags]]
+path = "mb/ready"
+driver = "mb"
+address = "1/coils/0"
+"#,
+            endpoint.port()
+        ),
+    )
+    .unwrap();
+    let store = TagStore::new();
+    let mut initial = store.subscribe("mb/ready");
+    let handles = project::spawn_project(project::load(path).unwrap(), store.clone()).unwrap();
+    let limit = Duration::from_secs(5);
+    assert_eq!(
+        timeout(limit, initial.recv())
+            .await
+            .unwrap()
+            .unwrap()
+            .quality,
+        Quality::Good
+    );
+    drop(initial);
+    assert_eq!(device.lock().await.read_requests(), 1);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}", listener.local_addr().unwrap());
+    let gateway = tokio::spawn(server::serve_with_driver_handles(listener, store, handles));
+    let mut clients = Vec::new();
+    let check = |sample| {
+        assert!(matches!(
+            sample,
+            ServerMessage::TagUpdate {
+                path,
+                value: TagValue::Bool(true),
+                quality: Quality::Good,
+                ..
+            } if path.as_str() == "mb/ready"
+        ));
+    };
+    for readers in [1, 10] {
+        let before = device.lock().await.read_requests();
+        while clients.len() < readers {
+            let (mut client, _) = connect_async(&url).await.unwrap();
+            subscribe(&mut client, &["mb/ready"]).await;
+            check(next_message(&mut client, limit).await);
+            clients.push(client);
+        }
+        assert_eq!(device.lock().await.read_requests(), before);
+        for scan in 1..=3 {
+            // Advance only the idle period. Real socket I/O runs with Tokio time resumed.
+            tokio::time::pause();
+            tokio::time::advance(Duration::from_secs(60)).await;
+            tokio::time::resume();
+            for client in &mut clients {
+                check(next_message(client, limit).await);
+            }
+            assert_eq!(
+                device.lock().await.read_requests() - before,
+                scan,
+                "{readers} readers"
+            );
+        }
+    }
+    gateway.abort();
+    simulator.abort();
+}
+
+#[tokio::test]
 async fn phase1_project_publishes_rockwell_tags_and_recovers() {
     if std::env::var("OPENWEBHMI_SIM_RUNNING").ok().as_deref() != Some("1") {
         eprintln!("skipping phase1 e2e; set OPENWEBHMI_SIM_RUNNING=1");

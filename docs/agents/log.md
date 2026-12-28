@@ -545,3 +545,5 @@ Use `--` for task-id when the event is project-wide (protocol bootstrap, etc).
 2026-12-27 23:58  codex [GPT-6]  CODEX-FD  Opened with maintainer approval. Persist alarm occurrence identity and coordinate acknowledgments.
 2026-12-27 23:58  codex [GPT-6]  CODEX-CR  Extended acceptance to competing operators, lost replies and setpoint readback.
 2026-12-27 23:58  codex [GPT-6]  CODEX-FA  Added offline tag impact queries and unresolved reference checks to the approved scope.
+2026-12-28 00:01  codex [GPT-6]  CODEX-FB  Started live tag synchronization and shared acquisition checks after the approved main push.
+2026-12-28 00:04  codex [GPT-6]  CODEX-FB  Verified atomic handoff, lag recovery and Runtime invalidation. Three Windows Modbus simulator runs each measured three reads in three intervals with one and ten clients. Source freshness and the full operator pilot remain open.

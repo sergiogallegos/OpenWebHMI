@@ -10,6 +10,19 @@ The gateway reads each project's `[[drivers]]` entry, selects by `type`, and pas
 | `mqtt` | MQTT and Sparkplug B | [Cell 1 loopback demo](../examples/projects/cell1-mqtt/README.md) covers 53 JSON fields and TCP recovery. Broker loss degrades all cached values. Invalid payloads affect individual mappings. |
 | `ads` | TwinCAT ADS | [Cell 1](../examples/projects/cell1-ads/README.md#validation) verified 56 tags, Start, Stop, Reset alarm and three process recoveries with the Windows router and Usermode Runtime. Physical Cell 1 hardware remains untested. |
 
+## Verify shared Modbus reads
+
+Run the following from the checkout root. The test uses a single simulated coil, the real Modbus TCP driver and separate WebSocket clients on ephemeral loopback ports. It advances Tokio time between scans while allowing real network I/O during each exchange.
+
+```sh
+cargo test --locked -p openwebhmi-gateway --features sim-tests --test phase1_e2e modbus_polling_is_shared
+cargo test --locked -p openwebhmi-gateway --test integration tag_stream
+```
+
+Three Windows debug runs verified one startup read and zero extra reads when adding subscribers. The simulator counted three FC01 requests for three scan intervals with one client and three more for three intervals with ten clients. Every reader received the coil value and good quality. This checks fan-out for one address. It supplies no latency, physical controller or plant capacity measurement.
+
+The separate WebSocket tests exercise an empty path, a snapshot larger than the 256-message outbound queue, lag recovery and resubscription. Under pressure the gateway can skip intermediate samples to restore the latest state. Alarm occurrences and history need their own delivery guarantees.
+
 ## Reproduce Modbus TCP recovery
 
 Run these from the checkout root. Both tests use loopback and ephemeral ports. No controller or serial adapter is required.

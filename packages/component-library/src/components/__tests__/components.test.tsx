@@ -501,6 +501,32 @@ describe("ValueDisplay", () => {
 });
 
 describe("NumericInput", () => {
+  it("cancels a dirty input when feedback drops and waits for a good reading", () => {
+    const onWriteTag = vi.fn();
+    const field = (value: BoundValue | undefined, connected = true) => (
+      <NumericInput.Render
+        props={{ ...NumericInput.defaultProps, tagPath: "tank/setpoint" }}
+        bindings={{ value }}
+        context={{ mode: "runtime", onWriteTag, connected }}
+      />
+    );
+    const { rerender } = render(field(goodNumber));
+    const input = screen.getByLabelText("Numeric input") as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "90" } });
+    rerender(field(goodNumber, false));
+    expect(input.disabled).toBe(true);
+    rerender(field(badNumber));
+    expect(input.disabled).toBe(true);
+    rerender(field(undefined));
+    expect(input.disabled).toBe(true);
+    rerender(field(goodNumber));
+    expect(input.disabled).toBe(false);
+    expect(input.value).toBe("12.345");
+    fireEvent.blur(input);
+    expect(onWriteTag).not.toHaveBeenCalled();
+  });
+
   it("renders with default props", () => {
     render(
       <NumericInput.Render

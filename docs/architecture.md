@@ -143,8 +143,9 @@ The single source of truth for live tag values inside the gateway.
 
 - **Tag identity:** `{provider}/{path/with/slashes}`. Providers: `rockwell-1`, `opc-1`, `memory`, `system`, etc.
 - `TagStore::publish` stamps each snapshot with gateway receipt time in Unix milliseconds. The wire carries a Boolean, signed 64-bit integer, 64-bit float or string and one of `Good`, `Bad`, `Uncertain` or `Stale`.
-- The project groups tags by driver. Each exact path has a cached value and a broadcast channel for future updates. A new WebSocket subscriber reads the cache before the forwarding task subscribes. A change during that interval can go unseen.
-- **Planned in FB** — capture the snapshot and receiver atomically. If a receiver falls behind or a client queue fills, signal the gap and require fresh state before trusting the affected display. Today these paths can log a warning and drop updates.
+- The project groups tags by driver. `TagStore::subscribe_with_snapshot` captures the latest value and a receiver for future publications under the same lock. A path with no cached value waits for its first publication. Existing future-only subscriptions remain available.
+- Each WebSocket tag forwarder recovers from broadcast lag or a full outbound queue by reserving capacity, then capturing the current value and a new receiver. Other readers can continue. Intermediate samples can be skipped. Use the appropriate journal for historical events. See the [shared scan fixture](gateway-drivers.md#verify-shared-modbus-reads).
+- Runtime marks cached readings bad on disconnect. Each subscribed write target needs a fresh good reading before Runtime writes to it. Connected write-only targets remain independent. This is a client guard. The gateway still enforces authorization. A refreshed snapshot reflects the gateway cache and can predate the connection. The wire carries no subscription generation, so rapid resubscription on the same socket relies on ordered delivery.
 - **Planned in FC** — preserve source time when supplied and distinguish a frozen periodic source from a healthy unchanged value. Change-only sources need independent health evidence or a refresh. Runtime, alarms, history and scripts must agree on quality.
 - **Sources of values:**
   - **Driver tags** — backed by a driver instance, polled or subscribed via the driver's protocol.
