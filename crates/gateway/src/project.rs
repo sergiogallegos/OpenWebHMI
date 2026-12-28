@@ -40,6 +40,28 @@ pub struct DriverHandle {
     online: watch::Receiver<Option<Connection>>,
 }
 
+/// Read-only observer of a supervised driver session.
+#[derive(Clone)]
+pub struct DriverHealth {
+    online: watch::Receiver<Option<Connection>>,
+}
+
+impl DriverHealth {
+    /// Whether the supervisor and both session channels are still live.
+    pub fn is_connected(&self) -> bool {
+        session_connected(&self.online)
+    }
+}
+
+fn session_connected(online: &watch::Receiver<Option<Connection>>) -> bool {
+    // A closed watch retains its last session even after the supervisor exits.
+    online.has_changed().is_ok()
+        && online
+            .borrow()
+            .as_ref()
+            .is_some_and(|session| !session.commands.is_closed() && !session.writes.is_closed())
+}
+
 #[derive(Debug)]
 struct Connection {
     commands: mpsc::Sender<Dispatch>,
@@ -169,6 +191,18 @@ pub enum WriteEnqueueError {
 }
 
 impl DriverHandle {
+    /// Observe the session without granting write access.
+    pub fn health(&self) -> DriverHealth {
+        DriverHealth {
+            online: self.online.clone(),
+        }
+    }
+
+    /// Whether the supervisor and both session channels are still live.
+    pub fn is_connected(&self) -> bool {
+        session_connected(&self.online)
+    }
+
     // Pin the connection and deadline before audit I/O. Only polling the
     // returned future after authorization can enqueue the command.
     pub(crate) fn dispatch(
@@ -357,23 +391,37 @@ fn same_monitor(current: &Project, next: &Project) -> bool {
 /// Construct the read-only service before accepting clients so no activation is missed.
 /// Cancel-safe: the service owns the driver future and exposes neither write sender.
 pub fn input_monitor(
-    mut project: Project,
+    project: Project,
     store: TagStore,
     projects: ProjectStore,
 ) -> impl Future<Output = ()> {
+    input_monitor_observed(project, store, projects).0
+}
+
+/// Construct a read-only monitor and a session observer that follows reloads.
+pub fn input_monitor_observed(
+    mut project: Project,
+    store: TagStore,
+    projects: ProjectStore,
+) -> (impl Future<Output = ()>, DriverHealth) {
     let mut changes = projects.subscribe_changes(Some(&project.id));
-    async move {
+    let (connection, online) = watch::channel(None);
+    let health = DriverHealth {
+        online: online.clone(),
+    };
+    let service = async move {
+        // The supervisor stops when the last receiver drops, even without an observer.
+        let _online = online;
         loop {
             let [driver] = project.drivers.as_slice() else {
                 return;
             };
 
-            let (connection, _online) = watch::channel(None);
             let running = run_driver(
                 driver.clone(),
                 project.tags.clone(),
                 store.clone(),
-                connection,
+                connection.clone(),
             );
             tokio::pin!(running);
             loop {
@@ -416,12 +464,14 @@ pub fn input_monitor(
                     continue;
                 }
                 // Stop polling the old future before invalidating cached Good readings.
+                connection.send_replace(None);
                 publish_bad_for_tags(&project.tags, &store, "monitor reconfigured".into());
                 project = next;
                 break;
             }
         }
-    }
+    };
+    (service, health)
 }
 
 /// Start all project drivers and tag publishers.
@@ -763,6 +813,37 @@ mod tests {
 
     use openwebhmi_project_store::store::validate_project;
 
+    #[tokio::test]
+    async fn driver_health_requires_live_connection_and_both_channels() {
+        let (connection, online) = watch::channel(None);
+        let handle = DriverHandle { online };
+        let health = handle.health();
+        assert!(!health.is_connected());
+        for close_commands in [true, false] {
+            let (commands, pending_commands) = mpsc::channel(1);
+            let (writes, pending_writes) = mpsc::channel(1);
+            connection.send_replace(Some(Connection::new(commands, writes)));
+            assert!(handle.is_connected());
+            assert!(health.is_connected());
+            if close_commands {
+                drop(pending_commands);
+            } else {
+                drop(pending_writes);
+            }
+            assert!(!health.is_connected());
+            assert!(!handle.is_connected());
+        }
+        let (commands, _pending_commands) = mpsc::channel(1);
+        let (writes, _pending_writes) = mpsc::channel(1);
+        connection.send_replace(Some(Connection::new(commands, writes)));
+        let active = connection.send_replace(None);
+        assert!(!health.is_connected());
+        connection.send_replace(active);
+        assert!(health.is_connected());
+        drop(connection);
+        assert!(!health.is_connected());
+    }
+
     #[cfg(feature = "sim-tests")]
     #[tokio::test]
     async fn raw_writes_do_not_cross_modbus_reconnect() {
@@ -1054,7 +1135,7 @@ def route(tag):
 
     #[tokio::test]
     async fn monitor_configuration_is_bounded_and_survives_reopen_and_backup() {
-        let (_listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
+        let (listener, endpoint) = sim_modbus::bind_ephemeral().await.unwrap();
         let directory = tempfile::tempdir().unwrap();
         let source = ProjectStore::open(directory.path()).unwrap();
         let meta = json!({"name":"Inputs","schema_version":1,"drivers":[{"id":"mb","type":"modbus",
@@ -1126,6 +1207,18 @@ def route(tag):
                     .is_err()
             );
         }
+        let server = tokio::spawn(sim_modbus::serve(listener, sim_modbus::default_state()));
+        let store = TagStore::new();
+        let mut status = store.subscribe(status_path("mb"));
+        let (service, health) = input_monitor_observed(project.clone(), store, source.clone());
+        assert!(!health.is_connected());
+        let monitor = tokio::spawn(service);
+        time::timeout(Duration::from_secs(5), async {
+            while status.recv().await.unwrap().value != TagValue::String("connected".into()) {}
+        })
+        .await
+        .unwrap();
+        assert!(health.is_connected());
         let mut events = source.subscribe_changes(Some("demo"));
         source
             .deploy(
@@ -1142,6 +1235,16 @@ def route(tag):
             .deploy("demo", "admin", RevisionAction::Publish, version, 1, None)
             .unwrap();
         assert_eq!(events.try_recv().unwrap().artifact, ArtifactKind::Tags);
+        time::timeout(Duration::from_secs(5), async {
+            while status.recv().await.unwrap().value != TagValue::String("connected".into()) {}
+        })
+        .await
+        .unwrap();
+        assert!(health.is_connected());
+        monitor.abort();
+        assert!(monitor.await.unwrap_err().is_cancelled());
+        assert!(!health.is_connected());
+        server.abort();
         candidate["tags"][0]["address"] = json!("1/input/1");
         candidate["tags"][1]["address"] = json!("1/input/0");
         source

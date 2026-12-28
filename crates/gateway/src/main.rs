@@ -28,8 +28,8 @@ use tokio::task::JoinSet;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
 use tokio_util::sync::CancellationToken;
-use tracing::{info, warn};
-use tracing_subscriber::EnvFilter;
+use tracing::{Dispatch, info, warn};
+use tracing_subscriber::{EnvFilter, fmt::MakeWriter, util::SubscriberInitExt};
 
 #[cfg(target_os = "linux")]
 mod live_python;
@@ -37,6 +37,12 @@ mod scheduled;
 
 const SHUTDOWN_GRACE: Duration = Duration::from_secs(5);
 const BUILD_COMMIT: &str = env!("OPENWEBHMI_GIT_COMMIT");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+enum LogFormat {
+    Human,
+    Json,
+}
 
 #[derive(Debug, Parser)]
 #[command(author, version, about)]
@@ -59,12 +65,24 @@ struct Args {
     /// Optional address for the authenticated backup and restore endpoint.
     #[arg(long)]
     backup_bind: Option<SocketAddr>,
+
+    /// Serve unauthenticated HTTP health and metrics probes on a separate socket.
+    #[arg(long, num_args = 0..=1, default_missing_value = "127.0.0.1:9090")]
+    observability_bind: Option<SocketAddr>,
     /// Maximum compressed backup archive size accepted for restore, in bytes.
     #[arg(long, default_value_t = server::DEFAULT_BACKUP_MAX_BYTES)]
     backup_max_bytes: usize,
     /// Log level used when RUST_LOG is not set.
     #[arg(long, default_value = "info")]
     log_level: String,
+    /// Format tracing events on stdout. JSON mode sends first-run instructions to stderr.
+    #[arg(
+        long,
+        value_enum,
+        default_value = "human",
+        env = "OPENWEBHMI_LOG_FORMAT"
+    )]
+    log_format: LogFormat,
     /// Optional Phase 1 project file.
     #[arg(long)]
     project: Option<PathBuf>,
@@ -341,11 +359,16 @@ async fn run_gateway(
     shutdown: CancellationToken,
     signal: impl std::future::Future<Output = std::io::Result<()>>,
 ) -> anyhow::Result<()> {
-    init_tracing(&args.log_level)?;
+    init_tracing(&args.log_level, args.log_format)?;
     if args.portable {
         anyhow::ensure!(
             args.bind.ip() == std::net::Ipv4Addr::LOCALHOST,
             "--portable requires a 127.0.0.1 loopback bind"
+        );
+        anyhow::ensure!(
+            args.observability_bind
+                .is_none_or(|address| address.ip().is_loopback()),
+            "--portable requires a loopback observability bind"
         );
         if args.data_dir.is_none() {
             args.data_dir = Some(default_data_dir()?.join("Portable"));
@@ -453,6 +476,7 @@ async fn run_gateway(
         project_store = project_store.map(ProjectStore::pin_release);
     }
     let mut _script_host = None;
+    let mut monitor_health = None;
     let driver_handles = if let Some(path) = args.project.as_ref() {
         let project = project::load(path)?;
         if args.python_release.is_some() {
@@ -544,11 +568,9 @@ async fn run_gateway(
             &project,
         )?;
         if let Some(source) = monitor {
-            spawn_cancellable(
-                &mut tasks,
-                shutdown.clone(),
-                project::input_monitor(project, store.clone(), source),
-            );
+            let (monitor, health) = project::input_monitor_observed(project, store.clone(), source);
+            monitor_health = Some(health);
+            spawn_cancellable(&mut tasks, shutdown.clone(), monitor);
             project::DriverHandles::new()
         } else {
             let driver_handles = project::spawn_project(project.clone(), store.clone())?;
@@ -613,31 +635,55 @@ async fn run_gateway(
             .data_dir
             .as_ref()
             .context("missing portable data directory")?;
-        println!("Data: {}", data.display());
-        println!("OpenWebHMI SIMULATION | ws://{}", listener.local_addr()?);
-        if args.bind.port() == 8080 {
-            println!(
-                "Open index.html beside OpenWebHMI.exe and sign in as admin. Press Ctrl+C to stop."
-            );
+        let instructions = if args.bind.port() == 8080 {
+            "Open index.html beside OpenWebHMI.exe and sign in as admin. Press Ctrl+C to stop."
         } else {
-            println!(
-                "Custom port selected. The packaged index.html requires port 8080. Press Ctrl+C to stop."
-            );
+            "Custom port selected. The packaged index.html requires port 8080. Press Ctrl+C to stop."
+        };
+        startup_notice(
+            args.log_format,
+            format_args!(
+                "Data: {}\nOpenWebHMI SIMULATION | ws://{}\n{instructions}",
+                data.display(),
+                listener.local_addr()?
+            ),
+        );
+    }
+    let config = server::WebSocketServerConfig {
+        store,
+        project_store,
+        driver_handles,
+        auth: Some(auth),
+        tls: tls.map(TlsAcceptor::from),
+        limits: args.websocket_limits,
+    };
+    let metrics = server::WebSocketMetrics::default();
+    if let Some(bind) = args.observability_bind {
+        if !bind.ip().is_loopback() {
+            warn!(%bind, "observability HTTP is unauthenticated and unencrypted");
         }
+        let state =
+            server::observability::Observability::new(&config, monitor_health, metrics.clone());
+        spawn_cancellable(&mut tasks, shutdown.clone(), async move {
+            match tokio::net::TcpListener::bind(bind).await {
+                Ok(listener) => {
+                    if let Err(error) =
+                        server::observability::serve_observability_http(listener, state).await
+                    {
+                        warn!(%error, "observability HTTP stopped");
+                    }
+                }
+                Err(error) => warn!(%bind, %error, "failed to bind observability HTTP"),
+            }
+        });
     }
     let result = tokio::select! {
-        result = server::serve_websocket(
+        result = server::serve_websocket_observed(
             listener,
-            server::WebSocketServerConfig {
-                store,
-                project_store,
-                driver_handles,
-                auth: Some(auth),
-                tls: tls.map(TlsAcceptor::from),
-                limits: args.websocket_limits,
-            },
+            config,
             shutdown.clone(),
             &mut tasks,
+            metrics,
         ) => {
             shutdown.cancel();
             result
@@ -916,17 +962,21 @@ fn init_auth(args: &Args, databases: &DatabasePaths) -> anyhow::Result<server::A
     let users = UserStore::open(&databases.auth)
         .with_context(|| format!("failed to open auth db {:?}", databases.auth))?;
     let bootstrap = users.bootstrap_admin(args.admin_password.as_deref())?;
-    if let Some(password) = bootstrap.generated_password.as_deref()
-        && args.portable
-    {
-        println!("First-run admin password: {password}");
-        println!("Save this password now. It is shown only once.");
-    } else if let Some(password) = bootstrap.generated_password {
-        info!(
-            username = %bootstrap.user.username,
-            password = %password,
-            "generated first-run admin password; ROTATE THIS IMMEDIATELY"
-        );
+    if let Some(password) = bootstrap.generated_password {
+        if args.portable || args.log_format == LogFormat::Json {
+            startup_notice(
+                args.log_format,
+                format_args!(
+                    "First-run admin password: {password}\nSave this password now. It is shown only once. Rotate it immediately."
+                ),
+            );
+        } else {
+            info!(
+                username = %bootstrap.user.username,
+                password = %password,
+                "generated first-run admin password; ROTATE THIS IMMEDIATELY"
+            );
+        }
     }
 
     Ok(server::AuthContext::new(
@@ -985,12 +1035,34 @@ fn tls_config(args: &Args) -> anyhow::Result<Option<Arc<ServerConfig>>> {
     Ok(Some(Arc::new(config)))
 }
 
-fn init_tracing(log_level: &str) -> anyhow::Result<()> {
+fn startup_notice(format: LogFormat, notice: std::fmt::Arguments<'_>) {
+    // Portable startup must be visible even when the log filter disables all events.
+    match format {
+        LogFormat::Human => println!("{notice}"),
+        LogFormat::Json => eprintln!("{notice}"),
+    }
+}
+
+fn log_dispatch(
+    filter: EnvFilter,
+    format: LogFormat,
+    writer: impl for<'a> MakeWriter<'a> + Send + Sync + 'static,
+) -> Dispatch {
+    let subscriber = tracing_subscriber::fmt()
+        .with_env_filter(filter)
+        .with_writer(writer);
+    match format {
+        LogFormat::Human => Dispatch::new(subscriber.finish()),
+        LogFormat::Json => Dispatch::new(subscriber.json().finish()),
+    }
+}
+
+fn init_tracing(log_level: &str, format: LogFormat) -> anyhow::Result<()> {
     let filter = EnvFilter::try_from_default_env()
         .or_else(|_| EnvFilter::try_new(log_level))
         .context("invalid log filter")?;
 
-    let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
+    let _ = log_dispatch(filter, format, std::io::stdout).try_init();
     Ok(())
 }
 
@@ -1001,6 +1073,7 @@ fn infer_project_store_root(project_path: &std::path::Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use std::future;
+    use std::io::{Read, Seek};
     use std::net::{IpAddr, Ipv4Addr};
 
     use futures_util::{SinkExt, StreamExt};
@@ -1009,6 +1082,55 @@ mod tests {
     use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
     use super::*;
+
+    #[test]
+    fn observability_defaults_to_disabled_then_loopback() {
+        assert!(
+            Args::try_parse_from(["gateway"])
+                .unwrap()
+                .observability_bind
+                .is_none()
+        );
+        let address = Args::try_parse_from(["gateway", "--observability-bind"])
+            .unwrap()
+            .observability_bind
+            .unwrap();
+        assert!(address.ip().is_loopback());
+    }
+
+    #[test]
+    fn log_format_accepts_human_and_json() {
+        for (flag, format) in [("json", LogFormat::Json), ("human", LogFormat::Human)] {
+            let args = Args::try_parse_from(["gateway", "--log-format", flag]).unwrap();
+            assert_eq!(args.log_format, format);
+        }
+        assert!(Args::try_parse_from(["gateway", "--log-format=xml"]).is_err());
+    }
+
+    #[test]
+    fn log_format_json_emits_one_object_per_event_and_honors_filter() {
+        let mut file = tempfile::tempfile().unwrap();
+        let writer = std::sync::Mutex::new(file.try_clone().unwrap());
+        let dispatch = log_dispatch(EnvFilter::new("info"), LogFormat::Json, writer);
+        tracing::dispatcher::with_default(&dispatch, || {
+            tracing::debug!("filtered");
+            info!(count = 3, "one\ntwo");
+            warn!(ready = false, "driver unavailable");
+        });
+        file.rewind().unwrap();
+        let mut output = String::new();
+        file.read_to_string(&mut output).unwrap();
+        let records: Vec<serde_json::Value> = output
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0]["level"], "INFO");
+        assert_eq!(records[0]["fields"]["count"], 3);
+        assert_eq!(records[0]["fields"]["message"], "one\ntwo");
+        assert_eq!(records[1]["level"], "WARN");
+        assert_eq!(records[1]["fields"]["ready"], false);
+    }
 
     #[test]
     fn portable_rejects_deployment_and_credential_overrides() {
@@ -1263,8 +1385,10 @@ mod tests {
             bind: SocketAddr::new(IpAddr::V4(Ipv4Addr::LOCALHOST), 0),
             websocket_limits: server::WebSocketLimits::default(),
             backup_bind: None,
+            observability_bind: None,
             backup_max_bytes: server::DEFAULT_BACKUP_MAX_BYTES,
             log_level: "off".to_string(),
+            log_format: LogFormat::Human,
             project: None,
             python_release: None,
             python_live: false,
@@ -1417,8 +1541,10 @@ mod tests {
             bind,
             websocket_limits: server::WebSocketLimits::default(),
             backup_bind: None,
+            observability_bind: None,
             backup_max_bytes: server::DEFAULT_BACKUP_MAX_BYTES,
             log_level: "off".to_string(),
+            log_format: LogFormat::Human,
             project: None,
             python_release: None,
             python_live: false,

@@ -138,6 +138,17 @@ impl ProjectStore {
         self
     }
 
+    /// Check that the open metadata index is still accessible without listing projects.
+    pub fn check_readable(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(
+            !self.inner.writer.is_poisoned() && self.inner.root.join("_index.sqlite").is_file(),
+            "project store unavailable"
+        );
+        self.lock_conn()?
+            .query_row("SELECT EXISTS(SELECT 1 FROM projects)", [], |_| Ok(()))?;
+        Ok(())
+    }
+
     /// List projects known to the SQLite metadata index.
     pub fn list(&self) -> anyhow::Result<Vec<ProjectSummary>> {
         let conn = self.lock_conn()?;

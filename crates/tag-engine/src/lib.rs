@@ -14,6 +14,7 @@
 #![deny(missing_docs)]
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -44,20 +45,36 @@ struct TagSlot {
     tx: broadcast::Sender<TagSnapshot>,
 }
 
+#[derive(Default)]
+struct StoreState {
+    slots: RwLock<HashMap<TagPath, TagSlot>>,
+    updates: AtomicU64,
+}
+
 /// In-memory store of tag snapshots with publish/subscribe.
 ///
 /// Cheap to clone — the inner state is shared via `Arc`.
 #[derive(Clone)]
 pub struct TagStore {
-    inner: Arc<RwLock<HashMap<TagPath, TagSlot>>>,
+    inner: Arc<StoreState>,
 }
 
 impl TagStore {
     /// Create an empty store.
     pub fn new() -> Self {
         Self {
-            inner: Arc::new(RwLock::new(HashMap::new())),
+            inner: Arc::default(),
         }
+    }
+
+    /// Number of snapshots recorded since this store was created, including invalidations.
+    pub fn updates_total(&self) -> u64 {
+        self.inner.updates.load(Ordering::Relaxed)
+    }
+
+    /// Check for a poisoned publisher lock without acquiring it.
+    pub fn is_healthy(&self) -> bool {
+        !self.inner.slots.is_poisoned()
     }
 
     /// Publish a new value for `path`. Existing subscribers receive a snapshot.
@@ -116,7 +133,7 @@ impl TagStore {
             driver_ts_ms,
         };
         // invariant: a poisoned lock means a publisher panicked while updating the store.
-        let mut guard = self.inner.write().expect("tag store rwlock poisoned");
+        let mut guard = self.inner.slots.write().expect("tag store rwlock poisoned");
         let slot = guard.entry(path).or_insert_with(make_empty_slot);
         if retain && let Some(previous) = &slot.last {
             if previous.quality == quality
@@ -128,6 +145,7 @@ impl TagStore {
             snap.driver_ts_ms = previous.driver_ts_ms;
         }
         slot.last = Some(snap.clone());
+        self.inner.updates.fetch_add(1, Ordering::Relaxed);
         let _ = slot.tx.send(snap);
     }
 
@@ -137,7 +155,7 @@ impl TagStore {
     /// updates, use [`Self::subscribe_with_snapshot`].
     pub fn subscribe(&self, path: impl Into<TagPath>) -> broadcast::Receiver<TagSnapshot> {
         let path = path.into();
-        let mut guard = self.inner.write().expect("tag store rwlock poisoned");
+        let mut guard = self.inner.slots.write().expect("tag store rwlock poisoned");
         let slot = guard.entry(path).or_insert_with(make_empty_slot);
         slot.tx.subscribe()
     }
@@ -151,7 +169,7 @@ impl TagStore {
         path: impl Into<TagPath>,
     ) -> (Option<TagSnapshot>, broadcast::Receiver<TagSnapshot>) {
         // invariant: a poisoned lock means a publisher panicked while updating the store.
-        let mut guard = self.inner.write().expect("tag store rwlock poisoned");
+        let mut guard = self.inner.slots.write().expect("tag store rwlock poisoned");
         let slot = guard.entry(path.into()).or_insert_with(make_empty_slot);
         (slot.last.clone(), slot.tx.subscribe())
     }
@@ -159,13 +177,17 @@ impl TagStore {
     /// Read the current snapshot for `path`, if any has been published.
     pub fn get(&self, path: impl Into<TagPath>) -> Option<TagSnapshot> {
         let path = path.into();
-        let guard = self.inner.read().expect("tag store rwlock poisoned");
+        let guard = self.inner.slots.read().expect("tag store rwlock poisoned");
         guard.get(&path).and_then(|s| s.last.clone())
     }
 
     /// Number of paths with at least one published value or one subscriber.
     pub fn len(&self) -> usize {
-        self.inner.read().expect("tag store rwlock poisoned").len()
+        self.inner
+            .slots
+            .read()
+            .expect("tag store rwlock poisoned")
+            .len()
     }
 
     /// Whether the store has no slots.
@@ -196,6 +218,38 @@ fn now_ms() -> u64 {
 mod tests {
     use super::*;
     use tokio::time::{Duration, timeout};
+
+    #[test]
+    fn updates_total_counts_recorded_snapshots_across_clones() {
+        let store = TagStore::new();
+        let publisher = store.clone();
+        let _subscription = store.subscribe_with_snapshot("speed");
+        assert_eq!(store.updates_total(), 0);
+        publisher.publish("speed", TagValue::Int(10), Quality::Good);
+        publisher.publish_driver("speed", TagValue::Int(10), Quality::Good, 42);
+        assert_eq!(store.updates_total(), 2);
+        store.invalidate("speed", Quality::Stale, "timeout");
+        store.invalidate("speed", Quality::Stale, "timeout");
+        publisher.invalidate("speed", Quality::Bad, "lost");
+        publisher.invalidate("speed", Quality::Stale, "timeout");
+        assert_eq!(store.updates_total(), 4);
+        assert_eq!(TagStore::new().updates_total(), 0);
+    }
+
+    #[test]
+    fn health_detects_poison_without_reading_tags() {
+        let store = TagStore::new();
+        assert!(store.is_healthy());
+        assert!(
+            std::panic::catch_unwind(|| {
+                let _guard = store.inner.slots.write().unwrap();
+                panic!("publisher failure");
+            })
+            .is_err()
+        );
+        assert!(!store.is_healthy());
+        assert_eq!(store.updates_total(), 0);
+    }
 
     #[test]
     fn new_store_is_empty() {

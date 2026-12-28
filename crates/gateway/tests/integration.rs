@@ -17,7 +17,7 @@ use openwebhmi_scripting::{MemorySink, ScriptEvent, ScriptHost, ScriptHostOption
 use openwebhmi_tag_engine::TagStore;
 use rusqlite::{Connection, OpenFlags};
 use tempfile::TempDir;
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::process::Command;
 use tokio::task::{JoinHandle, JoinSet};
@@ -30,6 +30,64 @@ use tokio_util::sync::CancellationToken;
 
 type TestWs =
     tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+#[tokio::test]
+async fn json_logs_announce_a_live_observability_listener() {
+    let root = TempDir::new().unwrap();
+    let mut gateway = Command::new(env!("CARGO_BIN_EXE_openwebhmi-gateway"))
+        .current_dir(root.path())
+        .args(["--bind", "127.0.0.1:0", "--dev-insecure"])
+        .args([
+            "--observability-bind",
+            "127.0.0.1:0",
+            "--log-format",
+            "json",
+        ])
+        .arg("--data-dir")
+        .arg(root.path())
+        .env_remove("OPENWEBHMI_JWT_SECRET")
+        .env("OPENWEBHMI_LOG_FORMAT", "human")
+        .env("RUST_LOG", "info")
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(gateway.stdout.take().unwrap()).lines();
+    timeout(Duration::from_secs(15), async {
+        let address: SocketAddr = loop {
+            let line = lines
+                .next_line()
+                .await
+                .unwrap()
+                .expect("gateway exited before startup");
+            let event: serde_json::Value = serde_json::from_str(&line).unwrap();
+            assert!(event["fields"].get("password").is_none());
+            if event["fields"]["message"] == "observability HTTP listening" {
+                break event["fields"]["local_addr"]
+                    .as_str()
+                    .unwrap()
+                    .parse()
+                    .unwrap();
+            }
+        };
+        assert!(address.ip().is_loopback());
+        for (path, marker) in [("/health", "ok\n"), ("/metrics", "# TYPE openwebhmi_")] {
+            let mut client = TcpStream::connect(address).await.unwrap();
+            let request =
+                format!("GET {path} HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n");
+            client.write_all(request.as_bytes()).await.unwrap();
+            let mut response = String::new();
+            client.read_to_string(&mut response).await.unwrap();
+            assert!(response.starts_with("HTTP/1.1 200 "));
+            let body = response.split_once("\r\n\r\n").unwrap().1;
+            assert!(body.contains(marker));
+        }
+    })
+    .await
+    .unwrap();
+    gateway.kill().await.unwrap();
+}
 
 #[tokio::test]
 async fn data_directory_survives_restart_from_another_working_directory() {

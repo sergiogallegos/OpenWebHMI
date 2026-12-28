@@ -3,9 +3,9 @@ id: CODEX-CJ
 title: Gateway observability — /health + /metrics endpoints and optional structured logging
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-CJ — Gateway observability
@@ -69,15 +69,15 @@ An operator can point a liveness probe at `GET /health` (process up → 200), a 
 
 ### Acceptance criteria
 
-- [ ] `GET /health` → 200 (liveness).
-- [ ] `GET /readyz` → 200 ready / 503 not-ready, distinguishing process-up from drivers-connected/stores-open, with the not-ready subsystem named in the body.
-- [ ] `GET /metrics` → 200 OpenMetrics/Prometheus text with `# TYPE` lines and at least: active connections, active subscriptions, tag updates, per-driver connection state, dropped/lagged messages.
-- [ ] `--log-format json` (+ `OPENWEBHMI_LOG_FORMAT`) emits one JSON object per log line; `human` remains the default and is unchanged.
-- [ ] Observability endpoints are opt-in via a bind flag, off by default, and expose no secrets/tag values (VISION.md telemetry + operator-trust invariants respected).
-- [ ] Endpoints reuse the existing hand-rolled `read_http_request`/`write_http_response` pattern; no web framework added. Any new dependency is justified in the Codex log with license + `Cargo.lock` diff and respects `=`-pin discipline.
-- [ ] Tests cover health 200, readyz 200/503, metrics parseable + counter increments, and the JSON-log path — bound to `127.0.0.1:0`, deterministic, three clean runs.
-- [ ] `docs/architecture.md` documents exactly what shipped (no over-claim).
-- [ ] Full validation matrix clean; no `unwrap`/`expect`/`panic!` on production paths.
+- [x] `GET /health` → 200 (liveness).
+- [x] `GET /readyz` → 200 ready / 503 not-ready, distinguishing process-up from drivers-connected/stores-open, with the not-ready subsystem named in the body.
+- [x] `GET /metrics` → 200 OpenMetrics/Prometheus text with `# TYPE` lines and at least: active connections, active subscriptions, tag updates, per-driver connection state, dropped/lagged messages.
+- [x] `--log-format json` (+ `OPENWEBHMI_LOG_FORMAT`) emits one JSON object per log line; `human` remains the default and is unchanged.
+- [x] Observability endpoints are opt-in via a bind flag, off by default, and expose no secrets/tag values (VISION.md telemetry + operator-trust invariants respected).
+- [x] Endpoints reuse the existing hand-rolled `read_http_request`/`write_http_response` pattern; no web framework added. Any new dependency is justified in the Codex log with license + `Cargo.lock` diff and respects `=`-pin discipline.
+- [x] Tests cover health 200, readyz 200/503, metrics parseable + counter increments, and the JSON-log path — bound to `127.0.0.1:0`, deterministic, three clean runs.
+- [x] `docs/architecture.md` documents exactly what shipped (no over-claim).
+- [x] Full validation matrix clean; no `unwrap`/`expect`/`panic!` on production paths.
 
 ### Out of scope
 
@@ -99,6 +99,39 @@ An operator can point a liveness probe at `GET /health` (process up → 200), a 
 - **`Cargo.lock` diff bound.** If a metrics/serde-json-adjacent dep sneaks in, confirm the lockfile diff is bounded (crate + proc-macro + direct transitives). `serde_json` is already a workspace dep — prefer it over adding new serialization crates.
 
 ## Codex log
+
+### 2026-12-28 03:49  codex [GPT-6]
+
+Implemented a separate, optional HTTP listener in `server/observability.rs` so
+it can reuse the bounded HTTP parser and writer without exposing backup
+operations. The listener defaults to loopback when enabled. It checks the
+active metadata index, tag store lock and supervised sessions including the
+read-only monitor. No store returns 503 even when simulation is serving.
+Only mapped drivers run. Connection state does not establish signal freshness.
+
+Prometheus samples use anonymous driver slots. WebSocket gauges follow
+connection and subscription lifetimes. The drop counter includes full queue
+incidents and skipped broadcast updates, excluding coalesced intermediate
+snapshots. JSON logging uses the existing tracing subscriber's JSON feature.
+The only new locked package is MIT-licensed `tracing-serde 0.2.1` for event
+serialization. The existing serde and serde_json packages gain dependency
+edges. No version changes or metrics framework.
+
+The old gateway rejected the new flags. JSON decoding and the live listener
+test failed before wiring, as did four WebSocket counter tests. Windows
+process checks confirmed JSON output, separate startup notices, rejection
+of portable non-loopback probes and continued gateway service on a bind
+conflict. Loopback tests exercise a missing and damaged index, a disconnected
+driver, a real tag publication and absence of private names and values.
+No physical PLC or non-Windows host was tested.
+
+Windows validation passed with the locked all-feature workspace build,
+Clippy with warnings denied, formatting, Rust documentation and 372 workspace
+tests using one test thread. Two tests were ignored by default. Three focused
+runs passed 20 checks each including the separately enabled authenticated CLI
+test. The Automated Cell 1 bench test remains unrun. The installed Python
+Prometheus parser accepted the portable gateway output and observed the
+connection count rise from zero to one on a WebSocket upgrade.
 
 ## Claude review
 

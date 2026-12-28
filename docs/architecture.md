@@ -467,6 +467,44 @@ DX/DY/DZ own portable source, CLI and external-edit synchronization. See the
 | Client disconnect | The gateway releases the session's subscriptions. Project driver polling runs independently of the browser count. |
 | Project save failure | [Single-file saves](#single-file-saves) preserve the prior artifact if replacement fails. Restore a backup for corruption discovered after replacement. |
 
+### Gateway observability
+
+Add `--observability-bind` to the gateway command to listen on
+`127.0.0.1:9090`, or supply an address such as `--observability-bind 127.0.0.1:9105`.
+Omitting the flag leaves the listener off. These pull endpoints use plain HTTP
+without authentication, separate from WebSocket and backup traffic even when
+TLS is enabled. Keep them on loopback or restrict access to a trusted monitoring
+network. Portable mode requires loopback. A bind failure logs a warning and
+leaves the gateway running.
+
+| Request | Result |
+|---|---|
+| `GET /health` | 200 `ok` while the process serves requests. |
+| `GET /readyz` | 200 `ready` when the tag store lock is healthy, all running driver sessions are connected and the active project metadata index is readable. A 503 names the first unavailable subsystem, `tag_engine`, `driver` or `project_store`. |
+| `GET /metrics` | Prometheus text version 0.0.4, with anonymous numeric samples and no tag paths, values or project identifiers. |
+
+Use liveness for process restarts. A simulator started without a project store
+can serve traffic while reporting `503 project_store`. An empty store can be
+ready. Only drivers with mapped tags and the read-only input monitor take part
+in connection checks. Individual signal freshness and quality require separate
+checks. Readiness can temporarily fail during a release switch, when all four
+index checks are busy or when an index read exceeds two seconds. The listener
+allows 32 concurrent requests with a five-second deadline each.
+
+| Metric | Meaning |
+|---|---|
+| `openwebhmi_websocket_connections` | Active WebSocket connections |
+| `openwebhmi_subscriptions` | Active subscriptions across those connections |
+| `openwebhmi_tag_updates_total` | Recorded snapshots since store creation, including invalidations |
+| `openwebhmi_driver_connected{slot="0"}` | One sample per supervised driver, 1 connected or 0 disconnected. Slots start at zero in driver ID order and can change with the configuration. |
+| `openwebhmi_tag_messages_dropped_total` | Full outgoing tag queue events plus updates skipped due to broadcast lag. Intermediate samples coalesced during recovery are excluded. |
+
+Use `--log-format json` or `OPENWEBHMI_LOG_FORMAT=json` for one JSON object per
+tracing event on standard output. Existing log filters still apply. The default
+is `human`. Keep logs private. In JSON mode, first-run credentials and portable
+startup instructions go to standard error. Keep that stream separate from the
+JSON collector.
+
 ## 7. Security boundaries
 
 - **Gateway is the trust boundary.** All PLC writes go through gateway authorization — no client talks to a PLC directly.

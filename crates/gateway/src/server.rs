@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 use std::net::SocketAddr;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
@@ -43,12 +44,67 @@ use crate::project::{DriverHandles, WriteCommand, WriteEnqueueError};
 
 mod commands;
 mod limits;
+pub mod observability;
 
 pub use limits::WebSocketLimits;
 use limits::{LoginLimiter, LoginRejection};
 
 type OutboundTx = mpsc::Sender<ServerMessage>;
 type Forwarder = AbortOnDropHandle<()>;
+
+/// Listener-local WebSocket gauges and tag delivery counters.
+#[derive(Clone, Default)]
+pub struct WebSocketMetrics {
+    connections: Arc<AtomicU64>,
+    subscriptions: Arc<AtomicU64>,
+    dropped: Arc<AtomicU64>,
+}
+
+impl WebSocketMetrics {
+    /// Upgraded sockets whose connection handlers are still running.
+    pub fn connections(&self) -> u64 {
+        self.connections.load(Ordering::Relaxed)
+    }
+
+    /// Subscription slots held by all connections, including non-tag streams.
+    pub fn subscriptions(&self) -> u64 {
+        self.subscriptions.load(Ordering::Relaxed)
+    }
+
+    /// Full tag delivery queue incidents plus skipped broadcast updates.
+    pub fn dropped(&self) -> u64 {
+        self.dropped.load(Ordering::Relaxed)
+    }
+
+    fn track(&self, task: Forwarder) -> Subscription {
+        Subscription {
+            task,
+            _active: Active::new(&self.subscriptions),
+        }
+    }
+}
+
+// A task can be aborted at any await, including during logout and shutdown.
+struct Active(Arc<AtomicU64>);
+
+impl Active {
+    fn new(gauge: &Arc<AtomicU64>) -> Self {
+        gauge.fetch_add(1, Ordering::Relaxed);
+        Self(Arc::clone(gauge))
+    }
+}
+
+impl Drop for Active {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+struct Subscription {
+    task: Forwarder,
+    _active: Active,
+}
+
 const OUTBOUND_CAPACITY: usize = 256;
 const PREVIEW_TAG_LIMIT: usize = 64;
 const PING_INTERVAL: Duration = Duration::from_secs(20);
@@ -98,19 +154,19 @@ fn register_backup(
 
 #[derive(Default)]
 struct Subscriptions {
-    commands: Option<Forwarder>,
-    tags: HashMap<TagPath, Forwarder>,
-    projects: HashMap<String, Forwarder>,
-    alarms: HashMap<String, Forwarder>,
-    scripts: HashMap<String, Forwarder>,
-    audit: HashMap<String, Forwarder>,
+    commands: Option<Subscription>,
+    tags: HashMap<TagPath, Subscription>,
+    projects: HashMap<String, Subscription>,
+    alarms: HashMap<String, Subscription>,
+    scripts: HashMap<String, Subscription>,
+    audit: HashMap<String, Subscription>,
 }
 
 impl Subscriptions {
     async fn clear(&mut self) {
         let tags = std::mem::take(&mut self.tags);
         *self = Self::default();
-        stop_tag_forwarders(tags.into_values()).await;
+        stop_tag_forwarders(tags.into_values().map(|entry| entry.task)).await;
     }
 
     fn len(&self) -> usize {
@@ -452,6 +508,26 @@ pub async fn serve_websocket(
     shutdown: CancellationToken,
     tasks: &mut JoinSet<()>,
 ) -> anyhow::Result<()> {
+    serve_websocket_observed(
+        listener,
+        config,
+        shutdown,
+        tasks,
+        WebSocketMetrics::default(),
+    )
+    .await
+}
+
+/// Serve WebSockets and record activity in the supplied listener metrics.
+///
+/// Cancel-safe with the same task ownership as [`serve_websocket`].
+pub async fn serve_websocket_observed(
+    listener: TcpListener,
+    config: WebSocketServerConfig,
+    shutdown: CancellationToken,
+    tasks: &mut JoinSet<()>,
+    metrics: WebSocketMetrics,
+) -> anyhow::Result<()> {
     config.limits.validate()?;
     let admissions = Arc::new(Semaphore::new(config.limits.max_connections as usize));
     let logins = LoginLimiter::new(config.limits);
@@ -482,6 +558,7 @@ pub async fn serve_websocket(
         let deadline = TokioInstant::now() + config.limits.handshake_timeout();
         let config = config.clone();
         let logins = logins.clone();
+        let metrics = metrics.clone();
         let shutdown = shutdown.clone();
 
         tasks.spawn(async move {
@@ -500,9 +577,15 @@ pub async fn serve_websocket(
                         }
                     }
                 };
-                handle_websocket(stream, peer_addr, config, logins, shutdown, deadline).await
+                handle_websocket(
+                    stream, peer_addr, config, logins, shutdown, deadline, metrics,
+                )
+                .await
             } else {
-                handle_websocket(stream, peer_addr, config, logins, shutdown, deadline).await
+                handle_websocket(
+                    stream, peer_addr, config, logins, shutdown, deadline, metrics,
+                )
+                .await
             };
             if let Err(err) = result {
                 debug!(%peer_addr, error = %err, "WebSocket connection failed");
@@ -542,6 +625,7 @@ where
         LoginLimiter::new(limits),
         shutdown,
         TokioInstant::now() + limits.handshake_timeout(),
+        WebSocketMetrics::default(),
     )
     .await
 }
@@ -570,6 +654,7 @@ async fn handle_websocket<S>(
     logins: Arc<LoginLimiter>,
     shutdown: CancellationToken,
     deadline: TokioInstant,
+    metrics: WebSocketMetrics,
 ) -> anyhow::Result<()>
 where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -602,6 +687,7 @@ where
         _ = tokio::time::sleep_until(deadline) => return Ok(()),
         result = handshake => result.context("websocket handshake failed")?,
     };
+    let _active = Active::new(&metrics.connections);
     info!(%peer_addr, "websocket connected");
 
     let (mut sink, mut incoming) = ws.split();
@@ -1051,7 +1137,9 @@ where
                     priority_max.unwrap_or(5),
                     out_tx.clone(),
                 );
-                subscriptions.alarms.insert(project_id, handle);
+                subscriptions
+                    .alarms
+                    .insert(project_id, metrics.track(handle));
             }
             ClientMessage::AlarmAck {
                 alarm_id,
@@ -1145,7 +1233,9 @@ where
                     host.subscribe_events(),
                     out_tx.clone(),
                 );
-                subscriptions.scripts.insert(project_id, handle);
+                subscriptions
+                    .scripts
+                    .insert(project_id, metrics.track(handle));
             }
             ClientMessage::ScriptUnsubscribe { project_id } => {
                 if !authorize(
@@ -1193,8 +1283,9 @@ where
                         continue;
                     }
 
-                    let handle = spawn_forwarder(path.clone(), store.clone(), out_tx.clone());
-                    subscriptions.tags.insert(path, handle);
+                    let handle =
+                        spawn_forwarder(path.clone(), store.clone(), out_tx.clone(), &metrics);
+                    subscriptions.tags.insert(path, metrics.track(handle));
                 }
             }
             ClientMessage::TagUnsubscribe { paths } => {
@@ -1211,7 +1302,8 @@ where
                 stop_tag_forwarders(
                     paths
                         .into_iter()
-                        .filter_map(|path| subscriptions.tags.remove(&path)),
+                        .filter_map(|path| subscriptions.tags.remove(&path))
+                        .map(|entry| entry.task),
                 )
                 .await;
             }
@@ -1286,8 +1378,10 @@ where
                         if subscriptions.commands.is_some()
                             || subscription_fits(&out_tx, remaining_subscriptions, 1).await?
                         {
-                            subscriptions.commands =
-                                connection.watch(command_offer.as_ref(), request).await;
+                            subscriptions.commands = connection
+                                .watch(command_offer.as_ref(), request)
+                                .await
+                                .map(|task| metrics.track(task));
                         }
                     }
                     ClientMessage::CommandLookup(request) => {
@@ -1368,7 +1462,9 @@ where
                     project_store,
                     out_tx.clone(),
                 );
-                subscriptions.projects.insert(project_id, handle);
+                subscriptions
+                    .projects
+                    .insert(project_id, metrics.track(handle));
             }
             ClientMessage::ProjectUnsubscribe { project_id } => {
                 if !authorize(
@@ -2125,7 +2221,9 @@ where
                         .await;
                     }
                 }));
-                subscriptions.audit.insert(request_id, handle);
+                subscriptions
+                    .audit
+                    .insert(request_id, metrics.track(handle));
             }
             ClientMessage::AuditUnsubscribe { request_id } => {
                 subscriptions.audit.remove(&request_id);
@@ -3034,10 +3132,27 @@ async fn stop_tag_forwarders(tasks: impl Iterator<Item = Forwarder>) {
     futures_util::future::join_all(tasks).await;
 }
 
-fn spawn_forwarder(path: TagPath, store: TagStore, out_tx: OutboundTx) -> Forwarder {
+fn tag_needs_refresh(out_tx: &OutboundTx, snapshot: TagSnapshot, dropped: &AtomicU64) -> bool {
+    match out_tx.try_send(snapshot_to_message(snapshot)) {
+        Ok(()) => false,
+        Err(mpsc::error::TrySendError::Full(_)) => {
+            dropped.fetch_add(1, Ordering::Relaxed);
+            true
+        }
+        Err(mpsc::error::TrySendError::Closed(_)) => true,
+    }
+}
+
+fn spawn_forwarder(
+    path: TagPath,
+    store: TagStore,
+    out_tx: OutboundTx,
+    metrics: &WebSocketMetrics,
+) -> Forwarder {
     let (initial, mut rx) = store.subscribe_with_snapshot(&path);
+    let dropped = Arc::clone(&metrics.dropped);
     let mut refresh =
-        initial.is_some_and(|snapshot| out_tx.try_send(snapshot_to_message(snapshot)).is_err());
+        initial.is_some_and(|snapshot| tag_needs_refresh(&out_tx, snapshot, &dropped));
     Forwarder::new(tokio::spawn(async move {
         loop {
             if refresh {
@@ -3053,8 +3168,9 @@ fn spawn_forwarder(path: TagPath, store: TagStore, out_tx: OutboundTx) -> Forwar
                 }
             }
             refresh = match rx.recv().await {
-                Ok(snapshot) => out_tx.try_send(snapshot_to_message(snapshot)).is_err(),
+                Ok(snapshot) => tag_needs_refresh(&out_tx, snapshot, &dropped),
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                    dropped.fetch_add(skipped, Ordering::Relaxed);
                     warn!(%path, skipped, "tag subscriber lagged, refreshing snapshot");
                     true
                 }
@@ -3278,6 +3394,67 @@ mod tag_forwarding_tests {
     use openwebhmi_protocol::{Quality, TagValue};
     use tokio::time::timeout;
 
+    #[tokio::test]
+    async fn listener_metrics_follow_subscription_slots_and_connection_cancellation() {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let metrics = WebSocketMetrics::default();
+        let observed = metrics.clone();
+        let shutdown = CancellationToken::new();
+        let cancellation = shutdown.clone();
+        let gateway = tokio::spawn(async move {
+            let mut tasks = JoinSet::new();
+            serve_websocket_observed(
+                listener,
+                WebSocketServerConfig {
+                    store: TagStore::new(),
+                    project_store: None,
+                    driver_handles: DriverHandles::new(),
+                    auth: None,
+                    tls: None,
+                    limits: WebSocketLimits::default(),
+                },
+                cancellation,
+                &mut tasks,
+                observed,
+            )
+            .await
+            .unwrap();
+            tasks.shutdown().await;
+        });
+        let (mut client, _) = tokio_tungstenite::connect_async(format!("ws://{address}"))
+            .await
+            .unwrap();
+        let subscribe = ClientMessage::TagSubscribe {
+            paths: vec!["level".into(), "level".into(), "pressure".into()],
+        };
+        let unsubscribe = ClientMessage::TagUnsubscribe {
+            paths: vec!["pressure".into()],
+        };
+        for (request, expected) in [(subscribe, 2), (unsubscribe, 1)] {
+            // The pong confirms that the preceding message was handled.
+            for message in [request, ClientMessage::Ping] {
+                client
+                    .send(Message::Text(
+                        serde_json::to_string(&message).unwrap().into(),
+                    ))
+                    .await
+                    .unwrap();
+            }
+            let reply = client.next().await.unwrap().unwrap().into_text().unwrap();
+            assert!(matches!(
+                serde_json::from_str::<ServerMessage>(&reply).unwrap(),
+                ServerMessage::Pong
+            ));
+            assert_eq!(metrics.connections(), 1);
+            assert_eq!(metrics.subscriptions(), expected);
+        }
+        shutdown.cancel();
+        gateway.await.unwrap();
+        assert_eq!(metrics.subscriptions(), 0);
+        assert_eq!(metrics.connections(), 0);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn backup_registration_evicts_only_expired_archives() {
         let downloads = Mutex::new(HashMap::new());
@@ -3459,7 +3636,12 @@ mod tag_forwarding_tests {
     async fn first_publish_before_the_forwarder_runs_is_delivered() {
         let store = TagStore::new();
         let (sender, mut reader) = mpsc::channel(2);
-        let _task = spawn_forwarder("level".into(), store.clone(), sender);
+        let _task = spawn_forwarder(
+            "level".into(),
+            store.clone(),
+            sender,
+            &WebSocketMetrics::default(),
+        );
         // This current-thread test has not yielded to the forwarding task.
         store.publish("level", TagValue::Int(1), Quality::Good);
         expect_update(&mut reader, 1).await;
@@ -3471,12 +3653,14 @@ mod tag_forwarding_tests {
         let store = TagStore::new();
         let (sender, mut reader) = mpsc::channel(4);
         store.publish("level", TagValue::Int(0), Quality::Good);
-        let _task = spawn_forwarder("level".into(), store.clone(), sender);
+        let metrics = WebSocketMetrics::default();
+        let _task = spawn_forwarder("level".into(), store.clone(), sender, &metrics);
         expect_update(&mut reader, 0).await;
         for value in 1..=2048 {
             store.publish("level", TagValue::Int(value), Quality::Good);
         }
         expect_update(&mut reader, 2048).await;
+        assert_eq!(metrics.dropped(), 1024);
         store.publish("level", TagValue::Int(2049), Quality::Good);
         expect_update(&mut reader, 2049).await;
         assert!(reader.is_empty());
@@ -3488,14 +3672,16 @@ mod tag_forwarding_tests {
         let (blocked, mut slow) = mpsc::channel(1);
         blocked.try_send(ServerMessage::Pong).unwrap();
         let (sender, mut healthy) = mpsc::channel(1);
-        let _slow_task = spawn_forwarder("level".into(), store.clone(), blocked);
-        let _healthy_task = spawn_forwarder("level".into(), store.clone(), sender);
+        let metrics = WebSocketMetrics::default();
+        let _slow_task = spawn_forwarder("level".into(), store.clone(), blocked, &metrics);
+        let _healthy_task = spawn_forwarder("level".into(), store.clone(), sender, &metrics);
         for value in 1..=4 {
             store.publish("level", TagValue::Int(value), Quality::Good);
             expect_update(&mut healthy, value).await;
         }
         assert!(matches!(slow.try_recv(), Ok(ServerMessage::Pong)));
         expect_update(&mut slow, 4).await;
+        assert_eq!(metrics.dropped(), 1);
         assert!(slow.is_empty());
     }
 
@@ -3505,10 +3691,13 @@ mod tag_forwarding_tests {
         let (sender, mut reader) = mpsc::channel(1);
         store.publish("level", TagValue::Int(1), Quality::Good);
         sender.try_send(ServerMessage::Pong).unwrap();
-        let previous = spawn_forwarder("level".into(), store.clone(), sender.clone());
+        let metrics = WebSocketMetrics::default();
+        let previous = spawn_forwarder("level".into(), store.clone(), sender.clone(), &metrics);
+        assert_eq!(metrics.dropped(), 1);
         stop_tag_forwarders(std::iter::once(previous)).await;
         store.publish("level", TagValue::Int(2), Quality::Good);
-        let _replacement = spawn_forwarder("level".into(), store.clone(), sender);
+        let _replacement = spawn_forwarder("level".into(), store.clone(), sender, &metrics);
+        assert_eq!(metrics.dropped(), 2);
         assert!(matches!(reader.try_recv(), Ok(ServerMessage::Pong)));
         expect_update(&mut reader, 2).await;
         store.publish("level", TagValue::Int(3), Quality::Good);
