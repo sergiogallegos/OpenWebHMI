@@ -128,6 +128,24 @@ browser assets. Release packaging, Linux migration, hardware and production
 checkpoint custody remain unverified. Earlier history cannot be authenticated
 retroactively. Rotation remains unsupported. Next review BC–BH acceptance.
 
+### 2026-12-28 21:26  codex [GPT-6] — local acceptance
+
+Windows QA migrated a committed v1 login and saved two verified heads
+to a separate append-only file. Restored copies with three, four and five
+rows all passed keyed verification. The protected fourth-row checkpoint
+distinguished the older snapshot from the exact and later snapshots. Debian
+WSL independently checked the three copies with read-only SQLite. A Linux
+Rust toolchain and a running Docker engine were unavailable, so native Linux
+gateway migration remains unverified.
+
+The Windows x64 evaluation ZIP built from 6410770 includes the updated
+recovery guides. Its SHA-256 is
+`ffd00c1bcfbbdcd44019bbe9797147389a121a89f42c87ba62bf3804a966640e`.
+Three Chrome runs checked missing, short and incorrect audit keys, unchanged
+journal bytes after wrong-key refusal, sign-in, simulation, restart, update
+recovery and cold restore. This was a local evaluation build. No publication
+or hardware test was performed.
+
 ## Claude review
 
 ## Verdict

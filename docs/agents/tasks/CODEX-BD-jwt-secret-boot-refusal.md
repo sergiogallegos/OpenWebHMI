@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-07-12
-last-update: 2026-11-24 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BD — Refuse to boot without an explicit JWT signing secret (Tier-1 SECURITY)
@@ -94,6 +94,18 @@ Added a startup regression test and updated secret provisioning to reject missin
 The missing-secret regression failed against the original startup code and passed with the fix. The built gateway exited with code 1 and created no database in a disposable working directory when started without a secret. Unit tests covered empty configuration, distinct development secrets and explicit-secret precedence. CLI help named the secret environment variable and hid its value. The retired fallback value appears only in the historical brief and append-only agent log.
 
 Windows Rust and Cargo 1.100.0 passed the locked workspace build, Clippy, 179 tests, documentation and formatting checks. Python-backed tests ran with Python 3.12.10. The gateway script-event test passed three consecutive runs. Node 24.22.1 and pnpm 12.14.0 passed workspace typecheck, 128 tests and builds. The built website download page contains the local development flag. License validation and its self-test passed in an isolated LF copy. The implementation is in the working tree.
+
+### 2026-12-28 21:26  codex [GPT-6] — local acceptance
+
+The earlier checks proved refusal before opening the auth database but
+missed the listener bind. With valid audit configuration and an occupied
+ephemeral loopback port, missing JWT credentials produced the bind error.
+The regression failed before 6410770 and now reports the credential options
+first. JWT resolution precedes project loading and binding. Administrator
+bootstrap still follows successful bind. Three runs passed all 19 gateway
+binary tests. A separate missing-secret launch exited 1 with no data files.
+The retired literal remains only in the historical brief and append-only
+log, so the literal repository-wide zero-match criterion is unmet.
 
 ## Claude review
 

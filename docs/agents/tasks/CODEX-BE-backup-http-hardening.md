@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-07-12
-last-update: 2026-11-24 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BE — Backup HTTP side-channel hardening (Tier-1 SECURITY)
@@ -101,6 +101,16 @@ The backup listener shares the WebSocket TLS configuration when TLS is enabled. 
 ### 2026-11-24 09:48 codex [GPT-6] — implementation verified locally
 
 The small-cap and header-first authorization regressions failed on the original code and passed with the fix. A loopback check used a disposable certificate and verified the gateway's HTTPS restore endpoint returned the expected authentication response. Windows Rust 1.100.0 workspace build, Clippy, 182 tests, docs and formatting passed with Python 3.12.10. The implementation is in the working tree.
+
+### 2026-12-28 21:26  codex [GPT-6] — local acceptance
+
+Checked TLS configuration sharing, the restore cap and header-first
+authorization. The project protocol suite passed three times including
+oversize requests, missing privileges and restore identity mismatch. Three
+separate Windows loopback runs used a temporary certificate trusted for the
+loopback IP. Each signed in over WSS, exported a disposable project, downloaded
+it over HTTPS and restored the original home view over authenticated HTTPS.
+Production certificate provisioning and renewal were outside this check.
 
 ## Claude review
 

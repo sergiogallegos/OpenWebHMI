@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-07-12
-last-update: 2026-11-24 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BF — Server-authoritative tag-write authorization (Tier-1 SECURITY)
@@ -102,6 +102,15 @@ The maintainer chose to grant authenticated operator writes only through current
 ### 2026-11-24 09:48 codex [GPT-6] — implementation verified locally
 
 The no-open-view and cross-view assertions failed independently on the original code using disposable fixtures without a connected driver. Both passed with the fix, along with role checks, policy refresh and close behavior. An authenticated session opened the demo home view, wrote its configured Setpoint and observed the value from a loopback Rockwell simulator. Windows Rust 1.100.0 workspace build, Clippy, 182 tests, docs and formatting passed with Python 3.12.10. The implementation is in the working tree.
+
+### 2026-12-28 21:26  codex [GPT-6] — local acceptance
+
+The stored roles, configured write targets and open-view grant still
+govern operator writes. Three project protocol runs covered no grant, wrong
+view, changed roles and close. The workspace suite covered the separate
+audited script sink. Three Windows runs used an Operator account to open the
+phase1-demo home view and read back a Setpoint change from 0 to 42.5 on the
+loopback Rockwell simulator. No physical controller was connected.
 
 ## Claude review
 

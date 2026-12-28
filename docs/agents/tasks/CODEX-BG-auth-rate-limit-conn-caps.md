@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-07-12
-last-update: 2026-12-27 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BG — Auth + connection hardening (Tier-1 SECURITY)
@@ -107,6 +107,17 @@ Windows Rust 1.100.0 build, Clippy, 190 workspace tests, docs, and formatting pa
 ### 2026-12-27 23:51  codex [GPT-6]
 
 Open authenticated WebSockets now expire using the signed session's remaining lifetime. A policy close attempts an auth.required notice. A paused-clock test for idle sockets failed before the change for lack of an expiry notice. Removing the one-second delay in the zero-lifetime JWT regression exposed acceptance at the expiry boundary. Windows passed four auth, ten gateway integration and nine project protocol tests three consecutive times with OPENWEBHMI_PYTHON set to Python 3.12 after the python3 alias failed. Standalone auth compilation could not locate NASM. Combined gateway and auth builds passed. Immediate role revocation across all gateway operations remains unverified.
+
+### 2026-12-28 21:26  codex [GPT-6] — local acceptance
+
+Replayed the login lockout regression on a disposable source archive
+of 34b8cb9, adapting the listener setup to its earlier API and enabling
+Tokio test utilities. It failed at the second connection's expected lockout
+response. The current login path checks the limiter before dispatching
+password verification. Three Windows runs passed all 16 gateway integration
+tests including lockout, handshake deadline, socket reuse, message and
+subscription limits and session expiry. Immediate role revocation remains
+a separate question.
 
 ## Claude review
 
