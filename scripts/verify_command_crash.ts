@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createConnection, createServer, type Server, type Socket } from "node:net";
+import { createConnection, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { frames, listen, upstream } from "./pilot_transport.ts";
 import { loopbackFixture } from "./loopback_fixture.ts";
 
 const browser = process.argv[2] === "--browser";
@@ -64,54 +65,20 @@ let gateway: Process | undefined;
 let destination = Promise.withResolvers<number>();
 const clients = new Set<Socket>();
 
-async function listen(server: Server) {
-  server.listen(0, host);
-  await once(server, "listening", { signal });
-  const address = server.address();
-  assert(address && typeof address === "object");
-  return address.port;
-}
-
-function upstream(client: Socket, port: number) {
-  const source = createConnection({ host, port });
-  clients.add(client);
-  client.on("close", () => { clients.delete(client); source.destroy(); });
-  client.on("error", () => source.destroy());
-  source.on("close", () => client.destroy());
-  source.on("error", () => client.destroy());
-  return source;
-}
-
 // Runtime reconnects to one URL even though each gateway gets a new ephemeral listener.
 const web = createServer(async client => {
   clients.add(client);
   client.once("close", () => clients.delete(client));
   client.once("error", () => client.destroy());
   const port = await destination.promise;
-  if (!client.destroyed) client.pipe(upstream(client, port)).pipe(client);
+  if (!client.destroyed) client.pipe(upstream(client, port, clients)).pipe(client);
 });
-
-// Modbus TCP can fragment or combine frames. The MBAP length includes the unit ID.
-function frames(socket: Socket, receive: (frame: Buffer) => void) {
-  let input = Buffer.alloc(0);
-  socket.on("data", chunk => {
-    assert(Buffer.isBuffer(chunk));
-    input = Buffer.concat([input, chunk]);
-    while (input.length >= 7) {
-      const length = 6 + input.readUInt16BE(4);
-      assert(length >= 8 && length <= 260);
-      if (input.length < length) break;
-      receive(input.subarray(0, length));
-      input = input.subarray(length);
-    }
-  });
-}
 
 const applied = Promise.withResolvers<void>();
 const writes: Buffer[] = [];
 const modbus = createServer(client => {
   assert(simulator);
-  const source = upstream(client, simulator.port);
+  const source = upstream(client, simulator.port, clients);
   frames(client, frame => {
     if (frame[7] !== 1) writes.push(frame);
     source.write(frame);
@@ -224,8 +191,8 @@ function verifyAudit() {
 try {
   simulator = await start("sim-modbus");
   await probe(false);
-  configure(await listen(modbus));
-  const url = "ws://" + host + ":" + await listen(web);
+  configure(await listen(modbus, signal));
+  const url = "ws://" + host + ":" + await listen(web, signal);
   const admin = await reader(url, "admin", await boot());
   try {
     admin.send({ kind: "user.upsert", username, password, roles: ["Operator"] });

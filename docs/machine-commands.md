@@ -163,6 +163,48 @@ keeps the Operator tab open to observe the original ID, automatic lookup
 and independent feedback. A new Viewer profile must recover the same ID
 with Start disabled. Both checks count writes at the simulator connection.
 
+## Shared gateway pilot
+
+Run from the repository root with Node 24, the installed Runtime workspace
+dependencies and Chrome. Set `STATION_CHROME` if Chrome is in a custom location.
+
+```sh
+cargo build --locked --bin openwebhmi-gateway --bin sim-modbus
+node scripts/verify_shared_pilot.ts
+```
+
+The pilot runs a single gateway and a Modbus simulator on loopback. It creates
+a temporary project, data directory, keys and accounts. Three independent
+Chrome profiles open the same view. The simulator starts with permission
+to run on coil 0. Coil 1 latches a Start request. Independent running
+feedback on coil 2 stays false throughout the exercise.
+
+1. Pause the Viewer page while two Operators submit Start from different
+   offers. Both accounts have permission. Only one request can claim the
+   equipment. The other must report `equipment_busy` or `stale_offer`.
+2. Resume the Viewer. All screens must agree on the latched request,
+   inactive feedback and the same alarm occurrence. A command can succeed
+   while the machine remains stopped.
+3. Terminate the gateway after both decisions, leaving the simulator running.
+   Restart with the same data and credentials. The open pages must reconnect
+   and recover the original trip. The Operator acknowledges it while the
+   request remains latched.
+4. Compare both command decisions with the audit records and look them up
+   by ID through a read-only session. The journal must contain one activation
+   and one acknowledgment. The Modbus relay checks for exactly one write
+   across both boots and three individual preflight reads. The number of
+   periodic group reads varies with run duration.
+
+Save standard output to retain the screen and request trace. Temporary
+databases are removed at exit. The pilot checks a restart after dispatch.
+The [interrupted dispatch check](#gateway-interruption-during-dispatch)
+separately exercises a lost reply.
+
+The watch snapshot shows the most recently recorded decision for the action.
+The losing request can finish last, so a screen can show **Observed rejected**
+while the winning request remains latched. Match each result to its request
+ID and use the independent feedback to determine whether the machine is running.
+
 ## Display components
 
 SignalChip binds one Boolean `value` and offers custom true and false text.

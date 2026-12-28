@@ -90,6 +90,20 @@ The original gateway returned unknown_request after the Modbus simulator applied
 
 Five consecutive Windows process checks verified a single write, two restarts, a rejected old ID and stable lookup and watch results. Three Chrome checks confirmed Operator lookup and read-only Viewer recovery. Twelve separate Rockwell command runs passed during concurrent testing before the Modbus change and three more passed after it. The earlier Rockwell timeout remains unexplained. The setpoint test verifies that only the valid 15 rpm intent is retained for a scaled write of 31. No PLC or power loss test.
 
+### 2026-12-28 22:41  codex [GPT-6]
+
+The [shared gateway pilot](../../machine-commands.md#shared-gateway-pilot) joined FB, FD, CR and EM in three Windows Chrome profiles. It ran three consecutive times on one loopback Modbus simulator per run. Both Operators had permission. Only the winner recorded dispatch intent. After restart a fresh read-only session looked up both decisions by the IDs displayed in the Operator profiles.
+
+| Run | Winner | Group reads | Preflight reads | Writes | Modbus connections across two boots |
+|---|---|---:|---:|---:|---:|
+| 1 | operator | 139 | 3 | 1 | 2 |
+| 2 | operator | 126 | 3 | 1 | 2 |
+| 3 | peer | 135 | 3 | 1 | 2 |
+
+In run 1, the Viewer paused with both request and feedback false. The operator's request `afb1235d-4070-412d-a19a-599bf5488ece` succeeded. The peer's request `a0047f11-ff96-486d-b774-092cc4551c5e` received `equipment_busy`. On resume all screens showed request true, feedback false and active trip `b2b07704-8e0a-4da0-aca6-6e1605400828`. At restart the relay had counted 116 reads and one write. All three profiles received fresh good samples, the same trip and the peer's rejection as the latest decision. Only the Operators could acknowledge. The operator acknowledged the trip and the journal contained exactly one activation and one acknowledgment.
+
+Strict TypeScript checks passed. The extracted relay also passed three direct simulator checks and three Chrome interrupted-dispatch regressions. No physical PLC, capacity qualification or live role revocation test. BF and BG role changes are next.
+
 ## Claude review
 
 ## Verdict
