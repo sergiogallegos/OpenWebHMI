@@ -38,6 +38,39 @@ node cooling_plant.ts --bin-dir "/path/to/target/debug"
 
 The simulator uses anonymous unencrypted OPC UA on an ephemeral IPv4 loopback port. The template's port zero is a placeholder. The launcher resolves the actual port and namespace before starting the gateway. The Viewer uses local HTTP and WebSocket. Keep these services on loopback.
 
+## Verify source loss and recovery
+
+Run from the repository root with Node 24, Chrome, the workspace dependencies
+and the debug gateway and simulator. Set `STATION_CHROME` if Chromium is
+installed elsewhere.
+
+```sh
+cargo build --locked -p openwebhmi-gateway -p sim-opcua
+pnpm --filter @openwebhmi/runtime-web build:cooling
+node scripts/cooling_plant.ts --quality
+```
+
+The check signs a Viewer into the built dashboard, stops only the loopback
+OPC UA simulator and starts it again on the same port. The gateway stays up.
+All 13 measurements should become unavailable, including the standby pump.
+Its normal **0 rpm** becomes **— rpm** until a fresh reading arrives.
+**Events** records supply loss and restoration. The trend leaves a gap
+even when the same temperature returns. The Viewer withdraws lost readings
+immediately and shows recovered values on the next one-second sample.
+
+The simulator project records `plant/supply` and `plant/pumpB`. The check
+compares raw history against live Bad and recovered Good samples and verifies
+that a Viewer joining during the interruption receives Bad quality. A Bad
+sample retains the most recent live number and source timestamp. Check its
+quality before using that number. The 1,000 ms history setting limits the
+rate for unchanged quality. Quality changes bypass this limit. The browser
+builds its five-minute trend from its own observations and does not backfill
+it from the historian.
+
+The launcher removes the temporary database on exit. This check runs only
+from the source checkout and cannot be combined with hardware monitoring.
+The hardware preparation script still generates its original read-only mapping.
+
 ## Optional CompactLogix bench project
 
 **NorthLoop.ACD** targets a 5069-L330ERM v37.11 with a 100 ms periodic task. NorthLoop.L5X is its editable source. Studio 5000 imported and built the source, saved the ACD, then reopened and built the ACD offline. The only configured module is the local controller. Its thirteen REAL measurements use the prefix `NL_` with read-only external and OPC UA access. The simulated supply temperature rises from 18 to 24 °C and returns once per minute. The rack loop has a 6 °C temperature rise, one duty pump and one stopped standby pump. The tank level, power and heat balance are illustrative.

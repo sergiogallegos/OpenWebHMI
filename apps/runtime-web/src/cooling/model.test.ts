@@ -39,3 +39,15 @@ it("does not report recovery before the first good measurement", () => {
   const live = append(waiting, sample(1, false), 1100);
   expect(live.events).toEqual([]);
 });
+
+it("preserves a same-millisecond supply gap and bounds the history under rapid updates", () => {
+  const good = sample(0, false);
+  const before = append(initial(false, 0), good, 1000);
+  const missing = append(before, { ...good, supply: null }, 2000);
+  let state = append(missing, good, 2000);
+  expect(state.history.map(point => point.values.supply)).toEqual([good.supply, null, good.supply]);
+  for (let index = 1; index <= 1000; index++)
+    state = append(state, index % 2 ? unavailable : good, 2000 + index);
+  expect(state.history.length).toBeLessThanOrEqual(602);
+  expect(state.history.at(-1)?.values).toBe(good);
+});

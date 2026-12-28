@@ -17,6 +17,8 @@ pki_dir = "./cooling-client-pki"
 path = "plant/supply"
 driver = "plant"
 address = "ns=2;s=supply"
+[tags.history]
+rate_ms = 1000
 
 [[tags]]
 path = "plant/returnTemp"
@@ -62,6 +64,8 @@ address = "ns=2;s=pumpA"
 path = "plant/pumpB"
 driver = "plant"
 address = "ns=2;s=pumpB"
+[tags.history]
+rate_ms = 1000
 
 [[tags]]
 path = "plant/load"

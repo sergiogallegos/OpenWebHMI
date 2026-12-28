@@ -16,13 +16,17 @@ export function GatewayPlant({ url }: { url: string }) {
   useEffect(() => {
     if (!token) return;
     let values = { ...unavailable };
-    const publish = () =>
-      update((previous) => append(previous, { ...values }, Date.now()));
+    let displayed = unavailable;
+    const publish = (snapshot = { ...values }, gap = false) => {
+      displayed = snapshot;
+      const now = Date.now();
+      update((previous) => append(previous, snapshot, now, gap));
+    };
     const handles: (() => void)[] = [];
     const reset = () => {
       handles.splice(0).forEach((unsubscribe) => unsubscribe());
       values = { ...unavailable };
-      publish();
+      if (tags.some(tag => displayed[tag] !== null)) publish(unavailable, true);
     };
     const off = client.onStateChange((connection) => {
       if (connection !== "connected") {
@@ -58,6 +62,10 @@ export function GatewayPlant({ url }: { url: string }) {
               Number.isFinite(reading)
                 ? reading
                 : null;
+            // Withdraw a lost reading immediately. Only the next scheduled
+            // sample restores it, even if another tag changes quality first.
+            if (displayed[tag] !== null && values[tag] === null && client.state === "connected")
+              publish({ ...displayed, [tag]: null }, true);
           }),
         );
       }

@@ -4,6 +4,8 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import {
+  copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -19,6 +21,7 @@ import { parseArgs, stripVTControlCharacters } from "node:util";
 const { values } = parseArgs({
   options: {
     check: { type: "boolean" },
+    quality: { type: "boolean" },
     hardware: { type: "string" },
     isolated: { type: "boolean" },
     standalone: { type: "boolean" },
@@ -27,10 +30,10 @@ const { values } = parseArgs({
 });
 if (
   (values.hardware !== undefined || values.isolated) &&
-  (!values.hardware || !values.isolated || values.check)
+  (!values.hardware || !values.isolated || values.check || values.quality)
 )
   throw Error(
-    "Monitoring requires --hardware WORKSPACE and --isolated. --check is simulation only.",
+    "Monitoring requires --hardware WORKSPACE and --isolated. --check and --quality are simulation only.",
   );
 const projectId = "cooling-plant";
 const binaries = values["bin-dir"]
@@ -38,6 +41,8 @@ const binaries = values["bin-dir"]
   : resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
 const runtime = resolve("apps/runtime-web");
 const packaged = existsSync(join(import.meta.dirname, "project.toml"));
+if (values.quality && (values.check || values.standalone || packaged))
+  throw Error("--quality requires the source checkout and local simulator only.");
 const source = packaged
   ? import.meta.dirname
   : resolve("examples/projects", projectId);
@@ -65,6 +70,7 @@ const paths = [
 ].map((key) => "plant/" + key);
 
 const stop = new AbortController();
+let simulator: Awaited<ReturnType<typeof start>> | undefined;
 for (const signal of ["SIGINT", "SIGTERM"])
   process.once(signal, () => stop.abort());
 
@@ -82,18 +88,25 @@ function start(
     windowsHide: true,
   });
   children.push(child);
-  return new Promise<{ address: string; line: string }>((ready, reject) => {
+  let expectedExit = false;
+  async function interrupt() {
+    const exited = once(child, "exit");
+    expectedExit = true;
+    assert(child.kill());
+    await exited;
+  }
+  return new Promise<{ address: string; line: string; interrupt(): Promise<void> }>((ready, reject) => {
     child.once("error", reject);
     child.once("exit", () => {
       reject(Error(file + " exited before readiness"));
-      if (!stop.signal.aborted)
+      if (!expectedExit && !stop.signal.aborted)
         stop.abort(Error(file + " exited unexpectedly"));
     });
     createInterface({ input: child.stdout }).on("line", (raw) => {
       const line = stripVTControlCharacters(raw);
       const address = line.match(/127\.0\.0\.1:\d+/);
       if (line.includes(marker) && address)
-        ready({ address: address[0], line });
+        ready({ address: address[0], line, interrupt });
     });
   });
 }
@@ -216,6 +229,7 @@ async function configuration() {
     "sim-opcua listening",
   );
   const namespace = sim.line.match(/namespace_index=(\d+)/)?.[1];
+  simulator = sim;
   if (!namespace) throw Error("Missing OPC UA namespace");
   return template
     .replace("127.0.0.1:0", sim.address)
@@ -274,7 +288,8 @@ async function launch() {
     roles: ["Viewer"],
   });
   assert.equal(created.kind, "user.list");
-  await verifyStream(await login("viewer", password));
+  const viewer = await login("viewer", password);
+  if (!values.quality) await verifyStream(viewer);
   if (values.check) {
     console.log(
       "PASS · North Loop supply 18 → 24 → 18 °C · gateway alarm activated and cleared",
@@ -282,17 +297,27 @@ async function launch() {
     return;
   }
   let page: string;
-  if (values.standalone || packaged) {
+  if (values.standalone || packaged || values.quality) {
+    const host = values.quality ? work : source;
+    if (values.quality) {
+      const build = join(runtime, "build", "cooling-connected");
+      const assets = join(work, "runtime");
+      mkdirSync(assets);
+      copyFileSync(join(source, "serve.ts"), join(host, "serve.ts"));
+      copyFileSync(join(build, "cooling.html"), join(assets, "index.html"));
+      for (const folder of ["assets", "legal"])
+        cpSync(join(build, folder), join(assets, folder), { recursive: true });
+    }
     const web = await start(
       process.execPath,
       [
-        join(source, "serve.ts"),
+        join(host, "serve.ts"),
         "--port",
         new URL(url).port,
         ...(values.hardware ? [] : ["--simulation"]),
       ],
       "Cooling listening",
-      source,
+      host,
     );
     page = "http://" + web.address + "/";
   } else {
@@ -310,6 +335,22 @@ async function launch() {
       (values.hardware ? "" : "&simulation=true");
   }
   if (!(await fetch(page)).ok) throw Error("Cooling dashboard unavailable");
+  if (values.quality) {
+    const sim = simulator;
+    assert(sim);
+    const { checkCoolingBrowser } = await import("./check_cooling_browser.ts");
+    await checkCoolingBrowser({
+      page, password, url: viewer, paths, historyPaths: ["plant/supply", "plant/pumpB"],
+      signal: stop.signal,
+      interrupt: sim.interrupt,
+      async resume() {
+        const restarted = await start(executable("sim-opcua"), ["--bind", sim.address, "--cooling"], "sim-opcua listening");
+        assert.equal(restarted.address, sim.address);
+        assert.equal(restarted.line.match(/namespace_index=(\d+)/)?.[1], sim.line.match(/namespace_index=(\d+)/)?.[1]);
+      },
+    });
+    return;
+  }
   const loginFile = join(work, "sign-in.txt");
   writeFileSync(loginFile, "viewer " + password, { mode: 0o600 });
   console.log(
@@ -328,7 +369,7 @@ try {
     );
   });
   await Promise.race([launch(), deadline, stopped]);
-  if (!values.check && !stop.signal.aborted) await stopped;
+  if (!values.check && !values.quality && !stop.signal.aborted) await stopped;
   if (
     stop.signal.reason instanceof Error &&
     stop.signal.reason.name !== "AbortError"

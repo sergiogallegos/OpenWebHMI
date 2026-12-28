@@ -281,18 +281,22 @@ export function Diagram({ values, onSelect }: DiagramProps) {
         ))}
         <Chiller />
         <Tank level={values.level} />
-        <g transform="translate(393 135)">
+        <g className="cooling-valve" transform="translate(393 135)">
           <path
             className="cooling-housing"
             d="M-24 -16 24 16V-16L-24 16ZM0 0V-33M-18 -33V-44H18V-33Z"
           />
-          <rect
-            x="-17"
-            y="-43"
-            width={Math.max(0, Math.min(100, values.valve ?? 0)) * 0.34}
-            height="9"
-            className="cooling-liquid"
-          />
+          {values.valve === null ? (
+            <text className="cooling-machine-name" y="-33">?</text>
+          ) : (
+            <rect
+              x="-17"
+              y="-43"
+              width={Math.max(0, Math.min(100, values.valve)) * 0.34}
+              height="9"
+              className="cooling-liquid"
+            />
+          )}
         </g>
         <Exchanger />
         <RackBank />

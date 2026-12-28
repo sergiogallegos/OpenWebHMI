@@ -34,8 +34,8 @@ function Trend({
   tag: PlantTag;
   small?: boolean;
 }) {
-  const points = state.history.flatMap(({ time, values }) =>
-    values[tag] === null ? [] : [{ time, value: values[tag] }],
+  const points = state.history.flatMap(({ time, values }, index) =>
+    values[tag] === null ? [] : [{ time, value: values[tag], index }],
   );
   const range = points.map((p) => p.value);
   if (!small && tag === "supply") range.push(limit);
@@ -49,8 +49,9 @@ function Trend({
   const y = (value: number) => height - ((value - low) * height) / (high - low);
   const path = points
     .map(
-      ({ time, value }, index) =>
-        (index === 0 || time - points[index - 1].time > 2000 ? "M" : "L") +
+      ({ time, value, index }, position) =>
+        (position === 0 || index !== points[position - 1].index + 1 ||
+          time - points[position - 1].time > 2000 ? "M" : "L") +
         x(time).toFixed(1) +
         " " +
         y(value).toFixed(1),
@@ -198,8 +199,9 @@ export function Plant({
           {metrics.map((tag) => (
             <button
               key={tag}
+              data-tag={tag}
               onClick={() => select(tag)}
-              data-high={tag === "supply" && state.high}
+              data-high={tag === "supply" && current.supply !== null && state.high}
             >
               <span>{instruments[tag][1]}</span>
               <strong>
@@ -220,7 +222,7 @@ export function Plant({
             </button>
             <div className="equipment">
               {tags.map((tag) => (
-                <button key={tag} onClick={() => select(tag)}>
+                <button key={tag} data-tag={tag} onClick={() => select(tag)}>
                   <span>
                     {instruments[tag][1]}
                     <small>{instruments[tag][0]}</small>
@@ -278,7 +280,7 @@ export function Plant({
                 <h2>Instrument index</h2>
                 <div className="index">
                   {tags.map((tag) => (
-                    <button key={tag} onClick={() => select(tag)}>
+                    <button key={tag} data-tag={tag} onClick={() => select(tag)}>
                       <b>{instruments[tag][0]}</b>
                       <span>
                         {instruments[tag][1]}

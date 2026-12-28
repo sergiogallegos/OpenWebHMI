@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: open
 created: 2026-07-12
-last-update: 2026-07-12 claude [Fable 5]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-CG — Historian read-path SQL downsampling
@@ -92,6 +92,17 @@ last-update: 2026-07-12 claude [Fable 5]
 ### 2026-09-27 14:22 codex [GPT-6] — accepted scope reconciliation
 
 Coordinate with DS storage ingestion/retention and DT month-sized capacity evidence. Bounded SQL reads/downsampling must satisfy the defined trend workload while ingest continues; 30-day history is not proven by a small in-memory fixture.
+
+### 2026-12-28 23:30  codex [GPT-6]
+
+The brief's last-quality rule is outdated. In the current historian, first
+and last use the selected sample's quality. Other summaries use the worst
+quality. A Windows cooling simulator interval containing Good, Bad and Good
+samples confirmed this behavior and raw history survived a gateway restart.
+Three Viewer runs compared raw supply and standby pump history to live
+transitions. Unchanged quality is rate limited, so a Bad value can differ
+from the previous recorded Good value. SQL downsampling and capacity work
+remain open.
 
 ## Claude review
 

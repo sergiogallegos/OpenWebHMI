@@ -48,6 +48,17 @@ The [Windows simulator checks](../../gateway-drivers.md#monitor-signal-freshness
 
 Windows passed 401 Rust workspace tests, the separately enabled CLI publication and rollback test, 410 frontend and protocol tests, builds, type checks, formatting, strict Clippy and Rust documentation. Physical PLC timing and the Automated Cell 1 bench remain unverified.
 
+### 2026-12-28 23:30  codex [GPT-6]
+
+Three Windows runs of `node scripts/cooling_plant.ts --quality` used the
+built North Loop Viewer, a temporary gateway and a loopback OPC UA server.
+All 13 readings became unavailable, including the genuine zero on pump B.
+The same Viewer recovered all readings, a visible break in the supply trend
+and separate supply loss and restoration events. Regression tests cover
+short outages, same-millisecond recovery, partial data and missing valve
+feedback. The browser retains up to 602 observations over five minutes.
+No controller was connected.
+
 ## Claude review
 
 ## Verdict

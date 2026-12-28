@@ -35,6 +35,14 @@ class CoolingPlantTests(unittest.TestCase):
         for name in exposed:
             self.assertIn(name + " :=", logic)
 
+    def test_simulator_records_temperature_and_standby_zero(self):
+        config = tomllib.loads((PREPARE.parent / "project.toml").read_text())
+        history = {tag["path"]: tag["history"] for tag in config["tags"] if "history" in tag}
+        self.assertEqual(history, {
+            "plant/supply": {"rate_ms": 1000},
+            "plant/pumpB": {"rate_ms": 1000},
+        })
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -77,7 +85,8 @@ class CoolingPlantTests(unittest.TestCase):
 
     def test_launcher_never_accepts_an_implicit_hardware_target(self):
         for args in [["--hardware", str(self.workspace)], ["--isolated"],
-                     ["--hardware", str(self.workspace), "--isolated", "--check"]]:
+                     ["--hardware", str(self.workspace), "--isolated", "--check"],
+                     ["--hardware", str(self.workspace), "--isolated", "--quality"]]:
             result = subprocess.run(["node", ROOT / "scripts/cooling_plant.ts", *args],
                                     text=True, capture_output=True, check=False)
             self.assertNotEqual(result.returncode, 0)

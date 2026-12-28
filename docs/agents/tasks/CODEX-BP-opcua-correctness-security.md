@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: submitted
 created: 2026-07-12
-last-update: 2026-12-21 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-BP — OPC UA correctness + security
@@ -103,6 +103,15 @@ Typecheck, 221 frontend tests, 15 station tests, license validation and local bu
 The corrected controller returned all 53 source timestamps about 1.15 s behind laptop UTC. The gateway uses receipt time. A lost transport exposed a failed subscription transfer with stale good values for over three minutes. The regression caught an unsolicited internal reconnect before the fix. Explicitly disabling session reconnects now lets the gateway recreate monitored items. The [same Viewer subscription](../../../examples/projects/cell1-opcua/README.md#ethernet-recovery) recovered all 53 values and an advancing heartbeat on three powered A1 cable pulls. Detection took 24.50–29.55 s. No writes or PLC restarts.
 
 Three driver suite passes included rejection and explicit trust of a replacement simulator certificate. The gateway recovery test hit its timeout twice before isolating initial PKI setup from the 12 s recovery deadline, then passed three consecutive runs. The bench demo is complete. Authenticated PLC users, independent identity confirmation, physical certificate renewal, controller restart and the 24-hour run remain open.
+
+### 2026-12-28 23:30  codex [GPT-6]
+
+Three Windows cooling simulator runs verified source loss with the gateway
+and Viewer still connected. All 13 Bad updates kept their last live values
+and source timestamps. A late subscriber saw the same Bad snapshots.
+Restarting the simulator on its original port yielded fresh Good readings.
+The normal 18 to 24 to 18 degree alarm cycle also passed separately.
+No Rust changes or physical controller tests.
 
 ## Claude review
 

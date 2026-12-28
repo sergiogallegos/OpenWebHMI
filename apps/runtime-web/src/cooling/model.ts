@@ -45,6 +45,7 @@ export function sample(seconds: number, incident: boolean): PlantValues {
 export interface Snapshot {
   time: number;
   values: PlantValues;
+  gap?: boolean;
 }
 interface Event {
   time: number;
@@ -77,6 +78,7 @@ export function append(
   state: PlantState,
   values: PlantValues,
   time: number,
+  gap = false,
 ): PlantState {
   const events = [...state.events];
   function record(text: string) {
@@ -94,14 +96,17 @@ export function append(
   const high = values.supply === null ? state.high : values.supply > limit;
   if (high !== state.high)
     record(high ? "Supply temperature high" : "Supply returned to range");
+  // Keep a gap even when recovery lands on the same millisecond. At most
+  // one accumulated gap and one regular reading per second over five minutes.
   const history = state.history.filter(
-    (point) => point.time >= time - 300000 && point.time < time,
+    (point) => point.time >= time - 300000 && point.time <= time,
   );
-  history.push({ time, values });
+  if (gap && history.at(-1)?.gap) history.pop();
+  history.push({ time, values, gap });
   return {
     time,
     values,
-    history,
+    history: history.slice(-2 * 301),
     events: events.slice(0, 100),
     high,
     seenSupply: state.seenSupply || values.supply !== null,
