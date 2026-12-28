@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type React from "react";
 import { alarmEventKey } from "@openwebhmi/protocol";
 import type { AlarmEvent, ComponentDefinition, RuntimeContext } from "../types";
@@ -70,6 +70,7 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [note, setNote] = useState("");
     const [pinned, setPinned] = useState<Set<string>>(() => new Set());
+    const clearedSince = useRef(new Map<string, number>());
 
     useEffect(() => {
       setPriorityBand(props.priorityBand);
@@ -102,23 +103,31 @@ export const AlarmTable: ComponentDefinition<AlarmTableProps> = {
 
     useEffect(() => {
       const retentionMs = Math.max(0, props.clearRetentionMs);
-      const cleared = events.filter(
-        (event) => event.state === "cleared" && !pinned.has(alarmEventKey(event)),
-      );
-      if (retentionMs === 0 || cleared.length === 0) {
-        return undefined;
+      // Retain a delayed clear for its full display interval, independent of gateway clock skew
+      // and activity on other occurrences. A pinned row starts a new interval on unpin.
+      const now = performance.now();
+      const arrivals = new Map<string, number>();
+      let earliest = Infinity;
+      for (const event of events) {
+        if (event.state !== "cleared") continue;
+        const key = alarmEventKey(event);
+        if (pinned.has(key)) continue;
+        const arrival = clearedSince.current.get(key) ?? now;
+        arrivals.set(key, arrival);
+        earliest = Math.min(earliest, arrival);
       }
+      clearedSince.current = arrivals;
+      if (retentionMs === 0 || !arrivals.size) return;
       const timer = setTimeout(() => {
-        const cutoff = Date.now() - retentionMs;
+        const cutoff = performance.now() - retentionMs;
         setEvents((current) =>
           current.filter(
             (event) =>
               event.state !== "cleared" ||
-              pinned.has(alarmEventKey(event)) ||
-              event.transitioned_at_ms > cutoff,
+              (arrivals.get(alarmEventKey(event)) ?? Infinity) > cutoff,
           ),
         );
-      }, retentionMs);
+      }, Math.max(0, Math.ceil(earliest + retentionMs - now)));
       return () => clearTimeout(timer);
     }, [events, pinned, props.clearRetentionMs]);
 

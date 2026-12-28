@@ -20,6 +20,8 @@ export function loopbackFixture(work: string, signal: AbortSignal) {
 
   async function start(name: "sim-modbus" | "openwebhmi-gateway", args: string[] = []) {
     assert(!args.some(value => /^--(?:bind|data-dir|(?:audit|auth|alarm|history)-db)(?:=|$)/.test(value)));
+    const backup = args.includes("--backup-bind");
+    if (backup) assert.equal(args[args.indexOf("--backup-bind") + 1], "127.0.0.1:0");
     const storage = name === "sim-modbus" ? [] : ["--data-dir", join(work, "data")];
     const marker = name === "sim-modbus" ? "sim-modbus listening" : "gateway listening";
     const binary = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug",
@@ -33,8 +35,10 @@ export function loopbackFixture(work: string, signal: AbortSignal) {
     const exited = new Promise<void>(done => child.once("close", () => done()));
     const stop = async (how: NodeJS.Signals = "SIGTERM") => { child.kill(how); await exited; };
     let password = "";
+    let backupPort: number | undefined;
     try {
       const port = await new Promise<number>((ready, reject) => {
+        let listener: number | undefined;
         child.on("error", reject);
         child.once("exit", () => reject(Error(name + " exited before readiness")));
         createInterface({ input: child.stdout }).on("line", raw => {
@@ -42,10 +46,13 @@ export function loopbackFixture(work: string, signal: AbortSignal) {
           if (line.includes("generated first-run admin password"))
             password = line.match(/password=(\S+)/)?.[1] ?? "";
           const match = line.match(/127\.0\.0\.1:(\d+)/);
-          if (line.includes(marker) && match) ready(Number(match[1]));
+          if (line.includes(marker) && match) listener = Number(match[1]);
+          if (backup && line.includes("backup HTTP side-channel listening") && match)
+            backupPort = Number(match[1]);
+          if (listener && (!backup || backupPort)) ready(listener);
         });
       });
-      return { port, password, stop };
+      return { port, backupPort, password, stop };
     } catch (error) {
       await stop();
       throw error;

@@ -42,6 +42,16 @@ Windows checks passed for alarm-engine, protocol, backup and gateway, workspace 
 
 One earlier plain run timed out clearing low air and one earlier browser run timed out clearing the recurrent jam after both displays converged. The cause remains unconfirmed. Diagnostics now separate injector feedback from station event waits. Formal review, physical hardware and the broader shared pilot remain open. Restart the gateway after replacing the journal. CR command arbitration is next.
 
+### 2026-12-28 22:29  codex [GPT-6]
+
+Investigated the two earlier station clear timeouts. The old harness passed three isolated runs. Their cause remains unconfirmed. The [station test](../../station-production.md#verification) now drains queued feedback before writing and checks good readings independently at the injector and station. Temporary gateway profiles keep separate keys and generated credentials across restart.
+
+Reproduced two independent issues. A forced SQLite failure left an acknowledged occurrence stuck when the source sent no more samples. The worker now retries the retained sample after one second, preserving its observation time. An operator acknowledgment still requires an explicit retry. New Operator and Viewer tests showed that unrelated events could indefinitely extend a completed row's retention. The table now tracks elapsed time per completed row.
+
+Windows passed three runs each of the protocol, Chrome alarm and Chrome setpoint checks. Two WebSocket operators raced the old jam while Chrome paused the Viewer. The live Operator saw the recurrence alone before the Viewer resumed. Both displays followed the subsequent acknowledgments and clears. A separate gateway restored all eight journal transitions and three occurrence records, including times, actors and notes. The new journal tests passed 30 additional runs.
+
+Workspace formatting, locked build, strict Clippy, 407 Rust tests with simulators, documentation, type checks, builds and 416 frontend and protocol tests passed. The CLI publication and rollback test passed separately. Physical equipment, independent review and the combined shared gateway pilot remain open.
+
 ## Claude review
 
 ## Verdict

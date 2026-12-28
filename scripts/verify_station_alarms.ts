@@ -3,7 +3,7 @@
 // Both gateways use ephemeral loopback ports and disposable databases.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { withChrome } from "./headless_chrome.ts";
@@ -12,8 +12,8 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { DatabaseSync } from "node:sqlite";
+import { loopbackFixture } from "./loopback_fixture.ts";
 
-const auditKey = randomBytes(32).toString("hex");
 const work = mkdtempSync(join(tmpdir(), "station-alarms-"));
 const binaries = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug");
 const children: ReturnType<typeof spawn>[] = [];
@@ -24,6 +24,9 @@ const password = randomUUID();
 let phase = "starting";
 const commandCheck = process.argv.includes("--commands");
 const browserCheck = commandCheck || process.argv.includes("--browser");
+const deadline = AbortSignal.timeout(browserCheck ? 120_000 : 45_000);
+const stationFixture = loopbackFixture(work, deadline);
+const gateways = new Set<() => Promise<void>>();
 type Page = Parameters<Parameters<typeof withChrome>[0]>[0];
 
 // Only the built Runtime entrypoint and its versioned assets are served.
@@ -69,49 +72,46 @@ async function withRuntime(
   }
 }
 
-async function withDisplay(
-  port: string, token: string, role: "Viewer" | "Operator",
-  previous: string, current: string, race: () => Promise<void>,
+async function expectTrips(page: Page, expected: Record<string, string>) {
+  // A disconnected display can also be empty. Require the live empty-state message.
+  await waitForDisplay(page, `(() => {
+    const expected = ${JSON.stringify(expected)};
+    const rows = [...document.querySelectorAll("[data-occurrence-id]")];
+    if (rows.length !== Object.keys(expected).length) return false;
+    if (!rows.length) return text.includes("No matching alarms.");
+    return Object.entries(expected).every(([id, state]) =>
+      rows.some(row => row.dataset.occurrenceId === id &&
+        row.querySelectorAll('[role="cell"]')[3]?.textContent === state));
+  })()`);
+}
+
+async function withDisplays(
+  port: string, viewer: string, operator: string,
+  exercise: (screens: Page[]) => Promise<void>,
 ) {
-  if (!browserCheck) return race();
-  await withRuntime(port, token, role, "trips", async ({ evaluate, version }) => {
-    const waitForRows = (count: number) => evaluate<string[]>(`
-      new Promise((resolve, reject) => {
-        const observer = new MutationObserver(check);
-        function check() {
-          const rows = [...document.querySelectorAll("[data-occurrence-id]")];
-          if (rows.length !== ${count}) return;
-          observer.disconnect();
-          resolve(rows.map(row => row.dataset.occurrenceId).sort());
-        }
-        observer.observe(document.body, {childList:true, subtree:true});
-        check();
-      })`);
-    assert.deepEqual(await waitForRows(2), [previous, current].sort());
-    const selected = await evaluate<string>(`(() => {
-      const row = [...document.querySelectorAll("[data-occurrence-id]")].find(row => row.dataset.occurrenceId === ${JSON.stringify(previous)});
-      row.click();
-      return row.innerText;
-    })()`);
-    assert.match(selected, /Normal · needs ack/);
-    assert.equal(await evaluate('document.querySelector("[aria-label=\'Ack note\']")?.disabled'), role === "Viewer");
-    await race();
-    phase = role + " Runtime convergence";
-    assert.deepEqual(await waitForRows(1), [current]);
-    console.log("PASS ·", version, role, "Runtime shows only the recurring trip");
+  if (!browserCheck) return exercise([]);
+  await withRuntime(port, viewer, "Viewer", "trips", async viewerPage => {
+    await withRuntime(port, operator, "Operator", "trips", async operatorPage => {
+      await exercise([viewerPage, operatorPage]);
+      console.log("PASS ·", viewerPage.version, "paused Viewer and live Operator agree through both clears");
+    });
   });
 }
 
-async function launch(cwd: string, name: string, args: string[], marker: string) {
+async function gateway(fixture: typeof stationFixture, args: string[]) {
+  const launched = await fixture.start("openwebhmi-gateway", args);
+  gateways.add(launched.stop);
+  return { ...launched, port: String(launched.port) };
+}
+
+async function launch(cwd: string, name: "node" | "sim-rockwell", args: string[], marker: string) {
   const binary = name === "node" ? process.execPath : join(binaries, name + (process.platform === "win32" ? ".exe" : ""));
   const child = spawn(binary, args, {
     cwd,
     windowsHide: true,
     env: {
-      ...process.env,
-      OPENWEBHMI_JWT_SECRET: randomUUID(),
-      OPENWEBHMI_AUDIT_HMAC_KEY: name === "openwebhmi-gateway" ? auditKey : undefined,
-      RUST_LOG: "info",
+      SystemRoot: process.env.SystemRoot, PATH: process.env.PATH,
+      TEMP: work, TMP: work, NO_COLOR: "1", RUST_LOG: "info",
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
@@ -121,7 +121,6 @@ async function launch(cwd: string, name: string, args: string[], marker: string)
     child.once("error", reject);
     child.once("exit", () => reject(Error(name + " exited before readiness")));
     lines.on("line", line => {
-      if (/driver write failed|alarm journal failed|alarm engine lagged/.test(line)) console.error(line);
       const match = line.match(/127\.0\.0\.1:(\d+)/);
       if (match && line.includes(marker)) resolve(match[1]);
     });
@@ -137,7 +136,7 @@ async function stop(child: ReturnType<typeof spawn>) {
   }
 }
 
-async function connect(port: string, username: string) {
+async function connect(port: string, username: string, credential: string = password) {
   const socket = new WebSocket("ws://127.0.0.1:" + port);
   sockets.push(socket);
   const messages: MessageEvent[] = [];
@@ -158,7 +157,7 @@ async function connect(port: string, username: string) {
     assert.ok(expected.includes(message.kind), `${phase}: expected ${expected}, got ${message.code ?? message.kind}`);
     return message;
   }
-  send("auth.login", { username, password });
+  send("auth.login", { username, password: credential });
   const result = await next("auth.result");
   assert.ok(result.session_token);
   return { send, next, token: result.session_token };
@@ -229,10 +228,10 @@ poll_rate_ms=100
     feedback: "cell/actual", permissive: "cell/allowed", timeout_ms: 1500,
     setpoint: { unit: "rpm", min: 0, max: 50, scale: 2, offset: 1 },
   }] }));
-  const { port } = await launch(work, "openwebhmi-gateway", [
-    "--bind", "127.0.0.1:0", "--data-dir", ".", "--admin-password", password, "--project", projectFile, "--machine-commands", policy,
-  ], "gateway listening");
-  const admin = await connect(port, "admin");
+  const { port, password: bootstrap } = await gateway(stationFixture, [
+    "--project", projectFile, "--machine-commands", policy,
+  ]);
+  const admin = await connect(port, "admin", bootstrap);
   async function login(username: string, role: string) {
     admin.send("user.upsert", { username, roles: [role], password });
     await admin.next("user.list");
@@ -261,7 +260,7 @@ poll_rate_ms=100
           assert.ok(text.includes("Requested " + [15, 19][index] + " rpm"));
         }
         const observed = await waitForDisplay(observer, 'text.includes("Observed ") && text.includes("Actual 21 raw")');
-        const audit = new DatabaseSync(join(work, "openwebhmi-audit.sqlite"), { readOnly: true });
+        const audit = new DatabaseSync(join(work, "data", "openwebhmi-audit.sqlite"), { readOnly: true });
         try {
           const records = audit.prepare("SELECT user, payload FROM audit_log WHERE kind='MachineCommand' ORDER BY id")
             .all().map(row => ({ user: row.user, ...JSON.parse(String(row.payload)) }));
@@ -331,17 +330,17 @@ address = "Cell_faultCode"
     id: "set", title: "Fixture", schema_version: 1,
     root: { id: "set", kind: "NumericInput", props: { tagPath: "cell/Cell_faultCode" }, bindings: [], children: [] },
   }));
-  const args = ["--bind", "127.0.0.1:0", "--data-dir", ".", "--admin-password", password, "--project"];
-  const station = () => launch(work, "openwebhmi-gateway", [
-    ...args, join(sample, "project.toml"), "--machine-commands", join(sample, "commands.json"),
-  ], "gateway listening");
+  const station = () => gateway(stationFixture, [
+    "--backup-bind", "127.0.0.1:0", "--project", join(sample, "project.toml"),
+    "--machine-commands", join(sample, "commands.json"),
+  ]);
   const initial = await station();
-  const { port: injectorPort } = await launch(injector, "openwebhmi-gateway", [
-    ...args, join(folder, "project.toml"),
-  ], "gateway listening");
+  const injection = await gateway(loopbackFixture(injector, deadline), [
+    "--project", join(folder, "project.toml"),
+  ]);
 
   phase = "login and authorization";
-  const admin = await connect(initial.port, "admin");
+  const admin = await connect(initial.port, "admin", initial.password);
   for (const [username, role] of [["viewer", "Viewer"], ["operator", "Operator"], ["peer", "Operator"]]) {
     admin.send("user.upsert", { username, roles: [role], password });
     await admin.next("user.list");
@@ -365,23 +364,37 @@ address = "Cell_faultCode"
   viewer.send("ping");
   await viewer.next("pong");
 
-  const control = await connect(injectorPort, "admin");
+  const control = await connect(injection.port, "admin", injection.password);
   control.send("view.open", { project_id: "fixture", view_id: "set" });
   await control.next("view.definition");
-  control.send("tag.subscribe", { paths: ["cell/Cell_faultCode"] });
-  async function observed(code: number) {
-    for (;;) {
-      const tag = await control.next("tag.update");
-      if (tag.quality === "good" && tag.value.value === code) return;
-    }
-  }
-  await observed(0);
-  async function inject(value: number) {
+  const input = "cell/Cell_faultCode";
+  const feedback = "cell/faultCode";
+  let stationSignal = admin;
+  control.send("tag.subscribe", { paths: [input] });
+  stationSignal.send("tag.subscribe", { paths: [feedback] });
+  async function observed(client: typeof control, path: string, code: number) {
     const step = phase;
-    phase = step + " waiting for injector feedback " + value;
-    control.send("tag.write", { path: "cell/Cell_faultCode", value: { type: "int", value } });
-    await observed(value);
-    phase = step + " waiting for station events";
+    const waiting = step + " waiting for " + path + " = " + code;
+    phase = waiting;
+    for (;;) {
+      const tag = await client.next("tag.update");
+      assert.equal(tag.path, path);
+      phase = waiting + ", last sample " + tag.quality + " " + tag.value?.value;
+      if (tag.quality === "good" && tag.value.value === code) break;
+    }
+    phase = step;
+  }
+  await observed(control, input, 0);
+  await observed(stationSignal, feedback, 0);
+  async function inject(value: number) {
+    // Drain queued snapshots before each asynchronous write, including repeated zeros.
+    for (const client of [control, stationSignal]) {
+      client.send("ping");
+      while ((await client.next(["pong", "tag.update"])).kind !== "pong") continue;
+    }
+    control.send("tag.write", { path: input, value: { type: "int", value } });
+    await observed(control, input, value);
+    await observed(stationSignal, feedback, value);
   }
 
   function checkTrip(event: Awaited<ReturnType<typeof viewer.next>>, alarmId: string, code: number) {
@@ -418,12 +431,17 @@ address = "Cell_faultCode"
   assert.notEqual(recurrence.occurrence_id, pending.occurrence_id);
   // Leave the simulator and injector running with the jam still present.
   phase = "recovering both jam occurrences after station restart";
-  await stop(initial.child);
-  const { port: stationPort } = await station();
+  await initial.stop();
+  gateways.delete(initial.stop);
+  const { port: stationPort, backupPort, password: newPassword } = await station();
+  assert(!newPassword && backupPort, "Expected the existing user database and a backup listener");
   viewer = await connect(stationPort, "viewer");
   const observer = await connect(stationPort, "viewer");
   operator = await connect(stationPort, "operator");
   const peer = await connect(stationPort, "peer");
+  stationSignal = await connect(stationPort, "viewer");
+  stationSignal.send("tag.subscribe", { paths: [feedback] });
+  await observed(stationSignal, feedback, jamCode);
 
   async function replay(client: typeof viewer) {
     client.send("alarm.subscribe", { project_id: project });
@@ -490,68 +508,136 @@ address = "Cell_faultCode"
     assert.equal(terminal.value.value, 0);
     return terminal;
   }
-  const ids = [pending.occurrence_id, recurrence.occurrence_id] as const;
-  let terminal: Awaited<ReturnType<typeof race>>;
-  await withDisplay(stationPort, viewer.token, "Viewer", ...ids, () =>
-    withDisplay(stationPort, operator.token, "Operator", ...ids, async () => {
-      terminal = await race();
-    }));
-  const winner = terminal!.who;
-
-  const transitions = [
-    [jam, first.occurrence_id, "clear", "active", null, null],
-    [jam, recurrence.occurrence_id, "clear", "active", null, null],
-    [jam, first.occurrence_id, "active", "cleared", winner, "Race " + winner],
-  ];
-  const closed = [terminal!];
-  for (const [code, alarm_id] of cases) {
-    phase = "acknowledging independent occurrence " + alarm_id;
-    if (code !== jamCode) await inject(code);
-    const active = code === jamCode ? recurrence : await agreedEvent();
-    checkTrip(active, alarm_id, code);
-    const { occurrence_id } = active;
-    if (code !== jamCode) transitions.push([alarm_id, occurrence_id, "clear", "active", null, null]);
-    operator.send("alarm.ack", { alarm_id, occurrence_id, note: "Loopback check" });
-    const ack = await agreedEvent();
-    assert.equal(ack.alarm_id, alarm_id);
-    assert.equal(ack.occurrence_id, occurrence_id);
-    assert.equal(ack.state, "acked");
-    assert.equal(ack.who, "operator");
-    assert.equal(ack.activated_at_ms, active.activated_at_ms);
-    assert.ok(Number.isSafeInteger(ack.acknowledged_at_ms));
-    assert.equal(ack.cleared_at_ms ?? null, null);
-    phase = "clearing " + alarm_id;
-    await inject(0);
-    const clear = await agreedEvent();
-    assert.equal(clear.alarm_id, alarm_id);
-    assert.equal(clear.occurrence_id, occurrence_id);
-    assert.equal(clear.state, "cleared");
-    assert.equal(clear.quality, "good");
-    assert.equal(clear.value.value, 0);
-    assert.equal(clear.acknowledged_at_ms, ack.acknowledged_at_ms);
-    assert.ok(Number.isSafeInteger(clear.cleared_at_ms));
-    closed.push(clear);
-    transitions.push(
-      [alarm_id, occurrence_id, "active", "acked", "operator", "Loopback check"],
-      [alarm_id, occurrence_id, "acked", "cleared", null, null],
-    );
-  }
-  phase = "checking persisted occurrences and transitions";
-  const db = new DatabaseSync(join(work, "openwebhmi-alarms.sqlite"), { readOnly: true });
-  try {
-    const rows = db.prepare("SELECT alarm_id, occurrence_id, from_state, to_state, who, note FROM alarm_journal ORDER BY rowid").all();
-    assert.deepEqual(rows.map(row => Object.values(row)), transitions);
-    const occurrences = db.prepare("SELECT occurrence_id, terminal, event FROM alarm_occurrences WHERE project_id = ?").all(project);
-    assert.equal(occurrences.length, 3);
-    for (const event of closed) {
-      const saved = occurrences.find(row => row.occurrence_id === event.occurrence_id);
-      assert.equal(saved?.terminal, 1);
-      const record = JSON.parse(String(saved.event));
-      assert.equal(record.activated_at_ms, event.activated_at_ms);
-      assert.equal(record.cleared_at_ms, event.cleared_at_ms);
-      assert.equal(record.acknowledged_at_ms, event.acknowledged_at_ms);
+  const transitions: (string | null)[][] = [];
+  const closed: Awaited<ReturnType<typeof race>>[] = [];
+  await withDisplays(stationPort, viewer.token, operator.token, async screens => {
+    const displays = (expected: Record<string, string>) =>
+      Promise.all(screens.map(page => expectTrips(page, expected)));
+    const previous = pending.occurrence_id;
+    const current = recurrence.occurrence_id;
+    await displays({ [previous]: "Normal · needs ack", [current]: "active" });
+    const [viewerPage, operatorPage] = screens;
+    for (const page of screens) {
+      await page.evaluate(`[...document.querySelectorAll("[data-occurrence-id]")]
+        .find(row => row.dataset.occurrenceId === ${JSON.stringify(previous)}).click()`);
+      await waitForDisplay(page, `document.querySelector('[aria-label="Ack note"]')`);
+      assert.equal(await page.evaluate(`document.querySelector('[aria-label="Ack note"]').disabled`), page === viewerPage);
     }
-  } finally { db.close(); }
+
+    await viewerPage?.call("Page.setWebLifecycleState", { state: "frozen" });
+    try {
+      const terminal = await race();
+      closed.push(terminal);
+      transitions.push(
+        [jam, first.occurrence_id, "clear", "active", null, null],
+        [jam, current, "clear", "active", null, null],
+        [jam, previous, "active", "cleared", terminal.who, "Race " + terminal.who],
+      );
+      phase = "live Operator receives the race result";
+      if (operatorPage) await expectTrips(operatorPage, { [current]: "active" });
+    } finally {
+      await viewerPage?.call("Page.setWebLifecycleState", { state: "active" });
+    }
+    phase = "Viewer catches up after acknowledgment";
+    await displays({ [current]: "active" });
+    for (const [code, alarm_id] of cases) {
+      phase = "acknowledging independent occurrence " + alarm_id;
+      if (code !== jamCode) await inject(code);
+      const active = code === jamCode ? recurrence : await agreedEvent();
+      checkTrip(active, alarm_id, code);
+      const { occurrence_id } = active;
+      if (code !== jamCode) transitions.push([alarm_id, occurrence_id, "clear", "active", null, null]);
+      await displays({ [occurrence_id]: "active" });
+      operator.send("alarm.ack", { alarm_id, occurrence_id, note: "Loopback check" });
+      const ack = await agreedEvent();
+      assert.equal(ack.alarm_id, alarm_id);
+      assert.equal(ack.occurrence_id, occurrence_id);
+      assert.equal(ack.state, "acked");
+      assert.equal(ack.who, "operator");
+      assert.equal(ack.activated_at_ms, active.activated_at_ms);
+      assert.ok(Number.isSafeInteger(ack.acknowledged_at_ms));
+      assert.equal(ack.cleared_at_ms ?? null, null);
+      await displays({ [occurrence_id]: "acked" });
+      phase = "clearing " + alarm_id;
+      await inject(0);
+      const clear = await agreedEvent();
+      assert.equal(clear.alarm_id, alarm_id);
+      assert.equal(clear.occurrence_id, occurrence_id);
+      assert.equal(clear.state, "cleared");
+      assert.equal(clear.quality, "good");
+      assert.equal(clear.value.value, 0);
+      assert.equal(clear.acknowledged_at_ms, ack.acknowledged_at_ms);
+      assert.ok(Number.isSafeInteger(clear.cleared_at_ms));
+      await displays({});
+      closed.push(clear);
+      transitions.push(
+        [alarm_id, occurrence_id, "active", "acked", "operator", "Loopback check"],
+        [alarm_id, occurrence_id, "acked", "cleared", null, null],
+      );
+    }
+  });
+
+  phase = "checking persisted occurrences and transitions";
+  function verifyJournal(directory: string) {
+    const db = new DatabaseSync(join(directory, "data", "openwebhmi-alarms.sqlite"), { readOnly: true });
+    try {
+      const rows = db.prepare("SELECT alarm_id, occurrence_id, from_state, to_state, who, note, ts_ms FROM alarm_journal ORDER BY rowid").all();
+      assert.deepEqual(rows.map(({ ts_ms, ...transition }) => Object.values(transition)), transitions);
+      const occurrences = db.prepare("SELECT occurrence_id, terminal, event FROM alarm_occurrences WHERE project_id = ? ORDER BY occurrence_id").all(project);
+      assert.equal(occurrences.length, 3);
+      for (const event of closed) {
+        const saved = occurrences.find(row => row.occurrence_id === event.occurrence_id);
+        assert.equal(saved?.terminal, 1);
+        const record = JSON.parse(String(saved.event));
+        assert.equal(record.activated_at_ms, event.activated_at_ms);
+        assert.equal(record.cleared_at_ms, event.cleared_at_ms);
+        assert.equal(record.acknowledged_at_ms, event.acknowledged_at_ms);
+      }
+      return { rows, occurrences };
+    } finally { db.close(); }
+  }
+  const original = verifyJournal(work);
+
+  phase = "exporting station alarm history";
+  assert(backupPort);
+  const exporter = await connect(stationPort, "admin", initial.password);
+  const requestId = randomUUID();
+  exporter.send("project.export", {
+    request_id: requestId, project_id: project, include_historian: false, include_alarm_journal: true,
+  });
+  const ready = await exporter.next("project.export_ready");
+  assert.equal(ready.request_id, requestId);
+  assert(ready.download_url.startsWith(`/api/projects/${project}/backup/`));
+  const download = await fetch(`http://127.0.0.1:${backupPort}${ready.download_url}`, { redirect: "error", signal: deadline });
+  assert.equal(download.status, 200);
+  const backup = await download.arrayBuffer();
+  assert.equal(backup.byteLength, ready.size_bytes);
+
+  // A fresh, empty project prevents live station activity from supplying missing history.
+  phase = "restoring station alarm history";
+  const destination = join(work, "restore");
+  const root = join(destination, "projects", project);
+  mkdirSync(root, { recursive: true });
+  const file = join(root, "project.toml");
+  writeFileSync(file, 'schema_version = 1\nname = "Restore check"\n');
+  const target = await loopbackFixture(destination, deadline).start("openwebhmi-gateway", [
+    "--project", file, "--backup-bind", "127.0.0.1:0",
+  ]);
+  try {
+    assert(target.backupPort);
+    const restorer = await connect(String(target.port), "admin", target.password);
+    const response = await fetch(`http://127.0.0.1:${target.backupPort}/api/projects/${project}/restore?mode=replace`, {
+      method: "POST", body: backup, redirect: "error", signal: deadline,
+      headers: { Authorization: "Bearer " + restorer.token },
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).ok, true);
+  } finally {
+    await target.stop();
+  }
+  assert.deepEqual(verifyJournal(destination), original);
+  console.log("PASS · restored all transitions and occurrence records in a separate gateway");
+
   phase = "standalone station reports";
   const dist = join(work, "dist");
   mkdirSync(dist);
@@ -563,7 +649,7 @@ address = "Cell_faultCode"
   archive.close();
   const { port: portWeb } = await launch(work, "node", [
     resolve("apps/runtime-web/serveStation.ts"), "--dist", dist,
-    "--db", join(work, "parts.sqlite"), "--journal", join(work, "openwebhmi-alarms.sqlite"),
+    "--db", join(work, "parts.sqlite"), "--journal", join(work, "data", "openwebhmi-alarms.sqlite"),
   ], "Station listening");
   const origin = "http://127.0.0.1:" + portWeb;
   assert.equal(await (await fetch(origin + "/?project=cell1-station&view=machine")).text(), "Station test");
@@ -593,11 +679,12 @@ address = "Cell_faultCode"
 }
 
 try {
-  await Promise.race([commandCheck ? runCommands() : run(), once(AbortSignal.timeout(browserCheck ? 120000 : 45000), "abort").then(() => {
+  await Promise.race([commandCheck ? runCommands() : run(), once(deadline, "abort").then(() => {
     throw Error("Timeout during " + phase);
   })]);
 } finally {
   for (const socket of sockets) socket.close();
+  await Promise.all([...gateways].map(stopGateway => stopGateway()));
   await Promise.all(children.map(stop));
   rmSync(work, { recursive: true, force: true });
 }

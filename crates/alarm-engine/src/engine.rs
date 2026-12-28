@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::mem::discriminant;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use openwebhmi_protocol::{Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::{TagSnapshot, TagStore};
@@ -180,14 +181,25 @@ impl AlarmEngineHandle {
                     runtime.drain()
                 })
                 .await;
-                match result {
-                    Ok(Ok(_)) => {}
+                let retry = match result {
+                    Ok(Ok(_)) => false,
                     Ok(Err(error)) => {
-                        warn!(%error, "alarm journal failed, retaining sample for retry")
+                        warn!(%error, "alarm journal failed, retaining sample for retry");
+                        true
                     }
-                    Err(error) => warn!(%error, "alarm worker failed"),
-                }
-                if matches!(wake.recv().await, Err(broadcast::error::RecvError::Closed)) {
+                    Err(error) => {
+                        warn!(%error, "alarm worker failed");
+                        false
+                    }
+                };
+                if retry {
+                    // A change-only signal may never wake us again. Retry only
+                    // the retained sample, never an operator acknowledgment.
+                    tokio::time::sleep(Duration::from_secs(1)).await;
+                    if wake.is_closed() {
+                        break;
+                    }
+                } else if matches!(wake.recv().await, Err(broadcast::error::RecvError::Closed)) {
                     break;
                 }
                 // One wake covers the backlog. The shared receiver owns all samples.

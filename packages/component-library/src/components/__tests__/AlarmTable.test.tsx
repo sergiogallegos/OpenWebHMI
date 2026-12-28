@@ -17,6 +17,69 @@ afterEach(() => {
 });
 
 describe("AlarmTable", () => {
+  it.each(["Operator", "Viewer"])("expires a delayed clear independently of a stalled recurrence for %s", (role) => {
+    vi.useFakeTimers();
+    try {
+      const listeners = new Set<(event: AlarmEvent) => void>();
+      const onSubscribeAlarms: RuntimeContext["onSubscribeAlarms"] = (_, callback) => {
+        listeners.add(callback);
+        return () => listeners.delete(callback);
+      };
+      const onAckAlarm = vi.fn();
+      const panel = (connected: boolean) => {
+        const context = { ...runtimeContext, connected, onSubscribeAlarms, onAckAlarm,
+          operatorSession: { name: role, roles: [role] } };
+        return <>
+          <AlarmTable.Render props={{ ...AlarmTable.defaultProps, stateFilter: "all", clearRetentionMs: 500 }}
+            bindings={{}} context={context} />
+          <AlarmBanner.Render props={AlarmBanner.defaultProps} bindings={{}} context={context} />
+        </>;
+      };
+      const { rerender } = render(panel(true));
+      const emit = (sample: AlarmEvent) => act(() => {
+        for (const callback of listeners) callback(sample);
+      });
+      const earlier = event({ occurrence_id: "earlier", cleared_at_ms: 2_000 });
+      const current = event({ occurrence_id: "current", activated_at_ms: 3_000, transitioned_at_ms: 3_000 });
+      emit(earlier);
+      emit(current);
+      fireEvent.click(screen.getByRole("row", { name: /Normal · needs ack/ }));
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "Ack" }).disabled).toBe(role === "Viewer");
+      rerender(panel(false));
+      expect(screen.queryByText("Trip earlier")).toBeNull();
+      rerender(panel(true));
+      emit(earlier);
+      emit({ ...current, quality: "stale" });
+      expect(screen.getByRole("button", { name: "warning alarms" }).textContent).toContain("2");
+      emit({ ...earlier, state: "cleared", acknowledged_at_ms: 4_000, transitioned_at_ms: 4_000, who: "operator" });
+      act(() => vi.advanceTimersByTime(300));
+      emit({ ...current, quality: "bad" });
+      expect(screen.getByText("Trip earlier")).toBeTruthy();
+      expect(screen.getByText("BAD")).toBeTruthy();
+      act(() => vi.advanceTimersByTime(200));
+      expect(screen.queryByText("Trip earlier")).toBeNull();
+      expect(screen.getByText("Trip current")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "warning alarms" }).textContent).toContain("1");
+      emit(current);
+      expect(screen.getByRole("cell", { name: "active" })).toBeTruthy();
+      expect(screen.queryByText("BAD")).toBeNull();
+      fireEvent.click(screen.getByText("Trip current"));
+      fireEvent.click(screen.getByRole("button", { name: "Pin" }));
+      emit({ ...current, state: "cleared", transitioned_at_ms: 6_000, acknowledged_at_ms: 5_000,
+        cleared_at_ms: 6_000, who: "operator" });
+      act(() => vi.advanceTimersByTime(500));
+      expect(screen.getByRole("cell", { name: "cleared" })).toBeTruthy();
+      fireEvent.click(screen.getByRole("button", { name: "Unpin" }));
+      act(() => vi.advanceTimersByTime(499));
+      expect(screen.getByRole("cell", { name: "cleared" })).toBeTruthy();
+      act(() => vi.advanceTimersByTime(1));
+      expect(screen.queryByRole("cell", { name: "cleared" })).toBeNull();
+      expect(onAckAlarm).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["default", "material"])("exposes operable cells without acknowledging on selection in %s", async (pack) => {
     const user = userEvent.setup();
     const onAck = vi.fn();

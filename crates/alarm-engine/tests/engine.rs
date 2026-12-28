@@ -261,6 +261,101 @@ async fn restored_ack_is_scoped_to_the_project_and_occurrence() {
     );
 }
 
+#[tokio::test(start_paused = true)]
+async fn interrupted_clear_recovers_after_journal_failure_without_another_sample() {
+    check_interrupted_clear(ClearRecovery::Silent).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn interrupted_clear_precedes_disconnect_and_independent_recurrence() {
+    check_interrupted_clear(ClearRecovery::Recurrence).await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn stopping_alarm_engine_cancels_pending_clear_retry() {
+    check_interrupted_clear(ClearRecovery::Stop).await;
+}
+
+enum ClearRecovery {
+    Silent,
+    Recurrence,
+    Stop,
+}
+
+async fn check_interrupted_clear(recovery: ClearRecovery) {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("alarms.sqlite");
+    let journal = AlarmJournal::open(&path).unwrap();
+    let store = TagStore::new();
+    let tag = "rockwell-1/Pressure";
+    let mut engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(true)]);
+    let mut events = engine.subscribe_events();
+    store.publish(tag, TagValue::Real(250.0), Quality::Good);
+    let trip = next_event(&mut events).await;
+    engine
+        .ack_occurrence("pressure-high", &trip.occurrence_id, "operator", None)
+        .unwrap();
+    assert_eq!(next_event(&mut events).await.state, AlarmState::Acked);
+    engine.abort();
+
+    let database = rusqlite::Connection::open(path).unwrap();
+    database
+        .execute_batch(
+            "CREATE TRIGGER fail_clear BEFORE INSERT ON alarm_journal
+        BEGIN SELECT RAISE(ABORT, 'full'); END;",
+        )
+        .unwrap();
+    // A change-only source can be normal at restart and then remain silent.
+    let store = TagStore::new();
+    store.publish(tag, TagValue::Real(0.0), Quality::Good);
+    let normal = store.get(tag).unwrap();
+    let mut engine = spawn_alarm_engine(store.clone(), journal.clone(), vec![definition(true)]);
+    let mut events = engine.subscribe_events();
+    let restored = next_event(&mut events).await;
+    assert_eq!(restored.state, AlarmState::Acked);
+    assert_eq!(restored.quality, Quality::Stale);
+    assert!(matches!(
+        engine.ack_occurrence("pressure-high", &trip.occurrence_id, "peer", None),
+        Err(AckError::Journal)
+    ));
+    assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 2);
+    assert!(events.is_empty());
+    match recovery {
+        ClearRecovery::Silent => {}
+        ClearRecovery::Recurrence => {
+            store.invalidate(tag, Quality::Bad, "disconnected");
+            store.publish(tag, TagValue::Real(251.0), Quality::Good);
+        }
+        ClearRecovery::Stop => engine.abort(),
+    }
+    database.execute_batch("DROP TRIGGER fail_clear").unwrap();
+    if matches!(recovery, ClearRecovery::Stop) {
+        tokio::time::advance(Duration::from_secs(5)).await;
+        assert!(events.is_empty());
+        assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 2);
+        return;
+    }
+    let cleared = timeout(Duration::from_secs(5), events.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(cleared.state, AlarmState::Cleared);
+    assert_eq!(cleared.occurrence_id, trip.occurrence_id);
+    assert_eq!(cleared.cleared_at_ms, Some(normal.ts));
+    assert_eq!(cleared.who.as_deref(), Some("operator"));
+    if matches!(recovery, ClearRecovery::Recurrence) {
+        let next = next_event(&mut events).await;
+        assert_ne!(next.occurrence_id, cleared.occurrence_id);
+        assert_eq!(next.state, AlarmState::Active);
+        assert_eq!(next.value, TagValue::Real(251.0));
+        assert_eq!(engine.subscribe_with_snapshot().unwrap().0, vec![next]);
+        assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 4);
+    } else {
+        assert_eq!(journal.read_alarm("pressure-high").unwrap().len(), 3);
+        assert!(engine.subscribe_with_snapshot().unwrap().0.is_empty());
+    }
+}
+
 #[tokio::test]
 async fn failed_ack_journal_write_does_not_publish_or_consume_ack() {
     let store = TagStore::new();

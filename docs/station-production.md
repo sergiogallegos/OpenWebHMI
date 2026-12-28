@@ -76,7 +76,16 @@ The report command uses Python's standard library and opens the database read-on
 
 From source, run `python scripts/test_station_production.py`. Set `OPENWEBHMI_TEST_STATION=1` to include the authenticated loopback test with the two debug binaries and WebSocket client installed.
 
-With the two debug binaries, Node and Python installed, run `node scripts/verify_station_alarms.ts`. This uses disposable simulator and gateway instances to check Viewer and legacy request denial, a repeated jam across gateway restart, two operators acknowledging the earlier jam concurrently, two observers seeing the same results, an independent low-air fault, eight journal transitions and the standalone service with sample static content and a temporary production record. It checks that invalid tokens and cross-site report requests are rejected.
+For the alarm check, use Node 24 and the debug binaries from the repository root.
+
+```sh
+cargo build --locked --bin sim-rockwell --bin openwebhmi-gateway
+node scripts/verify_station_alarms.ts
+```
+
+The test uses disposable loopback gateways and a simulated controller. It checks the injected fault code and the station's own reading separately. After restart, two operators race to acknowledge the earlier jam. Two observers must agree on the winning acknowledgment, the recurring jam and the independent low-air fault. The gateway rejects Viewer and legacy acknowledgment attempts.
+
+The test restores a project backup into a separate temporary gateway and compares all eight transitions and three occurrence records, including timestamps, actors and notes. The standalone report check uses sample static content and a temporary production record. It rejects invalid tokens and cross-site report requests.
 
 For a browser check, also build Runtime and run the same test with `--browser` on a machine with Chrome. Set `STATION_CHROME` to the browser executable if needed.
 
@@ -85,4 +94,6 @@ pnpm --filter @openwebhmi/runtime-web build
 node scripts/verify_station_alarms.ts --browser
 ```
 
-This adds a temporary AlarmTable view with a one-row history limit and launches separate Operator and Viewer profiles. Both see the original normalized jam and the recurrence. Only the Operator can enter a note. Two authenticated WebSocket clients race the acknowledgment. Both browsers must then show just the recurring trip in the active list. The test uses loopback ports and a simulated controller. It does not operate a physical machine.
+The temporary AlarmTable has room for one completed row. Both outstanding jams must still appear. Only the Operator can enter a note. Chrome freezes the Viewer page while two authenticated WebSocket clients race the acknowledgment. The live Operator must see only the recurrence before the Viewer resumes. Both screens must then agree through acknowledgment and clearing of the recurring jam and low-air fault.
+
+In the **All** filter, the retention interval for a completed row starts when the browser receives the clear. Activity on another trip cannot extend it. Unpinning a completed row starts a new interval. The active filter hides completed trips immediately. Display retention does not delete journal history.

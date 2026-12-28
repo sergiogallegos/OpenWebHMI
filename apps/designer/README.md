@@ -151,6 +151,8 @@ the build-script change alone does not prove offline editor operation.
 
 93. With an isolated simulator, [interrupt the gateway during a command](../../docs/machine-commands.md#gateway-interruption-during-dispatch). Keep Runtime open. After reconnect, verify the original request ID, **Outcome unknown** and **Gateway interrupted** in the command details. Check that actual feedback comes from the simulator and only one command was sent. Open the same view as a Viewer and verify that the observed outcome appears without write access.
 
+94. Open **All states** in a simulated AlarmTable as an Operator and a Viewer. Set **Clear retention ms** to 5000. Acknowledge an older normalized trip while a recurrence remains active. Change the recurrence's quality while the cleared row is visible. Verify each browser removes the completed row five seconds after receiving the clear, even if the gateway clock differs. Repeat with the row pinned and check that unpinning starts a new five-second interval. The Viewer cannot acknowledge either trip.
+
 ## Resolve screen edits
 
 In editable projects Designer keeps a separate save queue for each screen.
