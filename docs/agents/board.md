@@ -54,7 +54,7 @@ The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leav
 | Phase 4 | 23 | 32 | 12 | 35 | 1 |
 | Phase 5 | 14 | 16 | 4 | 0 | 0 |
 
-**Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. Reuse EP for a two-drive template, the cooling loop and machine examples. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
+**Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. EP verified [two generated drives](../agent-projects.md#simulate-two-variable-frequency-drives) in three Windows Chrome runs at two panel sizes. Use the cooling loop for quality gaps and machine examples for operating behavior. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
 
 ### Parallel engineering assignments
 
@@ -64,10 +64,10 @@ review remain in the task rows below.
 
 | Role | Ongoing responsibilities | Next assignment |
 |---|---|---|
-| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate the EP two-drive example and define acceptance for independent instances |
-| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Verify separate tag paths, bindings and stable identities for two instances of one drive profile |
-| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Check both drive displays and independent feedback in the shared renderer |
-| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Exercise two simulated drives, verify isolation and repeat after regeneration |
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate cooling-loop quality and recovery checks under BP, FC and CG |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Trace simulated OPC UA quality changes from acquisition through historian queries |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Verify missing data and trend gaps in the cooling display during source loss and recovery |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Compare cooling screen readings with simulator values and recorded quality across interruption and recovery |
 
 **Milestone handoff.** The architect assigns distinct files and identifies shared
 contracts before parallel work begins. Backend and frontend engineers pair Rust
@@ -83,7 +83,7 @@ Record simulator, browser and hardware evidence separately.
 2. **Prove source fidelity with DX, CC and EF.** Round-trip a project through files and existing Designer forms. Preserve Python source, IDs and unrelated settings. Run the binding and clipping scenarios against the resulting revision. Current migration covers generated machine and pump layouts only.
 3. **Prove submission with DR and ED.** Use the existing authenticated revision protocol. Reject stale or denied drafts, verify the active revision and rehearse rollback. A local simulation package or successful review grants no publication authority.
 
-Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. Next instantiate one variable-frequency drive profile twice under EP and verify independent feedback. Track the existing briefs before opening another milestone for these tasks.
+Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. Next verify cooling-loop quality gaps and recovery with the OPC UA simulator. Track the existing briefs before opening another milestone for these tasks.
 
 ## Phase 4 — 1.0 release (in progress)
 
@@ -345,7 +345,7 @@ Phase 5 gates. CY retains bundled release acceptance and CZ/DE retain the wider 
 | CODEX-EM | P0 Operator commands and permissive feedback | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-EM-machine-actions.md`](tasks/CODEX-EM-machine-actions.md) |
 | CODEX-EN | P0 Persistent machine layout and navigation | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EN-machine-layout.md`](tasks/CODEX-EN-machine-layout.md) |
 | CODEX-EO | P1 Industrial widget pack | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EO-industrial-widgets.md`](tasks/CODEX-EO-industrial-widgets.md) |
-| CODEX-EP | P1 Equipment templates and machine profiles | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-EP-machine-profiles.md`](tasks/CODEX-EP-machine-profiles.md) |
+| CODEX-EP | P1 Equipment templates and machine profiles | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-EP-machine-profiles.md`](tasks/CODEX-EP-machine-profiles.md) |
 | CODEX-EQ | P1 Designer machine wizard and disconnected preview | codex | in-progress | 2026-12-26 codex [GPT-6] | [`CODEX-EQ-machine-wizard.md`](tasks/CODEX-EQ-machine-wizard.md) |
 | CODEX-ER | P2 Inspection records and production reports | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ER-inspection-records.md`](tasks/CODEX-ER-inspection-records.md) |
 | CODEX-ES | P2 Industrial imaging and identification | codex | in-progress | 2026-12-20 codex [GPT-6] | [`CODEX-ES-device-viewer.md`](tasks/CODEX-ES-device-viewer.md) |

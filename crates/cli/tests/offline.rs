@@ -24,6 +24,7 @@ fn run(root: &Path, args: &[&str], status: i32) -> Value {
 }
 const SPEC: &str = include_str!("../../../examples/authoring/assembly.json");
 const BRIEF: &str = include_str!("../../../examples/authoring/assembly.requirements.json");
+const DRIVES: &str = include_str!("../../../examples/authoring/drives.json");
 
 #[test]
 fn agents_can_discover_command_effects_without_a_project() {
@@ -678,6 +679,126 @@ fn portable_assembly() {
         "views/machine.json"
     );
 }
+#[test]
+fn vfd_instances_keep_their_bindings_when_reordered_or_cloned() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let generate = |name: &str, source: &Value| {
+        fs::write(root.join("drives.json"), source.to_string()).unwrap();
+        run(root, &["project", "init", name, "--spec", "drives.json"], 0);
+        run(root, &["project", "validate", name], 0);
+        run(root, &["project", "preview", name], 0)
+    };
+    let mut source: Value = serde_json::from_str(DRIVES).unwrap();
+    let original = generate("drives", &source);
+    assert_eq!(original["simulation"], true);
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../examples/authoring/drives.preview.json"
+    ))
+    .unwrap();
+    assert_eq!(original, fixture);
+    assert_eq!(original, generate("regenerated", &source));
+    let catalog = run(root, &["project", "catalog"], 0);
+    for schema in ["machine_schema", "requirements_schema"] {
+        let kinds = &catalog[schema]["properties"]["stations"]["items"]["properties"]["equipment"]
+            ["items"]["properties"]["kind"]["enum"];
+        assert!(kinds.as_array().unwrap().contains(&json!("vfd")));
+    }
+    let page = &original["view"]["root"]["children"][2];
+    assert_eq!(page["id"], "page-convey");
+    let cards = &page["children"];
+    let signals = &original["signals"];
+    assert_eq!(signals.as_array().unwrap().len(), 2);
+    assert_eq!(cards.as_array().unwrap().len(), 2);
+    let binding = |prop: &str, path: String| json!({"prop":prop, "source":{"kind":"tag", "path":format!("cell/{path}")}});
+    for (index, id) in ["feed", "discharge"].into_iter().enumerate() {
+        let card = &cards[index];
+        let tag = format!("HMI_{id}_Running");
+        assert_eq!(
+            signals[index],
+            json!({
+                "station":"convey", "kind":"vfd", "path":format!("cell/device/{id}"),
+                "suggested_tag":tag, "data_type":"BOOL", "access":"read"
+            })
+        );
+        assert_eq!(card["id"], format!("device-{id}"));
+        assert_eq!(card["kind"], "DeviceCard");
+        assert_eq!(card["props"]["simulationTag"], tag);
+        assert_eq!(
+            card["bindings"],
+            json!([
+                binding("healthy", format!("device/{id}")),
+                binding("hz", format!("{id}/hz"))
+            ])
+        );
+        let commands = card["children"].as_array().unwrap();
+        assert_eq!(commands.len(), 4);
+        for (command, direction) in commands.iter().zip(["on", "off", "low", "high"]) {
+            let action = format!("device.{id}.{direction}");
+            assert_eq!(command["id"], action);
+            assert_eq!(command["kind"], "MachineCommand");
+            assert_eq!(command["props"]["action"], format!("simulation.{action}"));
+            assert_eq!(
+                command["bindings"],
+                json!([
+                    binding("permitted", format!("{action}/allowed")),
+                    binding("actual", format!("{action}/active"))
+                ])
+            );
+        }
+    }
+    source["stations"][0]["equipment"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    let reversed = generate("reversed", &source);
+    assert_ne!(original["revision"], reversed["revision"]);
+    assert_eq!(reversed["signals"], json!([signals[1], signals[0]]));
+    assert_eq!(
+        reversed["view"]["root"]["children"][2]["children"],
+        json!([cards[1], cards[0]])
+    );
+    source["stations"][0]["equipment"]
+        .as_array_mut()
+        .unwrap()
+        .pop();
+    let single = generate("single", &source);
+    assert_eq!(single["signals"], json!([signals[1]]));
+    assert_eq!(
+        single["view"]["root"]["children"][2]["children"],
+        json!([cards[1]])
+    );
+    assert_eq!(run(root, &["project", "preview", "drives"], 0), original);
+    let project = ProjectStore::open(root).unwrap().load("drives").unwrap();
+    assert!(project.drivers.is_empty() && project.scripts.iter().all(|script| !script.enabled));
+}
+
+#[test]
+fn vfd_invalid_identity_or_feedback_is_rejected_before_creation() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    for (field, value, diagnostic) in [
+        ("id", "feed", "duplicate id"),
+        ("feedback_tag", "hmi_FEED_running", "feedback tag"),
+        ("feedback_tag", "Discharge[0].Running", "feedback tag"),
+    ] {
+        let mut source: Value = serde_json::from_str(DRIVES).unwrap();
+        source["stations"][0]["equipment"][1][field] = value.into();
+        fs::write(root.join("drives.json"), source.to_string()).unwrap();
+        let error = run(
+            root,
+            &["project", "init", "invalid", "--spec", "drives.json"],
+            2,
+        );
+        assert_eq!(error["code"], "spec");
+        assert!(
+            error["message"].as_str().unwrap().contains(diagnostic),
+            "{error}"
+        );
+        assert!(!root.join("invalid").exists());
+    }
+}
+
 #[test]
 fn reject_invalid_before_creating() {
     let temp = tempfile::tempdir().unwrap();

@@ -1264,6 +1264,31 @@ describe("industrial controls", () => {
   const message = (value: string) => bound({ type: "string", value }, "good");
   const off = bound({ type: "bool", value: false }, "good");
 
+  it("shows VFD frequency without enabling passive controls or trusting stale speed", () => {
+    const display = (hz: BoundValue | undefined, simulation: boolean) => (
+      <DeviceCard.Render
+        props={{ ...DeviceCard.defaultProps, label: "Feed drive", simulationTag: "HMI_feed_Running" }}
+        context={{ ...runtimeContext, simulation, connected: true }}
+        bindings={{ healthy: off, hz }}>
+        <MachineCommand.Render context={runtimeContext}
+          props={{ ...MachineCommand.defaultProps, label: "Run drive" }} bindings={{}} />
+      </DeviceCard.Render>
+    );
+    const zero = bound({ type: "real", value: 0 }, "good");
+    const { rerender } = render(display(zero, false));
+    const frequency = () => screen.getByLabelText("Feed drive frequency").textContent;
+    expect(frequency()).toBe("0 Hz");
+    expect(screen.queryByText("Run drive")).toBeNull();
+    rerender(display(zero, true));
+    fireEvent.click(screen.getByText("Feed drive"));
+    expect(screen.getByText("Run drive")).toBeTruthy();
+    for (const feedback of [undefined, bound({ type: "real", value: 60 }, "stale"), off]) {
+      rerender(display(feedback, true));
+      expect(frequency()).toBe("Unavailable");
+      expect(screen.queryByText("Run drive")).toBeNull();
+    }
+  });
+
   it("shows faceplate controls only in connected simulations with good feedback", () => {
     const display=(simulation:boolean,connected:boolean,healthy?:BoundValue)=>(
       <DeviceCard.Render props={{...DeviceCard.defaultProps,simulationTag:"HMI_feed_Running"}}

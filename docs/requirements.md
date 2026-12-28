@@ -71,7 +71,7 @@ An unmet condition returns exit 2 with `code` set to `review_blocked`. The respo
 | `schema_version`, `name`, `palette` | Use version 1, a short machine name and a case-sensitive palette from `project catalog`. This workflow generates Light with operator pages enabled. |
 | `goal` | One operator outcome. The CLI retains the text for review. It does not interpret prose as control logic. |
 | `controller` | Record `model` and a proposed `driver` from `ethernet_ip`, `opc_ua`, `ads`, `modbus` or `mqtt`. These fields do not configure a connection. |
-| `stations` | Use 1–6 stations with 1–12 devices each. Choose motor, cylinder, sensor, valve or camera. Keep station and device IDs globally unique. |
+| `stations` | Use 1–6 stations with 1–12 devices each. Choose motor, vfd, cylinder, sensor, valve or camera. See the [two-drive simulation](agent-projects.md#simulate-two-variable-frequency-drives). Keep station and device IDs globally unique. |
 | `faceplates` | Optional. Enable expandable device cards and simulated manual controls with `true`. |
 | `sources` | Optional list of device IDs and proposed read-only BOOL addresses. Omit unknown addresses. Use one entry per mapped device. No credentials. |
 | `acceptance` | Supply 1–128 device checks with `device_id`, `action` and `expected`. Each device must exist in the brief. |

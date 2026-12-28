@@ -46,6 +46,7 @@ struct Device {
 #[serde(rename_all = "lowercase")]
 enum Kind {
     Motor,
+    Vfd,
     Cylinder,
     Camera,
     Sensor,
@@ -118,14 +119,20 @@ fn command(action: &str, label: &str, appearance: &str, reason: &str) -> Value {
 }
 
 fn faceplate_commands(device: &Device) -> Vec<Value> {
-    let (enable, disable) = match device.kind {
-        Kind::Motor => ("Run motor", "Stop motor"),
-        Kind::Cylinder => ("Extend", "Retract"),
-        Kind::Valve => ("Open valve", "Close valve"),
-        Kind::Sensor | Kind::Camera => return vec![],
+    let actions: &[(&str, &str)] = match device.kind {
+        Kind::Motor => &[("on", "Run motor"), ("off", "Stop motor")],
+        Kind::Vfd => &[
+            ("on", "Run drive"),
+            ("off", "Stop drive"),
+            ("low", "Low speed"),
+            ("high", "High speed"),
+        ],
+        Kind::Cylinder => &[("on", "Extend"), ("off", "Retract")],
+        Kind::Valve => &[("on", "Open valve"), ("off", "Close valve")],
+        Kind::Sensor | Kind::Camera => &[],
     };
-    [("on", enable), ("off", disable)]
-        .into_iter()
+    actions
+        .iter()
         .map(|(direction, label)| {
             let action = format!("device.{}.{direction}", device.id);
             command(&action, label, "normal", "Check manual state")
@@ -250,8 +257,18 @@ impl Machine {
             }
             Ok(())
         };
+        // A drive named "station" or "device" can otherwise alias a BOOL named "hz".
+        let mut feedback = HashSet::new();
+        let mut reserve = |path: String| {
+            if feedback.insert(path.clone()) {
+                Ok(())
+            } else {
+                Err(invalid(&format!("Duplicate feedback path cell/{path}")))
+            }
+        };
         for station in &self.stations {
             check(&station.id, &station.label)?;
+            reserve(format!("station/{}", station.id))?;
             if !(1..=12).contains(&station.equipment.len())
                 || !pages.insert(station.label.to_lowercase())
             {
@@ -260,7 +277,11 @@ impl Machine {
                 ));
             }
             for device in &station.equipment {
-                check(&device.id, &device.label)?
+                check(&device.id, &device.label)?;
+                reserve(format!("device/{}", device.id))?;
+                if matches!(device.kind, Kind::Vfd) {
+                    reserve(format!("{}/hz", device.id))?;
+                }
             }
         }
         Ok(())
@@ -298,7 +319,7 @@ impl Machine {
             let mut devices = vec![];
             for device in &station.equipment {
                 let (suffix, on, off) = match device.kind {
-                    Kind::Motor => ("Running", "Running", "Stopped"),
+                    Kind::Motor | Kind::Vfd => ("Running", "Running", "Stopped"),
                     Kind::Cylinder => ("Extended", "Extended", "Retracted"),
                     Kind::Sensor => ("Detected", "Detected", "Clear"),
                     Kind::Valve => ("Open", "Open", "Closed"),
@@ -332,6 +353,10 @@ impl Machine {
                     "data_type": "BOOL",
                     "access": "read",
                 }));
+                let mut bindings = vec![binding("healthy", &path)];
+                if matches!(device.kind, Kind::Vfd) {
+                    bindings.push(binding("hz", &format!("{}/hz", device.id)));
+                }
                 let mut card = json!({
                     "id": format!("device-{}",device.id),
                     "kind": "DeviceCard",
@@ -341,7 +366,7 @@ impl Machine {
                         "faultText": off,
                         "neutralWhenFalse": !matches!(device.kind,Kind::Camera)
                     },
-                    "bindings": [binding("healthy",&path)],
+                    "bindings": bindings,
                     "children": [],
                 });
                 if self.faceplates {
@@ -448,5 +473,65 @@ impl Machine {
                 include_str!("instructions.md").replace("\r\n", "\n"),
             ),
         ]))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drive_frequency_cannot_share_a_station_or_device_feedback_path() {
+        for (station, drive, sensor) in [("hz", "station", "ready"), ("line", "device", "hz")] {
+            let machine: Machine = serde_json::from_value(json!({
+                "schema_version": 1, "name": "Transfer", "palette": "default", "mode": "light",
+                "stations": [{"id":station,"label":"Transfer","equipment":[
+                    {"id":drive,"label":"Feed","kind":"vfd"},
+                    {"id":sensor,"label":"Ready","kind":"sensor"}
+                ]}]
+            }))
+            .unwrap();
+            let problem = machine.generate(&mut json!({})).unwrap_err();
+            assert_eq!(problem["code"], "spec");
+        }
+    }
+
+    #[test]
+    fn passive_drives_keep_frequency_feedback_without_proposing_speed_writes() {
+        let machine: Machine = serde_json::from_value(json!({
+            "schema_version": 1, "name": "Transfer", "palette": "default", "mode": "light",
+            "stations": [{"id":"transfer","label":"Transfer","equipment":[
+                {"id":"infeed","label":"Feed","kind":"vfd"},
+                {"id":"outfeed","label":"Feed","kind":"vfd","feedback_tag":"ExitRunning"},
+                {"id":"lift","label":"Lift","kind":"motor"}
+            ]}]
+        }))
+        .unwrap();
+        let snapshot = machine.generate(&mut json!({})).unwrap();
+        let cards = &snapshot["view"]["root"]["children"][2]["children"];
+        for (index, id) in ["infeed", "outfeed"].iter().enumerate() {
+            assert_eq!(
+                cards[index]["bindings"],
+                json!([
+                    binding("healthy", &format!("device/{id}")),
+                    binding("hz", &format!("{id}/hz"))
+                ])
+            );
+            assert_eq!(cards[index]["children"], json!([]));
+            assert!(cards[index]["props"].get("simulationTag").is_none());
+        }
+        assert_eq!(
+            cards[2]["bindings"],
+            json!([binding("healthy", "device/lift")])
+        );
+        let signals = snapshot["signals"].as_array().unwrap();
+        assert_eq!(signals.len(), 3);
+        assert!(
+            signals
+                .iter()
+                .all(|signal| signal["data_type"] == "BOOL" && signal["access"] == "read")
+        );
+        assert_eq!(signals[0]["suggested_tag"], "HMI_infeed_Running");
+        assert_eq!(signals[1]["suggested_tag"], "ExitRunning");
     }
 }

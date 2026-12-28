@@ -182,10 +182,26 @@ await withDesigner(async ({ call, evaluate }) => {
 });
 assert.equal(check(damaged, passed.revision, "drift", 2).code, "drift");
 assert(!existsSync(join(work, "drift")));
+const drives = join(work, "drives");
+const generated = run(cli, [
+  "project", "init", drives, "--spec", join(root, "examples/authoring/drives.json"),
+], 0);
+const verified = check(drives, generated.revision, "drives-rendered", 0);
+for (const id of ["feed", "discharge"]) {
+  const path = "cell/" + id + "/hz";
+  assert.deepEqual(
+    verified.feedback.map((item: { values: Record<string, string> }) => item.values[path]),
+    ["30 Hz", "30 Hz", "0 Hz", "0 Hz", "0 Hz"],
+  );
+  for (const action of ["Run drive 30 Hz", "High speed 60 Hz", "Low speed 30 Hz", "Stop drive 0 Hz"]) {
+    assert.equal(verified.checks.filter((entry: string) => entry === "cell/device/" + id + " " + action).length, 2);
+  }
+}
 console.log(
   JSON.stringify({
     work,
     revision: passed.revision,
     screenshots: passed.captures.length,
+    driveScreenshots: verified.captures.length,
   }),
 );

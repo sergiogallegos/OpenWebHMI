@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "operator_pages": true,
+  "faceplates": true,
+  "name": "Conveyor drives",
+  "palette": "Fern",
+  "mode": "light",
+  "stations": [
+    {
+      "id": "convey",
+      "label": "Conveying",
+      "equipment": [
+        { "id": "feed", "label": "Feed drive", "kind": "vfd" },
+        { "id": "discharge", "label": "Discharge drive", "kind": "vfd" }
+      ]
+    }
+  ]
+}

@@ -155,6 +155,8 @@ the build-script change alone does not prove offline editor operation.
 
 95. As Administrator on an isolated gateway, enter a new username and password in **Users**. Select **DraftAuthor** and verify that all other roles clear and become unavailable. Save the account, enter its username again and verify that only **DraftAuthor** is selected. Sign in with this account in a second browser and verify that Runtime, Designer and live inspection refuse access. Use the CLI to pull and stage a screen revision. Check that the Operator still sees the published screen after a reload.
 
+96. Open the [two-drive preview](../../examples/authoring/drives.preview.json) and choose **Conveying**. Expand both drives, select **Manual** and press **Run drive** on Feed. Check that Feed reads 30 Hz and Discharge stays at 0 Hz. Select **High speed** for 60 Hz, then **Low speed** for 30 Hz. Stop Feed before running Discharge. Verify **Stop**, **Auto** and a simulated fault each release the manual output and reset both readings to 0 Hz.
+
 ## Resolve screen edits
 
 In editable projects Designer keeps a separate save queue for each screen.

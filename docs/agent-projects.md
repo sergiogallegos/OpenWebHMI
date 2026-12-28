@@ -233,10 +233,47 @@ edits, publish, start Python or send PLC commands.
 
 These actions change local simulation state. No command addresses are generated. Keep `mapping.json` limited to read-only feedback. For offline Logix review compare proposed names, types and scope against an approved inventory, following the [offline Logix comparison guide](logix-inventory.md). Do not use the separate 18-tag demo profile as a substitute for a generated machine inventory.
 
+## Simulate two variable-frequency drives
+
+Open [the drive preview](../examples/authoring/drives.preview.json) in
+Designer with **Preview project**. To regenerate it from the
+[conveyor specification](../examples/authoring/drives.json), use a fresh
+output directory and the same CLI build as the assembly example.
+
+```sh
+target/debug/owhmi project init target/conveyor --spec examples/authoring/drives.json
+target/debug/owhmi project validate target/conveyor
+target/debug/owhmi project preview target/conveyor > target/conveyor.preview.json
+```
+
+Both devices use `"kind": "vfd"`. The device ID determines each binding and
+action name. Reordering the equipment array changes display order while
+preserving the paths.
+
+| Drive | Running feedback | Simulated frequency | Proposed read-only BOOL |
+|---|---|---|---|
+| Feed | `cell/device/feed` | `cell/feed/hz` | `HMI_feed_Running` |
+| Discharge | `cell/device/discharge` | `cell/discharge/hz` | `HMI_discharge_Running` |
+
+1. Select **Manual** and open **Conveying**. Expand **Feed drive**. Run it at
+   30 Hz, select **High speed** for 60 Hz, then **Low speed** for 30 Hz.
+   Discharge stays stopped at 0 Hz. Only one manual output can run at once.
+2. Select **Stop drive**. Repeat on **Discharge drive** and check that Feed
+   stays at 0 Hz. A stop, mode change or fault releases the manual output.
+3. In **Auto**, press **Start**. Both drives show 30 Hz. A simulated fault
+   stops both. Clearing the fault leaves them stopped.
+
+The four faceplate actions are `simulation.device.<id>.on`, `.off`, `.low`
+and `.high` under the same prefix. Omit `faceplates` for display only.
+Frequency is a local simulation value. The example generates no PLC speed
+address or writable command. The two presets change immediately and do not
+model ramps or motor dynamics. The CLI rejects frequency paths that collide
+with station or device feedback.
+
 ## Agent contract
 
 - `project catalog` returns the standard graphics metadata, palette names and `machine_schema`. Use [the example](../examples/authoring/assembly.json) for the exact input shape. Generated layouts use a subset of the catalog.
-- Use schema version 1, a named palette such as OpenWebHMI or Fern and light or dark mode. Provide 1–6 stations with 1–12 devices each. Supported kinds are `motor`, `cylinder`, `camera`, `valve` and `sensor`. Keep IDs globally unique and match `[a-z][a-z0-9_]{0,18}`. Use trimmed labels of 1–48 characters without controls. Station labels must be unique ignoring case. Overview is reserved. With `"operator_pages": true`, also reserve Production, Alarms, I/O and Maintenance. Omit the option for the compact overview and stations layout.
+- Use schema version 1, a named palette such as OpenWebHMI or Fern and light or dark mode. Provide 1–6 stations with 1–12 devices each. Supported kinds are `motor`, `vfd`, `cylinder`, `camera`, `valve` and `sensor`. Keep IDs globally unique and match `[a-z][a-z0-9_]{0,18}`. Use trimmed labels of 1–48 characters without controls. Station labels must be unique ignoring case. Overview is reserved. With `"operator_pages": true`, also reserve Production, Alarms, I/O and Maintenance. Omit the option for the compact overview and stations layout.
 - Set `"faceplates": true` alongside `"operator_pages": true` to generate expandable equipment cards. Omit faceplates to preserve earlier station layouts.
 - For approved local branding, set `logo` to a `data:image/png;base64,` URL containing a PNG up to 48 KiB with dimensions up to 2048 pixels per side. The CLI checks the signature, dimensions and header and end markers. Confirm the image renders in Designer. Leave the field out for the default OpenWebHMI mark. External URLs and file paths are rejected.
 - `init` requires a new destination. On a write failure inspect the partial folder and retry in a fresh directory. The CLI never overwrites an existing project. No scripts, Git hooks or package installations are invoked.
@@ -248,7 +285,7 @@ These actions change local simulation state. No command addresses are generated.
 
 The project loader reads `project.toml`, `views/machine.json`, `theme/theme.json` and a disabled Python example under `scripts/`. The offline preview only needs the exported snapshot. It never enables a driver or runs the Python file.
 
-`mapping.json` proposes one BOOL feedback name per device. A motor uses Running, a cylinder uses Extended, a camera uses Online, a valve uses Open and a sensor uses Detected. These are suggestions for engineering review. Station readiness, status, cycles, commands, permissives and fault state are local simulation values. `alarm-proposal.json` stays outside the active alarm configuration until a real tag exists. The preview computes its own fault count.
+`mapping.json` proposes one BOOL feedback name per device. A motor or drive uses Running, a cylinder uses Extended, a camera uses Online, a valve uses Open and a sensor uses Detected. These are suggestions for engineering review. Station readiness, status, cycles, commands, permissives and fault state are local simulation values. `alarm-proposal.json` stays outside the active alarm configuration until a real tag exists. The preview computes its own fault count.
 
 Live device control, arbitrary screens, round-trip Designer edits, automatic migration, live PLC configuration, deployment packages and authenticated publication remain future work. The [Rockwell demo guide](rockwell-cell.md) describes a separate example with a different tag contract. Do not apply that mapping directly to this project.
 
@@ -265,7 +302,7 @@ node scripts/check_machine.ts PROJECT NEW_OUTPUT --revision REVIEWED_ID
 
 Replace `PROJECT` with the generated folder, `NEW_OUTPUT` with a fresh sibling and `REVIEWED_ID` with the full candidate revision from planning or review. For a migrated workspace select its `project/` subdirectory. Keep outputs private because labels and proposed signals can identify equipment.
 
-The checker validates the project before and after rendering and compares the imported revision. It reads device badges after two automatic cycles, Stop, simulated fault and recovery. It captures each page stopped and the overview in fault at 1366 × 768 and 1024 × 768. It checks selected regions for overflow and overlap, verifies Start is blocked during fault and checks device labels against their card backgrounds at a minimum contrast ratio of 4.5 to 1.
+The checker validates the project before and after rendering and compares the imported revision. It reads device badges after two automatic cycles, Stop, simulated fault and recovery. For drive faceplates it runs each drive at both presets, checks neighboring drive frequencies on that page and captures each high-speed state. It captures each page stopped and the overview in fault at 1366 × 768 and 1024 × 768. It checks selected regions for overflow and overlap, verifies Start is blocked during fault and checks device labels against their card backgrounds at a minimum contrast ratio of 4.5 to 1.
 
 | Exit | Meaning | Agent action |
 |---|---|---|

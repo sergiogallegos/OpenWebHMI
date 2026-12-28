@@ -7,6 +7,7 @@ import {
   transition,
   parseSnapshot,
   parsePreviewFile,
+  simulationActions,
   values,
 } from "../lib/agentPreview";
 import preview from "../../../../examples/authoring/assembly.preview.json";
@@ -804,6 +805,66 @@ it("keeps simulated mode gates, reject counts and alarm history consistent", () 
   expect(state.running).toBe(false);
 });
 
+const drivePreview = readFileSync("../../examples/authoring/drives.preview.json", "utf8");
+
+it("keeps VFD feedback available without granting manual actions on passive cards", () => {
+  const source = JSON.parse(drivePreview);
+  for (const card of source.view.root.children[2].children) {
+    delete card.props.simulationTag;
+    card.children = [];
+  }
+  const snapshot = parseSnapshot(JSON.stringify(source));
+  expect(values(snapshot, initial)["cell/feed/hz"].value.value).toBe(0);
+  const actions = simulationActions(snapshot, transition(initial, "manual"), vi.fn());
+  expect([...actions.keys()].filter(name => name.startsWith("simulation.device."))).toEqual([]);
+});
+
+it("checks VFD feedback and command identities even when frequency paths are exchanged", () => {
+  expect(() => parseSnapshot(drivePreview.replaceAll("cell/feed/hz", "cell/temp/hz")
+    .replaceAll("cell/discharge/hz", "cell/feed/hz")
+    .replaceAll("cell/temp/hz", "cell/discharge/hz"))).toThrow(/frequency/i);
+  expect(() => parseSnapshot(drivePreview.replace("simulation.device.feed.high",
+    "simulation.device.discharge.high"))).toThrow("Unexpected faceplate command");
+});
+
+it("isolates VFD presets and releases the manual drive on stop, mode change and fault", () => {
+  const snapshot = parseSnapshot(drivePreview);
+  let state = initial;
+  const select = (id: string) => simulationActions(snapshot, state, event => {
+    state = transition(state, event);
+  }).get("simulation.device." + id)!;
+  const frequencies = () => {
+    const samples = values(snapshot, state);
+    return ["feed", "discharge"].map(id => samples["cell/" + id + "/hz"]?.value.value);
+  };
+  expect(frequencies()).toEqual([0, 0]);
+  state = transition(state, "start");
+  expect(frequencies()).toEqual([30, 30]);
+  expect(select("feed.high").unavailable).toBeTruthy();
+  select("feed.high").request();
+  expect(frequencies()).toEqual([30, 30]);
+  state = transition(transition(state, "stop"), "manual");
+  for (const release of ["stop", "auto", "fault"] as const) {
+    expect(select("feed.high").unavailable).toBeTruthy();
+    select("feed.on").request();
+    expect(frequencies()).toEqual([30, 0]);
+    select("feed.high").request();
+    select("discharge.high").request();
+    select("discharge.on").request();
+    expect(frequencies()).toEqual([60, 0]);
+    state = transition(state, release);
+    expect(frequencies()).toEqual([0, 0]);
+    state = transition(transition(state, "clear"), "manual");
+  }
+  select("discharge.on").request();
+  select("discharge.high").request();
+  expect(frequencies()).toEqual([0, 60]);
+  select("discharge.low").request();
+  expect(frequencies()).toEqual([0, 30]);
+  select("discharge.off").request();
+  expect(frequencies()).toEqual([0, 0]);
+});
+
 it("isolates faceplate outputs and releases them on Stop, Auto and fault", async () => {
   const user = userEvent.setup();
   const onConnect = vi.fn();
@@ -870,19 +931,19 @@ it("rejects redirected faceplate actions and forbids sensor or camera output", (
   const snapshot = parseSnapshot(JSON.stringify(preview));
   const manual = transition(initial, "manual");
   const camera = snapshot.signals.find((item) => item.kind === "camera")!;
-  expect(transition(manual, { device: camera, enable: true })).toBe(manual);
+  expect(transition(manual, { device: camera, direction: "on" })).toBe(manual);
   expect(
-    transition(manual, { device: { ...camera, kind: "sensor" }, enable: true }),
+    transition(manual, { device: { ...camera, kind: "sensor" }, direction: "on" }),
   ).toBe(manual);
   const valve = { ...snapshot.signals[0], kind: "valve" as const };
-  const active = transition(manual, { device: valve, enable: true });
+  const active = transition(manual, { device: valve, direction: "on" });
   expect(active.activeDevice).toBe(valve.path);
   expect(
-    transition(active, { device: snapshot.signals[1], enable: true }),
+    transition(active, { device: snapshot.signals[1], direction: "on" }),
   ).toBe(active);
   expect(transition(active, "single")).toBe(active);
   expect(
-    transition(active, { device: valve, enable: false }).activeDevice,
+    transition(active, { device: valve, direction: "off" }).activeDevice,
   ).toBe("");
 });
 

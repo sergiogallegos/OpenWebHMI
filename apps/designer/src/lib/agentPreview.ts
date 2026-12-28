@@ -6,7 +6,7 @@ import { checkExtensions, checkPressureIdentity, extensionIssue, installedExtens
 
 interface Signal {
   station: string;
-  kind: "motor" | "cylinder" | "camera" | "sensor" | "valve";
+  kind: "motor" | "vfd" | "cylinder" | "camera" | "sensor" | "valve";
   path: string;
   suggested_tag: string;
 }
@@ -18,6 +18,7 @@ export interface Snapshot {
   review?: Review;
   view: View;
   signals: Signal[];
+  faceplates?: Signal[];
   palette: string;
   mode: "light" | "dark";
 }
@@ -98,7 +99,7 @@ function validProps(node: ComponentNode) {
     if (key === "action")
       return (
         typeof value === "string" &&
-        /^simulation\.(start|stop|auto|manual|single|device\.[a-z][a-z0-9_]{0,18}\.(on|off))$/.test(
+        /^simulation\.(start|stop|auto|manual|single|device\.[a-z][a-z0-9_]{0,18}\.(on|off|low|high))$/.test(
           value,
         )
       );
@@ -126,22 +127,34 @@ function signal(value: unknown): value is Signal {
     typeof value.path === "string" &&
     /^cell\/device\/[a-z][a-z0-9_]{0,18}$/.test(value.path) &&
     (value.kind === "motor" ||
+      value.kind === "vfd" ||
       value.kind === "cylinder" ||
       value.kind === "camera" ||
       value.kind === "sensor" ||
       value.kind === "valve")
   );
 }
-function actuator(signal: Signal) {
-  return (
-    signal.kind === "motor" ||
-    signal.kind === "valve" ||
-    signal.kind === "cylinder"
-  );
+type Direction = "on" | "off" | "low" | "high";
+function directions(signal: Signal): readonly Direction[] {
+  switch (signal.kind) {
+    case "vfd": return ["on", "off", "low", "high"];
+    case "motor":
+    case "valve":
+    case "cylinder": return ["on", "off"];
+    default: return [];
+  }
 }
 
-function actionId(signal: Signal, direction: "on" | "off") {
-  return "device." + signal.path.slice("cell/device/".length) + "." + direction;
+function deviceId(signal: Signal) {
+  return signal.path.slice("cell/device/".length);
+}
+
+function actionId(signal: Signal, direction: Direction) {
+  return "device." + deviceId(signal) + "." + direction;
+}
+
+function frequencyPath(signal: Signal) {
+  return "cell/" + deviceId(signal) + "/hz";
 }
 
 interface Review {
@@ -258,6 +271,12 @@ export function parseSnapshot(text: string): Snapshot {
     paths.add(item.path);
     paths.add("cell/station/" + item.station);
   }
+  const drives = data.signals.filter(item => item.kind === "vfd");
+  for (const drive of drives) {
+    const path = frequencyPath(drive);
+    if (paths.has(path)) throw Error("Duplicate drive frequency path");
+    paths.add(path);
+  }
   const expanded = data.view.root.children.some(
     (page) => page.id === "production",
   );
@@ -282,11 +301,12 @@ export function parseSnapshot(text: string): Snapshot {
   const feedback = data.signals.map((item) => item.path);
   const devices = new Map(
     data.signals.map((item) => [
-      "device-" + item.path.slice("cell/device/".length),
+      "device-" + deviceId(item),
       item,
     ]),
   );
   const manualCommands = new Set<ComponentNode>();
+  const faceplates: Signal[] = [];
   function checkFaceplate(node: ComponentNode) {
     const device = devices.get(node.id);
     const feedback = node.bindings[0];
@@ -298,11 +318,12 @@ export function parseSnapshot(text: string): Snapshot {
       feedback?.prop !== "healthy" ||
       feedback.source.kind !== "tag" ||
       feedback.source.path !== device.path ||
-      node.children.length !== (actuator(device) ? 2 : 0)
+      node.children.length !== directions(device).length
     )
       throw Error("Faceplate does not match feedback");
+    faceplates.push(device);
     node.children.forEach((child, index) => {
-      const id = actionId(device, index === 0 ? "on" : "off");
+      const id = actionId(device, directions(device)[index]);
       if (
         child.kind !== "MachineCommand" ||
         child.id !== id ||
@@ -329,8 +350,16 @@ export function parseSnapshot(text: string): Snapshot {
   }
   const ids = new Set<string>();
   function check(node: ComponentNode, depth: number) {
-    if (depth > 3 || ids.size >= 272 || ids.has(node.id) || !validProps(node))
+    if (depth > 3 || ids.size >= 272 + 2 * drives.length || ids.has(node.id) || !validProps(node))
       throw Error("Unsupported graphic or property");
+    const device = devices.get(node.id);
+    if (device?.kind === "vfd") {
+      const [running, frequency] = node.bindings;
+      if (node.kind !== "DeviceCard" || node.bindings.length !== 2 ||
+          running.prop !== "healthy" || running.source.kind !== "tag" || running.source.path !== device.path ||
+          frequency.prop !== "hz" || frequency.source.kind !== "tag" || frequency.source.path !== frequencyPath(device))
+        throw Error("Drive frequency or running feedback does not match device");
+    }
     if (
       node.kind === "IoMonitor" &&
       (!record(node.props) ||
@@ -361,10 +390,12 @@ export function parseSnapshot(text: string): Snapshot {
           "rows",
           "data",
           "healthy",
+          "hz",
           "actual",
           "permitted",
           ...header,
         ].includes(binding.prop) ||
+        (binding.prop === "hz" && device?.kind !== "vfd") ||
         binding.source.kind !== "tag" ||
         !paths.delete(binding.source.path)
       )
@@ -373,7 +404,8 @@ export function parseSnapshot(text: string): Snapshot {
     node.children.forEach((child) => check(child, depth + 1));
   }
   check(data.view.root, 0);
-  if (paths.size) throw Error("Missing simulation bindings");
+  if (paths.size || drives.some(drive => !ids.has("device-" + deviceId(drive))))
+    throw Error("Missing simulation bindings");
   const current =
     data.revision === undefined ? undefined : revision(data.revision);
   return {
@@ -383,6 +415,7 @@ export function parseSnapshot(text: string): Snapshot {
       data.review === undefined ? undefined : readReview(data.review, current),
     view: data.view,
     signals: data.signals,
+    faceplates,
     palette: data.palette,
     mode: data.mode,
   };
@@ -601,6 +634,7 @@ export const initial = {
   fault: false,
   manual: false,
   activeDevice: "",
+  highSpeed: false,
   cycles: 0,
   manualCycles: 0,
   lastFault: 0,
@@ -608,7 +642,7 @@ export const initial = {
   journal: [] as JournalRow[],
 };
 type Event =
-  | { device: Signal; enable: boolean }
+  | { device: Signal; direction: Direction }
   | "start"
   | "stop"
   | "tick"
@@ -617,13 +651,16 @@ type Event =
   | "auto"
   | "manual"
   | "single";
-function deviceBlock(state: typeof initial, device: Signal, enable: boolean) {
-  if (!actuator(device)) return "Feedback only";
+function deviceBlock(state: typeof initial, device: Signal, direction: Direction) {
+  if (!directions(device).includes(direction)) return "Feedback only";
   if (state.fault) return "Clear fault first";
   if (!state.manual || state.running) return "Select Manual";
   if (state.activeDevice && state.activeDevice !== device.path)
     return "Stop other device first";
-  if (Boolean(state.activeDevice) === enable) return "Current state";
+  if (direction === "low" || direction === "high") {
+    if (!state.activeDevice) return "Run drive first";
+    if (state.highSpeed === (direction === "high")) return "Current speed";
+  } else if (Boolean(state.activeDevice) === (direction === "on")) return "Current state";
   return undefined;
 }
 
@@ -632,19 +669,23 @@ export function transition(
   event: Event,
 ): typeof initial {
   if (typeof event !== "string") {
-    if (deviceBlock(state, event.device, event.enable)) return state;
-    return { ...state, activeDevice: event.enable ? event.device.path : "" };
+    if (deviceBlock(state, event.device, event.direction)) return state;
+    return {
+      ...state,
+      activeDevice: event.direction === "off" ? "" : event.device.path,
+      highSpeed: event.direction === "high",
+    };
   }
   switch (event) {
     case "start":
       return state.fault || state.manual ? state : { ...state, running: true };
     case "stop":
-      return { ...state, running: false, activeDevice: "" };
+      return { ...state, running: false, activeDevice: "", highSpeed: false };
     case "manual":
     case "auto":
       return state.running || state.fault
         ? state
-        : { ...state, manual: event === "manual", activeDevice: "" };
+        : { ...state, manual: event === "manual", activeDevice: "", highSpeed: false };
     case "single":
       return state.manual && !state.fault && !state.activeDevice
         ? {
@@ -668,6 +709,7 @@ export function transition(
         ...state,
         running: false,
         activeDevice: "",
+        highSpeed: false,
         fault,
         faults: state.faults + Number(fault),
         lastFault: fault ? state.cycles : state.lastFault,
@@ -701,12 +743,11 @@ export function simulationActions(
           : undefined,
     });
   }
-  for (const device of snapshot.signals.filter(actuator)) {
-    for (const direction of ["on", "off"] as const) {
-      const enable = direction === "on";
-      const unavailable = deviceBlock(state, device, enable);
+  for (const device of snapshot.faceplates ?? []) {
+    for (const direction of directions(device)) {
+      const unavailable = deviceBlock(state, device, direction);
       actions.set("simulation." + actionId(device, direction), {
-        request: () => send({ device, enable }),
+        request: () => send({ device, direction }),
         unavailable,
       });
     }
@@ -776,14 +817,14 @@ export function values(snapshot: Snapshot, state: typeof initial) {
         ? !fault
         : manual
           ? item.path === state.activeDevice
-          : running && (item.kind === "motor" || cycles % 2 === 1);
-    if (actuator(item)) {
-      for (const direction of ["on", "off"] as const) {
-        const base = "cell/" + actionId(item, direction);
-        const enable = direction === "on";
-        raw[base + "/active"] = raw[item.path] === enable;
-        raw[base + "/allowed"] = !deviceBlock(state, item, enable);
-      }
+          : running && (item.kind === "motor" || item.kind === "vfd" || cycles % 2 === 1);
+    const frequency = !raw[item.path] ? 0 : state.highSpeed ? 60 : 30;
+    if (item.kind === "vfd") raw[frequencyPath(item)] = frequency;
+    for (const direction of directions(item)) {
+      const base = "cell/" + actionId(item, direction);
+      raw[base + "/active"] = direction === "high" ? frequency === 60
+        : direction === "low" ? frequency === 30 : raw[item.path] === (direction === "on");
+      raw[base + "/allowed"] = !deviceBlock(state, item, direction);
     }
   }
   return Object.fromEntries(

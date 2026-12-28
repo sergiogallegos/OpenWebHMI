@@ -161,6 +161,7 @@ interface DeviceProps {
   simulationTag?: string;
   neutralWhenFalse: boolean;
   healthy?: boolean;
+  hz?: number;
 }
 export const DeviceCard: ComponentDefinition<DeviceProps> = {
   kind: "DeviceCard",
@@ -180,11 +181,15 @@ export const DeviceCard: ComponentDefinition<DeviceProps> = {
     simulationTag: { type: "string", label: "Simulation faceplate tag" },
     detailPage: { type: "string", label: "Detail page name" },
     healthy: { type: "boolean", label: "Healthy (binding required)" },
+    hz: { type: "number", label: "Drive frequency in Hz (binding required)" },
   },
-  bindableProps: ["healthy"],
+  bindableProps: ["healthy", "hz"],
   Render({ props, context, bindings, children }) {
     const navigate = useContext(MachineNavigation)?.get(props.detailPage);
     const healthy = live(bindings.healthy, context);
+    const hz = live(bindings.hz, context);
+    const frequency = typeof hz === "number" && Number.isFinite(hz) ? hz : undefined;
+    const hasFrequency = "hz" in bindings;
     const tone =
       typeof healthy !== "boolean"
         ? "neutral"
@@ -202,6 +207,11 @@ export const DeviceCard: ComponentDefinition<DeviceProps> = {
     const content = (
       <>
         <span>{props.label}</span>
+        {hasFrequency && (
+          <output aria-label={props.label + " frequency"}>
+            {frequency === undefined ? unavailable : frequency + " Hz"}
+          </output>
+        )}
         <strong className="ow-badge" data-tone={tone}>
           {state}
         </strong>
@@ -228,7 +238,7 @@ export const DeviceCard: ComponentDefinition<DeviceProps> = {
               <small>Simulated feedback · BOOL</small>
               <code>{props.simulationTag}</code>
             </div>
-            {context.connected !== true || typeof healthy !== "boolean" ? (
+            {context.connected !== true || typeof healthy !== "boolean" || (hasFrequency && frequency === undefined) ? (
               <span>Feedback unavailable</span>
             ) : commands.length ? (
               commands

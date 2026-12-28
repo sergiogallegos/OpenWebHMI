@@ -1,0 +1,843 @@
+{
+  "mode": "light",
+  "ok": true,
+  "palette": "Fern",
+  "revision": "dh8VO_AZuwlVd1vQxa-h_tovbPT3chQrzA_6Im8W7C0",
+  "schema_version": 1,
+  "signals": [
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "vfd",
+      "path": "cell/device/feed",
+      "station": "convey",
+      "suggested_tag": "HMI_feed_Running"
+    },
+    {
+      "access": "read",
+      "data_type": "BOOL",
+      "kind": "vfd",
+      "path": "cell/device/discharge",
+      "station": "convey",
+      "suggested_tag": "HMI_discharge_Running"
+    }
+  ],
+  "simulation": true,
+  "view": {
+    "id": "machine",
+    "root": {
+      "bindings": [
+        {
+          "prop": "status",
+          "source": {
+            "kind": "tag",
+            "path": "cell/status"
+          }
+        },
+        {
+          "prop": "message",
+          "source": {
+            "kind": "tag",
+            "path": "cell/message"
+          }
+        },
+        {
+          "prop": "alarms",
+          "source": {
+            "kind": "tag",
+            "path": "cell/alarms"
+          }
+        },
+        {
+          "prop": "operator",
+          "source": {
+            "kind": "tag",
+            "path": "cell/operator"
+          }
+        },
+        {
+          "prop": "clock",
+          "source": {
+            "kind": "tag",
+            "path": "cell/clock"
+          }
+        }
+      ],
+      "children": [
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/auto/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/auto/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "auto",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.auto",
+                    "appearance": "mode",
+                    "blockedReason": "Stop and clear fault first",
+                    "label": "Auto"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/manual/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/manual/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "manual",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.manual",
+                    "appearance": "mode",
+                    "blockedReason": "Stop and clear fault first",
+                    "label": "Manual"
+                  }
+                }
+              ],
+              "id": "modes",
+              "kind": "ModeSelector",
+              "props": {
+                "label": "Operating mode"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "permitted",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/start/allowed"
+                  }
+                },
+                {
+                  "prop": "actual",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/start/active"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "start",
+              "kind": "MachineCommand",
+              "props": {
+                "action": "simulation.start",
+                "appearance": "start",
+                "blockedReason": "Check simulation state",
+                "label": "Start"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "permitted",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/stop/allowed"
+                  }
+                },
+                {
+                  "prop": "actual",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/stop/active"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "stop",
+              "kind": "MachineCommand",
+              "props": {
+                "action": "simulation.stop",
+                "appearance": "stop",
+                "blockedReason": "Check simulation state",
+                "label": "Stop"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "permitted",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/single/allowed"
+                  }
+                },
+                {
+                  "prop": "actual",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/single/active"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "single",
+              "kind": "MachineCommand",
+              "props": {
+                "action": "simulation.single",
+                "appearance": "normal",
+                "blockedReason": "Select Manual and clear fault",
+                "label": "Single cycle"
+              }
+            }
+          ],
+          "id": "controls",
+          "kind": "CommandBar",
+          "props": {
+            "label": "Simulation controls"
+          }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/cycles"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "cycles",
+              "kind": "KpiCard",
+              "props": {
+                "label": "Completed cycles"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/station/convey"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "station-convey",
+              "kind": "DeviceCard",
+              "props": {
+                "detailPage": "Conveying",
+                "faultText": "Check station",
+                "healthyText": "Ready",
+                "label": "Conveying"
+              }
+            }
+          ],
+          "id": "overview",
+          "kind": "Container",
+          "props": {
+            "background": "transparent",
+            "gap": 12,
+            "padding": 12
+          }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/device/feed"
+                  }
+                },
+                {
+                  "prop": "hz",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/feed/hz"
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.feed.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.feed.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Run drive"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.feed.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.feed.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Stop drive"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.low/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.low/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.feed.low",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.feed.low",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Low speed"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.high/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.feed.high/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.feed.high",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.feed.high",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "High speed"
+                  }
+                }
+              ],
+              "id": "device-feed",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Stopped",
+                "healthyText": "Running",
+                "label": "Feed drive",
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_feed_Running"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "healthy",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/device/discharge"
+                  }
+                },
+                {
+                  "prop": "hz",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/discharge/hz"
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.discharge.on/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.discharge.on/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.discharge.on",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.discharge.on",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Run drive"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.discharge.off/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.discharge.off/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.discharge.off",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.discharge.off",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Stop drive"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.discharge.low/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.discharge.low/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.discharge.low",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.discharge.low",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "Low speed"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "permitted",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.discharge.high/allowed"
+                      }
+                    },
+                    {
+                      "prop": "actual",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/device.discharge.high/active"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "device.discharge.high",
+                  "kind": "MachineCommand",
+                  "props": {
+                    "action": "simulation.device.discharge.high",
+                    "appearance": "normal",
+                    "blockedReason": "Check manual state",
+                    "label": "High speed"
+                  }
+                }
+              ],
+              "id": "device-discharge",
+              "kind": "DeviceCard",
+              "props": {
+                "faultText": "Stopped",
+                "healthyText": "Running",
+                "label": "Discharge drive",
+                "neutralWhenFalse": true,
+                "simulationTag": "HMI_discharge_Running"
+              }
+            }
+          ],
+          "id": "page-convey",
+          "kind": "Container",
+          "props": {
+            "background": "transparent",
+            "gap": 12,
+            "padding": 12
+          }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [],
+              "children": [
+                {
+                  "bindings": [
+                    {
+                      "prop": "value",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/accepted"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "accepted",
+                  "kind": "KpiCard",
+                  "props": {
+                    "label": "Accepted parts"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "value",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/rejected"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "rejected",
+                  "kind": "KpiCard",
+                  "props": {
+                    "label": "Rejected parts"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "value",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/yield"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "yield",
+                  "kind": "KpiCard",
+                  "props": {
+                    "label": "First pass yield (%)"
+                  }
+                }
+              ],
+              "id": "counts",
+              "kind": "Container",
+              "props": {
+                "background": "transparent",
+                "gap": 12,
+                "padding": 12
+              }
+            },
+            {
+              "bindings": [],
+              "children": [
+                {
+                  "bindings": [],
+                  "children": [],
+                  "id": "trend-title",
+                  "kind": "Label",
+                  "props": {
+                    "text": "Yield by cycle (%) · last 8 cycles"
+                  }
+                },
+                {
+                  "bindings": [
+                    {
+                      "prop": "data",
+                      "source": {
+                        "kind": "tag",
+                        "path": "cell/trend"
+                      }
+                    }
+                  ],
+                  "children": [],
+                  "id": "recent-yield",
+                  "kind": "BarChart",
+                  "props": {
+                    "max": 100
+                  }
+                }
+              ],
+              "id": "recent",
+              "kind": "Container",
+              "props": {
+                "background": "transparent",
+                "gap": 12,
+                "padding": 12
+              }
+            }
+          ],
+          "id": "production",
+          "kind": "Container",
+          "props": {
+            "background": "transparent",
+            "direction": "row",
+            "gap": 12,
+            "padding": 12
+          }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/active"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "active",
+              "kind": "KpiCard",
+              "props": {
+                "label": "Active alarms"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "rows",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/journal"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "journal",
+              "kind": "DataGrid",
+              "props": {
+                "columns": [
+                  {
+                    "key": "event",
+                    "label": "Event",
+                    "type": "number"
+                  },
+                  {
+                    "key": "cycle",
+                    "label": "Cycle",
+                    "type": "number"
+                  },
+                  {
+                    "key": "state",
+                    "label": "Station fault history",
+                    "type": "string"
+                  }
+                ]
+              }
+            }
+          ],
+          "id": "alarms",
+          "kind": "Container",
+          "props": {
+            "background": "transparent",
+            "gap": 12,
+            "padding": 12
+          }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [],
+              "children": [],
+              "id": "signals",
+              "kind": "IoMonitor",
+              "props": {
+                "labels": [
+                  "Conveying · Feed drive · HMI_feed_Running",
+                  "Conveying · Discharge drive · HMI_discharge_Running"
+                ],
+                "tagPaths": [
+                  "cell/device/feed",
+                  "cell/device/discharge"
+                ],
+                "title": "Simulated feedback · proposed BOOL tags"
+              }
+            }
+          ],
+          "id": "io",
+          "kind": "Container",
+          "props": {
+            "background": "transparent",
+            "gap": 12,
+            "padding": 12
+          }
+        },
+        {
+          "bindings": [],
+          "children": [
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/faults"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "faults",
+              "kind": "KpiCard",
+              "props": {
+                "label": "Fault events"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/since"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "since",
+              "kind": "KpiCard",
+              "props": {
+                "label": "Cycles since last fault or startup"
+              }
+            },
+            {
+              "bindings": [
+                {
+                  "prop": "value",
+                  "source": {
+                    "kind": "tag",
+                    "path": "cell/manual-cycles"
+                  }
+                }
+              ],
+              "children": [],
+              "id": "manual-cycles",
+              "kind": "KpiCard",
+              "props": {
+                "label": "Manual cycles"
+              }
+            }
+          ],
+          "id": "maintenance",
+          "kind": "Container",
+          "props": {
+            "background": "transparent",
+            "gap": 12,
+            "padding": 12
+          }
+        }
+      ],
+      "id": "machine",
+      "kind": "MachineLayout",
+      "props": {
+        "pages": [
+          "Overview",
+          "Conveying",
+          "Production",
+          "Alarms",
+          "I/O",
+          "Maintenance"
+        ],
+        "title": "Conveyor drives"
+      }
+    },
+    "schema_version": 1,
+    "title": "Conveyor drives"
+  }
+}

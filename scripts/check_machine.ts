@@ -23,6 +23,7 @@ const checks: string[] = [];
 const feedback: { state: string; values: Record<string, string> }[] = [];
 const labels = {
   motor: ["Stopped", "Running"],
+  vfd: ["Stopped", "Running"],
   cylinder: ["Retracted", "Extended"],
   valve: ["Closed", "Open"],
   sensor: ["Clear", "Detected"],
@@ -112,13 +113,20 @@ async function render(preview: ReturnType<typeof snapshot>) {
             kind === "camera"
               ? state !== "fault"
               : state === "first_cycle" ||
-                (state === "second_cycle" && kind === "motor");
+                (state === "second_cycle" && (kind === "motor" || kind === "vfd"));
           values[path] = badges[position];
           assert.equal(
             values[path],
             labels[kind][Number(active)],
             state + " " + path,
           );
+          if (kind === "vfd") {
+            const frequency = await evaluate<string>(
+              `document.querySelectorAll(".machine-content .ow-device")[${position}].querySelector("output")?.textContent`,
+            );
+            assert.equal(frequency, active ? "30 Hz" : "0 Hz", state + " " + path);
+            values["cell/" + path.slice("cell/device/".length) + "/hz"] = frequency;
+          }
         }
       }
       feedback.push({ state, values });
@@ -134,7 +142,7 @@ async function render(preview: ReturnType<typeof snapshot>) {
       const page = pages[index];
       const file = width + "-" + state + "-" + index + ".png";
       const overflow = await evaluate<object[]>(`(() => {
-          const nodes = document.querySelectorAll('.machine-frame :is(header,h1,h2,nav button,.ow-device,.ow-device span,.heading,.commands button,.ow-kpi,.strip)');
+          const nodes = document.querySelectorAll('.machine-frame :is(header,h1,h2,nav button,.ow-device,.ow-device span,.ow-device output,.ow-faceplate[open] button,.heading,.commands button,.ow-kpi,.strip)');
           const issues = Array.from(nodes).filter(node => node.clientWidth &&
             (node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1))
             .map(node => ({kind:"overflow", element:node.tagName, text:node.textContent.trim().slice(0,128),
@@ -201,6 +209,43 @@ async function render(preview: ReturnType<typeof snapshot>) {
       );
       checks.push(label);
     }
+    async function verifyDrives(width: number, height: number) {
+      const signals: Signal[] = preview.signals;
+      const stations = [...new Set(signals.map(signal => signal.station))];
+      for (const [index, station] of stations.entries()) {
+        const devices = signals.filter(signal => signal.station === station);
+        if (!devices.some(device => device.kind === "vfd")) continue;
+        await select(index + 1);
+        const cards = 'document.querySelectorAll(".machine-content .ow-device")';
+        if (!preview.view.root.children[index + 2].children[0].props.simulationTag) continue;
+        await press("Manual", "Stopped");
+        for (const [position, drive] of devices.entries()) {
+          if (drive.kind !== "vfd") continue;
+          const card = `${cards}[${position}]`;
+          await evaluate(`${card}.click()`);
+          await settle();
+          for (const [label, hz] of [
+            ["Run drive", 30], ["High speed", 60], ["Low speed", 30], ["Stop drive", 0],
+          ] as const) {
+            const button = `${card}.parentElement.querySelector('button[aria-label="${label}"]')`;
+            assert.equal(await evaluate(`${button}?.disabled`), false, drive.path + " " + label);
+            await evaluate(`${button}.click()`);
+            await settle();
+            const frequencies = await evaluate<string[]>(
+              `[...${cards}].flatMap(node => [...node.querySelectorAll('output')].map(output => output.textContent))`,
+            );
+            assert.deepEqual(frequencies, devices.flatMap((device, slot) =>
+              device.kind === "vfd" ? [(slot === position ? hz : 0) + " Hz"] : []),
+              drive.path + " " + label);
+            checks.push(drive.path + " " + label + " " + hz + " Hz");
+            if (hz === 60) await capture(index + 1, "high-" + position, width, height);
+          }
+          await evaluate(`${card}.click()`);
+        }
+        await press("Auto", "Stopped");
+        await select(0);
+      }
+    }
     for (const [width, height] of sizes) {
       await call("Emulation.setDeviceMetricsOverride", {
         width,
@@ -243,6 +288,7 @@ async function render(preview: ReturnType<typeof snapshot>) {
       if (width === sizes[0][0]) await verifyFeedback("fault");
       await press("Clear fault", "Stopped");
       if (width === sizes[0][0]) await verifyFeedback("recovered");
+      await verifyDrives(width, height);
     }
   });
   return browser;
