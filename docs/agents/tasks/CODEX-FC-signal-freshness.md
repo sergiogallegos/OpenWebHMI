@@ -59,6 +59,15 @@ short outages, same-millisecond recovery, partial data and missing valve
 feedback. The browser retains up to 602 observations over five minutes.
 No controller was connected.
 
+### 2026-12-28 23:37  codex [GPT-6]
+
+The PackML Viewer now requires a changing Good heartbeat on initial
+connection and after heartbeat quality loss. A stalled heartbeat hides
+counts even with a connected socket. Stopped equipment retains genuine
+zero counts without suggesting movement. Three Windows Chrome runs
+passed both the heartbeat stall and ADS/TCP interruption scenarios.
+See BM for the fixture scope.
+
 ## Claude review
 
 ## Verdict

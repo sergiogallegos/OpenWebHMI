@@ -9,7 +9,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { Preview, CartonCell } from "./CartonCell";
 import { GatewayClient, type TagUpdate } from "../gatewayClient";
 import { GatewayCell } from "./GatewayCell";
-import { initial, decode, step } from "./model";
+import { initial, decode, step, tags } from "./model";
 
 afterEach(() => {
   cleanup();
@@ -85,7 +85,7 @@ it("requires a complete supported ADS frame and keeps connected screens read-onl
   expect(screen.queryByText("Blank feed")).toBeNull();
 });
 
-it("hides stale ADS readings, frozen heartbeats and unsupported continuous mode", async () => {
+async function connectedCell() {
   vi.useFakeTimers();
   const callbacks = new Map<string, (reading: TagUpdate) => void>();
   const prototype = GatewayClient.prototype;
@@ -97,7 +97,9 @@ it("hides stale ADS readings, frozen heartbeats and unsupported continuous mode"
     error: null,
   });
   vi.spyOn(prototype, "connect").mockImplementation(() => {});
-  vi.spyOn(prototype, "openView").mockImplementation(
+  const connection = vi.spyOn(prototype, "onStateChange");
+  const closeView = vi.fn();
+  const view = vi.spyOn(prototype, "openView").mockImplementation(
     (project, view, callback) => {
       expect([project, view]).toEqual(["packml-ads", "overview"]);
       callback({
@@ -118,14 +120,14 @@ it("hides stale ADS readings, frozen heartbeats and unsupported continuous mode"
           },
         },
       });
-      return () => {};
+      return closeView;
     },
   );
   vi.spyOn(prototype, "subscribe").mockImplementation((path, callback) => {
     callbacks.set(path, callback);
     return () => callbacks.delete(path);
   });
-  render(<GatewayCell url="ws://localhost" />);
+  const { container, unmount } = render(<GatewayCell url="ws://localhost" />);
   await act(async () => {
     fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
   });
@@ -143,7 +145,89 @@ it("hides stale ADS readings, frozen heartbeats and unsupported continuous mode"
   function publish(ms = 100) {
     act(() => vi.advanceTimersByTime(ms));
   }
-  for (const [key, value] of Object.entries(initial)) emit(key, value);
+  function snapshot() {
+    for (const [key, value] of Object.entries(initial)) emit(key, value);
+  }
+  snapshot();
+  return { callbacks, emit, publish, container, unmount, closeView, snapshot,
+    disconnect: () => act(() => connection.mock.calls[0][0]("reconnecting")),
+    reopen: () => act(() => { view.mock.calls[0][2]({
+      kind: "view.definition", project_id: "packml-ads", view_id: "overview", version: 1,
+      view: { id: "overview", title: "Test", schema_version: 1,
+        root: { id: "root", kind: "Container", props: {}, bindings: [], children: [] } },
+    }); }),
+  };
+}
+
+it("requires a changing good heartbeat on initial connection, after loss and after resubscription", async () => {
+  const { emit, publish, disconnect, reopen, snapshot, callbacks } = await connectedCell();
+  const visible = () => Boolean(screen.queryByText("Cartons sorted"));
+  publish();
+  expect(visible()).toBe(false);
+  emit("heartbeat", 0);
+  publish();
+  expect(visible()).toBe(false);
+  emit("heartbeat", 1);
+  publish();
+  expect(visible()).toBe(true);
+  act(() => emit("heartbeat", 1, "bad"));
+  emit("heartbeat", 1);
+  publish();
+  expect(visible()).toBe(false);
+  emit("heartbeat", 2);
+  publish();
+  expect(visible()).toBe(true);
+  disconnect();
+  expect(visible()).toBe(false);
+  expect(callbacks.size).toBe(0);
+  reopen();
+  snapshot();
+  publish();
+  expect(visible()).toBe(false);
+  emit("heartbeat", 1);
+  publish();
+  expect(visible()).toBe(true);
+});
+
+it("releases the view and all word subscriptions including the bench selector at teardown", async () => {
+  const { emit, callbacks, closeView, unmount } = await connectedCell();
+  emit("signature", 51003);
+  expect(callbacks.size).toBe(tags.length + 1);
+  unmount();
+  expect(callbacks.size).toBe(0);
+  expect(closeView).toHaveBeenCalledOnce();
+});
+
+it("shows a confirmed stop with genuine zero counts and restores unchanged counts read-only", async () => {
+  const { emit, publish, container } = await connectedCell();
+  emit("heartbeat", 1);
+  emit("state", 2);
+  emit("indexing", 1);
+  emit("accepted", 0);
+  emit("rejected", 0);
+  publish();
+  expect(container.querySelector(".station-band")?.getAttribute("data-state")).toBe("stopped");
+  expect(screen.queryByText("Carrier indexing")).toBeNull();
+  expect(screen.queryByText(/Blank feed · Indexing/)).toBeNull();
+  const counts = () => Array.from(container.querySelectorAll(".pc-metrics strong"), node => node.textContent).slice(0, 4);
+  expect(counts()).toEqual(["0", "0", "0", "—"]);
+  emit("accepted", 4);
+  emit("rejected", 1);
+  publish();
+  expect(counts()).toEqual(["5", "4", "1", "80.0%"]);
+  act(() => emit("accepted", 4, "bad"));
+  expect(counts()).toEqual([]);
+  expect(container.querySelector(".station-band")?.getAttribute("data-state")).toBe("unknown");
+  emit("accepted", 4);
+  publish();
+  expect(counts()).toEqual(["5", "4", "1", "80.0%"]);
+  expect(screen.getByText(/Read-only monitoring/)).toBeTruthy();
+  expect(container.querySelector('button[class^="command-"]')).toBeNull();
+});
+
+it("hides stale ADS readings, frozen heartbeats and unsupported continuous mode", async () => {
+  const { emit, publish, callbacks } = await connectedCell();
+  emit("heartbeat", 1);
   publish();
   expect(screen.getByText("Cartons sorted")).toBeTruthy();
   expect(callbacks.has("cell/continuous")).toBe(false);
@@ -160,6 +244,10 @@ it("hides stale ADS readings, frozen heartbeats and unsupported continuous mode"
   expect(screen.queryByText("Cartons sorted")).toBeNull();
   emit("continuous", 0);
   publish(3100);
+  expect(screen.queryByText("Cartons sorted")).toBeNull();
+  emit("heartbeat", 1);
+  emit("feed", 180);
+  publish();
   expect(screen.queryByText("Cartons sorted")).toBeNull();
   emit("heartbeat", 123);
   publish();

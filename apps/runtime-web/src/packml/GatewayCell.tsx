@@ -21,12 +21,16 @@ export function GatewayCell({ url }: { url: string }) {
     const values: Partial<Frame> & { continuous?: number } = {};
     const handles: (() => void)[] = [];
     let stopMode: (() => void) | undefined;
-    let lastHeartbeat = 0;
-    function reset(label: string) {
+    let lastHeartbeat: number | undefined;
+    function releaseWords() {
       handles.splice(0).forEach((dispose) => dispose());
       stopMode?.();
       stopMode = undefined;
+      lastHeartbeat = undefined;
       for (const key of [...tags, "continuous"] as const) delete values[key];
+    }
+    function reset(label: string) {
+      releaseWords();
       show(null);
       setSource(label);
     }
@@ -41,7 +45,7 @@ export function GatewayCell({ url }: { url: string }) {
         login(null);
       } else reset("Gateway error");
     });
-    client.openView("packml-ads", "overview", () => {
+    const closeView = client.openView("packml-ads", "overview", () => {
       reset(
         document.querySelector('meta[name="simulation"]')
           ? "ADS · Simulator"
@@ -53,8 +57,11 @@ export function GatewayCell({ url }: { url: string }) {
             quality === "good" && value.type === "int"
               ? value.value
               : undefined;
-          if (tag === "heartbeat" && next !== values.heartbeat)
-            lastHeartbeat = performance.now();
+          if (tag === "heartbeat") {
+            // The first sample after a loss is only a baseline.
+            if (next === undefined || values.heartbeat === undefined) lastHeartbeat = undefined;
+            else if (next !== values.heartbeat) lastHeartbeat = performance.now();
+          }
           if (tag === "signature" && values.signature !== next) {
             stopMode?.();
             stopMode = undefined;
@@ -70,7 +77,8 @@ export function GatewayCell({ url }: { url: string }) {
     });
     const timer = window.setInterval(() => {
       show(
-        performance.now() - lastHeartbeat > 3000 ? null : decode({ ...values }),
+        lastHeartbeat === undefined || performance.now() - lastHeartbeat > 3000
+          ? null : decode({ ...values }),
       );
     }, 100);
     client.connect();
@@ -78,7 +86,8 @@ export function GatewayCell({ url }: { url: string }) {
       window.clearInterval(timer);
       off();
       error();
-      stopMode?.();
+      releaseWords();
+      closeView();
       client.disconnect();
     };
   }, [client, session]);

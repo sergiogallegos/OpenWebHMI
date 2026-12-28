@@ -100,6 +100,17 @@ All 28 Windows ADS tests passed three times, including the loopback TCP
 packet, overlap, stale handle and collision cases. Existing TwinCAT callback
 tests also passed. No live router or PLC acceptance is claimed.
 
+### 2026-12-28 23:37  codex [GPT-6]
+
+Three Windows runs of `node scripts/verify_packml_recovery.ts` each
+exercised three ADS/TCP sessions, three symbol uploads and 63 indexed
+DINT registrations through a temporary gateway. Active and late Viewers
+observed Bad quality on all 21 words. The connected browser recovered
+four accepted and one rejected after two simulated cartons finished
+during the outage. A second interruption reset the source counters.
+The peer used AMS/ADS frames and the offline carton model. No TwinCAT
+activation, router recovery or physical PLC test.
+
 ## Claude review
 
 ## Verdict

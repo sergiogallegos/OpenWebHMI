@@ -61,6 +61,7 @@ function hint(f: Frame, offline: boolean) {
     return offline
       ? "Restore air before clearing the abort."
       : "Air pressure fault · F01";
+  if (!offline && f.state === 2) return "Cell stopped";
   if (!offline)
     return f.indexing
       ? "Carrier indexing"
@@ -91,7 +92,7 @@ function metrics(items: Record<string, string | number>) {
   return (
     <div className="pc-metrics">
       {Object.entries(items).map(([label, value]) => (
-        <div key={label}>
+        <div key={label} data-metric={label}>
           <span>{label}</span>
           <strong>{value}</strong>
         </div>
@@ -103,7 +104,9 @@ function Details({ frame: f, page }: { frame: Frame; page: string }) {
   const stroke = Math.min(f.phase, 200 - f.phase);
   const total = f.accepted + f.rejected;
   const track = stations[f.station - 1] ?? "Home";
-  const phase = !f.station
+  const phase = f.state === 2
+    ? "Stopped"
+    : !f.station
     ? "Home"
     : f.indexing
       ? "Indexing"

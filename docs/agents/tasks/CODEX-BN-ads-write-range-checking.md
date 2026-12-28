@@ -97,6 +97,12 @@ Tests cover 16 in-range boundaries byte-for-byte, all 14 rejection cases and
 two ULINT read overflows. All 28 ADS tests passed three times on Windows.
 No hardware write was performed.
 
+### 2026-12-28 23:37  codex [GPT-6]
+
+Three read-only PackML recovery checks observed zero ADS writes at the
+loopback peer. All 30 ADS driver tests passed. This evidence covers the
+Viewer and existing test suite. It adds no hardware write validation.
+
 ## Claude review
 
 ## Verdict

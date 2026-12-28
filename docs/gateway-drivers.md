@@ -156,6 +156,44 @@ of 53 mappings over loopback TCP. It requires no external broker.
 cargo test --locked -p openwebhmi-driver-mqtt --features sim-tests --test integration cell1_recovers_all_signals_after_tcp_loss
 ```
 
+## PackML recovery on loopback
+
+Use the source checkout with Node 24, workspace dependencies and Chrome.
+Set `STATION_CHROME` if Chromium is installed elsewhere. Run from the
+repository root.
+
+```sh
+cargo build --locked -p openwebhmi-gateway
+pnpm --filter @openwebhmi/runtime-web build:packml
+node examples/projects/packml-ads/packml_ads.ts --check
+node scripts/verify_packml_recovery.ts
+```
+
+The first Node command checks the kit's source and mapping offline. The
+second serves the built Viewer and starts a temporary gateway with a local
+ADS/TCP test peer. It takes no target arguments. The gateway reads the
+uploaded array symbol and subscribes to the 21 indexed DINT status words
+using `ads_rs_tcp`. The peer uses the offline carton model to supply selected
+states. The test leaves the kit's TwinCAT router configuration unchanged.
+
+| Observation | Expected Viewer behavior |
+|---|---|
+| Stopped with zero cartons | Show zeros and leave yield undefined. |
+| Execute, Held, Execute | Retain three accepted cartons across the hold. |
+| Heartbeat stops changing for more than three seconds | Show Unavailable and hide the counters even while ADS is connected. |
+| ADS disconnects | The active Viewer and a new subscriber receive Bad quality on all 21 words. The screen hides the last counts. |
+| Two cartons finish during the outage | After fresh measurements and a changing heartbeat, show Complete, four accepted, one rejected and 80.0% yield. |
+| The next seal passes | Show five accepted and one rejected. |
+| Second interruption with a simulated counter restart | Show Unavailable, then Stopped with zero counts. |
+
+The check also rejects write requests at the peer and compares the screen
+with an independent WebSocket subscriber. The gateway can retain the last
+number on a Bad sample. Treat it as unavailable. These results cover the
+loopback transport and read-only Viewer. They do not establish PLC scan
+timing, physical equipment behavior or recovery through the Windows
+TwinCAT router. For the separate router workflow see the
+[PackML kit](../examples/projects/packml-ads/README.md).
+
 ## ADS notifications and integer limits
 
 With `backend = "ads_rs_tcp"`, one receiver per ADS client routes notifications
