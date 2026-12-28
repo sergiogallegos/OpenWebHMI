@@ -113,13 +113,20 @@ const commands: Record<string, string> = {
   "machine.reset": "Reset alarm",
 };
 
+export function uncertainCommandDetail(reason?: string): string {
+  return reason === "gateway_interrupted"
+    ? "Outcome unknown · Check actual state · Gateway interrupted"
+    : "Check actual state";
+}
+
 export function observedDecision(status: NonNullable<MachineAction["observed"]>): string {
   return [
+    status.outcome === "timeout" && uncertainCommandDetail(status.reason),
     `Observed ${status.outcome}`,
     status.request_id,
     status.requested !== undefined && `Requested ${status.requested} ${status.unit ?? ""}`,
     status.accepted !== undefined && `Accepted ${status.accepted} ${status.unit ?? ""}`,
-    status.outcome === "timeout" ? "Check actual state" : status.reason.replace(/_/g, " "),
+    status.outcome !== "timeout" && status.reason.replace(/_/g, " "),
   ].filter(Boolean).join(" · ");
 }
 
@@ -144,7 +151,7 @@ function controlStatus(
     const [id, action] = local;
     const detail =
       action.result === "timeout" || action.result === "unknown"
-        ? "Check actual state"
+        ? uncertainCommandDetail(action.detail)
         : action.detail?.replace(/_/g, " ");
     summary.push([commands[id] ?? id, "Request " + action.result, detail, action.requestId]
       .filter(Boolean)

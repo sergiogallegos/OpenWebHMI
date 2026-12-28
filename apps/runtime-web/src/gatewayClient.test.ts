@@ -1,4 +1,6 @@
-import type { MachineAction } from "@openwebhmi/component-library";
+import { ControlStatus, type MachineAction } from "@openwebhmi/component-library";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { GatewayClient } from "./gatewayClient";
 
@@ -703,6 +705,46 @@ it("reconnects for command resync and restores the watch without resubmitting", 
     "view.open", "command.lookup", "command.watch",
   ]);
   client.disconnect();
+});
+
+it("keeps a gateway interruption distinct from a receipt across reconnect and watch", () => {
+  const { client, first, open, definition, ready, action, state } = commandSession();
+  const status = () => renderToStaticMarkup(createElement(ControlStatus, {
+    connected: client.state === "connected",
+    actions: new Map([[action, state()!]]),
+  }));
+  first.deliver(ready);
+  first.deliver(definition);
+  const send = state()!.request;
+  send(15.5, true);
+  first.socket.close();
+  expect(status()).toContain("Gateway disconnected");
+  expect(status()).toContain("Request unknown");
+
+  const restarted = open();
+  restarted.deliver({ ...ready, request_id: "new" });
+  restarted.deliver(definition);
+  const interrupted = { kind: "command.status", request_id: "first", action,
+    outcome: "timeout", reason: "gateway_interrupted", requested: 15.5, unit: "rpm" };
+  restarted.deliver(interrupted);
+  send(15.5, true);
+  expect(restarted.frames().map(frame => frame.kind)).toEqual(["view.open", "command.lookup", "command.watch"]);
+  expect(state()).toMatchObject({ requestId: "first", requested: 15.5, result: "timeout" });
+  expect(state()?.accepted).toBeUndefined();
+  expect(status()).toContain("Outcome unknown · Check actual state · Gateway interrupted");
+  client.disconnect();
+
+  const viewer = commandSession();
+  viewer.first.deliver(viewer.definition);
+  viewer.first.deliver(interrupted);
+  expect(viewer.state()?.observed).toEqual(interrupted);
+  expect(viewer.state()?.unavailable).toBe("Read only");
+  const watched = renderToStaticMarkup(createElement(ControlStatus, {
+    connected: true, actions: new Map([[action, viewer.state()!]]),
+  }));
+  expect(watched).toContain("Observed timeout · first · Requested 15.5 rpm");
+  expect(watched).toContain("Outcome unknown · Check actual state · Gateway interrupted");
+  viewer.client.disconnect();
 });
 
 it("looks up only the interrupted request on a fresh offer without replaying it", () => {

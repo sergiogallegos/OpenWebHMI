@@ -27,6 +27,15 @@ pub struct AuditEntry {
     pub kind: AuditEvent,
 }
 
+/// Validated engineering input recorded before a command may enter dispatch.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CommandIntent {
+    /// Requested engineering value, absent for Boolean actions.
+    pub requested: Option<f64>,
+    /// Validated engineering unit, absent for Boolean actions.
+    pub unit: Option<String>,
+}
+
 /// Security-relevant event payload.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -65,6 +74,9 @@ pub enum AuditEvent {
         stage: String,
         /// Server decision or dispatch code.
         reason: String,
+        /// Present only for an authorized offer that claimed the equipment.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        dispatch_intent: Option<Box<CommandIntent>>,
         /// Terminal decision for a granted request ID. Absent on unsolicited attempts.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         decision: Option<Box<CommandStatus>>,

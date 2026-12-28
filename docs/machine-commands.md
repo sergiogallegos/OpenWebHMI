@@ -78,6 +78,13 @@ assertion and provides no electronic signature.
    establishes driver success only. On `command.resync_required`, reconnect
    and refresh the view.
 
+### Modbus commands during polling
+
+The current group read can finish while the gateway handles a command.
+The shared client serializes each exchange. Waiting for the current read
+uses part of the command deadline. If the subscription ends, the in-flight
+read can finish or time out. No additional group starts on that subscription.
+
 ### Rockwell commands during polling
 
 Group polls, command checks and writes share one EtherNet/IP session per driver.
@@ -98,6 +105,26 @@ decision in the same audit database. Unknown or expired IDs return
 `audit_unavailable` can leave the physical outcome unknown. Check equipment
 feedback before considering a new request.
 
+### Gateway interruption during dispatch
+
+After the gateway claims the equipment, it records `dispatch_intent` on the
+allowed authorization event before driver preflight. For a setpoint this
+includes the requested engineering value and unit. The equipment stays
+claimed through the result commit.
+
+On restart with the same audit database, `command.lookup` returns
+`timeout` with reason `gateway_interrupted` for a retained intent without
+a committed decision. The initial `command.watch` snapshot includes that
+status if it is the latest for the action. The gateway derives the status
+from the journal without writing a synthetic result or reissuing the command.
+Earlier versions recorded no intent, so an unfinished request from those
+versions still returns `unknown_request`.
+
+Runtime shows **Outcome unknown**. The gateway could have stopped before
+preflight or after the device applied the write. Check independent feedback
+and the equipment state before deciding whether to make a new request.
+Keep one gateway process per deployment and reuse its audit database and key.
+
 ## Reproduce without hardware
 
 From the repository root on Windows with Node 24+ and Chrome installed,
@@ -117,6 +144,24 @@ revision changes and reads retained decisions after reopening the audit store.
 The Chrome check races two setpoints with a read-only Viewer. The simulator
 does not implement machine sequencing. The browser-only Automated Cell 1 demo
 uses local simulated state and never opens a gateway connection.
+
+To interrupt a Boolean Start command on a disposable Modbus simulator, run
+these checks from the repository root with Node 24 and the Runtime workspace
+dependencies installed.
+
+```powershell
+cargo build --locked --bin openwebhmi-gateway --bin sim-modbus
+node scripts/verify_command_crash.ts
+node scripts/verify_command_crash.ts --browser
+```
+
+The fixture withholds the simulator's successful write reply and terminates
+only its own gateway process. It reuses temporary gateway data and credentials
+across restarts. The protocol check retries the original ID to verify rejection
+and checks the retained outcome after a second restart. The browser check
+keeps the Operator tab open to observe the original ID, automatic lookup
+and independent feedback. A new Viewer profile must recover the same ID
+with Start disabled. Both checks count writes at the simulator connection.
 
 ## Display components
 

@@ -393,7 +393,19 @@ async fn poll_groups(
 ) -> Option<Vec<DriverUpdate>> {
     let mut updates = Vec::new();
     for group in groups {
-        match read_range(client, group.unit_id, group.area, group.start, group.count).await {
+        // A gateway command can suspend stream polling while waiting for the
+        // same socket. Let only the current bounded exchange finish on its own.
+        let client = client.clone();
+        let ReadGroup {
+            unit_id,
+            area,
+            start,
+            count,
+            ..
+        } = *group;
+        let exchange =
+            tokio::spawn(async move { read_range(&client, unit_id, area, start, count).await });
+        match exchange.await.ok()? {
             Ok(GroupPayload::Bits(bits)) => {
                 updates.extend(group.items.iter().map(|item| {
                     let offset = (item.parsed.address - group.start) as usize;
@@ -646,6 +658,7 @@ fn now_ms() -> u64 {
 #[cfg(test)]
 mod tests {
     use std::collections::VecDeque;
+    use tokio::sync::oneshot;
 
     use super::*;
     use futures_util::StreamExt;
@@ -653,6 +666,7 @@ mod tests {
     #[derive(Default)]
     struct MockClient {
         hang: bool,
+        hold_poll: Option<(oneshot::Sender<()>, oneshot::Receiver<()>)>,
         reads_u16: VecDeque<ModbusRequestResult<Vec<u16>>>,
         reads_bool: VecDeque<ModbusRequestResult<Vec<bool>>>,
         writes_bool: Vec<(u16, bool)>,
@@ -666,6 +680,10 @@ mod tests {
             _address: u16,
             _quantity: u16,
         ) -> ModbusRequestResult<Vec<bool>> {
+            if let Some((started, release)) = self.hold_poll.take() {
+                started.send(()).unwrap();
+                release.await.unwrap();
+            }
             if self.hang {
                 return std::future::pending().await;
             }
@@ -785,20 +803,67 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn suspended_subscription_does_not_block_direct_read_or_write() {
+        check_in_flight_poll(false).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn dropping_subscription_finishes_only_the_in_flight_exchange() {
+        check_in_flight_poll(true).await;
+    }
+
+    async fn check_in_flight_poll(drop_stream: bool) {
+        let (started, mut polling) = oneshot::channel();
+        let (release, held) = oneshot::channel();
+        let client = MockClient {
+            hold_poll: Some((started, held)),
+            reads_bool: VecDeque::from([
+                Ok(Ok(vec![true])),
+                Ok(Ok(vec![false])),
+                Ok(Ok(vec![true])),
+            ]),
+            ..Default::default()
+        };
+        let driver = ModbusDriver::with_client(Box::new(client), ModbusConfig::default());
+        let address = TagAddress::new("1/coils/1");
+        let mut updates = driver
+            .subscribe(vec![address.clone(), TagAddress::new("1/coils/10")])
+            .await
+            .unwrap();
+        tokio::select! {
+            result = &mut polling => result.unwrap(),
+            update = updates.next() => panic!("poll finished before release: {update:?}"),
+        }
+        let read = driver.read(&address);
+        tokio::pin!(read);
+        assert!(futures_util::poll!(&mut read).is_pending());
+        let mut updates = (!drop_stream).then_some(updates);
+        release.send(()).unwrap();
+        assert_eq!(read.await.unwrap(), TagValue::Bool(false));
+        driver.write(&address, TagValue::Bool(true)).await.unwrap();
+        if let Some(updates) = &mut updates {
+            assert_eq!(updates.next().await.unwrap().value, TagValue::Bool(true));
+        } else {
+            // Dropping the batch must leave the next group's reply untouched.
+            assert_eq!(driver.read(&address).await.unwrap(), TagValue::Bool(true));
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn timed_out_poll_ends_stream_for_gateway_reconnect() {
         let driver = hanging_driver();
         let mut updates = driver
             .subscribe(vec![TagAddress::new("1/coils/1")])
             .await
             .unwrap();
-        let next = updates.next();
-        tokio::pin!(next);
-        assert!(futures_util::poll!(&mut next).is_pending());
-        time::advance(Duration::from_millis(51)).await;
-        assert!(matches!(
-            futures_util::poll!(&mut next),
-            std::task::Poll::Ready(None)
-        ));
+        let started = time::Instant::now();
+        assert!(
+            time::timeout(Duration::from_millis(51), updates.next())
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(started.elapsed() >= Duration::from_millis(50));
     }
 
     #[tokio::test(start_paused = true)]

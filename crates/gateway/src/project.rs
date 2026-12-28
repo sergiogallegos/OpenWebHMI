@@ -2021,8 +2021,18 @@ def route(tag):
                     entry.user.as_deref(),
                     Some(if attempt == 8 { "observer" } else { "operator" })
                 );
-                assert!(
-                    matches!(entry.kind,AuditEvent::MachineCommand{stage,..} if stage==expected)
+                let AuditEvent::MachineCommand {
+                    stage,
+                    dispatch_intent,
+                    ..
+                } = entry.kind
+                else {
+                    panic!("expected a machine command");
+                };
+                assert_eq!(stage, expected);
+                assert_eq!(
+                    dispatch_intent.is_some(),
+                    stage == "authorization" && matches!(attempt, 0 | 2 | 4)
                 );
             }
         }

@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use hmac::{Hmac, Mac};
-use openwebhmi_protocol::CommandStatus;
+use openwebhmi_protocol::{CommandOutcome, CommandStatus};
 use rand::Rng;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde::Serialize;
@@ -56,6 +56,7 @@ pub struct AuditLog {
     conn: Arc<Mutex<Connection>>,
     events: broadcast::Sender<AuditEntry>,
     mac: AuditMac,
+    opened_through: i64,
 }
 
 impl AuditLog {
@@ -81,12 +82,19 @@ impl AuditLog {
         init_schema(&transaction, &mac)?;
         verify_chain(&transaction, Some(&mac))??;
         prune_retention(&transaction, retention_days, &mac)?;
+        // Active dispatches share this handle. Only older intents can be
+        // classified as interrupted, independent of gateway clock changes.
+        let opened_through =
+            transaction.query_row("SELECT COALESCE(MAX(id), 0) FROM audit_log", [], |row| {
+                row.get(0)
+            })?;
         transaction.commit()?;
         let (events, _) = broadcast::channel(1024);
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
             events,
             mac,
+            opened_through,
         })
     }
 
@@ -176,8 +184,9 @@ impl AuditLog {
         Ok((filtered, total))
     }
 
-    /// Recover a committed command decision or the latest decision on a visible action.
-    /// Unsolicited traffic with a copied ID never contributes a decision.
+    /// Recover a committed decision or a prior run's unresolved dispatch intent.
+    /// Use the gateway's shared startup handle. Opening a new handle establishes
+    /// a new run boundary. Unsolicited requests never contribute a decision.
     pub fn command_decision(
         &self,
         project: &str,
@@ -188,19 +197,46 @@ impl AuditLog {
         let row = self
             .lock()?
             .query_row(
-                "SELECT id, json_extract(payload, '$.decision') FROM audit_log
-             WHERE kind='MachineCommand' AND json_type(payload, '$.decision')='object'
+                "SELECT id, payload FROM audit_log
+             WHERE kind='MachineCommand'
+               AND (json_type(payload,'$.decision')='object' OR
+                    (id <= ?5 AND json_type(payload,'$.dispatch_intent')='object'
+                     AND json_extract(payload,'$.stage')='authorization'
+                     AND json_extract(payload,'$.reason')='allowed'))
                AND json_extract(payload,'$.project_id')=?1
                AND json_extract(payload,'$.view_id')=?2
                AND json_extract(payload,'$.action')=?3
                AND (?4 IS NULL OR json_extract(payload,'$.request_id')=?4)
              ORDER BY id DESC LIMIT 1",
-                params![project, view, action, request],
+                params![project, view, action, request, self.opened_through],
                 |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
             )
             .optional()?;
-        row.map(|(id, json)| Ok((u64::try_from(id)?, serde_json::from_str(&json)?)))
-            .transpose()
+        row.map(|(id, json)| {
+            let status = match serde_json::from_str::<AuditEvent>(&json)? {
+                AuditEvent::MachineCommand {
+                    decision: Some(status),
+                    ..
+                } => *status,
+                AuditEvent::MachineCommand {
+                    request_id,
+                    action,
+                    dispatch_intent: Some(intent),
+                    ..
+                } => CommandStatus {
+                    request_id,
+                    action,
+                    outcome: CommandOutcome::Timeout,
+                    reason: "gateway_interrupted".into(),
+                    requested: intent.requested,
+                    accepted: None,
+                    unit: intent.unit,
+                },
+                _ => anyhow::bail!("invalid command audit record"),
+            };
+            Ok((u64::try_from(id)?, status))
+        })
+        .transpose()
     }
 
     /// Drop entries older than the retention cutoff.
@@ -256,10 +292,10 @@ fn init_schema(conn: &Connection, mac: &AuditMac) -> anyhow::Result<()> {
         );
         CREATE INDEX IF NOT EXISTS idx_audit_ts_user ON audit_log(ts_ms, user);
         CREATE INDEX IF NOT EXISTS idx_audit_kind ON audit_log(kind, ts_ms);
-        CREATE INDEX IF NOT EXISTS idx_command_view ON audit_log(
+        CREATE INDEX IF NOT EXISTS idx_command_history ON audit_log(
             json_extract(payload,'$.project_id'), json_extract(payload,'$.view_id'),
             json_extract(payload,'$.action'), id)
-            WHERE kind='MachineCommand' AND json_type(payload,'$.decision')='object';
+            WHERE kind='MachineCommand';
         CREATE UNIQUE INDEX IF NOT EXISTS idx_command_decision ON audit_log(json_extract(payload,'$.request_id'))
             WHERE kind='MachineCommand' AND json_type(payload,'$.decision')='object';",
     )?;

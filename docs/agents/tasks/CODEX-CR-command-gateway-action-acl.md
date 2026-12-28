@@ -82,6 +82,14 @@ Tracing a rejected 15 rpm request on Windows showed that the Rockwell driver ret
 
 The held-reply test and simulator restart test passed together three consecutive times. The gateway command scenario passed 15 consecutive runs during compilation. Windows locked the running simulator during the initial workspace build attempt. After it exited, the full Rust suite passed 357 tests with simulator checks enabled. The ignored authenticated CLI publication and rollback test passed separately. Workspace build, documentation, formatting and strict Clippy passed. The physical Automated Cell 1 test was skipped. Hardware timing remains unverified and the cause of the earlier WebSocket message timeout remains open.
 
+### 2026-12-28 22:17  codex [GPT-6]
+
+The gateway records dispatch intent on an allowed authorization after claiming the equipment. The claim extends through the result commit. On reopening the audit log, lookup and watch derive an interrupted status for a retained intent without a decision. Live intents and earlier rows without an intent are excluded. No synthetic result or automatic retry. See [gateway interruption](../../machine-commands.md#gateway-interruption-during-dispatch).
+
+The original gateway returned unknown_request after the Modbus simulator applied Start and the relay withheld its successful reply. The audit regression also caught a missing interrupted ID. A later process test timed out before the reply reached the relay. A paused-clock regression reproduced a suspended Modbus poll blocking direct reads. The in-flight read now runs independently with the same deadline. The exact cause of the original run's timeout was not captured.
+
+Five consecutive Windows process checks verified a single write, two restarts, a rejected old ID and stable lookup and watch results. Three Chrome checks confirmed Operator lookup and read-only Viewer recovery. Twelve separate Rockwell command runs passed during concurrent testing before the Modbus change and three more passed after it. The earlier Rockwell timeout remains unexplained. The setpoint test verifies that only the valid 15 rpm intent is retained for a scaled write of 31. No PLC or power loss test.
+
 ## Claude review
 
 ## Verdict

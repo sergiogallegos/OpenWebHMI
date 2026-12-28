@@ -6,7 +6,7 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
-use openwebhmi_audit_log::AuditLog;
+use openwebhmi_audit_log::{AuditEvent, AuditLog, AuditQuery};
 use openwebhmi_auth::{Role, SessionManager, UserStore};
 use openwebhmi_gateway::{project, server, sim_provider};
 use openwebhmi_project_store::ProjectStore;
@@ -945,6 +945,23 @@ poll_rate_ms=100
         TagValue::Real(21.0)
     );
     let reopened_audit = AuditLog::open(audit_path, 30, audit_key).unwrap();
+    // Only the confirmed, in-range request can become an interrupted setpoint.
+    // Recovery needs engineering units even though the driver wrote the scaled value.
+    let (entries, _) = reopened_audit.query(&AuditQuery::default()).unwrap();
+    let intents: Vec<_> = entries
+        .into_iter()
+        .filter_map(|entry| match entry.kind {
+            AuditEvent::MachineCommand {
+                action,
+                dispatch_intent: Some(intent),
+                ..
+            } if action == "machine.speed" => Some(intent),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(intents.len(), 1);
+    assert_eq!(intents[0].requested, Some(15.0));
+    assert_eq!(intents[0].unit.as_deref(), Some("rpm"));
     assert_eq!(
         reopened_audit
             .command_decision(id, "machine", "machine.start", Some(start_id))

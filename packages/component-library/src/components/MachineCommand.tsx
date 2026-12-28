@@ -1,6 +1,6 @@
 import type { ComponentDefinition, MachineAction } from "../types";
 import { useContext, useEffect, useState } from "react";
-import { observedDecision, stationCommandIcons, StationControls } from "./Station";
+import { observedDecision, stationCommandIcons, StationControls, uncertainCommandDetail } from "./Station";
 
 export interface MachineCommandProps {
   label: string;
@@ -65,15 +65,11 @@ export const MachineCommand: ComponentDefinition<MachineCommandProps> = {
     }
     const reason = disabledReason();
     const result = action?.result;
-    const detail =
-      result === "timeout" || result === "unknown"
-        ? "Check actual state"
-        : result === "rejected"
-          ? action?.detail?.replace(/_/g, " ")
-          : undefined;
+    // Compact command bars reserve only two lines before clipping the status.
     const outcome = [
+      (result === "timeout" || result === "unknown") && uncertainCommandDetail(action?.detail),
       result && `Request ${result}`,
-      detail,
+      result === "rejected" && action?.detail?.replace(/_/g, " "),
       action?.requestId,
       action?.observed && observedDecision(action.observed),
     ].filter(Boolean).join(" · ");

@@ -149,6 +149,8 @@ the build-script change alone does not prove offline editor operation.
 
 92. Repeat the [signal freshness check](../../docs/gateway-drivers.md#monitor-signal-freshness) with Gauge and ProgressBar bound through `value` and Indicator bound through `state`. With both widget packs, verify that bound displays show **UNAVAILABLE** until the first sample. Confirm zero, **STALE** on expiry, **BAD** on disconnect, then zero again after recovery. Check that the needle and fill disappear during loss, the Indicator's accessible name matches the visible status and unbound controls keep their configured values.
 
+93. With an isolated simulator, [interrupt the gateway during a command](../../docs/machine-commands.md#gateway-interruption-during-dispatch). Keep Runtime open. After reconnect, verify the original request ID, **Outcome unknown** and **Gateway interrupted** in the command details. Check that actual feedback comes from the simulator and only one command was sent. Open the same view as a Viewer and verify that the observed outcome appears without write access.
+
 ## Resolve screen edits
 
 In editable projects Designer keeps a separate save queue for each screen.

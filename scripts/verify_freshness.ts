@@ -1,14 +1,11 @@
 // Node 24+. Build openwebhmi-gateway and sim-modbus before running this script.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { on, once } from "node:events";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createConnection, createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { createInterface } from "node:readline";
-import { stripVTControlCharacters } from "node:util";
+import { join } from "node:path";
+import { loopbackFixture } from "./loopback_fixture.ts";
 
 const browser = process.argv[2] === "--browser";
 assert.equal(process.argv.length, browser ? 3 : 2, "Usage: node scripts/verify_freshness.ts [--browser]");
@@ -20,14 +17,7 @@ const path = "cell/ready";
 const reference = "reference/ready";
 const zero = { type: "int", value: 0 };
 const signal = AbortSignal.timeout(180_000);
-const environment = {
-  SystemRoot: process.env.SystemRoot, PATH: process.env.PATH,
-  TEMP: work, TMP: work, NO_COLOR: "1", RUST_LOG: "info",
-};
-const credentials = {
-  OPENWEBHMI_JWT_SECRET: randomBytes(32).toString("hex"),
-  OPENWEBHMI_AUDIT_HMAC_KEY: randomBytes(32).toString("hex"),
-};
+const { start, reader } = loopbackFixture(work, signal);
 
 function configure(port: number) {
   mkdirSync(join(project, "views"), { recursive: true });
@@ -67,37 +57,6 @@ driver = "${id}"
 address = "1/holding/0:1:u16"
 ${id === "cell" ? "[tags.history]\nrate_ms = 1\ndeadband = 1.0" : ""}
 `).join(""));
-}
-
-async function start(name: string, marker: string, args: string[] = []) {
-  const binary = resolve(process.env.CARGO_TARGET_DIR ?? "target", "debug",
-    name + (process.platform === "win32" ? ".exe" : ""));
-  const child = spawn(binary, ["--bind", host + ":0", ...args], {
-    cwd: work, windowsHide: true, signal,
-    env: name === "sim-modbus" ? environment : { ...environment, ...credentials },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  child.stderr.resume();
-  const exited = new Promise<void>(done => child.once("close", () => done()));
-  const stop = async () => { child.kill(); await exited; };
-  let password = "";
-  try {
-    const port = await new Promise<number>((ready, reject) => {
-      child.on("error", reject);
-      child.once("exit", () => reject(Error(name + " exited before readiness")));
-      createInterface({ input: child.stdout }).on("line", raw => {
-        const line = stripVTControlCharacters(raw);
-        if (line.includes("generated first-run admin password"))
-          password = line.match(/password=(\S+)/)?.[1] ?? "";
-        const match = line.match(/127\.0\.0\.1:(\d+)/);
-        if (line.includes(marker) && match) ready(Number(match[1]));
-      });
-    });
-    return { port, password, stop };
-  } catch (error) {
-    await stop();
-    throw error;
-  }
 }
 
 // Withhold real simulator replies on both TCP connections. Neither endpoint is disconnected.
@@ -158,8 +117,8 @@ async function restartFrozen() {
   }
   accepted = 0;
   const held = freeze();
-  gateway = await start("openwebhmi-gateway", "gateway listening", [
-    "--data-dir", data, "--project", join(project, "project.toml"),
+  gateway = await start("openwebhmi-gateway", [
+    "--project", join(project, "project.toml"),
   ]);
   if (password) assert(!gateway.password, "Restart unexpectedly initialized new users");
   else password = gateway.password;
@@ -167,23 +126,6 @@ async function restartFrozen() {
   await held;
   assert.equal(accepted, 2);
   return "ws://" + host + ":" + gateway.port;
-}
-
-async function reader(url: string) {
-  const socket = new WebSocket(url);
-  await once(socket, "open", { signal });
-  const messages = on(socket, "message", { signal, close: ["close"] });
-  const send = (message: object) => socket.send(JSON.stringify(message));
-  async function next() {
-    const event = await messages.next();
-    assert(!event.done, "Reader disconnected");
-    const message = JSON.parse(event.value[0].data);
-    if (message.kind === "error") throw Error("Gateway error " + message.code);
-    return message;
-  }
-  send({ kind: "auth.login", username: "admin", password });
-  assert((await next()).session_token, "Login failed");
-  return { send, next, close: () => socket.close() };
 }
 
 type Reader = Awaited<ReturnType<typeof reader>>;
@@ -200,7 +142,7 @@ const expectedHistory: { quality: string; ts_ms: number; value: typeof zero }[] 
 
 async function exercise(boot: number) {
   const url = await restartFrozen();
-  const active = await reader(url);
+  const active = await reader(url, "admin", password);
   let late: Reader | undefined;
   try {
     active.send({ kind: "tag.subscribe", paths: [path] });
@@ -219,7 +161,7 @@ async function exercise(boot: number) {
     assert.equal(stale.quality, "stale");
     assert.equal(stale.driver_ts_ms, good.driver_ts_ms);
     assert(stale.ts > good.ts);
-    late = await reader(url);
+    late = await reader(url, "admin", password);
     late.send({ kind: "tag.subscribe", paths: [path, reference] });
     assert.deepEqual(await sample(late), stale);
     assert.equal((await sample(late, reference)).quality, "good");
@@ -261,7 +203,7 @@ async function exercise(boot: number) {
 }
 
 try {
-  simulator = await start("sim-modbus", "sim-modbus listening");
+  simulator = await start("sim-modbus");
   relay.listen(0, host);
   await once(relay, "listening", { signal });
   const address = relay.address();

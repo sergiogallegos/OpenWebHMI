@@ -955,6 +955,42 @@ function expectBadQuality(element: HTMLElement) {
 }
 
 describe("Machine controls", () => {
+  it("leads a compact command with the unknown outcome and retains independent actual state", () => {
+    const command = componentRegistry.MachineCommand;
+    const interrupted: MachineAction = { request: vi.fn(), requestId: "original",
+      result: "timeout", detail: "gateway_interrupted" };
+    render(<command.Render props={command.defaultProps}
+      bindings={{ permitted: goodBool, actual: bound({ type: "bool", value: false }, "good") }}
+      context={{ ...runtimeContext, connected: true, machineActions: new Map([["machine.start", interrupted]]) }} />);
+    const button = screen.getByRole("button", { name: "Start" });
+    expect(button.querySelector(".ow-command-status")?.textContent).toMatch(/^Outcome unknown/);
+    expect(button.getAttribute("aria-description")).toContain("Gateway interrupted");
+    expect(button.title).toContain("original");
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it.each(["own", "watched"])("explains an interrupted %s setpoint independently of feedback", (source) => {
+    const command = componentRegistry.MachineCommand;
+    const request = vi.fn();
+    const action: MachineAction = source === "own" ? {
+      request, result: "timeout", detail: "gateway_interrupted", requestId: "original",
+      requested: 25, unit: "rpm", setpoint: { min: 0, max: 50, scale: 2, offset: 10, unit: "rpm" },
+    } : {
+      request, unavailable: "Read only", observed: { kind: "command.status", action: "pump.speed",
+        request_id: "original", outcome: "timeout", reason: "gateway_interrupted", requested: 25, unit: "rpm" },
+    };
+    render(<command.Render props={{ ...command.defaultProps, action: "pump.speed" }}
+      bindings={{ permitted: goodBool, actual: bound({ type: "real", value: 40 }, "good") }}
+      context={{ ...runtimeContext, connected: true, machineActions: new Map([["pump.speed", action]]) }} />);
+    const status = screen.getByRole("status");
+    expect(status.textContent).toContain("Outcome unknown · Check actual state · Gateway interrupted");
+    expect(status.textContent).toContain("original");
+    expect(screen.getByText(source === "own" ? "Actual 15 rpm" : "Actual 40 raw")).toBeTruthy();
+    expect(screen.getByText(/Requested 25 rpm/)).toBeTruthy();
+    expect(screen.queryByText(/accepted/i)).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("keeps a local decision and the latest watched station decision visible together", () => {
     const observed = { kind: "command.status", action: "machine.stop", request_id: "remote",
       outcome: "rejected", reason: "not_permitted" } as const;

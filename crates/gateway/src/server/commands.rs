@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use anyhow::{Context, ensure};
-use openwebhmi_audit_log::{AuditEvent, AuditLog};
+use openwebhmi_audit_log::{AuditEvent, AuditLog, CommandIntent};
 use openwebhmi_auth::{Permission, Role, VerifiedSession};
 use openwebhmi_driver_api::TagAddress;
 use openwebhmi_project_store::{BindingSource, Component, Project, ProjectStore, View};
@@ -606,7 +606,10 @@ impl Connection<'_> {
         request: &CommandRequest,
         input: Option<&SetpointRequest>,
     ) -> anyhow::Result<&'static str> {
-        let record = |stage: &str, reason: &str, decision: Option<CommandStatus>| {
+        let record = |stage: &str,
+                      reason: &str,
+                      intent: Option<CommandIntent>,
+                      decision: Option<CommandStatus>| {
             let audit = policy.audit.clone();
             let actor = self.session.map(|session| session.username.clone());
             let user = self.session.map(|session| session.user_id.clone());
@@ -618,9 +621,10 @@ impl Connection<'_> {
                 action: request.action.chars().take(128).collect(),
                 stage: stage.into(),
                 reason: reason.into(),
+                dispatch_intent: intent.map(Box::new),
                 decision: decision.map(Box::new),
             };
-            tokio::task::spawn_blocking(move || audit.append(actor, user, Some(ip), event))
+            move || audit.append(actor, user, Some(ip), event)
         };
         let grant = offer.filter(|current| {
             !current.id.is_empty()
@@ -650,35 +654,45 @@ impl Connection<'_> {
                 .map(|driver| driver.dispatch(write))
                 .ok_or("offline")
         });
-        record("request", "received", None).await??;
-        let reason =
-            if let (Some(current), Some(action), Some(prepared)) = (grant, action, prepared) {
-                if self.authorized(grant, action).await {
-                    record("authorization", "allowed", None).await??;
+        tokio::task::spawn_blocking(record("request", "received", None, None)).await??;
+        let mut ownership = None;
+        let reason = if let (Some(current), Some(action), Some(prepared)) =
+            (grant, action, prepared)
+        {
+            if self.authorized(grant, action).await {
+                // Only a validated, claimed offer can leave an unresolved
+                // dispatch intent. The future still checks its original deadline.
+                let claimed = prepared.and_then(|dispatch| {
                     if !self.current(grant) {
-                        "authorization_changed"
-                    } else {
-                        match prepared {
-                            Err(reason) => reason,
-                            Ok(dispatch) => match current
-                                .epochs
-                                .get(&request.action)
-                                .ok_or("stale_offer")
-                                .and_then(|epoch| Ownership::acquire(&action.epoch, *epoch))
-                            {
-                                Ok(_lease) => dispatch.await,
-                                Err(reason) => reason,
-                            },
-                        }
+                        return Err("authorization_changed");
                     }
-                } else {
-                    record("authorization", "denied", None).await??;
+                    let epoch = current.epochs.get(&request.action).ok_or("stale_offer")?;
+                    ownership = Some(Ownership::acquire(&action.epoch, *epoch)?);
+                    Ok(dispatch)
+                });
+                let intent = claimed.is_ok().then(|| CommandIntent {
+                    requested: input.map(|value| value.value),
+                    unit: input.map(|value| value.unit.clone()),
+                });
+                tokio::task::spawn_blocking(record("authorization", "allowed", intent, None))
+                    .await??;
+                if !self.current(grant) {
                     "authorization_changed"
+                } else {
+                    match claimed {
+                        Err(reason) => reason,
+                        Ok(dispatch) => dispatch.await,
+                    }
                 }
             } else {
-                record("authorization", "denied", None).await??;
-                "not_authorized"
-            };
+                tokio::task::spawn_blocking(record("authorization", "denied", None, None))
+                    .await??;
+                "authorization_changed"
+            }
+        } else {
+            tokio::task::spawn_blocking(record("authorization", "denied", None, None)).await??;
+            "not_authorized"
+        };
         let input =
             input.filter(|_| action.is_some_and(|action| action.definition.setpoint.is_some()));
         let decision = grant.map(|_| CommandStatus {
@@ -694,7 +708,14 @@ impl Connection<'_> {
                 .filter(|value| valid_unit(&value.unit))
                 .map(|value| value.unit.clone()),
         });
-        record("result", reason, decision).await??;
+        let finish = record("result", reason, None, decision);
+        // Cancellation must not release the equipment while its result is
+        // still being journaled. A later dispatch could otherwise appear first.
+        tokio::task::spawn_blocking(move || {
+            let _ownership = ownership;
+            finish()
+        })
+        .await??;
         Ok(reason)
     }
 
