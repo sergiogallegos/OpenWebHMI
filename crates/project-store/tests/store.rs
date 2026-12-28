@@ -527,6 +527,64 @@ fn sample_view() -> View {
 }
 
 #[test]
+fn draft_review_excludes_rollback_and_refuses_scripted_projects() {
+    let directory = tempdir().unwrap();
+    let store = ProjectStore::open(directory.path()).unwrap();
+    store
+        .save_artifact("demo", ArtifactKind::ProjectMeta, meta_body())
+        .unwrap();
+    let mut screen = sample_view();
+    screen.root.children.clear();
+    store
+        .save_artifact(
+            "demo",
+            ArtifactKind::View {
+                id: screen.id.clone(),
+            },
+            json!(screen),
+        )
+        .unwrap();
+    let version = store.load("demo").unwrap().version;
+    screen.title = "Updated".into();
+    store
+        .revise(
+            "demo",
+            "author",
+            RevisionAction::Stage,
+            version,
+            0,
+            Some(vec![screen]),
+        )
+        .unwrap();
+    let published = store
+        .revise("demo", "admin", RevisionAction::Publish, version, 1, None)
+        .unwrap();
+    assert!(published.previous.is_some());
+    let review = |id| store.revise_draft(id, "author", RevisionAction::Review, 0, 0, None);
+    let draft = review("demo").unwrap();
+    assert!(draft.previous.is_none());
+    assert_eq!(draft.generation, published.generation);
+
+    store
+        .save_artifact("scripted", ArtifactKind::ProjectMeta, meta_body())
+        .unwrap();
+    store
+        .save_artifact(
+            "scripted",
+            ArtifactKind::Script {
+                id: "sample".into(),
+            },
+            json!({"id":"sample","path":"sample.py","enabled":false,"triggers":[]}),
+        )
+        .unwrap();
+    assert_eq!(store.load("scripted").unwrap().scripts.len(), 1);
+    assert_eq!(
+        review("scripted").unwrap_err().to_string(),
+        "permission denied"
+    );
+}
+
+#[test]
 fn unindexed_project_migrates_and_failed_journal_commit_preserves_draft() {
     let dir = tempdir().unwrap();
     let root = dir.path().join("legacy");

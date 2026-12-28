@@ -9,6 +9,33 @@ import { GatewayCell } from "../packml/GatewayCell";
 import { GatewayPlant } from "../cooling/GatewayPlant";
 import { Viewer } from "../cnc/Viewer";
 
+it("keeps DraftAuthor out of Runtime and allows clearing an existing draft session", async () => {
+  const connect = vi.spyOn(GatewayClient.prototype, "connect").mockImplementation(() => {});
+  vi.spyOn(GatewayClient.prototype, "login").mockResolvedValue({
+    kind: "auth.result", session_token: "temporary", user_id: "author", roles: ["DraftAuthor"], error: null,
+  });
+  try {
+    render(<App />);
+    await act(async () => { fireEvent.submit(screen.getByLabelText("Password").closest("form")!); });
+    expect(connect).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("DraftAuthor");
+    expect(localStorage.getItem("openwebhmi.sessionToken")).toBeNull();
+    cleanup();
+    localStorage.setItem("openwebhmi.sessionToken", "existing");
+    localStorage.setItem("openwebhmi.identity", JSON.stringify({ name: "author", roles: ["DraftAuthor"] }));
+    render(<App />);
+    expect(connect).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert").textContent).toContain("DraftAuthor");
+    fireEvent.click(screen.getByRole("button", { name: "Log out" }));
+    expect(localStorage.getItem("openwebhmi.sessionToken")).toBeNull();
+    expect(screen.getByLabelText("Password")).toBeTruthy();
+  } finally {
+    cleanup();
+    localStorage.clear();
+    vi.restoreAllMocks();
+  }
+});
+
 it.each([
   ["PackML", GatewayCell], ["Cooling", GatewayPlant], ["CNC", Viewer],
 ] as const)("returns the connected %s to sign-in after revocation", async (_, Monitor) => {

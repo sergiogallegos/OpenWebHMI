@@ -2,17 +2,20 @@ import { useEffect, useState } from "react";
 import type { AuthUser } from "@openwebhmi/protocol";
 import type { DesignerClient } from "../lib/designerClient";
 
-const ROLES = ["Administrator", "Designer", "Operator", "Viewer"];
+const ROLES = ["Administrator", "Designer", "Operator", "Viewer", "DraftAuthor"];
 
 type UserAdminProps = {
   client: DesignerClient;
 };
 
 export function UserAdmin({ client }: UserAdminProps) {
-  const [users, setUsers] = useState<AuthUser[]>([]);
+  const [users, setUsers] = useState<AuthUser[]>();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [roles, setRoles] = useState<string[]>(["Viewer"]);
+  const [selection, setSelection] = useState<{ userId?: string; roles: string[] }>();
+  const existing = users?.find(user => user.username === username);
+  const roles = selection && selection.userId === existing?.id
+    ? selection.roles : existing?.roles ?? ["Viewer"];
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -27,7 +30,7 @@ export function UserAdmin({ client }: UserAdminProps) {
       setUsers(await client.upsertUser(username, password || null, roles));
       setUsername("");
       setPassword("");
-      setRoles(["Viewer"]);
+      setSelection(undefined);
     } catch (error) {
       setError(error instanceof Error ? error.message : String(error));
     }
@@ -46,7 +49,7 @@ export function UserAdmin({ client }: UserAdminProps) {
     <section style={styles.panel} aria-label="User administration">
       <h2 style={styles.title}>Users</h2>
       <div style={styles.list}>
-        {users.map((user) => (
+        {users?.map((user) => (
           <div key={user.id} style={styles.userRow}>
             <div>
               <strong>{user.username}</strong>
@@ -80,21 +83,24 @@ export function UserAdmin({ client }: UserAdminProps) {
               <input
                 type="checkbox"
                 checked={roles.includes(role)}
+                disabled={!users || (role !== "DraftAuthor" && roles.includes("DraftAuthor"))}
                 onChange={(event) => {
-                  setRoles((current) =>
-                    event.currentTarget.checked
-                      ? [...current, role]
-                      : current.filter((item) => item !== role),
-                  );
+                  const next = event.currentTarget.checked
+                    ? role === "DraftAuthor" ? [role] : [...roles, role]
+                    : roles.filter(item => item !== role);
+                  setSelection({ userId: existing?.id, roles: next });
                 }}
               />
               {role}
             </label>
           ))}
         </div>
+        {roles.includes("DraftAuthor") && (
+          <small>DraftAuthor can only pull and stage screen revisions. Clear it to choose other roles.</small>
+        )}
         <button
           type="button"
-          disabled={!username || roles.length === 0}
+          disabled={!users || !username || roles.length === 0}
           style={styles.button}
           onClick={() => void save()}
         >

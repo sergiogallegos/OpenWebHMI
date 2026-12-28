@@ -153,6 +153,8 @@ the build-script change alone does not prove offline editor operation.
 
 94. Open **All states** in a simulated AlarmTable as an Operator and a Viewer. Set **Clear retention ms** to 5000. Acknowledge an older normalized trip while a recurrence remains active. Change the recurrence's quality while the cleared row is visible. Verify each browser removes the completed row five seconds after receiving the clear, even if the gateway clock differs. Repeat with the row pinned and check that unpinning starts a new five-second interval. The Viewer cannot acknowledge either trip.
 
+95. As Administrator on an isolated gateway, enter a new username and password in **Users**. Select **DraftAuthor** and verify that all other roles clear and become unavailable. Save the account, enter its username again and verify that only **DraftAuthor** is selected. Sign in with this account in a second browser and verify that Runtime, Designer and live inspection refuse access. Use the CLI to pull and stage a screen revision. Check that the Operator still sees the published screen after a reload.
+
 ## Resolve screen edits
 
 In editable projects Designer keeps a separate save queue for each screen.

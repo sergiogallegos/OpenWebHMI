@@ -335,7 +335,7 @@ On Unix the store also attempts to sync the containing directory. Some filesyste
 
 ### 4.9 Auth (`crates/auth`)
 
-- v1: username/password (bcrypt), session tokens (JWT), 4 built-in roles: `Administrator, Designer, Operator, Viewer`.
+- Local accounts use bcrypt passwords and JWT sessions. The built-in roles are `Administrator`, `Designer`, `Operator`, `Viewer` and [`DraftAuthor`](screen-revisions.md#give-an-agent-draft-access). Assign DraftAuthor alone for CLI screen review and staging on the configured project.
 - Per-project role bindings and per-view ACLs.
 - Gateway accepts `Authorization`-equivalent WebSocket query tokens (`?token=<jwt>`) after `auth.login`; every non-login, non-ping message is checked server-side.
 - First run creates `admin` and logs a generated password once with `ROTATE THIS IMMEDIATELY`; `--admin-password` is for scripted bootstrap.

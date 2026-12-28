@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-27
-last-update: 2026-12-27 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-DZ — Synchronize Designer drafts with external project edits
@@ -151,6 +151,14 @@ Designer compares original, local and incoming text by view and component ID. An
 ### 2026-12-27 23:51  codex [GPT-6]
 
 Added an explicit review after reconnect. On access loss, the panel hides edits until the original authorized account returns. Windows passed 68 Designer tests, workspace typechecks and tests, and four affected builds. The recovery regression failed before implementation in frontend tests. Three final Chrome 159 runs with `node scripts/test_screen_sessions.ts` exercised two accounts, independent and overlapping edits, stale choice invalidation, TCP loss and invalid sessions after test-key rotation. An account with identical credentials and a different user ID could not restore edits. One extra attempt overlapped a rebuild and lost dist/index.html. Reruns used a completed build. No pre-change browser bundle was available. Reload still loses unsaved text and new published versions require manual recovery.
+
+### 2026-12-28 23:04  codex [GPT-6]
+
+Designer user administration supports DraftAuthor as an exclusive role
+and preserves existing assignments on password changes. Runtime, Designer
+and live inspection explain the access restriction. The draft slot remains
+shared. A fresh pull can replace another author's changes after review.
+See DR for Operator reload checks.
 
 ## Claude review
 

@@ -13,6 +13,8 @@ pub enum Role {
     Administrator,
     /// Project author who cannot manage users.
     Designer,
+    /// Review and stage screens for the deployed project without runtime access.
+    DraftAuthor,
     /// Runtime operator.
     Operator,
     /// Read-only runtime user.
@@ -20,10 +22,19 @@ pub enum Role {
 }
 
 impl Role {
+    /// Draft authors must use a dedicated account, even when other roles only grant reads.
+    pub fn valid_assignment(roles: &[Role]) -> bool {
+        !roles.is_empty() && (roles.len() == 1 || !roles.contains(&Role::DraftAuthor))
+    }
+
     /// Return true when this role grants `permission`.
     pub fn allows(self, permission: Permission) -> bool {
         match permission {
-            Permission::ReadTags | Permission::ReadViews => true,
+            Permission::ReadTags | Permission::ReadViews => self != Role::DraftAuthor,
+            Permission::StageRevision => matches!(
+                self,
+                Role::Administrator | Role::Designer | Role::DraftAuthor
+            ),
             Permission::WriteTags => {
                 matches!(self, Role::Administrator | Role::Designer | Role::Operator)
             }
@@ -39,6 +50,7 @@ impl Role {
         match self {
             Role::Administrator => "Administrator",
             Role::Designer => "Designer",
+            Role::DraftAuthor => "DraftAuthor",
             Role::Operator => "Operator",
             Role::Viewer => "Viewer",
         }
@@ -58,6 +70,7 @@ impl FromStr for Role {
         match value {
             "Administrator" => Ok(Role::Administrator),
             "Designer" => Ok(Role::Designer),
+            "DraftAuthor" => Ok(Role::DraftAuthor),
             "Operator" => Ok(Role::Operator),
             "Viewer" => Ok(Role::Viewer),
             _ => Err(RoleParseError(value.to_string())),
@@ -74,6 +87,8 @@ pub enum Permission {
     WriteTags,
     /// Read view definitions.
     ReadViews,
+    /// Review and stage unpublished screens within the authorized project.
+    StageRevision,
     /// Author project artifacts.
     AuthorProject,
     /// Manage local users.

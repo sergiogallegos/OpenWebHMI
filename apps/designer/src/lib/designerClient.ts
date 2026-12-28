@@ -266,6 +266,8 @@ export class DesignerClient {
         if (parsed.kind === "auth.result") {
           if (!parsed.session_token || !parsed.user_id || parsed.error)
             return finish(new Error(parsed.error ?? "login failed"));
+          if (parsed.roles.includes("DraftAuthor"))
+            return finish(new Error("DraftAuthor can only pull and stage screen revisions. Use the CLI."));
           if (this.actor && parsed.user_id !== this.actor.id)
             return finish(new Error("Sign in with the original account."));
           if (

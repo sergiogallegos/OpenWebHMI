@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-29
-last-update: 2026-12-26 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-ED — Add target-aware project publishing and offline deployment
@@ -98,6 +98,14 @@ The [monitor workflow](../../application-deployment.md#deploy-read-only-modbus-m
 ### 2026-12-26 20:50  codex [GPT-6]
 
 Verified [Linux Python-only publication](../../python-environments.md#publish-and-roll-back-live-on-linux) against prepared revisions in a private local store. Runtime and browser Designer kept the report dialog open across publication and rollback in three Chromium trials. Refresh showed the changed title and then the original title. The CLI exercised the revised calculation. This uses OS owner authorization on the gateway host. Full application replacement, remote deployment and hardware remain open.
+
+### 2026-12-28 23:04  codex [GPT-6]
+
+Verified the screen activation boundary with a separate DraftAuthor and
+administrator in the Windows pilot. The administrator session compared the
+complete staged screens before publishing and restored the original version
+of the text through rollback. See DR for the journal checks. This exercise
+did not cover full application deployment or clean-host restore.
 
 ## Claude review
 

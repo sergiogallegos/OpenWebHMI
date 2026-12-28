@@ -3,6 +3,8 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import type { GatewayClient } from "../gatewayClient";
 
+export const draftOnlyMessage = "DraftAuthor can pull and stage screen revisions only. Sign in with a Runtime account.";
+
 type LoginProps = {
   client: GatewayClient;
   initialUser?: string;
@@ -27,6 +29,10 @@ export function Login({ client, onAuthenticated, initialUser = "admin", portable
       const result = await client.login(username, password);
       if (!result.session_token) {
         setError(result.error ?? "Login failed");
+        return;
+      }
+      if (result.roles.includes("DraftAuthor")) {
+        setError(draftOnlyMessage);
         return;
       }
       onAuthenticated(result.session_token, { name: username, roles: result.roles });

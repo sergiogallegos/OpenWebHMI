@@ -85,8 +85,9 @@ export async function runRevocation({ url, project, view, password, signal, demo
     await demote();
     if (operator.isOpen()) operator.send(request);
     if (monitor.isOpen()) monitor.send(acknowledge);
+    // Rejection is unsolicited. Writing during teardown can reset the socket
+    // before the client receives auth.required on Windows.
     const reconnect = await connect(operator.token);
-    if (reconnect.isOpen()) reconnect.send(open);
     const results = await Promise.allSettled([
       operator.revoked(true), monitor.revoked(true), reconnect.revoked(false),
     ]);

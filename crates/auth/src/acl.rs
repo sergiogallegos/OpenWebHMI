@@ -18,7 +18,7 @@ pub fn can_write_in_view(roles: &[Role], acl: Option<&ViewAcl>) -> bool {
         .iter()
         .copied()
         .any(|role| role.allows(Permission::WriteTags));
-    if !role_allows_write {
+    if !Role::valid_assignment(roles) || !role_allows_write {
         return false;
     }
 

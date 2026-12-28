@@ -47,7 +47,7 @@ Accepted 2026-12-27 following the [capability review](../output/OpenWebHMI_Capab
 
 Keep the following work in the existing briefs.
 
-- **Delivery and access.** EY/BV cover clean Windows installation, kiosk and service restart. ED/BE must time a clean-host restore including identity, certificate references, journal and history. Test a draft-only agent account alongside human roles under DX/DY/DZ and DR/ED.
+- **Delivery and access.** EY/BV cover clean Windows installation, kiosk and service restart. ED/BE must time a clean-host restore including identity, certificate references, journal and history. The [draft-only screen pilot](screen-revisions.md#give-an-agent-draft-access) passed three Windows runs with CLI staging, administrator publication and rollback, an Operator browser and no simulator writes. Full application deployment remains separate.
 - **Reusable examples.** Instantiate the same VFD twice under EP. Use the cooling loop for quality gaps and a PackML or inspection cell for machine behavior. CD retains touch, units and accessible status.
 - **History and capacity.** Keep durability in DS, bounded queries in CG and load measurements in DT. Compare actual device requests with one and ten subscribers. Separately trial nine stations with 2,000 synthetic tags at 1,800 scheduled samples/s before filtering and 1, 5 and 20 clients. Measure historian admission independently. These are test inputs.
 
@@ -184,7 +184,7 @@ Deliverables:
   - `Trend` component (live + historical, multi-pen, zoom/pan).
 - **Auth:**
   - Login UI for runtime; admin UI for users/roles in designer.
-  - Roles: `Administrator, Designer, Operator, Viewer`.
+  - Roles include `Administrator`, `Designer`, `Operator`, `Viewer` and standalone `DraftAuthor`.
   - Per-view ACLs.
   - TLS via rustls (cert paths in gateway config).
 - **Scripting (CPython worker subprocesses):**

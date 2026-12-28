@@ -332,10 +332,10 @@ impl Reports {
 
     fn authorized(&self, session: &VerifiedSession, project: &str) -> bool {
         project == self.project
-            && session
-                .roles
-                .iter()
-                .any(|role| *role != Role::Viewer && self.config.roles.contains(role))
+            && session.roles.iter().any(|role| {
+                !matches!(role, Role::Viewer | Role::DraftAuthor)
+                    && self.config.roles.contains(role)
+            })
     }
 
     pub(crate) async fn route(

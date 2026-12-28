@@ -359,13 +359,21 @@ pub enum UserError {
     /// Roles list is empty.
     #[error("at least one role is required")]
     EmptyRoles,
+    /// A draft author cannot also hold another role.
+    #[error("DraftAuthor must be the only role")]
+    MixedDraftAuthor,
     /// SQLite lock is poisoned.
     #[error("user-store sqlite lock poisoned")]
     Poisoned,
 }
 
 fn parse_roles_json(json: &str) -> Result<Vec<Role>, rusqlite::Error> {
-    serde_json::from_str(json).map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))
+    let roles = serde_json::from_str::<Vec<Role>>(json)
+        .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
+    validate_roles(&roles).map_err(|err| {
+        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(err))
+    })?;
+    Ok(roles)
 }
 
 fn validate_username(username: &str) -> Result<(), UserError> {
@@ -384,6 +392,8 @@ fn validate_username(username: &str) -> Result<(), UserError> {
 fn validate_roles(roles: &[Role]) -> Result<(), UserError> {
     if roles.is_empty() {
         Err(UserError::EmptyRoles)
+    } else if !Role::valid_assignment(roles) {
+        Err(UserError::MixedDraftAuthor)
     } else {
         Ok(())
     }

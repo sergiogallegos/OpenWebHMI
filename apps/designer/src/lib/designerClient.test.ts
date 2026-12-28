@@ -37,6 +37,17 @@ function fixture() {
 }
 
 describe("Designer gateway transport", () => {
+  it("does not open the full Designer for DraftAuthor credentials", async () => {
+    const { client, sockets } = fixture();
+    const login = client.login("author", "test");
+    sockets[0].open();
+    sockets[0].receive({
+      kind: "auth.result", session_token: "temporary", user_id: "author", roles: ["DraftAuthor"],
+    });
+    await expect(login).rejects.toThrow(/DraftAuthor/);
+    expect(sockets[0].readyState).toBe(WebSocket.CLOSED);
+  });
+
   it("locks on session expiry and pins renewal to the same author ID", async () => {
     const { client, sockets } = fixture();
     const states: string[] = [];

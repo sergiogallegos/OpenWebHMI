@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-27
-last-update: 2026-12-27 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-DR — Add revision-checked drafts and atomic project publishing
@@ -87,6 +87,17 @@ Verified the CLI against a disposable authenticated gateway on Windows. The prev
 ### 2026-12-27 23:51  codex [GPT-6]
 
 Exercised authenticated read-only reconciliation before and after stage, on competing edits and after administrator activation and rollback. Three consecutive Windows runs of the project protocol suite passed. The lost reply was injected separately at a local WebSocket test peer. An observed content match does not prove the identity of the author. No PLC operations were involved in the revision test.
+
+### 2026-12-28 23:04  codex [GPT-6]
+
+Added the standalone DraftAuthor role. The gateway restricts it to the
+configured script-free project. The screen snapshot includes complete view
+trees and bindings. Review omits rollback content. Only administrators can
+publish or restore. Three Windows runs of
+`node scripts/verify_shared_pilot.ts --draft-browser` verified CLI staging,
+an unchanged Operator screen after reload, activation and rollback. The
+journal attributed Stage to draft-bot and both other changes to admin.
+Each run used a temporary Modbus simulator and recorded zero writes.
 
 ## Claude review
 

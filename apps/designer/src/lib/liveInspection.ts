@@ -188,6 +188,8 @@ export function useLiveInspection(view: View) {
           return disconnect(
             "Read-only login failed. Check credentials and gateway support.",
           );
+        if (message.roles.includes("DraftAuthor"))
+          return disconnect("DraftAuthor cannot inspect live tags. Sign in with a Viewer account.");
         authenticated = true;
         setStatus("live");
         return;

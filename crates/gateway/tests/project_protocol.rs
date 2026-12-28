@@ -6,7 +6,7 @@ use futures_util::{SinkExt, StreamExt};
 use openwebhmi_auth::{Role, SessionManager, UserStore};
 use openwebhmi_gateway::{project::DriverHandles, server};
 use openwebhmi_project_store::{ArtifactKind, ProjectStore};
-use openwebhmi_protocol::{ClientMessage, RevisionAction, ServerMessage, TagValue};
+use openwebhmi_protocol::{ClientMessage, CommandRequest, RevisionAction, ServerMessage, TagValue};
 use openwebhmi_tag_engine::TagStore;
 use tempfile::tempdir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -501,12 +501,10 @@ fn save_write_view(store: &ProjectStore, id: &str, role: &str, path: &str) {
     })).unwrap();
 }
 
-async fn send(
-    ws: &mut tokio_tungstenite::WebSocketStream<
-        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
-    >,
-    message: ClientMessage,
-) {
+type Client =
+    tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
+
+async fn send(ws: &mut Client, message: ClientMessage) {
     ws.send(Message::Text(
         serde_json::to_string(&message).unwrap().into(),
     ))
@@ -514,12 +512,17 @@ async fn send(
     .unwrap();
 }
 
-async fn next(
-    ws: &mut tokio_tungstenite::WebSocketStream<
-        tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>,
-    >,
-) -> ServerMessage {
-    let frame = timeout(Duration::from_secs(2), ws.next())
+async fn next(ws: &mut Client) -> ServerMessage {
+    next_with_deadline(ws, Duration::from_secs(2)).await
+}
+
+async fn account_result(ws: &mut Client) -> ServerMessage {
+    // Debug builds of bcrypt can exceed the ordinary protocol watchdog on shared hosts.
+    next_with_deadline(ws, Duration::from_secs(30)).await
+}
+
+async fn next_with_deadline(ws: &mut Client, limit: Duration) -> ServerMessage {
+    let frame = timeout(limit, ws.next())
         .await
         .expect("timed out waiting for message")
         .expect("socket closed")
@@ -603,6 +606,16 @@ async fn http_round_trip(addr: SocketAddr, request: &[u8], expected_status: &str
 #[tokio::test]
 #[ignore = "Requires OWHMI_TEST_CLI pointing to built owhmi"]
 async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
+    exercise_cli_publication(Role::Designer).await;
+}
+
+#[tokio::test]
+#[ignore = "Requires OWHMI_TEST_CLI pointing to built owhmi"]
+async fn draft_author_cli_stages_screens_for_admin_publication_and_rollback() {
+    exercise_cli_publication(Role::DraftAuthor).await;
+}
+
+async fn exercise_cli_publication(role: Role) {
     let cli = fs::canonicalize(std::env::var_os("OWHMI_TEST_CLI").unwrap()).unwrap();
     let gateway = tempdir().unwrap();
     let checkout = tempdir().unwrap();
@@ -621,10 +634,9 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
     let original = store.load("demo").unwrap();
     let users = UserStore::memory().unwrap();
     let password = "test-only-screen-editor";
-    users
-        .create_user("engineer", password, vec![Role::Designer])
-        .unwrap();
+    let engineer = users.create_user("engineer", password, vec![role]).unwrap();
     let sessions = SessionManager::new(b"cli-revision-test".to_vec(), Duration::from_secs(120));
+    let engineer_token = sessions.issue_user(&engineer).unwrap();
     let token = |role| role_token(&users, &sessions, role);
     let admin = token(Role::Administrator);
     let designer = token(Role::Designer);
@@ -642,7 +654,14 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
     // The password login creates another JWT with the same header and a new payload.
     let (jwt_header, _) = designer.split_once('.').unwrap();
     let assert_private = |text: &str| {
-        for secret in [password, jwt_header, &designer, &operator, &admin] {
+        for secret in [
+            password,
+            jwt_header,
+            &designer,
+            &operator,
+            &admin,
+            &engineer_token,
+        ] {
             assert!(!text.contains(secret), "Credential exposed by CLI");
         }
     };
@@ -675,7 +694,8 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
         assert_eq!(report["ok"], status == 0);
         report
     };
-    let author = [("OWHMI_TOKEN", designer.as_str())];
+    let diagnostics = [("OWHMI_TOKEN", designer.as_str())];
+    let author = [("OWHMI_TOKEN", engineer_token.as_str())];
     let denied = [("OWHMI_TOKEN", operator.as_str())];
     let login = [("OWHMI_USER", "engineer"), ("OWHMI_PASSWORD", password)];
     let version = original.version.to_string();
@@ -689,7 +709,7 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
         "0",
     ];
     assert_eq!(run(&collect, &denied, 2).await["code"], "gateway_auth");
-    let snapshot = run(&collect, &author, 0).await;
+    let snapshot = run(&collect, &diagnostics, 0).await;
     assert_eq!(snapshot["version"], original.version);
     assert_eq!(snapshot["signals"].as_array().unwrap().len(), 1);
     assert!(snapshot["signals"][0]["quality"].is_null());
@@ -697,9 +717,12 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
         assert!(!snapshot.to_string().contains(private));
     }
     collect[6] = "1";
-    assert_eq!(run(&collect, &author, 2).await["code"], "revision_conflict");
+    assert_eq!(
+        run(&collect, &diagnostics, 2).await["code"],
+        "revision_conflict"
+    );
     collect[2] = "other";
-    assert_eq!(run(&collect, &author, 2).await["code"], "gateway_auth");
+    assert_eq!(run(&collect, &diagnostics, 2).await["code"], "gateway_auth");
     assert_eq!(store.load("demo").unwrap().version, original.version);
     assert!(fs::read_dir(checkout.path()).unwrap().next().is_none());
     let pull = ["project", "pull", "demo", "--out", "draft.json"];
@@ -871,6 +894,15 @@ async fn authenticated_cli_stages_screens_for_admin_publication_and_rollback() {
 
 #[tokio::test]
 async fn authenticated_view_revisions_isolate_drafts_and_reject_stale_publish() {
+    exercise_view_revisions("Designer").await;
+}
+
+#[tokio::test]
+async fn draft_author_stages_without_publishing_or_operating() {
+    exercise_view_revisions("DraftAuthor").await;
+}
+
+async fn exercise_view_revisions(role: &str) {
     let root = tempdir().unwrap();
     let store = ProjectStore::open(root.path()).unwrap();
     seed_project(&store);
@@ -891,7 +923,6 @@ async fn authenticated_view_revisions_isolate_drafts_and_reject_stale_publish() 
     let users = UserStore::memory().unwrap();
     let token = |role| role_token(&users, &sessions, role);
     let admin = token(Role::Administrator);
-    let designer = token(Role::Designer);
     let operator = token(Role::Operator);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -900,12 +931,35 @@ async fn authenticated_view_revisions_isolate_drafts_and_reject_stale_publish() 
         TagStore::new(),
         Some(store.clone()),
         DriverHandles::new(),
-        server::AuthContext::new(users, sessions),
+        server::AuthContext::new(users, sessions).with_deployment_project("demo".into()),
     ));
     let connect = |token: String| connect_async(format!("ws://{addr}/?token={token}"));
-    let (mut author, _) = connect(designer).await.unwrap();
     let (mut publisher, _) = connect(admin).await.unwrap();
     let (mut runtime, _) = connect(operator).await.unwrap();
+    let password = "test-only-screen-author";
+    send(
+        &mut publisher,
+        ClientMessage::UserUpsert {
+            username: "author".into(),
+            password: Some(password.into()),
+            roles: vec![role.into()],
+        },
+    )
+    .await;
+    let response = account_result(&mut publisher).await;
+    assert!(
+        matches!(response, ServerMessage::UserList { .. }),
+        "{response:?}"
+    );
+    let (mut author, _) = connect_async(format!("ws://{addr}")).await.unwrap();
+    let login = || ClientMessage::AuthLogin {
+        username: "author".into(),
+        password: password.into(),
+    };
+    send(&mut author, login()).await;
+    assert!(matches!(account_result(&mut author).await,
+        ServerMessage::AuthResult { roles, session_token: Some(_), .. } if roles == [role]
+    ));
     let request = |action: &str, version: u64, generation: u64, body: serde_json::Value| {
         serde_json::from_value::<ClientMessage>(serde_json::json!({
             "kind":"project.revision","request_id":"review","project_id":"demo","action":action,
@@ -929,9 +983,143 @@ async fn authenticated_view_revisions_isolate_drafts_and_reject_stale_publish() 
         revision!(runtime, "review", version, 0, null)["error"],
         "permission denied"
     );
+    if role == "DraftAuthor" {
+        send(
+            &mut publisher,
+            ClientMessage::UserUpsert {
+                username: "author".into(),
+                password: None,
+                roles: vec![role.into(), "Operator".into()],
+            },
+        )
+        .await;
+        assert!(matches!(next(&mut publisher).await,
+            ServerMessage::Error { code, .. } if code == "user.upsert"));
+        let (mut preview, _) = connect_async(format!("ws://{addr}/preview")).await.unwrap();
+        send(&mut preview, login()).await;
+        assert!(matches!(account_result(&mut preview).await,
+            ServerMessage::AuthResult { roles, session_token: None, error: None, .. } if roles == [role]));
+        send(
+            &mut preview,
+            ClientMessage::TagSubscribe {
+                paths: vec!["rockwell-1/value".into()],
+            },
+        )
+        .await;
+        assert!(matches!(next(&mut preview).await,
+            ServerMessage::Error { code, .. } if code == "auth.forbidden"));
+        send(
+            &mut author,
+            ClientMessage::ProjectLoad {
+                project_id: "demo".into(),
+            },
+        )
+        .await;
+        let ServerMessage::ProjectSnapshot { project, .. } = next(&mut author).await else {
+            panic!("Expected a screen-only snapshot");
+        };
+        assert_eq!(
+            project,
+            serde_json::json!({
+                "id":"demo", "version":version, "schema_version":1, "scripts":[], "views":original.views
+            })
+        );
+        for message in [
+            ClientMessage::ProjectLoad {
+                project_id: "other".into(),
+            },
+            ClientMessage::ProjectSaveView {
+                request_id: "direct".into(),
+                project_id: "demo".into(),
+                base: Some(Box::new(original.views[0].clone())),
+                view: Box::new(views[0].clone()),
+            },
+            ClientMessage::ProjectSaveArtifact {
+                request_id: Some("replace".into()),
+                project_id: "demo".into(),
+                artifact: ArtifactKind::View {
+                    id: views[0].id.clone(),
+                },
+                body: serde_json::json!(views[0]),
+            },
+            ClientMessage::ProjectDeleteArtifact {
+                request_id: Some("delete".into()),
+                project_id: "demo".into(),
+                artifact: ArtifactKind::View {
+                    id: views[0].id.clone(),
+                },
+            },
+            ClientMessage::TagWrite {
+                path: "rockwell-1/value".into(),
+                value: TagValue::Bool(true),
+            },
+            ClientMessage::CommandRequest(CommandRequest {
+                request_id: "start".into(),
+                action: "machine.start".into(),
+            }),
+            ClientMessage::AlarmAck {
+                alarm_id: "trip".into(),
+                occurrence_id: Some("first".into()),
+                note: None,
+            },
+            ClientMessage::ProjectDiagnostics {
+                request_id: "diagnose".into(),
+                project_id: "demo".into(),
+                version,
+                generation: 0,
+            },
+            ClientMessage::ProjectDeploy {
+                request_id: "activate".into(),
+                project_id: "demo".into(),
+                action: RevisionAction::Publish,
+                version,
+                generation: 0,
+                application: None,
+            },
+        ] {
+            send(&mut author, message).await;
+            let reply = next(&mut author).await;
+            assert!(
+                matches!(&reply, ServerMessage::Error { code, .. } if code == "auth.forbidden"),
+                "{reply:?}"
+            );
+        }
+        for action in [RevisionAction::Review, RevisionAction::Stage] {
+            send(
+                &mut author,
+                ClientMessage::ProjectRevision {
+                    request_id: "other".into(),
+                    project_id: "other".into(),
+                    action,
+                    version,
+                    generation: 0,
+                    views: (action == RevisionAction::Stage).then(|| views.clone()),
+                },
+            )
+            .await;
+            assert!(
+                matches!(next(&mut author).await, ServerMessage::ProjectRevisionResult {
+                state: None, error: Some(error), ..
+            } if error == "permission denied")
+            );
+        }
+        assert_eq!(store.load("demo").unwrap().version, version);
+    }
     assert!(revision!(author, "stage", version, 0, [views[0]])["error"].is_string());
     let staged = revision!(author, "stage", version, 0, views);
     assert_eq!(staged["state"]["generation"], 1, "{staged}");
+    if role == "DraftAuthor" {
+        assert_eq!(
+            revision!(author, "discard", version, 1, null)["error"],
+            "permission denied"
+        );
+        assert!(
+            revision!(author, "stage", version, 0, views)["error"]
+                .as_str()
+                .unwrap()
+                .contains("conflict")
+        );
+    }
     assert_eq!(store.load("demo").unwrap().views, original.views);
     assert_eq!(
         ProjectStore::open(root.path())
@@ -989,6 +1177,10 @@ async fn authenticated_view_revisions_isolate_drafts_and_reject_stale_publish() 
             .is_err()
     );
     assert!(revision!(publisher, "rollback", version, 1, null)["error"].is_string());
+    assert_eq!(
+        revision!(author, "rollback", version + 1, 2, null)["error"],
+        "permission denied"
+    );
     assert_eq!(
         revision!(publisher, "rollback", version + 1, 2, null)["state"]["version"],
         version + 2

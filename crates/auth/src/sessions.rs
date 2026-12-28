@@ -72,6 +72,9 @@ impl SessionManager {
 
     /// Issue a JWT bound to the account revision that passed authentication.
     pub fn issue_user(&self, user: &User) -> Result<String, SessionError> {
+        if !Role::valid_assignment(&user.roles) {
+            return Err(SessionError::InvalidRoles);
+        }
         let iat = now_epoch_seconds();
         let claims = SessionClaims {
             sub: user.id.clone(),
@@ -103,6 +106,9 @@ impl SessionManager {
         validation.leeway = 0;
         let data =
             decode::<SessionClaims>(token, &DecodingKey::from_secret(&self.secret), &validation)?;
+        if !Role::valid_assignment(&data.claims.roles) {
+            return Err(SessionError::InvalidRoles);
+        }
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_err(|_| SessionError::Expired)?;
@@ -126,6 +132,9 @@ impl SessionManager {
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum SessionError {
+    /// The token's role assignment is invalid.
+    #[error("invalid role assignment")]
+    InvalidRoles,
     /// The session has no remaining lifetime.
     #[error("session expired")]
     Expired,

@@ -14,7 +14,7 @@ import {
 import { collectTagPaths, ViewRenderer } from "./ViewRenderer";
 import { assemblyFrame } from "./cell/assemblyFrame";
 import { GatewayClient, type ConnectionState } from "./gatewayClient";
-import { Login } from "./modules/Login";
+import { draftOnlyMessage, Login } from "./modules/Login";
 import { LegalSource } from "./modules/LegalSource";
 import { useTagBindings } from "./useTagBindings";
 import { useViewSubscription } from "./useViewSubscription";
@@ -89,6 +89,7 @@ function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) 
   // Browsers differ on whether local files share storage or can access it at all.
   const portableToken = useRef<string | null>(null);
   const [operatorSession, setOperatorSession] = useState(() => portable ? undefined : restoredIdentity());
+  const draftOnly = operatorSession?.roles.includes("DraftAuthor");
   const [sessionToken, setSessionToken] = useState(() =>
     portable ? null : window.localStorage.getItem("openwebhmi.sessionToken"),
   );
@@ -129,7 +130,7 @@ function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) 
   const logout = useCallback(() => endSession(), [endSession]);
 
   useEffect(() => {
-    if (!sessionToken) {
+    if (!sessionToken || draftOnly) {
       return;
     }
     const offState = client.onStateChange(setConnectionState);
@@ -147,7 +148,7 @@ function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) 
       offError();
       client.disconnect();
     };
-  }, [client, endSession, sessionToken]);
+  }, [client, draftOnly, endSession, sessionToken]);
 
   useEffect(() => {
     if (!sessionToken || connectionState !== "connected") {
@@ -235,6 +236,13 @@ function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) 
         <LegalSource />
       </>
     );
+  }
+
+  if (draftOnly) {
+    return <main style={styles.page}>
+      <p role="alert">{draftOnlyMessage}</p>
+      <button type="button" onClick={logout}>Log out</button>
+    </main>;
   }
 
   const station = !error && !cellMonitor && view?.root.kind === "MachineLayout" &&

@@ -949,6 +949,26 @@ where
                 continue;
             }
         }
+        // Draft accounts must not inherit access through new runtime message types.
+        let draft_only = session
+            .as_ref()
+            .is_some_and(|user| user.roles.contains(&Role::DraftAuthor));
+        if draft_only
+            && !matches!(
+                client_message,
+                ClientMessage::AuthLogin { .. }
+                    | ClientMessage::AuthLogout
+                    | ClientMessage::Ping
+                    | ClientMessage::ProjectRevision { .. }
+                    | ClientMessage::ProjectLoad { .. }
+            )
+        {
+            send_error(&out_tx, "auth.forbidden", "permission denied".into()).await;
+            continue;
+        }
+        let deployment = auth
+            .as_ref()
+            .and_then(|context| context.deployment_project.as_ref());
         let live = auth.as_ref().and_then(|context| context.live.as_ref());
         let project_store = match live {
             Some(current) => Some(current.read().await.store.clone()),
@@ -1514,6 +1534,25 @@ where
                 subscriptions.projects.remove(&project_id);
             }
             ClientMessage::ProjectLoad { project_id } => {
+                if draft_only {
+                    if deployment == Some(&project_id)
+                        && let Some(source) = &project_store
+                        && let Ok(project) = load_project_view_source(source, &project_id).await
+                        && project.scripts.is_empty()
+                        && project.schema_version == 1
+                    {
+                        let version = project.version;
+                        let project = serde_json::json!({
+                            "id": project.id, "version": version, "schema_version": project.schema_version,
+                            "views": project.views, "scripts": [],
+                        });
+                        send_message(&out_tx, ServerMessage::ProjectSnapshot { project, version })
+                            .await;
+                    } else {
+                        send_error(&out_tx, "auth.forbidden", "permission denied".into()).await;
+                    }
+                    continue;
+                }
                 if !authorize(
                     &out_tx,
                     auth.as_ref(),
@@ -1723,26 +1762,46 @@ where
                 generation,
                 views,
             } => {
-                let activation =
-                    matches!(action, RevisionAction::Publish | RevisionAction::Rollback);
+                let permitted = |role: &Role| match action {
+                    RevisionAction::Review | RevisionAction::Stage => {
+                        role.allows(Permission::StageRevision)
+                    }
+                    RevisionAction::Discard => role.allows(Permission::AuthorProject),
+                    RevisionAction::Publish | RevisionAction::Rollback => {
+                        *role == Role::Administrator
+                    }
+                };
                 let result = match (&session, &project_store) {
                     (Some(user), Some(store))
                         if auth.is_some()
-                            && user
-                                .roles
-                                .iter()
-                                .any(|role| role.allows(Permission::AuthorProject))
-                            && (!activation || user.roles.contains(&Role::Administrator)) =>
+                            && (!draft_only || deployment == Some(&project_id))
+                            && user.roles.iter().any(permitted) =>
                     {
                         let store = store.clone();
                         let actor = user.username.clone();
                         let id = project_id.clone();
                         tokio::task::spawn_blocking(move || {
-                            store.revise(&id, &actor, action, version, generation, views)
+                            if draft_only {
+                                store.revise_draft(&id, &actor, action, version, generation, views)
+                            } else {
+                                store.revise(&id, &actor, action, version, generation, views)
+                            }
                         })
                         .await
                         .map_err(|_| "Revision task failed. Review before retrying".to_string())
-                        .and_then(|result| result.map_err(|err| err.to_string()))
+                        .and_then(|result| {
+                            result.map_err(|err| {
+                                let message = err.to_string();
+                                if draft_only
+                                    && !message.starts_with("Revision conflict")
+                                    && message != "permission denied"
+                                {
+                                    "Screen revision rejected".into()
+                                } else {
+                                    message
+                                }
+                            })
+                        })
                     }
                     _ => Err("permission denied".to_string()),
                 };

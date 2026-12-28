@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-27
-last-update: 2026-12-27 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-DY — Add headless project CLI and local browser preview service
@@ -149,6 +149,14 @@ Added `project pull`, offline `project changes` and `project submit --reviewed` 
 ### 2026-12-27 23:51  codex [GPT-6]
 
 Added read-only `project reconcile DRAFT.json --reviewed ID` for a lost staging acknowledgement. The original CLI returned usage. Tests cover a dropped reply, unchanged baseline, matching draft, competing author, changed local file, denied role, publication and rollback. Windows passed 36 CLI tests and targeted formatting and Clippy. A child process using isolated test roots verified a successful WSS pull, unknown issuer and wrong IP against a local TLS test peer. No deployed endpoint or external trust changes.
+
+### 2026-12-28 23:04  codex [GPT-6]
+
+Exercised CLI pull, offline changes, reviewed submit and reconciliation
+with a standalone DraftAuthor in the Windows shared pilot. The gateway
+returns the schema, identity, version and published screens needed by the
+existing CLI. No new source format or CLI command. See DR for browser
+and journal evidence.
 
 ## Claude review
 

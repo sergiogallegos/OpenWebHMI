@@ -225,6 +225,7 @@ impl Revision {
 
 enum Edit {
     Screens(Option<Vec<View>>),
+    DraftScreens(Option<Vec<View>>),
     Application(Option<Application>),
 }
 
@@ -317,6 +318,38 @@ impl ProjectStore {
         })
     }
 
+    /// Review or stage screens without exposing rollback content or scripted projects.
+    /// The gateway must authorize the actor for this project.
+    pub fn revise_draft(
+        &self,
+        id: &str,
+        actor: &str,
+        action: RevisionAction,
+        version: u64,
+        generation: u64,
+        views: Option<Vec<View>>,
+    ) -> Result<RevisionState> {
+        ensure!(
+            matches!(action, RevisionAction::Review | RevisionAction::Stage),
+            "permission denied"
+        );
+        let (version, slots) = self.transition(
+            id,
+            actor,
+            action,
+            version,
+            generation,
+            Edit::DraftScreens(views),
+        )?;
+        Ok(RevisionState {
+            version,
+            generation: slots.generation,
+            draft: slots.draft.map(Revision::screens),
+            previous: None,
+            managed: slots.published.is_some(),
+        })
+    }
+
     /// Stage or activate a complete application. The gateway must authorize the actor.
     pub fn deploy(
         &self,
@@ -357,13 +390,19 @@ impl ProjectStore {
         ensure!(!self.pinned, "Prepared releases are read-only");
         let _guard = self.writer()?;
         let project = self.load_unlocked(id)?;
+        if matches!(edit, Edit::DraftScreens(_)) {
+            ensure!(
+                project.scripts.is_empty() && project.schema_version == 1,
+                "permission denied"
+            );
+        }
         let mut connection = self.lock_conn()?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let mut slots = Slots::read(&transaction, id)?;
         let mut active = project.version;
         let deploying = matches!(edit, Edit::Application(_));
         let candidate = match edit {
-            Edit::Screens(views) => {
+            Edit::Screens(views) | Edit::DraftScreens(views) => {
                 ensure!(
                     !matches!(slots.draft, Some(Revision::Application(_)))
                         && !matches!(slots.published, Some(Revision::Application(_))),

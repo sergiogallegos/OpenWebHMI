@@ -13,9 +13,47 @@ For a combined screen, alarm and history edit, use [application deployment](appl
 3. In a second Designer session review the draft. Verify each proposed value. Administrators can **Publish draft**. Confirm the open Runtime updates. A stale editor must review again. Preserve unsaved notes before reloading.
 4. Compare the rollback column with the current values. With no outstanding draft, an administrator can **Restore previous screens**. Verify the earlier text and the new version in Runtime.
 
+## Give an agent draft access
+
+An administrator can create a separate local user in Designer's user
+administration panel. Select **DraftAuthor** alone. Use a dedicated account
+per author so that the change journal identifies who staged the text. Give
+the CLI only that user's credentials. Keep the administrator's session
+separate for review and publication.
+
+Start the gateway with `--project` pointing to a script-free project's
+`project.toml`. If you also set `--project-store`, it must point to the same
+store. A store alone does not select a project for this role.
+
+| Operation | DraftAuthor access |
+|---|---|
+| Pull published screens | Selected project only. Includes the **complete view trees**, bindings and tag paths. Excludes driver configuration and script source. |
+| Review, stage and reconcile | Can read and replace the shared screen draft at the current version and generation. The previous rollback screens are withheld. |
+| Discard, publish or roll back | Denied. A Designer or Administrator can discard. Only an Administrator can activate changes. |
+| Edit active files, deploy an application, manage accounts, inspect live data, run jobs, acknowledge alarms or operate equipment | Denied through the gateway. |
+
+This role can replace another author's pending text after pulling it. Review
+the **whole draft against the published screens** before activating it.
+Restrict filesystem access separately. The account rules apply to gateway
+requests and cannot prevent direct edits by someone with access to the store.
+
+To reproduce the handoff on a development machine with Node 24 and Chrome,
+build the debug binaries and run the isolated pilot from the repository root.
+
+```sh
+cargo build --workspace --all-features --locked
+node scripts/verify_shared_pilot.ts --draft-browser
+```
+
+The pilot uses temporary accounts and a loopback Modbus simulator. An
+Operator reloads the original screen after the CLI stages a change. A
+separate administrator session compares the staged views with the submitted
+views, publishes and rolls back. The pilot checks the Operator's screen after
+each reload, the journal actors and zero Modbus writes.
+
 ## Pull and stage from the CLI
 
-Use a Designer or Administrator account. Set `OWHMI_GATEWAY` to the trusted WebSocket endpoint and inject `OWHMI_TOKEN` into the CLI process. Alternatively, leave the token unset and supply `OWHMI_USER` and `OWHMI_PASSWORD` for a fresh login. Keep credentials out of files, command arguments and transcripts. The authenticated handshake uses a token query parameter, so configure proxies to omit query strings from logs.
+Use a DraftAuthor, Designer or Administrator account. Set `OWHMI_GATEWAY` to the trusted WebSocket endpoint and inject `OWHMI_TOKEN` into the CLI process. Alternatively, leave the token unset and supply `OWHMI_USER` and `OWHMI_PASSWORD` for a fresh login. Keep credentials out of files, command arguments and transcripts. The authenticated handshake uses a token query parameter, so configure proxies to omit query strings from logs.
 
 Use `wss://` with a DNS name or IPv4 address and platform trust roots. Plain `ws://` requires `127.0.0.1` or `[::1]`, an explicit port and the root path. Credentials, query strings, fragments and redirects are rejected. The CLI limits requests to 1 MiB and replies to 4 MiB, including the full project snapshot.
 

@@ -1,4 +1,5 @@
 import { RevisionPanel } from "../modules/RevisionPanel";
+import { UserAdmin } from "../modules/UserAdmin";
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
@@ -30,6 +31,36 @@ import { LiveInspection } from "../modules/LiveInspection";
 import { workspaceSession } from "../lib/workspacePreview";
 
 afterEach(cleanup);
+
+it("saves DraftAuthor alone and preserves the role for password updates", async () => {
+  const client = new DesignerClient("ws://localhost");
+  const users = [{ id: "1", username: "author", roles: ["DraftAuthor"] }];
+  vi.spyOn(client, "listUsers").mockResolvedValue(users);
+  const save = vi.spyOn(client, "upsertUser").mockResolvedValue(users);
+  render(<UserAdmin client={client} />);
+  await screen.findByText("author");
+  const username = screen.getByLabelText("New username");
+  const role = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+  fireEvent.click(role("Operator"));
+  fireEvent.click(role("DraftAuthor"));
+  fireEvent.change(username, { target: { value: "new" } });
+  expect(role("DraftAuthor").checked).toBe(true);
+  expect(role("Viewer").checked).toBe(false);
+  expect(role("Operator").checked).toBe(false);
+  expect(role("Administrator").disabled).toBe(true);
+  const submit = () => fireEvent.click(screen.getByRole("button", { name: "Save user" }));
+  fireEvent.change(screen.getByLabelText("New password"), { target: { value: "initial" } });
+  await act(async () => { submit(); });
+  expect(save).toHaveBeenLastCalledWith("new", "initial", ["DraftAuthor"]);
+  fireEvent.change(username, { target: { value: "author" } });
+  expect(role("DraftAuthor").checked).toBe(true);
+  fireEvent.change(screen.getByLabelText("New password"), { target: { value: "replacement" } });
+  await act(async () => { submit(); });
+  expect(save).toHaveBeenLastCalledWith("author", "replacement", ["DraftAuthor"]);
+  fireEvent.change(username, { target: { value: "author" } });
+  fireEvent.click(role("DraftAuthor"));
+  expect(role("Viewer").disabled).toBe(false);
+});
 
 describe("local machine workspace", () => {
   const token = "a".repeat(64);

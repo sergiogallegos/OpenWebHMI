@@ -92,6 +92,18 @@ afterEach(() => {
   sockets.length = 0;
 });
 
+it("does not subscribe a DraftAuthor to live tags", () => {
+  const { socket, result } = setup();
+  act(() => {
+    socket.onopen?.();
+    socket.receive({
+      kind: "auth.result", user_id: "author", roles: ["DraftAuthor"], session_token: null, error: null,
+    });
+  });
+  expect(socket.sent.map(frame => frame.kind)).toEqual(["auth.login"]);
+  expect(result.current.error).toContain("DraftAuthor");
+});
+
 it("switches only visible subscriptions, drops late updates and clears stale data on reconnect", () => {
   const { result, socket, login, unmount, rerender } = setup();
   expect(socket.url).toBe("ws://127.0.0.1:8080/preview");

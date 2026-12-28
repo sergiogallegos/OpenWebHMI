@@ -14,7 +14,7 @@ const project = "shared-pilot";
 const view = "home";
 const mode = process.argv[2];
 assert(process.argv.length === 2 || (process.argv.length === 3 &&
-  (mode === "--revocation" || mode === "--revocation-browser")));
+  (mode === "--revocation" || mode === "--revocation-browser" || mode === "--draft-browser")));
 const work = mkdtempSync(join(tmpdir(), "openwebhmi-pilot-"));
 const root = join(work, "projects", project);
 const policy = join(work, "policy.json");
@@ -54,7 +54,7 @@ address = "1/coils/${coil}"
     { id: "alarms", kind: "AlarmTable", props: {}, children: [], bindings: [] },
   ];
   writeFileSync(join(root, "views", view + ".json"), JSON.stringify({
-    id: view, title: "Shared gateway", schema_version: 1,
+    id: view, title: mode === "--draft-browser" ? "Original screen" : "Shared gateway", schema_version: 1,
     root: { id: "root", kind: "Container", props: { direction: "column", gap: 8 }, bindings: [], children },
   }));
   // A request latches on this simulator. A separate coil is the only actual-state signal.
@@ -103,7 +103,10 @@ async function run() {
       const fixture = {
         url: relay.url, project, view, password, signal: deadline, demote, snapshot: relay.snapshot,
       };
-      if (mode === "--revocation-browser") {
+      if (mode === "--draft-browser") {
+        const { runDraftPilot } = await import("./draft_pilot.ts");
+        await runDraftPilot({ work, url: relay.url, project, view, username: "operator", password }, admin);
+      } else if (mode === "--revocation-browser") {
         const { checkBrowserRevocation } = await import("./check_browser_revocation.ts");
         await checkBrowserRevocation({ ...fixture, work, holdPermissive: relay.holdPermissive });
       } else {

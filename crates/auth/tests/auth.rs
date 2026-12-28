@@ -8,6 +8,88 @@ use rusqlite::Connection;
 use tempfile::tempdir;
 
 #[test]
+fn draft_author_has_no_runtime_or_general_authoring_permissions() {
+    let author = "DraftAuthor".parse::<Role>().unwrap();
+    assert_eq!(author.as_str(), "DraftAuthor");
+    for role in [author, Role::Administrator, Role::Designer] {
+        assert!(role.allows(Permission::StageRevision));
+    }
+    for role in [Role::Operator, Role::Viewer] {
+        assert!(!role.allows(Permission::StageRevision));
+    }
+    for permission in [
+        Permission::ReadTags,
+        Permission::WriteTags,
+        Permission::ReadViews,
+        Permission::AuthorProject,
+        Permission::ManageUsers,
+    ] {
+        assert!(!author.allows(permission), "{permission:?}");
+    }
+    assert!(!can_write_in_view(&[author], None));
+    let users = UserStore::memory().unwrap();
+    let user = users
+        .create_user("author", "fixture-only", vec![author])
+        .unwrap();
+    let manager = SessionManager::new(b"fixture-only".to_vec(), Duration::from_secs(60));
+    let token = manager.issue_user(&user).unwrap();
+    let session = manager.verify(&token).unwrap();
+    assert_eq!(session.roles, vec![author]);
+    assert!(users.session_guard(&session).unwrap().is_some());
+}
+
+#[test]
+fn draft_author_must_be_standalone_on_assignment_storage_and_login() {
+    let author = "DraftAuthor".parse::<Role>().unwrap();
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("users.sqlite");
+    let users = UserStore::open(&path).unwrap();
+    let user = users
+        .create_user("author", "fixture-only", vec![author])
+        .unwrap();
+    let secret = b"fixture-only";
+    let manager = SessionManager::new(secret.to_vec(), Duration::from_secs(60));
+    for role in [
+        Role::Administrator,
+        Role::Designer,
+        Role::Operator,
+        Role::Viewer,
+        author,
+    ] {
+        let mixed = vec![role, author];
+        assert!(!can_write_in_view(&mixed, None));
+        assert!(
+            users
+                .create_user("other", "fixture-only", mixed.clone())
+                .is_err()
+        );
+        assert!(
+            users
+                .upsert_user(UserPatch {
+                    username: user.username.clone(),
+                    password: None,
+                    roles: mixed.clone(),
+                })
+                .is_err()
+        );
+        assert!(manager.issue(&user.id, &user.username, &mixed).is_err());
+        let token = encode(&Header::default(), &serde_json::json!({
+            "sub":user.id, "username":user.username, "roles":mixed, "iat":1, "exp":4102444800_u64,
+        }), &EncodingKey::from_secret(secret)).unwrap();
+        assert!(manager.verify(&token).is_err());
+    }
+    assert_eq!(users.list_users().unwrap(), vec![user]);
+    Connection::open(path)
+        .unwrap()
+        .execute(
+            r#"UPDATE users SET roles='["DraftAuthor","Administrator"]'"#,
+            [],
+        )
+        .unwrap();
+    assert!(users.find_by_username("author").is_err());
+}
+
+#[test]
 fn password_reset_revokes_legacy_sessions_across_restart() {
     let directory = tempdir().unwrap();
     let path = directory.path().join("users.sqlite");
