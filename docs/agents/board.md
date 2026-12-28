@@ -51,7 +51,7 @@ The 2026-12-27 audit found 85 briefs open or in progress. BB is superseded, leav
 | Scope | Open | In progress | Submitted | Merged | Rejected |
 |---|---:|---:|---:|---:|---:|
 | Phases 0–3 | 0 | 0 | 0 | 22 | 0 |
-| Phase 4 | 23 | 32 | 12 | 35 | 1 |
+| Phase 4 | 22 | 33 | 12 | 35 | 1 |
 | Phase 5 | 14 | 16 | 4 | 0 | 0 |
 
 **Retained recommendations.** Use EY, BV, BE and ED for clean installation, service restart and full-host recovery. EP verified [two generated drives](../agent-projects.md#simulate-two-variable-frequency-drives) in three Windows Chrome runs at two panel sizes. Use the cooling loop for quality gaps and machine examples for operating behavior. Keep retention under DS, queries under CG and capacity trials under DT. CD covers accessible controls and touch. Retain ES/EN localization for post-v1 alongside recipes and MES. Clustering, federation, standby, ERP and sector certification stay outside the v1 release. See the [approved sequence](../../output/OpenWebHMI_Capability_Review.md).
@@ -64,10 +64,10 @@ review remain in the task rows below.
 
 | Role | Ongoing responsibilities | Next assignment |
 |---|---|---|
-| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate a reproducible nine-station load trial under DT with DS and CG |
-| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Measure scheduled and accepted updates for 2,000 synthetic tags and count historian admissions separately |
-| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Measure display freshness and responsiveness on a representative station under load |
-| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Compare final values, quality and observed gaps with one, five and twenty clients |
+| Senior architect and engineering manager | Architecture, priorities, task assignments, integration review, board updates and communication with the maintainer | Coordinate a month-sized trend query baseline under CG and DT |
+| Backend and core engineer | Rust core, reusable libraries, CLI, gateway, drivers, storage, protocols and performance | Seed a month of 1 Hz samples and measure query time and memory for a 500-point trend |
+| Frontend and UX engineer | TypeScript, React, Designer, Runtime, shared components, visual design, accessibility and interaction behavior | Verify the Runtime trend shows bucket timestamps and quality gaps |
+| System QA engineer | Independent testing across CLI, gateway, drivers, browser and runtime, including regression, integration, performance and end-to-end checks | Check returned buckets against the existing aggregation oracle, including range endpoints and mixed quality |
 
 **Milestone handoff.** The architect assigns distinct files and identifies shared
 contracts before parallel work begins. Backend and frontend engineers pair Rust
@@ -83,7 +83,7 @@ Record simulator, browser and hardware evidence separately.
 2. **Prove source fidelity with DX, CC and EF.** Round-trip a project through files and existing Designer forms. Preserve Python source, IDs and unrelated settings. Run the binding and clipping scenarios against the resulting revision. Current migration covers generated machine and pump layouts only.
 3. **Prove submission with DR and ED.** Use the existing authenticated revision protocol. Reject stale or denied drafts, verify the active revision and rehearse rollback. A local simulation package or successful review grants no publication authority.
 
-Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. Next run the nine-station capacity trial under DT. Report measured results separately from workload targets. Track the existing briefs before opening another milestone for these tasks.
+Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. The [nine-station baseline](../planning/nine-station-capacity.md) measured complete delivery for one, five and twenty subscribers on Windows. Startup queue pressure and clock limitations are recorded. Next measure a month-sized trend query before changing aggregation under CG. Track the existing briefs before opening another milestone for these tasks.
 
 ## Phase 4 — 1.0 release (in progress)
 
@@ -159,7 +159,7 @@ See ED and DR for deployment progress.
 | CODEX-DQ | Deliver offline browser designer and configured gateway routing | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DQ-browser-designer-delivery.md`](tasks/CODEX-DQ-browser-designer-delivery.md) |
 | CODEX-DR | Add revision-checked drafts and atomic project publishing | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DR-draft-publish-integrity.md`](tasks/CODEX-DR-draft-publish-integrity.md) |
 | CODEX-DS | Implement bounded durable historian ingestion and thirty-day retention | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DS-historian-ingest-retention.md`](tasks/CODEX-DS-historian-ingest-retention.md) |
-| CODEX-DT | Establish Edge Standard Medium capacity and resource evidence | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DT-capacity-resource-harness.md`](tasks/CODEX-DT-capacity-resource-harness.md) |
+| CODEX-DT | Establish Edge Standard Medium capacity and resource evidence | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-DT-capacity-resource-harness.md`](tasks/CODEX-DT-capacity-resource-harness.md) |
 | CODEX-DU | Upgrade frontend tool families with compatibility and footprint checks | codex | submitted | 2026-10-21 codex [GPT-6] | [`CODEX-DU-frontend-toolchain-modernization.md`](tasks/CODEX-DU-frontend-toolchain-modernization.md) |
 | CODEX-DK | Rust 1.98.1 / TypeScript baseline and web-first architecture restart review | codex | submitted | 2026-10-11 codex [GPT-6] | [`CODEX-DK-modernization-baseline.md`](tasks/CODEX-DK-modernization-baseline.md) |
 | CODEX-BB | Rust 1.96 toolchain bump — 1.95.0 → 1.96.0 + one assert_matches! example conversion | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-BB-rust-1.96-toolchain-bump.md`](tasks/CODEX-BB-rust-1.96-toolchain-bump.md) |

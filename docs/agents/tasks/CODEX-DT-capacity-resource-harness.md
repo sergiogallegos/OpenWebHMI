@@ -3,9 +3,9 @@ id: CODEX-DT
 title: Establish Edge Standard Medium capacity and resource evidence
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-27
-last-update: 2026-09-27 codex [GPT-6]
+last-update: 2026-12-28 codex [GPT-6]
 ---
 
 # CODEX-DT — Establish Edge Standard Medium capacity and resource evidence
@@ -52,6 +52,27 @@ Cargo dependency update. Preserve existing project/wire compatibility or ship an
 explicit paired migration. Do not claim a performance gain without measurement.
 
 ## Codex log
+
+### 2026-12-28 23:48  codex [GPT-6]
+
+Recorded the [nine-station baseline](../../planning/nine-station-capacity.md)
+for 2,000 synthetic tags on Windows loopback. Each run published 18,000
+updates and verified 1,800 recorded changes. The 1/5/20-client runs and a
+separate 20-client plus Chrome run had complete delivery. The first exploratory
+run counted 4,383 gateway drops across startup and load. Splitting the counter
+showed pressure during subscription and zero subsequent drops in the recorded
+trials. A separate exploratory run stopped on clock inversion. The probe now
+reports excluded timing samples independently of delivery integrity.
+
+Three Rust example tests passed. Six Node controls passed three consecutive
+runs, including a clock-inversion regression that failed before the change.
+Strict script type checking and workspace pnpm typecheck, tests and builds
+passed. Workspace Rust formatting, all-feature build, strict Clippy, tests
+with simulator checks enabled and documentation passed. No production code changed.
+
+DT remains in progress. The next CG comparison needs a month-sized query
+baseline. Profile fixtures, alarms, commands, hardware, native Linux, storage
+recovery, burst and endurance evidence remain open.
 
 ## Claude review
 
