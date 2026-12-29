@@ -101,24 +101,25 @@ pub fn aggregate(
     buckets
         .into_iter()
         .enumerate()
-        .filter(|(_, bucket)| !bucket.is_empty())
-        .map(|(index, bucket)| {
-            aggregate_bucket(
+        .filter_map(|(index, bucket)| {
+            Some(aggregate_bucket(
+                *bucket.first()?,
+                *bucket.last()?,
                 &bucket,
                 t_start_ms + (index as f64 * width) as u64,
                 aggregation,
-            )
+            ))
         })
         .collect()
 }
 
 fn aggregate_bucket(
+    first: &HistoryPoint,
+    last: &HistoryPoint,
     bucket: &[&HistoryPoint],
     ts_ms: u64,
     aggregation: Aggregation,
 ) -> Result<HistoryPoint, AggregationError> {
-    let first = *bucket.first().expect("non-empty bucket");
-    let last = *bucket.last().expect("non-empty bucket");
     let value = match aggregation {
         Aggregation::Raw => first.value.clone(),
         Aggregation::First => first.value.clone(),

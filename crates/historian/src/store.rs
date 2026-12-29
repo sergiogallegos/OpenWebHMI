@@ -4,10 +4,11 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use openwebhmi_protocol::{Quality, TagPath, TagValue};
+use rusqlite::functions::{Aggregate, Context, FunctionFlags};
 use rusqlite::{Connection, MAIN_DB, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use crate::aggregations::{Aggregation, aggregate};
+use crate::aggregations::{Aggregation, AggregationError};
 
 /// A historical point returned to clients.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -83,14 +84,50 @@ impl HistorianStore {
         max_points: u32,
     ) -> anyhow::Result<Vec<HistoryPoint>> {
         let tag_path = tag_path.into();
-        let points = self.read_raw_unbounded(&tag_path, t_start_ms, t_end_ms)?;
-        Ok(aggregate(
-            &points,
-            t_start_ms,
-            t_end_ms,
-            aggregation,
-            max_points,
-        )?)
+        if max_points == 0 {
+            return Ok(Vec::new());
+        }
+        let connection = self.lock()?;
+        let Some(tag_id) = tag_id(&connection, &tag_path)? else {
+            return Ok(Vec::new());
+        };
+        let width = t_end_ms.saturating_sub(t_start_ms).max(1) as f64 / f64::from(max_points);
+        let mut statement = connection.prepare(&read_sql(aggregation))?;
+        let start = millis_to_i64(t_start_ms);
+        let end = millis_to_i64(t_end_ms);
+        let mut rows = if aggregation == Aggregation::Raw {
+            statement.query(params![tag_id, start, end, max_points])?
+        } else {
+            statement.query(params![tag_id, start, end, max_points, width])?
+        };
+        let mut points = Vec::new();
+        while let Some(row) = rows.next()? {
+            #[cfg(test)]
+            READ_ROWS.set(READ_ROWS.get() + 1);
+            let index = row.get::<_, i64>(0)? as u64;
+            let ts_ms = if aggregation == Aggregation::Raw {
+                index
+            } else {
+                t_start_ms + (index as f64 * width) as u64
+            };
+            let value = match aggregation {
+                Aggregation::Raw | Aggregation::First | Aggregation::Last => {
+                    serde_json::from_str(&row.get::<_, String>(1)?)?
+                }
+                Aggregation::Count => TagValue::Int(row.get(1)?),
+                _ => TagValue::Real(
+                    row.get::<_, Option<f64>>(1)?
+                        .ok_or(AggregationError::NonNumeric)?,
+                ),
+            };
+            let quality = serde_json::from_value(serde_json::Value::String(row.get(2)?))?;
+            points.push(HistoryPoint {
+                ts_ms,
+                value,
+                quality,
+            });
+        }
+        Ok(points)
     }
 
     /// Snapshot the live SQLite database to `path` using SQLite's online backup API.
@@ -177,38 +214,6 @@ impl HistorianStore {
         .map_err(Into::into)
     }
 
-    fn read_raw_unbounded(
-        &self,
-        tag_path: &TagPath,
-        t_start_ms: u64,
-        t_end_ms: u64,
-    ) -> anyhow::Result<Vec<HistoryPoint>> {
-        let conn = self.lock()?;
-        let Some(tag_id) = tag_id(&conn, tag_path)? else {
-            return Ok(Vec::new());
-        };
-        let mut stmt = conn.prepare(
-            "SELECT ts_ms, value, quality
-             FROM tag_history
-             WHERE tag_id = ?1 AND ts_ms >= ?2 AND ts_ms <= ?3
-             ORDER BY ts_ms ASC",
-        )?;
-        let rows = stmt.query_map(
-            params![tag_id, millis_to_i64(t_start_ms), millis_to_i64(t_end_ms)],
-            |row| {
-                let value: String = row.get(1)?;
-                let quality: String = row.get(2)?;
-                Ok(HistoryPoint {
-                    ts_ms: row.get::<_, i64>(0)? as u64,
-                    value: serde_json::from_str(&value).map_err(to_sql_error)?,
-                    quality: serde_json::from_str(&format!("\"{quality}\""))
-                        .map_err(to_sql_error)?,
-                })
-            },
-        )?;
-        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
-    }
-
     fn lock(&self) -> anyhow::Result<std::sync::MutexGuard<'_, Connection>> {
         self.conn
             .lock()
@@ -220,7 +225,117 @@ fn millis_to_i64(value: u64) -> i64 {
     value.min(i64::MAX as u64) as i64
 }
 
+fn read_sql(mode: Aggregation) -> String {
+    const RANGE: &str = "FROM tag_history WHERE tag_id = ?1 AND ts_ms BETWEEN ?2 AND ?3";
+    const WORST: &str = "CASE max(CASE quality WHEN 'good' THEN 0 WHEN 'uncertain' THEN 1
+        WHEN 'stale' THEN 2 WHEN 'bad' THEN 3 ELSE 4 END)
+        WHEN 0 THEN 'good' WHEN 1 THEN 'uncertain' WHEN 2 THEN 'stale' WHEN 3 THEN 'bad' END";
+
+    let projection = match mode {
+        Aggregation::Raw => {
+            return format!("SELECT ts_ms, value, quality {RANGE} ORDER BY ts_ms LIMIT ?4");
+        }
+        // With a single min/max, SQLite takes bare columns from the unique extremum row.
+        Aggregation::First => "value, quality, min(ts_ms)".to_owned(),
+        Aggregation::Last => "value, quality, max(ts_ms)".to_owned(),
+        Aggregation::Count => format!("count(*), {WORST}"),
+        _ => format!("history_{}(value ORDER BY ts_ms), {WORST}", mode.as_str()),
+    };
+    format!("SELECT {BUCKET} AS bucket, {projection} {RANGE} GROUP BY bucket ORDER BY bucket")
+}
+
+// Integer multiplication before division changes fractional boundaries.
+const BUCKET: &str = "min(CAST((ts_ms - ?2) / ?5 AS INTEGER), ?4 - 1)";
+
+// SQLite's compensated sum and JSON number conversion differ from the wire oracle.
+struct NumericAggregate(Aggregation);
+
+// Skip enum decoding for the compact integer representation written by the recorder.
+fn numeric_sample(json: &str) -> serde_json::Result<Option<f64>> {
+    if let Some(number) = json
+        .strip_prefix(r#"{"type":"int","value":"#)
+        .and_then(|tail| tail.strip_suffix('}'))
+    {
+        return serde_json::from_str::<i64>(number).map(|value| Some(value as f64));
+    }
+    Ok(match serde_json::from_str::<TagValue>(json)? {
+        TagValue::Int(number) => Some(number as f64),
+        TagValue::Real(number) => Some(number),
+        _ => None,
+    })
+}
+
+struct NumericState {
+    value: Option<f64>,
+    count: u64,
+}
+
+impl Aggregate<NumericState, Option<f64>> for NumericAggregate {
+    fn init(&self, _: &mut Context<'_>) -> rusqlite::Result<NumericState> {
+        Ok(NumericState {
+            value: Some(match self.0 {
+                Aggregation::Min => f64::INFINITY,
+                Aggregation::Max => f64::NEG_INFINITY,
+                _ => 0.0,
+            }),
+            count: 0,
+        })
+    }
+
+    fn step(&self, context: &mut Context<'_>, state: &mut NumericState) -> rusqlite::Result<()> {
+        let Some(current) = state.value else {
+            return Ok(());
+        };
+        let json = context
+            .get_raw(0)
+            .as_str()
+            .map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?;
+        let Some(value) = numeric_sample(json)
+            .map_err(|error| rusqlite::Error::UserFunctionError(Box::new(error)))?
+        else {
+            state.value = None;
+            return Ok(());
+        };
+        state.count += 1;
+        state.value = Some(match self.0 {
+            Aggregation::Min => current.min(value),
+            Aggregation::Max => current.max(value),
+            _ => current + value,
+        });
+        Ok(())
+    }
+
+    fn finalize(
+        &self,
+        _: &mut Context<'_>,
+        state: Option<NumericState>,
+    ) -> rusqlite::Result<Option<f64>> {
+        Ok(state.and_then(|state| {
+            state.value.map(|value| {
+                if self.0 == Aggregation::Avg {
+                    value / state.count as f64
+                } else {
+                    value
+                }
+            })
+        }))
+    }
+}
+
 fn init_schema(conn: &Connection) -> anyhow::Result<()> {
+    for mode in [
+        Aggregation::Sum,
+        Aggregation::Avg,
+        Aggregation::Min,
+        Aggregation::Max,
+    ] {
+        conn.create_aggregate_function(
+            format!("history_{}", mode.as_str()).as_str(),
+            1,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DIRECTONLY,
+            NumericAggregate(mode),
+        )?;
+    }
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS tag_dictionary (
             tag_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -255,6 +370,38 @@ fn tag_id(conn: &Connection, tag_path: &TagPath) -> anyhow::Result<Option<i64>> 
     .map_err(Into::into)
 }
 
-fn to_sql_error(err: serde_json::Error) -> rusqlite::Error {
-    rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, Box::new(err))
+#[cfg(test)]
+thread_local! {
+    static READ_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sqlite_returns_only_requested_rows() {
+        let store = HistorianStore::memory().unwrap();
+        for timestamp in 0..2048 {
+            store
+                .write_sample("flow", timestamp, &TagValue::Int(1), Quality::Good)
+                .unwrap();
+        }
+        for mode in [
+            Aggregation::Avg,
+            Aggregation::Sum,
+            Aggregation::Min,
+            Aggregation::Max,
+            Aggregation::Count,
+            Aggregation::First,
+            Aggregation::Last,
+            Aggregation::Raw,
+        ] {
+            for limit in [7, 0] {
+                READ_ROWS.set(0);
+                store.read("flow", 0, 2047, mode, limit).unwrap();
+                assert_eq!(READ_ROWS.get(), limit as usize, "{mode:?}");
+            }
+        }
+    }
 }

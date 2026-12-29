@@ -83,7 +83,7 @@ Record simulator, browser and hardware evidence separately.
 2. **Prove source fidelity with DX, CC and EF.** Round-trip a project through files and existing Designer forms. Preserve Python source, IDs and unrelated settings. Run the binding and clipping scenarios against the resulting revision. Current migration covers generated machine and pump layouts only.
 3. **Prove submission with DR and ED.** Use the existing authenticated revision protocol. Reject stale or denied drafts, verify the active revision and rehearse rollback. A local simulation package or successful review grants no publication authority.
 
-Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. The [nine-station baseline](../planning/nine-station-capacity.md) measured complete delivery for one, five and twenty subscribers on Windows. Startup queue pressure and clock limitations are recorded. The [month baseline](../planning/month-trend.md) verifies 500 averages from 2,592,000 samples. Next implement bounded SQL reads under CG and compare memory, time and returned rows. Track the existing briefs before opening another milestone for these tasks.
+Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. The [nine-station baseline](../planning/nine-station-capacity.md) measured complete delivery for one, five and twenty subscribers on Windows. Startup queue pressure and clock limitations are recorded. The [month baseline](../planning/month-trend.md) verifies 500 averages from 2,592,000 samples. CG reduced median read time to 7.43 seconds and peak working set to 10.42 MiB. Next separate reads from writes and test eight pens during ingestion. Track the existing briefs before opening another milestone for these tasks.
 
 ## Phase 4 — 1.0 release (in progress)
 
@@ -193,7 +193,7 @@ See ED and DR for deployment progress.
 | CODEX-CD | Component theming + accessibility — CSS-variable adoption, configurable labels, keyboard/switch semantics | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-CD-component-theming-accessibility.md`](tasks/CODEX-CD-component-theming-accessibility.md) |
 | CODEX-CE | Alarm deadband/hysteresis + on/off delay — stop analog-alarm chattering | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CE-alarm-deadband-delay.md`](tasks/CODEX-CE-alarm-deadband-delay.md) |
 | CODEX-CF | Alarm ack state-machine fix — ack re-evaluates, no stuck-active on a stalled tag, no spurious transitions | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-CF-alarm-ack-state-machine.md`](tasks/CODEX-CF-alarm-ack-state-machine.md) |
-| CODEX-CG | Historian read-path SQL downsampling — bucket server-side instead of loading all raw rows | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-CG-historian-sql-downsampling.md`](tasks/CODEX-CG-historian-sql-downsampling.md) |
+| CODEX-CG | Historian read-path SQL downsampling — bucket server-side instead of loading all raw rows | codex | in-progress | 2026-12-29 codex [GPT-6] | [`CODEX-CG-historian-sql-downsampling.md`](tasks/CODEX-CG-historian-sql-downsampling.md) |
 | CODEX-CH | Audit query SQL pushdown — filter/paginate in SQL using the existing indexes | codex | open | 2026-07-12 claude [Fable 5] | [`CODEX-CH-audit-query-sql-pushdown.md`](tasks/CODEX-CH-audit-query-sql-pushdown.md) |
 | CODEX-CI | Docs-vs-code reconciliation — make architecture.md / README / feature-matrix match the shipped surface | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-CI-docs-code-reconciliation.md`](tasks/CODEX-CI-docs-code-reconciliation.md) |
 | CODEX-CJ | Gateway observability — /health + /metrics endpoints and optional structured logging | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-CJ-gateway-observability.md`](tasks/CODEX-CJ-gateway-observability.md) |
@@ -283,7 +283,7 @@ Tier 5 — Frontend
 Tier 6 — SCADA feature parity (integrator blockers vs Ignition / FactoryTalk)
         ├── CODEX-CE  alarm deadband/hysteresis + on/off delay (analog-alarm chattering)
         ├── CODEX-CF  alarm ack state-machine fix (ack leaves a normalized alarm stuck Active)
-        ├── CODEX-CG  historian read-path SQL downsampling (loads all raw rows before downsampling)
+        ├── CODEX-CG  historian SQL downsampling (concurrent ingestion pending)
         └── CODEX-CH  audit query SQL pushdown (full-table load + Rust-side filter, indexes unused)
 
 Tier 7 — Docs / ops / CI (honesty + operability)

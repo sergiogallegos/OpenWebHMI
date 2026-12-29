@@ -12,7 +12,7 @@ anyhow.workspace = true
 openwebhmi-protocol = { path = "../protocol" }
 openwebhmi-project-store = { path = "../project-store" }
 openwebhmi-tag-engine = { path = "../tag-engine" }
-rusqlite.workspace = true
+rusqlite = { workspace = true, features = ["functions"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

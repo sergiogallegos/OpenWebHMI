@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-07-12
-last-update: 2026-12-28 codex [GPT-6]
+last-update: 2026-12-29 codex [GPT-6]
 ---
 
 # CODEX-CG — Historian read-path SQL downsampling
@@ -59,15 +59,15 @@ last-update: 2026-12-28 codex [GPT-6]
 
 ### Acceptance criteria
 
-- [ ] `HistorianStore::read` buckets and aggregates in SQL (`GROUP BY`) for non-`Raw` modes; ~`max_points` rows materialized, not every raw sample.
-- [ ] Output is bit-for-bit identical to the retained in-memory `aggregate` oracle across all aggregation modes on a fixture (bucket timestamps, values, quality, empty-bucket dropping).
-- [ ] Bucket index + emitted `ts_ms` reproduce the existing float formula exactly, including boundary/`t_end` handling.
-- [ ] `Raw` mode semantics unchanged.
-- [ ] Non-numeric values under numeric aggregation error equivalently to `AggregationError::NonNumeric`.
-- [ ] `aggregations.rs:119-120` no longer contains `expect("non-empty bucket")` on the production path (restructured or invariant-commented per CLAUDE.md).
-- [ ] Row-scan-bound test proves materialization is bounded (query-plan or SQL-row-count probe), not just output length.
-- [ ] Read stays inside `spawn_blocking`; `read` signature unchanged; no SQLite work on the async runtime.
-- [ ] Full matrix clean; Codex log records the mutation check confirming the oracle test catches divergence.
+- [x] `HistorianStore::read` buckets and aggregates in SQL (`GROUP BY`) for non-`Raw` modes; ~`max_points` rows materialized, not every raw sample.
+- [x] Output is bit-for-bit identical to the retained in-memory `aggregate` oracle across all aggregation modes on a fixture (bucket timestamps, values, quality, empty-bucket dropping).
+- [x] Bucket index + emitted `ts_ms` reproduce the existing float formula exactly, including boundary/`t_end` handling.
+- [x] `Raw` mode semantics unchanged.
+- [x] Non-numeric values under numeric aggregation error equivalently to `AggregationError::NonNumeric`.
+- [x] `aggregations.rs:119-120` no longer contains `expect("non-empty bucket")` on the production path (restructured or invariant-commented per CLAUDE.md).
+- [x] Row-scan-bound test proves materialization is bounded (query-plan or SQL-row-count probe), not just output length.
+- [x] Read stays inside `spawn_blocking`; `read` signature unchanged; no SQLite work on the async runtime.
+- [x] Full matrix clean; Codex log records the mutation check confirming the oracle test catches divergence.
 
 ### Out of scope
 
@@ -119,6 +119,25 @@ integer mutation failed both the explicit boundary check and the broader
 aggregation comparison. Preserve the current assignment and quality rules.
 All 14 store tests passed three consecutive runs. Production still loads
 all raw rows. SQL row bounds and concurrent ingestion remain unverified.
+
+### 2026-12-29 10:03 codex [GPT-6]
+
+SQL GROUP BY returns occupied buckets. Raw uses LIMIT. Ordered SQLite
+aggregates preserve Rust JSON decoding and floating-point addition, including
+cancellation. Enabled rusqlite functions without lockfile changes. Confirmed
+the existing gateway spawn_blocking boundary. No schema or write changes.
+
+The SQLite row counter failed before the change with 2,048 rows for seven
+averages. Every mode now returns seven rows and zero for a zero limit.
+Adding 1 ms to the SQL offset failed the dense oracle at Avg 0..=480 with
+16 buckets. Restored the formula and passed three historian suites, workspace
+Clippy for all targets and features with warnings denied, formatting,
+historian docs, example tests and the browser verifier test.
+
+The [pinned month comparison](../../planning/month-trend.md) verified 500
+averages at 7.43 s median and 10.42 MiB peak. Chrome replay preserved two
+gaps after earlier browser disconnects. The shared mutex still serializes
+reads and writes. Keep CG in progress for the concurrent Medium workload.
 
 ## Claude review
 

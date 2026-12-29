@@ -1,4 +1,28 @@
-# Month-sized historian query baseline
+# Month-sized historian query comparison
+
+## SQL downsampling on 2026-12-29
+
+The same Windows debug fixture returned 500 verified averages in **7.43 seconds**
+at the median, down 18% from 9.04 seconds. Peak working set fell 94% to
+**10.42 MiB**. The pinned Node 24.22.1 run used the same host and Chrome
+version as the baseline. A background file search overlapped the run, so
+treat the timings as observations. Seeding took 9.32 seconds.
+
+| Fresh query process | Read time (s) | Peak working set (MiB) | Process CPU time through verification (s) |
+|---|---:|---:|---:|
+| 1 | 7.431 | 10.42 | 7.83 |
+| 2 | 7.430 | 10.41 | 7.72 |
+| 3 | 7.035 | 10.41 | 7.38 |
+
+Chrome replay again plotted 498 Good readings with two gaps and three
+segments. The SQL query groups by time bucket and returns one row per
+occupied bucket. SQLite still scans matching samples and can use temporary
+storage for grouping and ordering. Numeric aggregates call Rust once per
+sample inside SQLite to preserve JSON decoding and timestamp-ordered
+floating-point arithmetic. The shared connection lock still serializes
+reads and writes. Concurrent ingestion remains open.
+
+## Before SQL downsampling
 
 On 2026-12-28 the debug historian took **9.04 seconds at the median** to
 return 500 averages for one tag from 2,592,000 stored samples on Windows.
@@ -73,9 +97,9 @@ runs do not establish cold-cache latency.
 
 ## Compatibility requirements for SQL downsampling
 
-The current implementation loads every matching raw row into Rust before
-bucketing. The 500-point limit bounds the output only. Future comparisons
-must measure rows materialized in Rust and preserve these behaviors.
+The store test counts rows as SQLite returns them. With 2,048 samples
+and a seven-point request, every mode returned seven rows. The original
+average query returned 2,048. The compatibility checks cover these rules.
 
 - First and last retain the selected sample's quality. Numeric summaries
   and count propagate the worst quality, including an interruption followed
