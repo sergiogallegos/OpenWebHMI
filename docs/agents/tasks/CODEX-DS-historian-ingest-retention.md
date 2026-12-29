@@ -3,9 +3,9 @@ id: CODEX-DS
 title: Implement bounded durable historian ingestion and thirty-day retention
 owner: codex
 phase: 4
-status: open
+status: in-progress
 created: 2026-09-27
-last-update: 2026-09-27 codex [GPT-6]
+last-update: 2026-12-29 codex [GPT-6]
 ---
 
 # CODEX-DS — Implement bounded durable historian ingestion and thirty-day retention
@@ -52,6 +52,34 @@ Cargo dependency update. Preserve existing project/wire compatibility or ship an
 explicit paired migration. Do not claim a performance gain without measurement.
 
 ## Codex log
+
+### 2026-12-29 10:54 codex [GPT-6]
+
+Implemented bounded admission, batch receipts, gateway drain and ordered
+same-millisecond storage. The old key returned one row for three writes.
+The migration test now covers reopen, pruning, legacy restore and mixed
+archive merges. The initial restore path incorrectly accepted an unrelated
+database. The guard test failed before validation and now preserves live data.
+
+The [Windows benchmark](../../planning/month-trend.md#batched-ingestion)
+recovered 150,000 and 300,000 samples across the two one-minute phases.
+One burst read took 6.68 s. A child exited immediately after 64 commit
+receipts and all rows survived. This tests process exit only. Queue limits,
+slow storage, rollback and SQLite page exhaustion have deterministic checks.
+
+The historian, backup and month example suites passed three runs, including
+backup during a read. Workspace formatting, all-feature build, strict Clippy
+and documentation passed. The default python3 alias timed out in the gateway
+script test. Selecting Python 3.12 via OPENWEBHMI_PYTHON passed that test
+three times and the Rust workspace run passed 429 tests with three ignored.
+Both opt-in CLI tests then passed separately. The Rockwell bench stayed
+offline.
+
+Keep DS in progress for safe automatic retention, minimum free space, backup
+coordination, explicit operational gap reporting and full reference-host
+testing. The eight-pen fixture is much smaller than the 6.48 billion-row
+Medium dataset. No physical power loss, hardware, browser or cross-platform
+validation in this step.
 
 ## Claude review
 

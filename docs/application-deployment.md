@@ -69,7 +69,7 @@ Start with one or more unique read-only input registers or discrete inputs. The 
 3. To correct a mapping, exchange the `address` fields of two tags without moving their rows. Both addresses must already be present and have the same unit, area, count and data type. Preserve every path exactly once. Reject changes to the device endpoint, tag inventory or write paths.
 4. Preflight, review, stage and publish as above. The gateway invalidates cached readings and reconnects to the same device. Wait for good quality and verify known input values. On failure review the previous application before rollback. A reversal also reconnects the driver.
 
-Alarms and history follow the logical path across remapping. Keep a record of when the physical source changed. The historian records quality transitions even within its normal rate or deadband limits. Samples at the same millisecond share a database key. Backups include the active addresses and polling setting. Keep the complete stopped store for revision recovery.
+Alarms and history follow the logical path across remapping. Keep a record of when the physical source changed. The historian records quality transitions even within its normal rate or deadband limits. Samples from the same millisecond retain their order through a [historian sequence number](historian.md#schema-and-upgrades). Backups include the active addresses and polling setting. Keep the complete stopped store for revision recovery.
 
 ## Discard or recover
 

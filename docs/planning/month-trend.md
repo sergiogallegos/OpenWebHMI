@@ -1,5 +1,54 @@
 # Month-sized historian query comparison
 
+## Batched ingestion
+
+On 2026-12-29 the optimized Windows writer committed and recovered **450,000
+samples** across two one-minute phases. SQLite used WAL and FULL synchronization.
+The table records the final trial on the host below without a concurrent build.
+The first trial at each rate starts with a newly opened store. OS cache state
+was uncontrolled. Both phases used the same seeded database after earlier trials.
+
+| Scheduled samples/s | Acknowledged and checked after reopen | Elapsed (s) | Longest scheduled tick to final receipt (ms) | Three eight-pen reads (s) |
+|---|---:|---:|---:|---|
+| 2,500 | 150,000 | 59.984 | 80.3 | 1.852, 1.904, 1.669 |
+| 5,000 | 300,000 | 59.985 | 96.1 | **6.677**, 4.803, 3.626 |
+
+The first burst query missed the five-second target. All six reads verified
+16,000 points each. The database file grew from 1,131,302,912 bytes before
+these phases to 1,157,951,488 bytes after closing the writer. The difference
+excludes transient WAL growth and does not establish a disk allowance.
+
+Run `& $example batches` in the eight-pen working directory after
+`seed-pens` using the optimized build instructions below. The harness offers
+50 or 100 snapshots every 20 ms directly to the bounded recorder writer.
+The first tick is immediate. Each group waits for its receipts, catching up
+after delayed ticks. A rate here is the scheduled average, not a guarantee
+for each 20 ms interval. A single synthetic tag uses ten distinct samples
+per gateway millisecond and sequential driver timestamps. After each phase,
+the harness reopens the file and checks every new timestamp, driver timestamp,
+value, quality and sample order. A rejected admission or failed receipt stops
+the run. This bypasses live tag broadcasts and filtering.
+
+The first implementation sorted each bucket again for timestamp and sequence.
+Its reads took 5.53–9.54 s. The revised plan streams ordered index ranges.
+An earlier trial of the revised plan with other work on the host took
+7.15, 4.79 and 3.55 s at baseline and 6.40, 2.72 and 2.80 s during burst.
+The longest tick delay reached 1.60 s in that trial. Host conditions varied,
+so the timing difference cannot be attributed solely to the query change.
+
+The automated process-exit check terminates a child after 64 receipts
+without running SQLite close handlers. Reopening verified the committed
+rows. The disk-full test restricts SQLite page count. Neither check cuts
+power or fills a physical drive.
+
+The [Medium profile](engine-and-capacity.md) remains open. Eight 30-day pens
+cover 20,736,000 historical rows. A full 30-day ingest dataset would contain
+6.48 billion. The host had about 585 GiB free, below even the preliminary
+830 GB operational allowance. Full retention, disk-pressure recovery,
+production recorder throughput and a controlled cold-cache run remain open.
+Investigate burst latency and a full-size reference-host trial before a
+backend decision.
+
 ## Eight pens during writes on 2026-12-29
 
 All three optimized storage trials finished within five seconds on the
@@ -22,7 +71,7 @@ The OS cache was uncontrolled. A fresh process does not establish cold
 storage latency. An earlier run immediately after seeding recorded only
 51 writes in 2.44 seconds and one write took 193 ms. The cause is unknown.
 
-**The Medium profile remains unverified.** Sustained writes in the table
+**Earlier single-sample comparison.** Sustained writes in the table
 were about 1,000/s against the 2,500/s target. The fixture covers the eight
 queried tags, well below the full 6.48 billion rows at that target. The
 trial excludes recorder queues, gateway transport, chart rendering,

@@ -4,19 +4,31 @@ OpenWebHMI's current historian is a single SQLite database managed by `crates/hi
 Disk use, backup time, query latency, durability and retention are the practical limits.
 The accepted [engine and capacity plan](planning/engine-and-capacity.md) defines a
 30-day selected-history target at 2,500 admitted samples/s for the Medium profile,
-independent of its 50,000 live tags. This is not a validated capability of the
-current per-sample transaction implementation.
+independent of its 50,000 live tags. The [batched writer trial](planning/month-trend.md#batched-ingestion)
+covers a two-minute synthetic workload. Full profile validation remains open.
 
-## Schema
+## Schema and upgrades
 
-The live schema is in `crates/historian/src/store.rs`: `tag_dictionary(tag_id, tag_path)` plus `tag_history(tag_id, ts_ms, value, quality)` with primary key `(tag_id, ts_ms)`.
+Back up the historian before upgrading. The first open of a legacy database
+rebuilds `tag_history` in one transaction. Plan downtime and free space for
+a second copy of the sample table plus SQLite journal files. Migration keeps
+each existing row with sequence 0 and a null driver timestamp. Overwritten
+historical samples cannot be recovered. Keep the pre-upgrade backup for
+rollback because older binaries cannot honor the new ordering contract.
 
-History uses gateway publication time. The last write for a tag in the same millisecond replaces the previous sample. Driver timestamps are available in live updates only. Quality changes bypass recorder rate and deadband filters. First and last aggregates report the selected sample’s quality. Numeric and count aggregates report the worst contributing quality, from bad through stale and uncertain to good. Retained values can contribute to a calculation during a gap. Check quality before interpreting results. Aggregation cannot recover missing transitions.
+The primary key is now `(tag_id, ts_ms, sequence)`. Gateway publication
+time remains the query clock. Multiple samples from one tag in the same
+millisecond are appended in commit order, with input order preserved inside
+each batch. Recorder samples also retain the optional driver observation
+time in `driver_ts_ms`. The wire format stays unchanged. History clients
+can receive multiple points with the same timestamp.
 
-Each sample stores `tag_id`, `ts_ms`, a JSON `TagValue` string, and a quality string. A realistic sizing estimate is:
+Quality changes bypass recorder rate and deadband filters. First and last aggregates report the selected sample’s quality. Numeric and count aggregates report the worst contributing quality, from bad through stale and uncertain to good. Retained values can contribute to a calculation during a gap. Check quality before interpreting results. Aggregation cannot recover missing transitions.
+
+Each sample stores the key, optional source timestamp, a JSON `TagValue` string, and a quality string. A realistic sizing estimate is:
 
 ```text
-bytes_per_sample = 8 tag_id + 8 ts_ms + value_json_bytes + quality_bytes + 16..32 SQLite btree overhead
+bytes_per_sample = 8 tag_id + 8 ts_ms + sequence_bytes + source_time_bytes + value_json_bytes + quality_bytes + 16..32 SQLite btree overhead
 ```
 
 Measure this overhead on the target storage layout and value distribution. The
@@ -40,14 +52,34 @@ size_bytes = samples * estimated_bytes_per_sample
 
 ## Write Rate
 
-Current implementation writes one sample per SQLite transaction through `HistorianStore::write_sample()`. That favors simple correctness over bulk ingest throughput.
+The live recorder shares one queue across configured tags. Each tag waits
+for its previous commit before advancing its rate and deadband filters.
+The worker takes up to 256 pending samples per transaction without waiting
+for a batch to fill. File stores use WAL and FULL synchronization. Direct
+`write_sample` calls still commit individually. `write_batch` commits a slice
+atomically on the calling thread.
 
-CODEX-DT owns the reproducible baseline/capacity harness. CODEX-DS owns batched
-ingestion, durable admission, bounded backlog, disk-pressure handling and retention
-policy; CODEX-CG owns SQL-side bounded/downsampled reads. Measure the actual tag
-mix, disk, filesystem, month-sized dataset and backup cadence before promising a
-retention window. Backend substitution is an explicit evidence-based decision,
-not part of the current implementation.
+- A successful `HistoryWriter::try_submit` returns a receipt for admission
+  to volatile memory. The queue holds 4,096 pending entries plus one batch
+  in flight. Payload sizes vary. There is no disk spool.
+- `CommitReceipt::committed` succeeds only after SQLite commits. Dropping
+  the receipt leaves the write queued. A transaction failure fails every
+  receipt in that batch. Losing the worker leaves the outcome unknown.
+- A full queue rejects the new sample. The recorder logs rejected samples,
+  failed commits and subscriber lag. These can leave gaps. There is no
+  automatic retry or synthesized gap point. A hot individual tag can lag
+  its upstream broadcast even when the writer queue has space.
+- Gateway shutdown stops subscriptions and waits for admitted batches.
+  Upstream messages still waiting for admission can be lost. Process exit
+  can lose queued work. The process-exit test checks acknowledged writes
+  with the OS running and does not simulate physical power loss.
+
+## Backup compatibility
+
+Restore migrates a legacy snapshot in a temporary database before replacing
+live history. Merge maps legacy rows to sequence zero. A matching tag,
+timestamp and sequence keeps the destination row, including when the two
+archives disagree on the value. Repeated imports preserve this behavior.
 
 ## Retention
 

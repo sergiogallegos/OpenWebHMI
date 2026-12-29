@@ -7,7 +7,60 @@ use openwebhmi_historian::{
 };
 use openwebhmi_protocol::{Quality, TagValue};
 use openwebhmi_tag_engine::TagStore;
+use rusqlite::Connection;
 use tokio::time::{sleep, timeout};
+
+#[test]
+fn legacy_database_keeps_each_same_millisecond_transition() {
+    let directory = tempfile::tempdir().unwrap();
+    let legacy = directory.path().join("legacy.sqlite");
+    Connection::open(&legacy).unwrap().execute_batch(
+        r#"CREATE TABLE tag_dictionary(tag_id INTEGER PRIMARY KEY AUTOINCREMENT, tag_path TEXT UNIQUE NOT NULL);
+         CREATE TABLE tag_history(tag_id INTEGER NOT NULL, ts_ms INTEGER NOT NULL, value TEXT NOT NULL,
+            quality TEXT NOT NULL, PRIMARY KEY(tag_id,ts_ms)) WITHOUT ROWID;
+         INSERT INTO tag_dictionary VALUES (1,'flow');
+         INSERT INTO tag_history VALUES(1,7,'{"type":"int","value":1}','good');"#
+    ).unwrap();
+    let path = directory.path().join("history.sqlite");
+    std::fs::copy(&legacy, &path).unwrap();
+    let store = HistorianStore::open(&path).unwrap();
+    for (value, quality) in [(2, Quality::Bad), (3, Quality::Good)] {
+        store
+            .write_sample("flow", 7, &TagValue::Int(value), quality)
+            .unwrap();
+    }
+    drop(store);
+    let store = HistorianStore::open(&path).unwrap();
+    let read = |mode| store.read("flow", 0, 10, mode, 1).unwrap().remove(0);
+    assert_eq!(read(Aggregation::Count).value, TagValue::Int(3));
+    assert_eq!(read(Aggregation::First).value, TagValue::Int(1));
+    assert_eq!(read(Aggregation::Last).value, TagValue::Int(3));
+    assert_eq!(read(Aggregation::Avg).quality, Quality::Bad);
+    let backup = directory.path().join("history-backup.sqlite");
+    store.backup_to_path(&backup).unwrap();
+    assert_eq!(store.prune_to_max_rows("flow", 2).unwrap(), 1);
+    assert_eq!(read(Aggregation::First).value, TagValue::Int(2));
+    let invalid = directory.path().join("unrelated.sqlite");
+    Connection::open(&invalid)
+        .unwrap()
+        .execute_batch("CREATE TABLE unrelated(id INTEGER)")
+        .unwrap();
+    assert!(store.restore_from_path(&invalid).is_err());
+    assert_eq!(read(Aggregation::Count).value, TagValue::Int(2));
+    store.restore_from_path(&legacy).unwrap();
+    assert_eq!(read(Aggregation::Count).value, TagValue::Int(1));
+    store.merge_from_path(&backup).unwrap();
+    store.merge_from_path(&legacy).unwrap();
+    assert_eq!(
+        store
+            .read("flow", 7, 7, Aggregation::Raw, 10)
+            .unwrap()
+            .into_iter()
+            .map(|point| point.value)
+            .collect::<Vec<_>>(),
+        vec![TagValue::Int(1), TagValue::Int(2), TagValue::Int(3)]
+    );
+}
 
 #[test]
 fn bucket_quality_cannot_hide_stale_or_bad_input_behind_recovery() {
@@ -239,8 +292,8 @@ fn bucket_boundaries_include_end_skip_empty_and_preserve_selected_qualities() {
 
 #[test]
 fn nonnumeric_values_preserve_types_and_reject_numeric_summaries() {
-    let store = HistorianStore::memory().unwrap();
     for value in [TagValue::String("12.5".into()), TagValue::Bool(false)] {
+        let store = HistorianStore::memory().unwrap();
         store
             .write_sample("state", 10, &TagValue::Int(1), Quality::Stale)
             .unwrap();

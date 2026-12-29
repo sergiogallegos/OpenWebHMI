@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use openwebhmi_protocol::{Quality, TagPath, TagValue};
+use openwebhmi_tag_engine::TagSnapshot;
+use rusqlite::backup::{Backup, StepResult};
 use rusqlite::functions::{Aggregate, Context, FunctionFlags};
 use rusqlite::{Connection, MAIN_DB, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -95,9 +97,7 @@ impl HistorianStore {
         Self::open(":memory:")
     }
 
-    /// Write one sample at its gateway observation time. Only the last written
-    /// sample per tag and millisecond survives, including quality transitions
-    /// with identical timestamps. Driver timestamps are not stored.
+    /// Append one sample without a driver timestamp, committing before return.
     pub fn write_sample(
         &self,
         tag_path: impl Into<TagPath>,
@@ -105,21 +105,46 @@ impl HistorianStore {
         value: &TagValue,
         quality: Quality,
     ) -> anyhow::Result<()> {
-        let tag_path = tag_path.into();
-        let mut conn = self.lock()?;
-        let tx = conn.transaction()?;
-        let tag_id = intern_tag(&tx, &tag_path)?;
-        tx.execute(
-            "INSERT OR REPLACE INTO tag_history (tag_id, ts_ms, value, quality)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![
-                tag_id,
-                millis_to_i64(ts_ms),
-                serde_json::to_string(value)?,
-                serde_json::to_string(&quality)?.trim_matches('"')
-            ],
-        )?;
-        tx.commit()?;
+        self.write_batch(&[TagSnapshot {
+            path: tag_path.into(),
+            ts: ts_ms,
+            driver_ts_ms: None,
+            value: value.clone(),
+            quality,
+        }])
+    }
+
+    /// Append an ordered batch atomically. Success follows the SQLite commit.
+    pub fn write_batch(&self, samples: &[TagSnapshot]) -> anyhow::Result<()> {
+        if samples.is_empty() {
+            return Ok(());
+        }
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        {
+            let mut insert = transaction.prepare_cached(
+                "INSERT INTO tag_history(tag_id, ts_ms, sequence, driver_ts_ms, value, quality)
+                 VALUES (?1, ?2, (SELECT coalesce(max(sequence) + 1, 0) FROM tag_history
+                 WHERE tag_id = ?1 AND ts_ms = ?2), ?3, ?4, ?5)",
+            )?;
+            let mut tags = std::collections::HashMap::new();
+            for sample in samples {
+                let id = match tags.entry(&sample.path) {
+                    std::collections::hash_map::Entry::Occupied(entry) => *entry.get(),
+                    std::collections::hash_map::Entry::Vacant(entry) => {
+                        *entry.insert(intern_tag(&transaction, &sample.path)?)
+                    }
+                };
+                insert.execute(params![
+                    id,
+                    i64::try_from(sample.ts)?,
+                    sample.driver_ts_ms.map(i64::try_from).transpose()?,
+                    serde_json::to_string(&sample.value)?,
+                    serde_json::to_string(&sample.quality)?.trim_matches('"')
+                ])?;
+            }
+        }
+        transaction.commit()?;
         Ok(())
     }
 
@@ -217,37 +242,54 @@ impl HistorianStore {
 
     /// Replace this historian database from `path` using SQLite's online restore API.
     pub fn restore_from_path(&self, path: impl AsRef<Path>) -> anyhow::Result<()> {
-        let mut conn = self.lock()?;
-        conn.restore(
-            MAIN_DB,
-            path,
-            Option::<fn(rusqlite::backup::Progress)>::None,
-        )?;
-        Ok(())
+        let source = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        // Creating missing tables in an unrelated archive would erase the live historian.
+        source.prepare("SELECT tag_id, tag_path FROM tag_dictionary LIMIT 0")?;
+        source.prepare("SELECT tag_id, ts_ms, value, quality FROM tag_history LIMIT 0")?;
+        let mut staged;
+        let snapshot = if has_sequence(&source, "main")? {
+            source.prepare("SELECT sequence, driver_ts_ms FROM tag_history LIMIT 0")?;
+            &source
+        } else {
+            // A failed legacy migration must leave both live data and the archive intact.
+            staged = Connection::open("")?;
+            copy_database(&source, &mut staged)?;
+            init_schema(&staged)?;
+            &staged
+        };
+        let mut connection = self.lock()?;
+        copy_database(snapshot, &mut connection)
     }
 
-    /// Merge samples from another historian database, ignoring duplicate `(tag, timestamp)` rows.
+    /// Merge samples by tag, timestamp and sequence, preferring existing rows.
     pub fn merge_from_path(&self, path: impl AsRef<Path>) -> anyhow::Result<()> {
-        let path = path.as_ref().to_string_lossy().replace('\'', "''");
-        let mut conn = self.lock()?;
-        conn.execute_batch(&format!("ATTACH DATABASE '{path}' AS source_history;"))?;
-        {
-            let tx = conn.transaction()?;
-            tx.execute_batch(
+        let mut connection = self.lock()?;
+        connection.execute(
+            "ATTACH DATABASE ? AS source_history",
+            [path.as_ref().to_string_lossy()],
+        )?;
+        let result = (|| -> anyhow::Result<()> {
+            let transaction = connection.transaction()?;
+            let metadata = if has_sequence(&transaction, "source_history")? {
+                "sample.sequence, sample.driver_ts_ms"
+            } else {
+                "0, NULL"
+            };
+            transaction.execute_batch(&format!(
                 "INSERT OR IGNORE INTO tag_dictionary (tag_path)
                  SELECT tag_path FROM source_history.tag_dictionary;
-                 INSERT OR IGNORE INTO tag_history (tag_id, ts_ms, value, quality)
-                 SELECT target.tag_id, sample.ts_ms, sample.value, sample.quality
+                 INSERT OR IGNORE INTO tag_history (tag_id, ts_ms, sequence, driver_ts_ms, value, quality)
+                 SELECT target.tag_id, sample.ts_ms, {metadata}, sample.value, sample.quality
                  FROM source_history.tag_history AS sample
                  JOIN source_history.tag_dictionary AS source_tag
                     ON source_tag.tag_id = sample.tag_id
                  JOIN main.tag_dictionary AS target
-                    ON target.tag_path = source_tag.tag_path;",
-            )?;
-            tx.commit()?;
-        }
-        conn.execute_batch("DETACH DATABASE source_history;")?;
-        Ok(())
+                    ON target.tag_path = source_tag.tag_path;"))?;
+            transaction.commit()?;
+            Ok(())
+        })();
+        connection.execute_batch("DETACH DATABASE source_history;")?;
+        result
     }
 
     /// Delete samples for a tag older than `cutoff_ms`.
@@ -282,10 +324,10 @@ impl HistorianStore {
         conn.execute(
             "DELETE FROM tag_history
              WHERE tag_id = ?1
-               AND ts_ms NOT IN (
-                   SELECT ts_ms FROM tag_history
+               AND (ts_ms, sequence) NOT IN (
+                   SELECT ts_ms, sequence FROM tag_history
                    WHERE tag_id = ?1
-                   ORDER BY ts_ms DESC
+                   ORDER BY ts_ms DESC, sequence DESC
                    LIMIT ?2
                )",
             params![tag_id, max_rows.min(i64::MAX as u64) as i64],
@@ -331,13 +373,32 @@ fn read_sql(mode: Aggregation, indexed: bool) -> String {
 
     let projection = match mode {
         Aggregation::Raw => {
-            return format!("SELECT ts_ms, value, quality {RANGE} ORDER BY ts_ms LIMIT ?4");
+            return format!(
+                "SELECT ts_ms, value, quality {RANGE} ORDER BY ts_ms, sequence LIMIT ?4"
+            );
         }
         // With a single min/max, SQLite takes bare columns from the unique extremum row.
-        Aggregation::First => "value, quality, min(ts_ms)".to_owned(),
-        Aggregation::Last => "value, quality, max(ts_ms)".to_owned(),
+        Aggregation::First => {
+            "value, quality, min(printf('%020d:%020d', ts_ms, sequence))".to_owned()
+        }
+        Aggregation::Last => {
+            "value, quality, max(printf('%020d:%020d', ts_ms, sequence))".to_owned()
+        }
         Aggregation::Count => format!("count(*), {WORST}"),
-        _ => format!("history_{}(value ORDER BY ts_ms), {WORST}", mode.as_str()),
+        // The ordered subquery streams one primary-key range into the aggregate.
+        // LIMIT prevents flattening, avoiding a second per-bucket sort in SQLite.
+        _ if indexed => {
+            return format!(
+                "SELECT ?4, history_{}(value), {WORST}
+             FROM (SELECT value, quality {RANGE} ORDER BY ts_ms, sequence LIMIT -1)
+             HAVING count(*) > 0",
+                mode.as_str()
+            );
+        }
+        _ => format!(
+            "history_{}(value ORDER BY ts_ms, sequence), {WORST}",
+            mode.as_str()
+        ),
     };
     if indexed {
         return format!("SELECT ?4, {projection} {RANGE} GROUP BY tag_id");
@@ -440,20 +501,53 @@ fn register_aggregates(conn: &Connection) -> anyhow::Result<()> {
     Ok(())
 }
 
+fn copy_database(source: &Connection, destination: &mut Connection) -> anyhow::Result<()> {
+    let backup = Backup::new(source, destination)?;
+    anyhow::ensure!(
+        matches!(backup.step(-1)?, StepResult::Done),
+        "historian restore incomplete"
+    );
+    Ok(())
+}
+
+fn has_sequence(connection: &Connection, schema: &str) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM pragma_table_info('tag_history', ?1) WHERE name = 'sequence')",
+        [schema],
+        |row| row.get(0),
+    )
+}
+
 fn init_schema(conn: &Connection) -> anyhow::Result<()> {
-    conn.execute_batch(
+    let transaction = conn.unchecked_transaction()?;
+    let legacy =
+        transaction.table_exists(None, "tag_history")? && !has_sequence(&transaction, "main")?;
+    if legacy {
+        transaction.execute_batch("ALTER TABLE tag_history RENAME TO legacy_history")?;
+    }
+    transaction.execute_batch(
         "CREATE TABLE IF NOT EXISTS tag_dictionary (
             tag_id INTEGER PRIMARY KEY AUTOINCREMENT,
             tag_path TEXT UNIQUE NOT NULL
         );
         CREATE TABLE IF NOT EXISTS tag_history (
             tag_id INTEGER NOT NULL,
-            ts_ms  INTEGER NOT NULL,
-            value  TEXT    NOT NULL,
-            quality TEXT   NOT NULL,
-            PRIMARY KEY (tag_id, ts_ms)
+            ts_ms INTEGER NOT NULL,
+            sequence INTEGER NOT NULL DEFAULT 0,
+            driver_ts_ms INTEGER,
+            value TEXT NOT NULL,
+            quality TEXT NOT NULL,
+            PRIMARY KEY (tag_id, ts_ms, sequence)
         ) WITHOUT ROWID;",
     )?;
+    if legacy {
+        transaction.execute_batch(
+            "INSERT INTO tag_history(tag_id, ts_ms, value, quality)
+             SELECT tag_id, ts_ms, value, quality FROM legacy_history;
+             DROP TABLE legacy_history;",
+        )?;
+    }
+    transaction.commit()?;
     Ok(())
 }
 
@@ -486,6 +580,44 @@ mod tests {
     use super::*;
 
     #[test]
+    fn sqlite_full_aborts_entire_batch() {
+        let store = HistorianStore::memory().unwrap();
+        let pages: i64 = store
+            .lock()
+            .unwrap()
+            .query_row("PRAGMA page_count", [], |row| row.get(0))
+            .unwrap();
+        store
+            .lock()
+            .unwrap()
+            .pragma_update(None, "max_page_count", pages)
+            .unwrap();
+        let mut sample = TagSnapshot {
+            path: "flow".into(),
+            value: TagValue::Int(1),
+            quality: Quality::Good,
+            ts: 7,
+            driver_ts_ms: None,
+        };
+        let first = sample.clone();
+        sample.value = TagValue::String("x".repeat(100_000));
+        let error = store.write_batch(&[first, sample]).unwrap_err();
+        assert_eq!(
+            error
+                .downcast_ref::<rusqlite::Error>()
+                .unwrap()
+                .sqlite_error_code(),
+            Some(rusqlite::ErrorCode::DiskFull)
+        );
+        assert!(
+            store
+                .read("flow", 0, 10, Aggregation::Raw, 2)
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[test]
     fn file_read_keeps_snapshot_while_writer_commits() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("history.sqlite");
@@ -496,6 +628,8 @@ mod tests {
                 .unwrap();
         }
         let writer = store.clone();
+        let backup = directory.path().join("snapshot.sqlite");
+        let destination = backup.clone();
         DURING_READ.set(Some(Box::new(move || {
             writer
                 .conn
@@ -506,15 +640,15 @@ mod tests {
             writer
                 .write_sample("flow", 3, &TagValue::Int(9), Quality::Bad)
                 .unwrap();
+            writer.backup_to_path(&destination).unwrap();
         })));
         let points = store.read("flow", 1, 3, Aggregation::Avg, 2).unwrap();
         assert_eq!(points[1].value, TagValue::Real(1.0));
         assert_eq!(points[1].quality, Quality::Good);
         let average = store.read("flow", 1, 3, Aggregation::Avg, 1).unwrap();
-        assert_eq!(average[0].value, TagValue::Real(11.0 / 3.0));
+        assert_eq!(average[0].value, TagValue::Real(3.0));
         assert_eq!(average[0].quality, Quality::Bad);
-        let backup = directory.path().join("snapshot.sqlite");
-        store.backup_to_path(&backup).unwrap();
+
         store.prune_older_than("flow", 4).unwrap();
         store.restore_from_path(&backup).unwrap();
         assert_eq!(
@@ -562,9 +696,7 @@ mod tests {
             "{plan:?}"
         );
         assert!(
-            !plan
-                .iter()
-                .any(|line| line.contains("TEMP B-TREE FOR GROUP BY")),
+            !plan.iter().any(|line| line.contains("TEMP B-TREE")),
             "{plan:?}"
         );
     }

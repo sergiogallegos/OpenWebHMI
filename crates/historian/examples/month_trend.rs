@@ -7,14 +7,18 @@ use std::io::{self, Write};
 use std::ops::Range;
 use std::path::Path;
 use std::sync::Barrier;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail, ensure};
-use openwebhmi_historian::{Aggregation, HistorianStore, HistoryPoint};
+use openwebhmi_historian::{Aggregation, HistorianStore, HistoryPoint, recorder::HistoryWriter};
 use openwebhmi_protocol::{Quality, TagValue};
+use openwebhmi_tag_engine::TagSnapshot;
 use rusqlite::{Connection, OpenFlags, params};
 use serde_json::{Value, json};
+use tokio::runtime::Builder;
+use tokio::time::interval;
 
 const PENS: usize = 8;
 const PEN_BUCKETS: u32 = 2_000;
@@ -251,11 +255,132 @@ fn measure_pens(path: &Path) -> Result<()> {
     Ok(())
 }
 
+async fn paced_writes(
+    store: &HistorianStore,
+    rate: u64,
+    first: u64,
+    committed: &AtomicU64,
+) -> Result<()> {
+    let (writer, worker) = HistoryWriter::spawn(store.clone());
+    let mut clock = interval(Duration::from_millis(20));
+    let start = Instant::now();
+    let mut worst_delay = Duration::ZERO;
+    let mut receipts = Vec::new();
+    for tick in 0..3000 {
+        let scheduled = clock.tick().await;
+        for offset in 0..rate / 50 {
+            let index = first + tick * (rate / 50) + offset;
+            receipts.push(writer.try_submit(TagSnapshot {
+                path: "paced".into(),
+                ts: index / 10,
+                driver_ts_ms: Some(index),
+                value: TagValue::Int(index as i64),
+                quality: Quality::Good,
+            })?);
+        }
+        for receipt in receipts.drain(..) {
+            receipt.committed().await?;
+            committed.fetch_add(1, Ordering::Relaxed);
+        }
+        worst_delay = worst_delay.max(scheduled.elapsed());
+    }
+    drop(writer);
+    worker.await?;
+    println!(
+        "{}",
+        json!({"rate":rate, "acknowledged": committed.load(Ordering::Relaxed),
+        "elapsed_s":start.elapsed().as_secs_f64(), "worst_tick_to_commit_ms":worst_delay.as_secs_f64()*1000.0})
+    );
+    Ok(())
+}
+
+async fn concurrent_trends(store: &HistorianStore, committed: &AtomicU64) -> Result<()> {
+    for trial in 1..=3 {
+        let before = committed.load(Ordering::Relaxed);
+        let start = Instant::now();
+        let mut readers = Vec::new();
+        for index in 0..PENS {
+            let store = store.clone();
+            readers.push(tokio::task::spawn_blocking(move || {
+                store.read(pen_name(index), START, END, Aggregation::Avg, PEN_BUCKETS)
+            }));
+        }
+        let mut results = Vec::new();
+        for reader in readers {
+            results.push(reader.await??);
+        }
+        let elapsed = start.elapsed().as_secs_f64();
+        let writes = committed.load(Ordering::Relaxed) - before;
+        ensure!(writes > 0, "no acknowledged writes during reads");
+        for (index, points) in results.iter().enumerate() {
+            verify_series(points, PEN_BUCKETS, index)?;
+        }
+        println!(
+            "{}",
+            json!({"trial": trial, "read_s":elapsed, "writes_during_read":writes,
+            "within_five_seconds":elapsed <= 5.0})
+        );
+    }
+    Ok(())
+}
+
+fn measure_batches(path: &Path) -> Result<()> {
+    let database = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let fixture_id: i64 = database.query_row("PRAGMA application_id", [], |row| row.get(0))?;
+    ensure!(fixture_id == FIXTURE_ID, "expected eight-pen fixture");
+    drop(database);
+    let runtime = Builder::new_current_thread().enable_time().build()?;
+    for rate in [2500_u64, 5000] {
+        let store = HistorianStore::open(path)?;
+        let database = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let first: i64 = database.query_row(
+            "SELECT coalesce(max(driver_ts_ms)+1,0) FROM tag_history WHERE tag_id =
+            (SELECT tag_id FROM tag_dictionary WHERE tag_path='paced')",
+            [],
+            |row| row.get(0),
+        )?;
+        drop(database);
+        let committed = AtomicU64::new(0);
+        runtime.block_on(async {
+            tokio::try_join!(
+                paced_writes(&store, rate, first as u64, &committed),
+                concurrent_trends(&store, &committed)
+            )
+        })?;
+        drop(store);
+        let database = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut statement = database.prepare(
+            "SELECT ts_ms,driver_ts_ms,value,quality FROM tag_history
+           WHERE tag_id=(SELECT tag_id FROM tag_dictionary WHERE tag_path='paced')
+           AND driver_ts_ms >= ? ORDER BY ts_ms,sequence",
+        )?;
+        let mut rows = statement.query([first])?;
+        for index in first..first + (rate * 60) as i64 {
+            let row = rows.next()?.context("missing acknowledged sample")?;
+            ensure!(
+                row.get::<_, i64>(0)? == index / 10
+                    && row.get::<_, i64>(1)? == index
+                    && serde_json::from_str::<TagValue>(&row.get::<_, String>(2)?)?
+                        == TagValue::Int(index)
+                    && row.get::<_, String>(3)? == "good",
+                "sample mismatch at {index}"
+            );
+        }
+        ensure!(rows.next()?.is_none(), "unexpected extra sample");
+        println!(
+            "{}",
+            json!({"verified_after_reopen": rate * 60, "file_bytes": fs::metadata(path)?.len()})
+        );
+    }
+    Ok(())
+}
+
 fn main() -> Result<()> {
     let path = Path::new("history.sqlite");
     let pens_path = Path::new("pens.sqlite");
     let mut args = std::env::args().skip(1);
     let (kind, elapsed, points) = match (args.next().as_deref(), args.next()) {
+        (Some("batches"), None) => return measure_batches(pens_path),
         (Some("pens"), None) => return measure_pens(pens_path),
         (Some("seed-pens"), None) => return seed_pens(pens_path),
         (Some("seed"), None) => {
@@ -271,7 +396,7 @@ fn main() -> Result<()> {
             let elapsed = start.elapsed();
             ("query", elapsed, Some(verify(&points)?))
         }
-        _ => bail!("usage: month_trend seed | query | seed-pens | pens"),
+        _ => bail!("usage: month_trend seed | query | seed-pens | pens | batches"),
     };
     // Query the count after the timed read to avoid priming SQLite's data pages.
     let rows = row_count(path)?;

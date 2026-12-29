@@ -932,7 +932,7 @@ fn spawn_alarm_runtime(
 }
 
 /// Cancel-safe: the project-change receiver uses Tokio broadcast `recv`, and
-/// shutdown cancellation aborts owned historian recorder tasks.
+/// shutdown stops subscriptions before draining admitted history batches.
 fn spawn_history_recorder(
     path: &Path,
     tasks: &mut JoinSet<()>,
@@ -949,7 +949,9 @@ fn spawn_history_recorder(
     let Some(project_store) = project_store else {
         tasks.spawn(async move {
             shutdown.cancelled().await;
-            recorder.abort();
+            if let Err(error) = recorder.shutdown().await {
+                warn!(%error, "historian writer stopped unexpectedly");
+            }
         });
         return Ok(());
     };
@@ -959,10 +961,7 @@ fn spawn_history_recorder(
     tasks.spawn(async move {
         loop {
             let change = tokio::select! {
-                _ = shutdown.cancelled() => {
-                    recorder.abort();
-                    return;
-                }
+                _ = shutdown.cancelled() => break,
                 change = changes.recv() => change,
             };
             match change {
@@ -973,12 +972,15 @@ fn spawn_history_recorder(
                 Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
                     warn!(%project_id,skipped,"reloading latest tags after missed changes");
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => return,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
             }
             match reload_project(&project_store, &project_id).await {
                 Ok(project) => recorder.update_configs(project::history_configs(&project)),
                 Err(error) => warn!(%project_id,%error,"failed to reload historian configuration"),
             }
+        }
+        if let Err(error) = recorder.shutdown().await {
+            warn!(%error, "historian writer stopped unexpectedly");
         }
     });
     Ok(())

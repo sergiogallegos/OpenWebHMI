@@ -1,13 +1,105 @@
 //! Live tag recorder.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use openwebhmi_protocol::{Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::{TagSnapshot, TagStore};
-use tokio::task::AbortHandle;
+use thiserror::Error;
+use tokio::sync::{mpsc, oneshot};
+use tokio::task::{AbortHandle, JoinHandle};
 use tracing::warn;
 
 use crate::store::HistorianStore;
+
+/// Pending samples accepted before the next producer receives an overload error.
+pub const QUEUE_CAPACITY: usize = 4096;
+/// Maximum number of samples committed in one transaction by the recorder.
+pub const BATCH_SIZE: usize = 256;
+
+/// Synchronous storage boundary used on a blocking worker.
+pub trait HistorySink: Send + Sync + 'static {
+    /// Commit all samples in order or return an error for the entire batch.
+    fn commit(&self, samples: &[TagSnapshot]) -> anyhow::Result<()>;
+}
+
+impl HistorySink for HistorianStore {
+    fn commit(&self, samples: &[TagSnapshot]) -> anyhow::Result<()> {
+        self.write_batch(samples)
+    }
+}
+
+/// A rejected sample never entered the queue.
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum AdmissionError {
+    /// The queue is saturated. Existing entries are preserved.
+    #[error("historian queue full")]
+    Full,
+    /// The writer is no longer accepting samples.
+    #[error("historian writer closed")]
+    Closed,
+}
+
+type Outcome = Result<(), Arc<str>>;
+type Pending = (TagSnapshot, oneshot::Sender<Outcome>);
+
+/// An admitted sample. Dropping the receipt does not cancel the write.
+#[derive(Debug)]
+pub struct CommitReceipt(oneshot::Receiver<Outcome>);
+
+impl CommitReceipt {
+    /// Wait for the transaction result. A lost worker leaves the outcome unknown.
+    pub async fn committed(self) -> anyhow::Result<()> {
+        self.0
+            .await
+            .map_err(|_| anyhow::anyhow!("historian commit outcome unknown"))?
+            .map_err(|message| anyhow::anyhow!("{message}"))
+    }
+}
+
+/// Shared bounded recorder input.
+#[derive(Clone)]
+pub struct HistoryWriter(mpsc::Sender<Pending>);
+
+impl HistoryWriter {
+    /// Start a worker. Drop all inputs and await the returned task to drain pending writes.
+    pub fn spawn(sink: impl HistorySink) -> (Self, JoinHandle<()>) {
+        let (sender, mut receiver) = mpsc::channel::<Pending>(QUEUE_CAPACITY);
+        let sink = Arc::new(sink);
+        let worker = tokio::spawn(async move {
+            let mut pending = Vec::with_capacity(BATCH_SIZE);
+            while receiver.recv_many(&mut pending, BATCH_SIZE).await != 0 {
+                let (samples, receipts): (Vec<_>, Vec<_>) = pending.drain(..).unzip();
+                let storage = sink.clone();
+                let result = tokio::task::spawn_blocking(move || storage.commit(&samples)).await;
+                let outcome: Outcome = match result {
+                    Ok(Ok(())) => Ok(()),
+                    Ok(Err(error)) => Err(format!("historian batch failed: {error:#}").into()),
+                    Err(error) => Err(format!("historian commit outcome unknown: {error}").into()),
+                };
+                if let Err(error) = &outcome {
+                    warn!(%error, samples = receipts.len(), "historian batch was not acknowledged");
+                }
+                for receipt in receipts {
+                    let _ = receipt.send(outcome.clone());
+                }
+            }
+        });
+        (Self(sender), worker)
+    }
+
+    /// Admit immediately or reject the newest sample without evicting earlier entries.
+    pub fn try_submit(&self, sample: TagSnapshot) -> Result<CommitReceipt, AdmissionError> {
+        let (sender, receiver) = oneshot::channel();
+        self.0
+            .try_send((sample, sender))
+            .map_err(|error| match error {
+                mpsc::error::TrySendError::Full(_) => AdmissionError::Full,
+                mpsc::error::TrySendError::Closed(_) => AdmissionError::Closed,
+            })?;
+        Ok(CommitReceipt(receiver))
+    }
+}
 
 /// Per-tag history recording configuration.
 #[derive(Debug, Clone, PartialEq)]
@@ -23,7 +115,8 @@ pub struct HistoryTagConfig {
 /// Join handle for a group of tag recorder tasks.
 pub struct RecorderHandle {
     tag_store: TagStore,
-    historian: HistorianStore,
+    writer: HistoryWriter,
+    worker: JoinHandle<()>,
     handles: HashMap<TagPath, AbortHandle>,
     configs: HashMap<TagPath, HistoryTagConfig>,
 }
@@ -54,7 +147,7 @@ impl RecorderHandle {
             if !self.handles.contains_key(&path) {
                 self.handles.insert(
                     path.clone(),
-                    spawn_one(&self.tag_store, self.historian.clone(), config.clone()),
+                    spawn_one(&self.tag_store, self.writer.clone(), config.clone()),
                 );
             }
             self.configs.insert(path, config);
@@ -63,7 +156,16 @@ impl RecorderHandle {
             .retain(|path, _| self.handles.contains_key(path));
     }
 
-    /// Stop all recorder tasks.
+    /// Stop subscriptions and wait for all admitted batches to finish.
+    pub async fn shutdown(self) -> Result<(), tokio::task::JoinError> {
+        for handle in self.handles.into_values() {
+            handle.abort();
+        }
+        drop(self.writer);
+        self.worker.await
+    }
+
+    /// Stop subscriptions without waiting for admitted batches.
     pub fn abort(self) {
         for (_, handle) in self.handles {
             handle.abort();
@@ -77,45 +179,43 @@ pub fn spawn_recorder(
     historian: HistorianStore,
     configs: Vec<HistoryTagConfig>,
 ) -> RecorderHandle {
+    let (writer, worker) = HistoryWriter::spawn(historian);
     let configs = configs_by_path(configs);
     let handles = configs
         .values()
         .cloned()
         .map(|config| {
             let path = config.path.clone();
-            (path, spawn_one(&tag_store, historian.clone(), config))
+            (path, spawn_one(&tag_store, writer.clone(), config))
         })
         .collect();
     RecorderHandle {
         tag_store,
-        historian,
+        writer,
+        worker,
         handles,
         configs,
     }
 }
 
-fn spawn_one(
-    tag_store: &TagStore,
-    historian: HistorianStore,
-    config: HistoryTagConfig,
-) -> AbortHandle {
+fn spawn_one(tag_store: &TagStore, writer: HistoryWriter, config: HistoryTagConfig) -> AbortHandle {
     let (initial, receiver) = tag_store.subscribe_with_snapshot(&config.path);
-    tokio::spawn(run_one(initial, receiver, historian, config)).abort_handle()
+    tokio::spawn(run_one(initial, receiver, writer, config)).abort_handle()
 }
 
 async fn run_one(
     initial: Option<TagSnapshot>,
     mut rx: tokio::sync::broadcast::Receiver<TagSnapshot>,
-    historian: HistorianStore,
+    writer: HistoryWriter,
     config: HistoryTagConfig,
 ) {
     let mut state = FilterState::default();
     if let Some(snapshot) = initial {
-        maybe_write(&historian, &config, &mut state, snapshot).await;
+        maybe_write(&writer, &config, &mut state, snapshot).await;
     }
     loop {
         match rx.recv().await {
-            Ok(snapshot) => maybe_write(&historian, &config, &mut state, snapshot).await,
+            Ok(snapshot) => maybe_write(&writer, &config, &mut state, snapshot).await,
             Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
                 warn!(path = %config.path, skipped, "historian recorder lagged");
             }
@@ -132,7 +232,7 @@ struct FilterState {
 }
 
 async fn maybe_write(
-    historian: &HistorianStore,
+    writer: &HistoryWriter,
     config: &HistoryTagConfig,
     state: &mut FilterState,
     snapshot: TagSnapshot,
@@ -151,23 +251,17 @@ async fn maybe_write(
             return;
         }
     }
-    let path = snapshot.path;
     let ts = snapshot.ts;
-    let value = snapshot.value;
     let quality = snapshot.quality;
-    let historian = historian.clone();
-    let result =
-        tokio::task::spawn_blocking(move || historian.write_sample(&path, ts, &value, quality))
-            .await;
-    let write = match result {
-        Ok(write) => write,
-        Err(err) => {
-            warn!(path = %config.path, error = %err, "historian recorder write task failed");
+    let receipt = match writer.try_submit(snapshot) {
+        Ok(receipt) => receipt,
+        Err(error) => {
+            warn!(path = %config.path, ts, %error, "historian sample rejected");
             return;
         }
     };
-    if let Err(err) = write {
-        warn!(path = %config.path, error = %err, "failed to write history sample");
+    if let Err(error) = receipt.committed().await {
+        warn!(path = %config.path, ts, %error, "historian sample not acknowledged");
         return;
     }
     state.last_logged_ts = Some(ts);
@@ -196,9 +290,141 @@ mod tests {
     use super::*;
     use crate::Aggregation;
 
+    fn sample(index: u64) -> TagSnapshot {
+        TagSnapshot {
+            path: "flow".into(),
+            value: TagValue::Int(index as i64),
+            quality: Quality::Good,
+            ts: 7,
+            driver_ts_ms: Some(index),
+        }
+    }
+
+    #[tokio::test]
+    async fn acknowledged_batch_survives_process_exit() {
+        const CHILD: &str = "OPENWEBHMI_HISTORIAN_EXIT_TEST";
+        if let Some(path) = std::env::var_os(CHILD) {
+            std::fs::File::create_new(&path).unwrap();
+            let store = HistorianStore::open(path).unwrap();
+            let (writer, _worker) = HistoryWriter::spawn(store);
+            let receipts: Vec<_> = (0..64)
+                .map(|index| writer.try_submit(sample(index)).unwrap())
+                .collect();
+            for receipt in receipts {
+                receipt.committed().await.unwrap();
+            }
+            // Skip destructors and SQLite's clean-close checkpoint.
+            std::process::exit(42);
+        }
+
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("history.sqlite");
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "recorder::tests::acknowledged_batch_survives_process_exit",
+            ])
+            .env(CHILD, &path)
+            .status()
+            .unwrap();
+        assert_eq!(status.code(), Some(42));
+        let store = HistorianStore::open(&path).unwrap();
+        let raw = store.read("flow", 7, 7, Aggregation::Raw, 65).unwrap();
+        assert_eq!(raw.len(), 64);
+        for (index, point) in raw.iter().enumerate() {
+            assert_eq!(point.value, TagValue::Int(index as i64));
+        }
+        let database = rusqlite::Connection::open(path).unwrap();
+        let matching: i64 = database.query_row(
+            "SELECT count(*) FROM tag_history WHERE sequence = driver_ts_ms AND quality = 'good'",
+            [], |row| row.get(0)).unwrap();
+        assert_eq!(matching, 64);
+    }
+
+    struct PausedSink {
+        entered: std::sync::Mutex<Option<oneshot::Sender<()>>>,
+        resume: std::sync::Mutex<std::sync::mpsc::Receiver<()>>,
+        batches: Arc<std::sync::Mutex<Vec<usize>>>,
+    }
+
+    impl HistorySink for PausedSink {
+        fn commit(&self, samples: &[TagSnapshot]) -> anyhow::Result<()> {
+            self.batches.lock().unwrap().push(samples.len());
+            if let Some(sender) = self.entered.lock().unwrap().take() {
+                sender.send(()).unwrap();
+                self.resume.lock().unwrap().recv()?;
+            }
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn slow_sink_bounds_admission_and_drains_after_close() {
+        let (entered, waiting) = oneshot::channel();
+        let (resume, gate) = std::sync::mpsc::sync_channel(1);
+        let batches = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let (writer, worker) = HistoryWriter::spawn(PausedSink {
+            entered: std::sync::Mutex::new(Some(entered)),
+            resume: std::sync::Mutex::new(gate),
+            batches: batches.clone(),
+        });
+        let mut first = writer.try_submit(sample(0)).unwrap();
+        waiting.await.unwrap();
+        let receipts: Vec<_> = (1..=QUEUE_CAPACITY)
+            .map(|index| writer.try_submit(sample(index as u64)).unwrap())
+            .collect();
+        assert_eq!(
+            writer.try_submit(sample(5000)).unwrap_err(),
+            AdmissionError::Full
+        );
+        assert_eq!(first.0.try_recv(), Err(oneshot::error::TryRecvError::Empty));
+        drop(writer);
+        resume.send(()).unwrap();
+        worker.await.unwrap();
+        first.committed().await.unwrap();
+        for receipt in receipts {
+            receipt.committed().await.unwrap();
+        }
+        let sizes = batches.lock().unwrap();
+        assert_eq!(sizes.iter().sum::<usize>(), QUEUE_CAPACITY + 1);
+        assert_eq!(sizes.iter().max(), Some(&BATCH_SIZE));
+    }
+
+    #[tokio::test]
+    async fn failed_batch_rolls_back_every_receipt_and_writer_recovers() {
+        let store = HistorianStore::memory().unwrap();
+        let (writer, worker) = HistoryWriter::spawn(store.clone());
+        let first = writer.try_submit(sample(1)).unwrap();
+        let invalid = writer.try_submit(sample(u64::MAX)).unwrap();
+        assert!(first.committed().await.is_err());
+        assert!(invalid.committed().await.is_err());
+        assert!(
+            store
+                .read("flow", 0, 10, Aggregation::Raw, 2)
+                .unwrap()
+                .is_empty()
+        );
+        writer
+            .try_submit(sample(2))
+            .unwrap()
+            .committed()
+            .await
+            .unwrap();
+        drop(writer);
+        worker.await.unwrap();
+        assert_eq!(
+            store
+                .read("flow", 0, 10, Aggregation::Raw, 2)
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
     #[tokio::test]
     async fn recovery_at_unchanged_value_survives_deadband_and_rate_limits() {
         let historian = HistorianStore::memory().unwrap();
+        let (writer, worker) = HistoryWriter::spawn(historian.clone());
         let config = HistoryTagConfig {
             path: "flow".into(),
             rate_ms: 100,
@@ -215,7 +441,7 @@ mod tests {
             (300, Quality::Good, TagValue::Real(20.0)),
         ] {
             maybe_write(
-                &historian,
+                &writer,
                 &config,
                 &mut state,
                 TagSnapshot {
@@ -228,6 +454,8 @@ mod tests {
             )
             .await;
         }
+        drop(writer);
+        worker.await.unwrap();
         let samples = historian
             .read("flow", 0, 300, Aggregation::Raw, 10)
             .unwrap();
