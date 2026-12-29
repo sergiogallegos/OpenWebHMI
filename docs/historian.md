@@ -4,8 +4,8 @@ OpenWebHMI's current historian is a single SQLite database managed by `crates/hi
 Disk use, backup time, query latency, durability and retention are the practical limits.
 The accepted [engine and capacity plan](planning/engine-and-capacity.md) defines a
 30-day selected-history target at 2,500 admitted samples/s for the Medium profile,
-independent of its 50,000 live tags. The [batched writer trial](planning/month-trend.md#batched-ingestion)
-covers a two-minute synthetic workload. Full profile validation remains open.
+independent of its 50,000 live tags. The [combined recorder trial](planning/month-trend.md#live-recording-during-maintenance)
+exercises the tag store, recorder, queries, pruning and backup together. Full profile validation remains open.
 
 ## Schema and upgrades
 
@@ -69,10 +69,17 @@ atomically on the calling thread.
   failed commits and subscriber lag. These can leave gaps. There is no
   automatic retry or synthesized gap point. A hot individual tag can lag
   its upstream broadcast even when the writer queue has space.
-- Gateway shutdown stops subscriptions and waits for admitted batches.
-  Upstream messages still waiting for admission can be lost. Process exit
-  can lose queued work. The process-exit test checks acknowledged writes
+- Graceful shutdown asks each subscription to drain the publications pending
+  when it observes the stop request, then waits for admitted batches. Stop
+  publishers first for a common cutoff. Later publications, overwritten
+  broadcasts, rejected samples and work beyond the gateway's shutdown
+  deadline can be lost. Immediate abort and configuration removal do not
+  drain the subscription. The process-exit test checks acknowledged writes
   with the OS running and does not simulate physical power loss.
+- `RecorderHandle::committed_samples()` counts samples in successful commits
+  since startup, including across configuration changes. Filters can omit
+  publications, so a difference from publication count alone cannot identify
+  data loss.
 
 ## Backup compatibility
 
@@ -116,7 +123,7 @@ openwebhmi-gateway --project "D:\Projects\line1\project.toml" --data-dir "C:\Pro
 The gateway starts its first pass after project initialization. A pass
 uses one cutoff time and visits every tag in dictionary order. Each tag
 transaction removes up to 4,096 oldest eligible samples. The writer lock
-serializes that transaction with commits, backup and restore. It is released
+serializes that transaction with commits, merge and restore. It is released
 between tags. A full deletion batch schedules another pass after one second.
 Otherwise the next pass starts after one minute. Limits take effect gradually.
 Finding a row boundary can scan the configured number of rows for that tag.
@@ -147,7 +154,15 @@ pages internally and the database file may stay the same size.
 
 `HistorianStore::backup_to_path()` snapshots the live database using SQLite's online backup API. `HistorianStore::restore_from_path()` replaces a live store from a backup snapshot, and `merge_from_path()` appends non-duplicate samples from another historian DB.
 
-If retention is enabled operationally, take backups before pruning can remove data that still falls inside the required record-retention period.
+File-backed online backup uses a dedicated read-only connection and holds
+one SQLite snapshot while copying pages. The eight trend connections and
+writer remain available. Concurrent commits and pruning after that snapshot
+are excluded from the archive. In-memory backup still shares its connection
+with writes. A long-running snapshot can keep WAL pages in use, so leave
+space for both the copy and new journal entries.
+
+Schedule backups before retention removes data that must be archived.
+The gateway does not require a successful backup before pruning.
 
 ## File Location
 

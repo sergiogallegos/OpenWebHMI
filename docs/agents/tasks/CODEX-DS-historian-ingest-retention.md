@@ -110,6 +110,34 @@ documentation passed with Python 3.12 selected for script workers. The
 workspace run passed 435 tests. Both ignored CLI tests passed separately.
 The isolated Rockwell hardware test was not run.
 
+### 2026-12-29 12:09 codex [GPT-6]
+
+Moved file backup to a dedicated read connection with one pinned SQLite
+snapshot. The previous implementation failed the mid-copy writer test.
+The new test commits a sample and prunes an earlier one while the copy is
+in progress, then confirms the live and archived rows differ as expected.
+The eight trend connections remain available. In-memory behavior is unchanged.
+
+The old recorder lost all 128 publications in a deterministic immediate
+shutdown test. Graceful shutdown now drains the pending broadcast count of
+each subscription before awaiting the writer. It cannot recover overwritten
+broadcasts or guarantee one cutoff across active publishers. The gateway's
+shutdown deadline still applies. Added a successful commit count for the
+benchmark. Five writes of one tag previously advanced the dictionary
+sequence to five. Cached lookups now reuse the identifier and the write
+transaction acquires the writer reservation before lookup.
+
+See the [live recorder trial](../../planning/month-trend.md#live-recording-during-maintenance).
+The source was synthetic and the fixture covered 100 streaming tags and
+eight month-long query tags. Keep DS open for full-size retention, sustained
+mixed load, storage pressure, durable gap reporting and physical recovery.
+
+The final optimized trial verified 150,000 and 300,000 published samples
+after reopening and 12,550 and 25,100 live samples after restore. The
+eight trends finished together in 1.725 and 1.866 seconds. Each phase
+removed 32,768 expired samples. The historian, backup and month_trend
+tests passed three consecutive times.
+
 ## Claude review
 
 ## Verdict

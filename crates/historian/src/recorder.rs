@@ -2,11 +2,12 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use openwebhmi_protocol::{Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::{TagSnapshot, TagStore};
 use thiserror::Error;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{broadcast, mpsc, oneshot, watch};
 use tokio::task::{AbortHandle, JoinHandle};
 use tracing::warn;
 
@@ -59,13 +60,21 @@ impl CommitReceipt {
 
 /// Shared bounded recorder input.
 #[derive(Clone)]
-pub struct HistoryWriter(mpsc::Sender<Pending>);
+pub struct HistoryWriter {
+    input: mpsc::Sender<Pending>,
+    committed: Arc<AtomicU64>,
+}
 
 impl HistoryWriter {
     /// Start a worker. Drop all inputs and await the returned task to drain pending writes.
     pub fn spawn(sink: impl HistorySink) -> (Self, JoinHandle<()>) {
         let (sender, mut receiver) = mpsc::channel::<Pending>(QUEUE_CAPACITY);
         let sink = Arc::new(sink);
+        let writer = Self {
+            input: sender,
+            committed: Arc::new(AtomicU64::new(0)),
+        };
+        let committed = writer.committed.clone();
         let worker = tokio::spawn(async move {
             let mut pending = Vec::with_capacity(BATCH_SIZE);
             while receiver.recv_many(&mut pending, BATCH_SIZE).await != 0 {
@@ -73,7 +82,10 @@ impl HistoryWriter {
                 let storage = sink.clone();
                 let result = tokio::task::spawn_blocking(move || storage.commit(&samples)).await;
                 let outcome: Outcome = match result {
-                    Ok(Ok(())) => Ok(()),
+                    Ok(Ok(())) => {
+                        committed.fetch_add(receipts.len() as u64, Ordering::Relaxed);
+                        Ok(())
+                    }
                     Ok(Err(error)) => Err(format!("historian batch failed: {error:#}").into()),
                     Err(error) => Err(format!("historian commit outcome unknown: {error}").into()),
                 };
@@ -85,13 +97,13 @@ impl HistoryWriter {
                 }
             }
         });
-        (Self(sender), worker)
+        (writer, worker)
     }
 
     /// Admit immediately or reject the newest sample without evicting earlier entries.
     pub fn try_submit(&self, sample: TagSnapshot) -> Result<CommitReceipt, AdmissionError> {
         let (sender, receiver) = oneshot::channel();
-        self.0
+        self.input
             .try_send((sample, sender))
             .map_err(|error| match error {
                 mpsc::error::TrySendError::Full(_) => AdmissionError::Full,
@@ -117,11 +129,18 @@ pub struct RecorderHandle {
     tag_store: TagStore,
     writer: HistoryWriter,
     worker: JoinHandle<()>,
+    drain: watch::Sender<()>,
     handles: HashMap<TagPath, AbortHandle>,
     configs: HashMap<TagPath, HistoryTagConfig>,
 }
 
 impl RecorderHandle {
+    /// Number of samples successfully committed since this recorder started.
+    /// Filtered, rejected and failed samples do not advance this counter.
+    pub fn committed_samples(&self) -> u64 {
+        self.writer.committed.load(Ordering::Relaxed)
+    }
+
     /// Replace the logged-tag set, aborting removed tags and spawning added tags.
     pub fn update_configs(&mut self, configs: Vec<HistoryTagConfig>) {
         let next = configs_by_path(configs);
@@ -147,7 +166,12 @@ impl RecorderHandle {
             if !self.handles.contains_key(&path) {
                 self.handles.insert(
                     path.clone(),
-                    spawn_one(&self.tag_store, self.writer.clone(), config.clone()),
+                    spawn_one(
+                        &self.tag_store,
+                        self.writer.clone(),
+                        self.drain.subscribe(),
+                        config.clone(),
+                    ),
                 );
             }
             self.configs.insert(path, config);
@@ -156,11 +180,10 @@ impl RecorderHandle {
             .retain(|path, _| self.handles.contains_key(path));
     }
 
-    /// Stop subscriptions and wait for all admitted batches to finish.
+    /// Drain each subscription's pending publications, then finish admitted batches.
+    /// Stop publishers first to establish a common cutoff across all tags.
     pub async fn shutdown(self) -> Result<(), tokio::task::JoinError> {
-        for handle in self.handles.into_values() {
-            handle.abort();
-        }
+        self.drain.send_replace(());
         drop(self.writer);
         self.worker.await
     }
@@ -180,46 +203,79 @@ pub fn spawn_recorder(
     configs: Vec<HistoryTagConfig>,
 ) -> RecorderHandle {
     let (writer, worker) = HistoryWriter::spawn(historian);
+    let (drain, _) = watch::channel(());
     let configs = configs_by_path(configs);
     let handles = configs
         .values()
         .cloned()
         .map(|config| {
             let path = config.path.clone();
-            (path, spawn_one(&tag_store, writer.clone(), config))
+            (
+                path,
+                spawn_one(&tag_store, writer.clone(), drain.subscribe(), config),
+            )
         })
         .collect();
     RecorderHandle {
         tag_store,
         writer,
         worker,
+        drain,
         handles,
         configs,
     }
 }
 
-fn spawn_one(tag_store: &TagStore, writer: HistoryWriter, config: HistoryTagConfig) -> AbortHandle {
+fn spawn_one(
+    tag_store: &TagStore,
+    writer: HistoryWriter,
+    drain: watch::Receiver<()>,
+    config: HistoryTagConfig,
+) -> AbortHandle {
     let (initial, receiver) = tag_store.subscribe_with_snapshot(&config.path);
-    tokio::spawn(run_one(initial, receiver, writer, config)).abort_handle()
+    tokio::spawn(run_one(initial, receiver, writer, drain, config)).abort_handle()
 }
 
 async fn run_one(
     initial: Option<TagSnapshot>,
-    mut rx: tokio::sync::broadcast::Receiver<TagSnapshot>,
+    mut receiver: broadcast::Receiver<TagSnapshot>,
     writer: HistoryWriter,
+    mut drain: watch::Receiver<()>,
     config: HistoryTagConfig,
 ) {
     let mut state = FilterState::default();
     if let Some(snapshot) = initial {
         maybe_write(&writer, &config, &mut state, snapshot).await;
     }
+    let mut remaining = None;
     loop {
-        match rx.recv().await {
-            Ok(snapshot) => maybe_write(&writer, &config, &mut state, snapshot).await,
-            Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
-                warn!(path = %config.path, skipped, "historian recorder lagged");
+        let event = match remaining {
+            Some(0) => break,
+            Some(_) => receiver.recv().await,
+            None => tokio::select! {
+                biased;
+                signal = drain.changed() => {
+                    if signal.is_err() { break; }
+                    // Continuing publishers must not extend shutdown indefinitely.
+                    remaining = Some(receiver.len());
+                    continue;
+                }
+                event = receiver.recv() => event,
+            },
+        };
+        let consumed = match event {
+            Ok(snapshot) => {
+                maybe_write(&writer, &config, &mut state, snapshot).await;
+                1
             }
-            Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            Err(broadcast::error::RecvError::Lagged(skipped)) => {
+                warn!(path = %config.path, skipped, "historian recorder lagged");
+                skipped as usize
+            }
+            Err(broadcast::error::RecvError::Closed) => break,
+        };
+        if let Some(count) = &mut remaining {
+            *count = count.saturating_sub(consumed);
         }
     }
 }
@@ -398,6 +454,7 @@ mod tests {
         let invalid = writer.try_submit(sample(u64::MAX)).unwrap();
         assert!(first.committed().await.is_err());
         assert!(invalid.committed().await.is_err());
+        assert_eq!(writer.committed.load(Ordering::Relaxed), 0);
         assert!(
             store
                 .read("flow", 0, 10, Aggregation::Raw, 2)
@@ -410,6 +467,7 @@ mod tests {
             .committed()
             .await
             .unwrap();
+        assert_eq!(writer.committed.load(Ordering::Relaxed), 1);
         drop(writer);
         worker.await.unwrap();
         assert_eq!(

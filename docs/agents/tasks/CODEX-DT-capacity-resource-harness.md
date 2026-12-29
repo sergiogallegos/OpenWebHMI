@@ -91,6 +91,16 @@ Three optimized trials took 2.508, 2.501 and 2.509 seconds. Single-row
 writes reached about 1,000/s in these runs. An earlier post-seed trial
 recorded only 51 writes. No cold-cache, full Medium or recorder claim.
 
+### 2026-12-29 12:09 codex [GPT-6]
+
+The [combined trial](../../planning/month-trend.md#live-recording-during-maintenance)
+uses the tag store, production recorder subscriptions, 100 synthetic tags,
+eight simultaneous trend queries, retention, online copy and a subsequent
+restore. The verifier checks the complete live sequence and the archived
+prefix for each tag. A missing Bad transition fails the control. This
+storage workload excludes real devices, WebSocket transport, browser
+rendering, archive compression and the complete Medium installation.
+
 ## Claude review
 
 ## Verdict

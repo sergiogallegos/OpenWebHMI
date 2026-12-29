@@ -10,7 +10,7 @@ use openwebhmi_protocol::{Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::TagSnapshot;
 use rusqlite::backup::{Backup, StepResult};
 use rusqlite::functions::{Aggregate, Context, FunctionFlags};
-use rusqlite::{Connection, MAIN_DB, OpenFlags, OptionalExtension, params};
+use rusqlite::{Connection, MAIN_DB, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
 use crate::aggregations::{Aggregation, AggregationError};
@@ -97,6 +97,8 @@ impl SpaceReserve {
 const MAX_READERS: usize = 8;
 
 struct Readers {
+    // Keep all trend slots available during long snapshot copies.
+    backup: Mutex<Connection>,
     connections: Vec<Mutex<Connection>>,
     next: AtomicUsize,
 }
@@ -227,6 +229,10 @@ impl HistorianStore {
                 connections.push(Mutex::new(reader));
             }
             Some(Arc::new(Readers {
+                backup: Mutex::new(Connection::open_with_flags(
+                    filename,
+                    OpenFlags::SQLITE_OPEN_READ_ONLY,
+                )?),
                 connections,
                 next: AtomicUsize::new(0),
             }))
@@ -271,7 +277,8 @@ impl HistorianStore {
         }
         let mut connection = self.lock()?;
         self.check_space()?;
-        let transaction = connection.transaction()?;
+        // Reserve the writer before dictionary reads to avoid upgrading a stale WAL snapshot.
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         {
             let mut insert = transaction.prepare_cached(
                 "INSERT INTO tag_history(tag_id, ts_ms, sequence, driver_ts_ms, value, quality)
@@ -387,7 +394,26 @@ impl HistorianStore {
 
     /// Snapshot the live SQLite database to `path` using SQLite's online backup API.
     pub fn backup_to_path(&self, path: impl AsRef<Path>) -> anyhow::Result<()> {
-        self.lock()?.backup(MAIN_DB, path, None)?;
+        self.backup_with_progress(path.as_ref(), None)
+    }
+
+    fn backup_with_progress(
+        &self,
+        path: &Path,
+        progress: Option<fn(rusqlite::backup::Progress)>,
+    ) -> anyhow::Result<()> {
+        if let Some(readers) = &self.readers {
+            let mut connection = readers
+                .backup
+                .lock()
+                .map_err(|_| anyhow::anyhow!("historian backup lock poisoned"))?;
+            // Pin the WAL snapshot across backup steps so writes cannot restart the copy.
+            let snapshot = connection.transaction()?;
+            snapshot.query_row("SELECT count(*) FROM sqlite_schema", [], |_| Ok(()))?;
+            snapshot.backup(MAIN_DB, path, progress)?;
+        } else {
+            self.lock()?.backup(MAIN_DB, path, progress)?;
+        }
         Ok(())
     }
 
@@ -707,21 +733,20 @@ fn init_schema(conn: &Connection) -> anyhow::Result<()> {
 }
 
 fn intern_tag(conn: &Connection, tag_path: &TagPath) -> anyhow::Result<i64> {
-    conn.execute(
-        "INSERT OR IGNORE INTO tag_dictionary (tag_path) VALUES (?1)",
-        params![tag_path.as_str()],
-    )?;
-    tag_id(conn, tag_path)?.ok_or_else(|| anyhow::anyhow!("failed to intern tag path"))
+    // INSERT OR IGNORE advances sqlite_sequence even for an existing tag.
+    if let Some(id) = tag_id(conn, tag_path)? {
+        return Ok(id);
+    }
+    conn.prepare_cached("INSERT INTO tag_dictionary (tag_path) VALUES (?1)")?
+        .execute([tag_path.as_str()])?;
+    Ok(conn.last_insert_rowid())
 }
 
 fn tag_id(conn: &Connection, tag_path: &TagPath) -> anyhow::Result<Option<i64>> {
-    conn.query_row(
-        "SELECT tag_id FROM tag_dictionary WHERE tag_path = ?1",
-        params![tag_path.as_str()],
-        |row| row.get(0),
-    )
-    .optional()
-    .map_err(Into::into)
+    conn.prepare_cached("SELECT tag_id FROM tag_dictionary WHERE tag_path = ?1")?
+        .query_row([tag_path.as_str()], |row| row.get(0))
+        .optional()
+        .map_err(Into::into)
 }
 
 #[cfg(test)]
@@ -791,6 +816,86 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    #[test]
+    fn repeated_samples_leave_tag_dictionary_sequence_unchanged() {
+        let store = HistorianStore::memory().unwrap();
+        for time in 1..=5 {
+            store
+                .write_sample("flow", time, &TagValue::Int(1), Quality::Good)
+                .unwrap();
+        }
+        let sequence: i64 = store
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT seq FROM sqlite_sequence WHERE name='tag_dictionary'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(sequence, 1);
+    }
+
+    #[test]
+    fn online_backup_keeps_one_snapshot_during_live_commits_and_pruning() {
+        thread_local! {
+            static DURING_COPY: std::cell::Cell<Option<HistorianStore>> = const { std::cell::Cell::new(None) };
+        }
+        let directory = tempfile::tempdir().unwrap();
+        let store = HistorianStore::open_with_policy(
+            directory.path().join("live.sqlite"),
+            HistoryPolicy {
+                retention_days: NonZeroU64::new(1),
+                ..HistoryPolicy::default()
+            },
+        )
+        .unwrap();
+        let path = directory.path().join("backup.sqlite");
+        store
+            .write_sample(
+                "flow",
+                1,
+                &TagValue::String("x".repeat(1_000_000)),
+                Quality::Good,
+            )
+            .unwrap();
+        DURING_COPY.set(Some(store.clone()));
+        store
+            .backup_with_progress(
+                &path,
+                Some(|progress| {
+                    if let Some(writer) = DURING_COPY.take() {
+                        assert!(progress.remaining > 0);
+                        assert!(writer.conn.try_lock().is_ok(), "backup blocked writer");
+                        writer
+                            .write_sample("flow", 86_400_001, &TagValue::Int(2), Quality::Bad)
+                            .unwrap();
+                        assert_eq!(
+                            writer
+                                .maintain_next(172_800_000, 0)
+                                .unwrap()
+                                .unwrap()
+                                .deleted,
+                            1
+                        );
+                    }
+                }),
+            )
+            .unwrap();
+        assert!(DURING_COPY.take().is_none());
+        let snapshot = HistorianStore::open(&path).unwrap();
+        let timestamps = |store: &HistorianStore| {
+            store
+                .read("flow", 0, 172_800_000, Aggregation::Raw, 3)
+                .unwrap()
+                .into_iter()
+                .map(|row| row.ts_ms)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(timestamps(&snapshot), [1]);
+        assert_eq!(timestamps(&store), [86_400_001]);
     }
 
     #[test]

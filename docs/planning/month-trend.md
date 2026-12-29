@@ -1,5 +1,61 @@
 # Month-sized historian query comparison
 
+## Live recording during maintenance
+
+The Windows trial on 2026-12-29 fed synthetic acquisitions through
+`TagStore::publish_driver` and the normal recorder subscriptions. It exercised
+the SQLite historian directly. The measurements exclude driver transport,
+the gateway WebSocket server, archive compression and browser rendering.
+
+The final optimized run verified all **450,000 publications** after reopening
+the store. Both phases deleted 32,768 expired rows and met the five-second
+target for all eight trends together.
+
+| Scheduled samples/s | Verified | Eight trends (s) | Prune (s) | Backup (s) | Live rows at snapshot → copy finish | Restored live rows | Restore (s) |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2,500 | 150,000 | 1.725 | 0.584 | 7.103 | 12,550 → 30,301 | 12,550 | 11.759 |
+| 5,000 | 300,000 | 1.866 | 0.589 | 6.843 | 25,100 → 59,301 | 25,100 | 10.473 |
+
+Immediately before each tick the publisher sampled publications minus
+successful commits. The largest observations were 1,246 and 2,700 samples.
+This includes subscription backlog and in-flight writes. Sampling can miss
+peaks. At publication stop, 50 and 100 samples remained respectively.
+Graceful shutdown took 8.35 and 8.87 ms.
+
+The WAL measured 106,382,552 and 202,539,232 bytes after concurrent work.
+Allow additional space for restore. An earlier trial showed a roughly
+1.09 GB WAL during restore and one restore took 36.33 s. Restore times
+exclude reopening and verification. These one-minute phases do not
+establish endurance or full Medium capacity.
+
+### Reproduction
+
+Use the optimized build and a **fresh** `seed-pens` database as described
+[below](#reproduce-the-eight-pen-trial). In that directory run
+`& $example live` before running `pens` or `batches`. Each phase starts
+from a separate temporary copy. Leave at least 16 GiB free for this fixture
+and its 10 GiB reserve. The source stays intact. Temporary databases and
+their backups are discarded after verification.
+
+The publisher schedules 50 or 100 updates every 20 ms for 3,000 ticks.
+The first tick is immediate. The 100 tags have zero deadband and rate
+limit. Every hundred observations per tag include a Bad update and
+recovery. Bad updates must retain the previous value and driver timestamp.
+The verifier checks each tag in gateway timestamp and sequence order for
+the expected driver timestamps, values, qualities and sample counts.
+
+Five seconds into each phase, a barrier starts eight independent trend
+reads, one retention pass and one online backup. The trend fixture contains
+20,736,000 samples. Each pen must return 2,000 correct averages including
+both quality interruptions. Maintenance uses the historical fixture end
+as its clock, with a 30-day limit and 4,096 extra expired samples on each
+pen. The live publisher uses current gateway time. All ten operations must
+overlap, and the live row count after the copy must exceed the snapshot's
+count. After stopping publication, the trial drains the recorder, reopens
+the database and verifies all live samples and removal of the expired rows.
+It then restores the backup over the disposable copy and checks each
+restored stream against the beginning of its publication sequence.
+
 ## Batched ingestion
 
 On 2026-12-29 the optimized Windows writer committed and recovered **450,000

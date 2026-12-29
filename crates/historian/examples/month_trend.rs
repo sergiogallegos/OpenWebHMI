@@ -1,6 +1,8 @@
-//! Single-tag and eight-pen 30-day trend fixtures. Bulk loading precedes reads
-//! and does not exercise live recorder throughput or retention.
+//! Single-tag and eight-pen 30-day trend fixtures, including live recording under maintenance.
 #![deny(missing_docs)]
+
+#[path = "month_trend/live.rs"]
+mod live;
 
 use std::fs;
 use std::io::{self, Write};
@@ -380,6 +382,7 @@ fn main() -> Result<()> {
     let pens_path = Path::new("pens.sqlite");
     let mut args = std::env::args().skip(1);
     let (kind, elapsed, points) = match (args.next().as_deref(), args.next()) {
+        (Some("live"), None) => return live::measure(pens_path),
         (Some("batches"), None) => return measure_batches(pens_path),
         (Some("pens"), None) => return measure_pens(pens_path),
         (Some("seed-pens"), None) => return seed_pens(pens_path),
@@ -396,7 +399,7 @@ fn main() -> Result<()> {
             let elapsed = start.elapsed();
             ("query", elapsed, Some(verify(&points)?))
         }
-        _ => bail!("usage: month_trend seed | query | seed-pens | pens | batches"),
+        _ => bail!("usage: month_trend seed | query | seed-pens | pens | batches | live"),
     };
     // Query the count after the timed read to avoid priming SQLite's data pages.
     let rows = row_count(path)?;

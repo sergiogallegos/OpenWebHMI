@@ -556,3 +556,29 @@ fn values(points: Vec<HistoryPoint>) -> Vec<f64> {
         })
         .collect()
 }
+
+#[tokio::test(flavor = "current_thread")]
+async fn graceful_shutdown_drains_published_samples_before_returning() {
+    let tags = TagStore::new();
+    let store = HistorianStore::memory().unwrap();
+    let recorder = spawn_recorder(
+        tags.clone(),
+        store.clone(),
+        vec![HistoryTagConfig {
+            path: "flow".into(),
+            rate_ms: 0,
+            deadband: 0.0,
+        }],
+    );
+    for index in 0..128 {
+        tags.publish_driver("flow", TagValue::Int(index), Quality::Good, index as u64);
+    }
+    recorder.shutdown().await.unwrap();
+    let rows = store
+        .read("flow", 0, i64::MAX as u64, Aggregation::Raw, 129)
+        .unwrap();
+    assert_eq!(rows.len(), 128);
+    for (index, row) in rows.iter().enumerate() {
+        assert_eq!(row.value, TagValue::Int(index as i64));
+    }
+}
