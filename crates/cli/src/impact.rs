@@ -121,6 +121,21 @@ fn entries(value: &Value) -> Result<&[Value]> {
     value.as_array().map(Vec::as_slice).ok_or_else(invalid)
 }
 
+// Accept only a complete, unescaped first argument. Python concatenates adjacent
+// literals, so a closing quote alone does not establish the value of the path.
+fn literal_path(arguments: &str) -> Option<&str> {
+    let arguments = arguments.trim_start();
+    let value = arguments
+        .strip_prefix("path")
+        .and_then(|tail| tail.trim_start().strip_prefix('='))
+        .map_or(arguments, str::trim_start);
+    let quote @ ('\'' | '"') = value.chars().next()? else {
+        return None;
+    };
+    let (path, tail) = value[1..].split_once(quote)?;
+    (!path.contains('\\') && tail.trim_start().starts_with([',', ')'])).then_some(path)
+}
+
 impl Source<'_> {
     fn emit(&mut self, id: &str, kind: &str, location: &str, unresolved: bool) -> Result<()> {
         if self.result.references.len() + self.result.unresolved.len() >= 1024
@@ -257,24 +272,23 @@ impl Source<'_> {
                 .split_once('=')
                 .filter(|(name, _)| identifier(name.trim()))
                 .map_or(line, |(_, expression)| expression.trim());
-            for prefix in [
+            let Some(arguments) = [
                 "system.tag.read(",
                 "system.tag.write(",
                 "@system.on_tag_change(",
-            ] {
-                if let Some(arguments) = expression.strip_prefix(prefix)
-                    && let Some(quote @ ('\'' | '"')) = arguments.trim_start().chars().next()
-                    && let Some((path, tail)) = arguments.trim_start()[1..].split_once(quote)
-                    && tail.trim_start().starts_with([',', ')'])
-                    && path == self.tag
-                {
-                    self.emit(
-                        self.file,
-                        "python_literal_candidate",
-                        &format!("line:{}", index + 1),
-                        false,
-                    )?;
+                "system.on_tag_change(",
+            ]
+            .into_iter()
+            .find_map(|prefix| expression.strip_prefix(prefix)) else {
+                continue;
+            };
+            let location = format!("line:{}", index + 1);
+            match literal_path(arguments) {
+                Some(path) if path == self.tag => {
+                    self.emit(self.file, "python_literal_candidate", &location, false)?
                 }
+                Some(_) => (),
+                None => self.emit(self.file, "python_dynamic", &location, true)?,
             }
         }
         Ok(())
@@ -312,6 +326,12 @@ impl Source<'_> {
             }
         };
         match self.file {
+            pump::SOURCE => self.check(
+                "pump",
+                "spec_binding",
+                "/pressure_binding",
+                &document["pressure_binding"],
+            )?,
             "mapping.json" => self.declarations(&document, "")?,
             "tags/tags.json" => {
                 let (items, prefix) = collection("tags");
@@ -395,19 +415,22 @@ pub(super) fn run(args: &[&str], palettes: &Palettes) -> Result<Value> {
     if result.declarations > 1 {
         return Err(error("tag_ambiguous", "", "Duplicate tag declarations"));
     }
-    if result.references.is_empty() {
-        return Err(error(
-            "tag_missing",
-            "",
-            "No exact declaration or static reference found",
-        ));
-    }
     if revision != snapshot(Path::new(root), palettes)?.0 {
         return Err(error(
             "workspace_changing",
             "",
             "Source changed during inspection",
         ));
+    }
+    if result.references.is_empty() {
+        let mut failure = error(
+            "tag_missing",
+            "",
+            "No exact declaration or static reference found",
+        );
+        failure["revision"] = json!(revision);
+        failure["unresolved"] = Value::Array(result.unresolved);
+        return Err(failure);
     }
     Ok(
         json!({"schema_version":1,"ok":true,"revision":revision,"tag":tag,"declared":result.declarations==1,"references":result.references,"unresolved":result.unresolved}),
@@ -499,7 +522,7 @@ tags = ["cell/running","cell/run"]
         assert_eq!(result, query("cell/run", &before.0).unwrap());
         assert!(!result.to_string().contains("private"));
         assert_eq!(result["references"].as_array().unwrap().len(), 9);
-        assert_eq!(result["unresolved"].as_array().unwrap().len(), 2);
+        assert_eq!(result["unresolved"].as_array().unwrap().len(), 3);
         assert!(
             result["references"]
                 .as_array()
@@ -538,6 +561,12 @@ tags = ["cell/running","cell/run"]
         )
         .unwrap();
         assert_eq!(result["revision"], project.revision);
-        assert_eq!(result["references"].as_array().unwrap().len(), 2);
+        assert_eq!(result["references"].as_array().unwrap().len(), 3);
+        assert_eq!(
+            result["references"][1],
+            json!({
+                "file":"pump.spec.json","resource_id":"pump","kind":"spec_binding","location":"/pressure_binding"
+            })
+        );
     }
 }

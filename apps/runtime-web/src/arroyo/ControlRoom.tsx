@@ -385,6 +385,7 @@ export function ControlRoom({
   );
   return (
     <Station
+      preview={!!training}
       display={{ ...display, boundValues }}
       brand="Arroyo Link"
       mode="TRAINING • SYNTHETIC DATA"

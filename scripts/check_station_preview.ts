@@ -20,12 +20,14 @@ await withChrome(async ({ call, evaluate, receive, version }) => {
     evaluate(
       "new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))))",
     );
-  for (const [width, height] of [
+  const viewports = [
     [1920, 1080],
+    [2560, 1440],
     [1366, 768],
     [768, 1024],
     [390, 844],
-  ]) {
+  ];
+  for (const [width, height] of viewports) {
     await call("Emulation.setDeviceMetricsOverride", {
       width,
       height,
@@ -37,11 +39,22 @@ await withChrome(async ({ call, evaluate, receive, version }) => {
       "document.querySelectorAll('.kit nav button').length",
     );
     assert.equal(buttons, 12);
+    const menuBounds = () =>
+      evaluate<number[][]>(`[...document.querySelectorAll('.kit > nav, .kit > nav button')].map(node => {
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return [x, y, width, height];
+      })`);
+    const initialMenu = await menuBounds();
     for (let index = 0; index < buttons; index++) {
       await evaluate(
         "document.querySelectorAll('.kit nav button')[" + index + "].click()",
       );
       await frame();
+      assert.deepEqual(
+        await menuBounds(),
+        initialMenu,
+        name + " menu moved on page " + (index + 1) + " at " + width + "×" + height,
+      );
       const text = await evaluate<string>("document.body.innerText");
       assert.match(text, /TRAINING|SIMULATION/);
       if (name === "luma") {
@@ -212,5 +225,5 @@ await withChrome(async ({ call, evaluate, receive, version }) => {
       "B11 dispatch, backlog, drain, genealogy, EBR, Observer, reload and held acknowledgment passed",
     );
   }
-  console.log(version, name, "12 pages × 4 viewports passed");
+  console.log(version, name, "12 pages × " + viewports.length + " viewports passed");
 });

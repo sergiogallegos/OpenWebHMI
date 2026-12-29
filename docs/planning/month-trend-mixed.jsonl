@@ -1,0 +1,12 @@
+{"arch":"x86_64","debug_assertions":false,"os":"windows","profile":"mixed","tags":100}
+{"overlap_ms":1623.8169,"phase":"baseline","points":16000,"read_s":1.7083824,"within_five_seconds":true}
+{"committed_at_stop":299950,"max_pending_before_tick":50,"max_tick_late_ms":7.6813,"pending_at_start":0,"pending_at_stop":50,"pending_samples":{"p50":0.0,"p95":0.0,"p99":49.0},"phase":"baseline","published":300000,"scheduled_rate":2500,"seconds":120,"tick_late_ms":{"p50":1.8734,"p95":3.1198,"p99":3.5569},"ticks_with_pending":172}
+{"min_free_bytes":585055080448,"peak_backup_bytes":1100116992,"peak_db_bytes":1100193792,"peak_shm_bytes":393216,"peak_total_bytes":2399979168,"peak_wal_bytes":199276192,"sample_interval_ms":50,"samples":100,"storage":"backup"}
+{"after_copy":355901,"backup_s":6.0997395,"before":325001,"deleted":32768,"overlap_ms":546.0323999999999,"phase":"burst","points":16000,"prune_s":0.5497917,"read_s":1.5856075,"snapshot_rows":325400,"wal_bytes":199280312,"within_five_seconds":true}
+{"committed_at_stop":573151,"max_pending_before_tick":26749,"max_tick_late_ms":6.8284,"pending_at_start":0,"pending_at_stop":26849,"pending_samples":{"p50":0.0,"p95":14193.0,"p99":24293.0},"phase":"burst","published":300000,"scheduled_rate":5000,"seconds":60,"tick_late_ms":{"p50":1.875,"p95":3.1332,"p99":3.5732},"ticks_with_pending":774}
+{"overlap_ms":1369.9713,"phase":"recovery","points":16000,"read_s":1.3992471,"within_five_seconds":true}
+{"committed_at_stop":899950,"max_pending_before_tick":32548,"max_tick_late_ms":9.3586,"pending_at_start":26793,"pending_at_stop":50,"pending_samples":{"p50":0.0,"p95":14968.0,"p99":30649.0},"phase":"recovery","published":300000,"scheduled_rate":2500,"seconds":120,"tick_late_ms":{"p50":1.8769,"p95":3.1072,"p99":3.5345},"ticks_with_pending":792}
+{"drain_ms":8.6283,"pending_at_stop":50,"publish_s":299.9820408,"published":900000,"recovery_ms":8762.7468,"within_120_seconds":true}
+{"min_free_bytes":583920218112,"peak_backup_bytes":1100148736,"peak_db_bytes":1131954176,"peak_shm_bytes":2162688,"peak_total_bytes":3340823472,"peak_wal_bytes":1106557872,"sample_interval_ms":50,"samples":145,"storage":"restore"}
+{"min_free_bytes":585060622336,"peak_backup_bytes":1100148736,"peak_db_bytes":1100115968,"peak_shm_bytes":32768,"peak_total_bytes":2200297472,"peak_wal_bytes":0,"sample_interval_ms":50,"samples":119,"storage":"reopen"}
+{"backup_bytes":1100115968,"reopen_s":0.0041435,"restore_s":9.5947707,"restored":325400,"snapshot_rows":325400,"verified":900000}

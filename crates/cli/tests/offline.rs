@@ -27,6 +27,85 @@ const BRIEF: &str = include_str!("../../../examples/authoring/assembly.requireme
 const DRIVES: &str = include_str!("../../../examples/authoring/drives.json");
 
 #[test]
+fn impact_tracks_call_sites_and_keeps_review_evidence_on_a_miss() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    fs::create_dir(root.join("scripts")).unwrap();
+    fs::write(root.join("project.toml"), "[[tags]]\npath = 'cell/run'\n").unwrap();
+    let source = r#"system.on_tag_change("cell/run", handler)
+state = system.tag.read(path = 'cell/run')
+system.tag.write(path="cell/run", value="private")
+system.tag.read('cell/running')
+system.tag.write(f'cell/{private}', False)
+system.on_tag_change(tag_name, handler)
+system.tag.read('cell/run' + suffix)
+# system.tag.read('cell/run')
+system.tag.read(
+    "cell/run"
+)
+"#;
+    let path = root.join("scripts/check.py");
+    fs::write(&path, source).unwrap();
+    let query = ["project", "impact", ".", "--tag", "cell/run"];
+    let report = run(root, &query, 0);
+    let locations = |key: &str| {
+        report[key]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["location"].as_str().unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        locations("references"),
+        ["/tags/0/path", "line:1", "line:2", "line:3"]
+    );
+    assert_eq!(
+        locations("unresolved"),
+        ["/", "line:5", "line:6", "line:7", "line:9"]
+    );
+    assert_eq!(report["unresolved"][1]["kind"], "python_dynamic");
+    assert_eq!(report["unresolved"][1]["file"], "scripts/check.py");
+    assert!(!report.to_string().contains("private"));
+    let revision = report["revision"].as_str().unwrap();
+    let missing = run(
+        root,
+        &[
+            "project",
+            "impact",
+            ".",
+            "--tag",
+            "cell/missing",
+            "--revision",
+            revision,
+        ],
+        2,
+    );
+    assert_eq!(missing["code"], "tag_missing");
+    assert_eq!(missing["revision"], revision);
+    assert_eq!(missing["unresolved"], report["unresolved"]);
+    assert!(!missing.to_string().contains("private"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    assert_eq!(fs::read_dir(root).unwrap().count(), 2);
+    fs::write(path, "system.tag.read(other)\n").unwrap();
+    let stale = run(
+        root,
+        &[
+            "project",
+            "impact",
+            ".",
+            "--tag",
+            "cell/missing",
+            "--revision",
+            revision,
+        ],
+        2,
+    );
+    assert_eq!(stale["code"], "revision_mismatch");
+    assert!(stale.get("unresolved").is_none());
+}
+
+#[test]
 fn agents_can_discover_command_effects_without_a_project() {
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path();

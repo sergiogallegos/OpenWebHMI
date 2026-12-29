@@ -101,6 +101,16 @@ prefix for each tag. A missing Bad transition fails the control. This
 storage workload excludes real devices, WebSocket transport, browser
 rendering, archive compression and the complete Medium installation.
 
+### 2026-12-29 15:39 codex [GPT-6]
+
+Added the [five-minute mixed workload](../../planning/month-trend.md#burst-recovery-under-continued-recording)
+and independent JSON lines checker. On the Windows development machine,
+eight concurrent trends took 1.708, 1.586 and 1.399 seconds. Backlog,
+publisher scheduling, disk usage and restore observations are recorded.
+The fixture uses 100 streaming tags and eight historical tags. Reference
+hardware, cold-cache timing, the 72-hour soak and gateway workload remain
+open.
+
 ## Claude review
 
 ## Verdict

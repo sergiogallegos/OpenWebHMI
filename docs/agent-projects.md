@@ -29,6 +29,37 @@ Keep team notes and any reviewed requirements outside `project/`. The migration 
 
 On another checkout run `owhmi project validate project --revision EXPECTED_ID` from the workspace root. Supply the reviewed ID from the original handoff. A mismatch returns exit 2 with `revision_mismatch` and the actual revision. This verifies the simulation tree only. Review surrounding documentation separately.
 
+## Check where a tag is used before editing
+
+Run the read-only impact query against a local source directory. Copy the
+returned `revision` into the second command to repeat the check on the same
+source. Use a complete, case-sensitive tag path.
+
+```sh
+target/debug/owhmi project impact examples/projects/phase1-demo --tag rockwell-1/Pressure
+target/debug/owhmi project impact examples/projects/phase1-demo --tag rockwell-1/Pressure --revision EXPECTED_ID
+```
+
+Each entry in `references` identifies a resource, file, reference kind and
+location. Follow JSON pointers in the parsed configuration and one-based
+`line:N` locations in Python. For a generated pump project, querying
+`header/pressure` also finds `pump.spec.json` at `/pressure_binding`. Edit
+the source specification and regenerate into a new folder.
+
+Review `unresolved` before deciding whether to change a tag. The scanner
+recognizes simple literal first arguments, including `path=`, in
+`system.tag.read`, `system.tag.write` and both forms of
+`system.on_tag_change`. It marks computed, escaped and split arguments on
+recognized call lines as `python_dynamic`. Every Python file also receives
+`python_review` because aliases and other expressions can hide uses.
+Literal matches are candidates. The query never imports or runs scripts.
+
+Exit 2 with `tag_missing` retains the revision and unresolved locations.
+A missing static reference alone cannot establish that a tag is unused.
+On `revision_mismatch`, review the changed source before querying again.
+See [diagnostic replay](diagnostic-replay.md#inspect-tag-impact-offline)
+for file limits and exclusions.
+
 ## Give your coding agent this prompt
 
 > Read docs/agent-projects.md and use the offline OpenWebHMI project CLI. Create an Assembly Cell HMI in a fresh folder with the Fern light palette. Loading has feed and index motors plus clamp and lift cylinders. Inspection has a discharge motor, locator and reject cylinders and a camera. Set operator_pages and faceplates to true. Include the overview, station pages, production, alarms, I/O, maintenance and Auto and Manual controls. Preserve stable IDs from examples/authoring/assembly.json. Suggest read-only Rockwell feedback names. Validate the project, generate a preview and test each manual device, both modes, cycle counts, alarm history, I/O and maintenance in Designer. Give me the project path, preview file, screenshots, observed results and any assumptions or unsupported requests. Do not contact a PLC, run project scripts, publish or deploy.

@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-12-26
-last-update: 2026-12-28 codex [GPT-6]
+last-update: 2026-12-29 codex [GPT-6]
 ---
 
 # CODEX-FA — Reproduce gateway faults from read-only diagnostic reports
@@ -77,6 +77,16 @@ the budget. Both runs skipped the physical bench and the opt-in CLI test.
 Three focused runs passed 11 checks each, including that CLI test. With
 pnpm 12.14.0, recursive type checks, builds and 343 test executions passed
 after rebuilding. Protocol tests include both source and compiled copies.
+
+### 2026-12-29 15:33  codex [GPT-6]
+
+Extended offline impact reports to retain the revision and unresolved
+locations on missing tags. Recognized Python calls now distinguish simple
+literal candidates from arguments requiring review. The pump specification
+reports its pressure binding. Three regression tests failed before the fix.
+All four impact tests then passed on Windows, including the generated pump.
+Local source checks covered phase1-demo and kits 05–08. Python analysis
+remains conservative and requires review.
 
 ## Claude review
 

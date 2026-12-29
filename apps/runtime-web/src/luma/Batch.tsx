@@ -172,6 +172,7 @@ export function Batch({
   const incident = training?.run + "-" + exceptions.at(-1)?.id;
   return (
     <Station
+      preview={!!training}
       display={{ ...display, boundValues }}
       brand="Luma Batch"
       page={page}

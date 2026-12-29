@@ -1,3 +1,4 @@
+import { DemoHome } from "../kits/DemoHome";
 import {
   useEffect,
   useRef,
@@ -150,20 +151,23 @@ export function Monitor({ frame, source, children, controls }: MonitorProps) {
     "M05",
     "M30",
   ];
+  const brand = (
+    <b className="brand">
+      <svg width="31" height="34" viewBox="0 0 32 34">
+        <path
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          d="M16 2L29 9V25L16 32L3 25V9ZM3 9L16 17L29 9M16 17V32M10 6L23 13V20"
+        />
+      </svg>
+      OpenWebHMI
+    </b>
+  );
   return (
     <main className="orbit">
       <header>
-        <b className="brand">
-          <svg width="31" height="34" viewBox="0 0 32 34">
-            <path
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="3"
-              d="M16 2L29 9V25L16 32L3 25V9ZM3 9L16 17L29 9M16 17V32M10 6L23 13V20"
-            />
-          </svg>
-          OpenWebHMI
-        </b>
+        {controls ? <DemoHome>{brand}</DemoHome> : brand}
         <span className="model">
           ORBIT <b>03</b> / KIT 04
         </span>

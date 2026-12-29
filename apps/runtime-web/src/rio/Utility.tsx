@@ -366,6 +366,7 @@ export function Utility({
   }
   return (
     <Station
+      preview={!!training}
       display={{ ...display, boundValues: rawBindings }}
       page={page}
       navigate={go}

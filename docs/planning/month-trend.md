@@ -1,5 +1,105 @@
 # Month-sized historian query comparison
 
+## Burst recovery under continued recording
+
+The recorder recovered all **900,000 publications** after graceful shutdown
+and reopening. The backlog grew to 32,548 observed pending samples before
+clearing **8.763 seconds** into continued baseline recording. All three
+eight-pen reads met the five-second budget. To check the
+[captured measurements](month-trend-mixed.jsonl) without rebuilding the fixture, run
+`python scripts/check_month_trend.py mixed docs/planning/month-trend-mixed.jsonl`.
+
+On 2026-12-29 the optimized Windows x64 run used Rust 1.100.0 with default
+historian features on the working tree based on `a0bd4bf`. The host ran
+Windows 10.0.26300 with an i7-10750H (six cores, twelve logical processors),
+63.8 GiB RAM and NVMe storage. The fixture used 20,736,000 historical
+samples and 32,768 expired rows. The OS cache was left intact.
+
+| Phase | Duration | Scheduled samples/s | Eight trends (s) | Pending before tick p50 / p95 / p99 | Pending at phase end | Tick lateness p99 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| Baseline | 120 s | 2,500 | 1.708 | 0 / 0 / 49 | 50 | 3.56 |
+| Burst | 60 s | 5,000 | 1.586 | 0 / 14,193 / 24,293 | 26,849 | 3.57 |
+| Recovery | 120 s | 2,500 | 1.399 | 0 / 14,968 / 30,649 | 50 | 3.53 |
+
+During the burst the online copy took 6.100 s. The snapshot held 325,400
+live rows and the running recorder had reached 355,901 by copy completion.
+Retention removed all 32,768 expired rows in 0.550 s. The simultaneous
+interval across the eight reads, pruning and backup lasted 546 ms.
+
+Shutdown drained the last 50 publications in 8.63 ms. Restore took 9.595 s,
+then the database reopened in 4.14 ms before verification. All 325,400 live
+rows in the snapshot matched after restore. The WAL peaked at 199,276,192
+observed bytes during backup and 1,106,557,872 during restore. Allow room
+for both databases and restore scratch space. The largest simultaneous
+file total was 3,340,823,472 bytes during restore, excluding the seed.
+
+PowerShell sampled the process once per second. The last observation at
+329.86 s showed 191.16 process CPU seconds, a 52.0 MiB peak working set and
+48.3 MiB peak paged memory. These figures include setup and verification.
+
+This storage trial excludes gateway transport, user commands, alarms,
+browser rendering, physical controllers and power failure. A 72-hour
+soak, cold-cache runs, disk pressure and the 6.48-billion-sample dataset
+on the [Medium reference host](engine-and-capacity.md) remain open.
+
+### Measurement method
+
+`mixed` runs one recorder on one database for the entire five-minute
+schedule. The 100 synthetic tags, quality transitions, historical pens
+and retention policy follow the [short live trial](#live-recording-during-maintenance).
+Every 20 ms the publisher samples the backlog before emitting another
+50 or 100 updates. Pending work includes in-flight writes. Percentiles
+use nearest rank. Tick lateness measures publisher scheduling delay.
+It cannot establish acquisition latency or the age of an individual write.
+
+Recovery time starts at the scheduled end of the burst. It ends at the
+first tick with no pending publications while the baseline load continues.
+Crossing a cumulative commit count alone could miss a delayed tag. If
+the queue is already empty at the first check, this trial provides no
+evidence of how fast a large backlog would drain.
+
+Five seconds into each phase, eight concurrent readers request 2,000
+averages each. Only the burst overlaps those reads with retention and
+online backup. The harness checks every live stream after graceful shutdown,
+compares the restored prefix per tag with the snapshot and checks all eight
+historical series again after reopening. The snapshot can predate pruning.
+
+The storage sampler observes file lengths at both endpoints and about every
+50 ms during backup, restore and reopening with verification. Total bytes
+sum the working database, its WAL and shared memory, and the backup with
+sidecars at the same instant. Peaks can fall between samples. The source
+fixture, filesystem allocation overhead and unrelated files are excluded.
+
+### Repeat the mixed trial
+
+Use PowerShell 7 from the repository root with at least 16 GiB free on the
+test volume. Keep the host idle during the timed run. Each invocation leaves
+the seed and JSON lines in a new directory under `target`.
+
+```powershell
+cargo build --locked --release -p openwebhmi-historian --example month_trend
+if ($LASTEXITCODE) { throw 'Build failed' }
+$example = (Resolve-Path target/release/examples/month_trend.exe).Path
+$work = New-Item -ItemType Directory -Path "target/mixed-$([guid]::NewGuid())"
+Push-Location $work.FullName
+try {
+    & $example seed-pens
+    if ($LASTEXITCODE) { throw 'Seed failed' }
+    & $example mixed > mixed.jsonl
+    if ($LASTEXITCODE) { throw 'Recorder or data verification failed' }
+} finally {
+    Pop-Location
+}
+python scripts/check_month_trend.py mixed "$($work.FullName)/mixed.jsonl"
+```
+
+The checker returns 0 for consistent evidence within the measured budgets,
+1 for a timing miss and 2 for malformed or inconsistent evidence. The Rust
+process must also succeed. The checker reconciles the recorded measurements
+without access to individual database rows. Use `live` in place of `mixed`
+in both commands for the separate one-minute trials. CI runs deterministic
+checks without imposing timing limits on shared runners.
+
 ## Live recording during maintenance
 
 The Windows trial on 2026-12-29 fed synthetic acquisitions through

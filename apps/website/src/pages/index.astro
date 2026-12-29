@@ -147,15 +147,17 @@ const BLOB = `${REPO}/blob/main`;
     <span class="badge">Browser inspection</span>
     <h2>Check the screen an operator will see</h2>
     <p>
-      Open a generated snapshot in Designer to inspect the simulation. Explore 42 components in the graphics catalog without signing in, including a pressure badge that displays signal quality.
-      Start a machine from a palette or downloaded profile. In a connected test
-      project, add components to the screen tree, edit properties, bind existing tags
-      and preview the result. No AI account is required.
-      <a href={`${BLOB}/docs/graphics-catalog.md`}>Open the Designer guide →</a>
+      Open a generated project in Designer and try the operator controls offline.
+      In this Assembly Cell preview, the feed motor is running in Manual and the index motor is stopped.
+      Check the feedback and which commands are available before connecting to a gateway.
     </p>
-    <a href="/screenshots/designer-graphics-catalog.png">
-      <img src="/screenshots/designer-graphics-catalog.png" loading="lazy" width="1440" height="900" style="max-width:100%;height:auto;border:1px solid var(--border);border-radius:12px" alt="Designer graphics catalog with MachineCommand selected, its preview, properties and bindings" />
+    <a href="/screenshots/requirements-preview.png">
+      <img src="/screenshots/requirements-preview.png" loading="lazy" width="1440" height="900" style="max-width:100%;height:auto;border:1px solid var(--border);border-radius:12px" alt="Designer’s offline Assembly Cell preview with Loading selected, feed motor feedback and manual controls" />
     </a>
+    <p>
+      Explore 42 components in the <a href="/screenshots/designer-graphics-catalog.png">graphics catalog</a>
+      without signing in. <a href={`${BLOB}/docs/graphics-catalog.md`}>Open the Designer guide →</a>
+    </p>
     <p class="muted">
       Connected form edits can change a gateway project. Use a separate test gateway.
       Shared editing of the same project files and deployment review are

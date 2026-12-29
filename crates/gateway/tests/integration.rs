@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 use std::net::SocketAddr;
+use std::path::Path;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -193,24 +194,10 @@ async fn data_directory_survives_restart_from_another_working_directory() {
         }
         socket.close(None).await.unwrap();
         gateway.kill().await.unwrap();
-        for (name, table) in [
-            ("auth", "users"),
-            ("audit", "audit_log"),
-            ("alarms", "alarm_journal"),
-            ("history", "tag_history"),
-        ] {
-            let database = data.join(format!("openwebhmi-{name}.sqlite"));
-            let connection =
-                Connection::open_with_flags(&database, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
-            let initialized: bool = connection
-                .query_row(
-                    "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1)",
-                    [table],
-                    |row| row.get(0),
-                )
-                .unwrap();
-            assert!(initialized, "missing {table} in {database:?}");
-        }
+        let stopped_data = data.clone();
+        tokio::task::spawn_blocking(move || inspect_crash_snapshot(&stopped_data))
+            .await
+            .unwrap();
         assert!(std::fs::read_dir(&working).unwrap().all(|entry| {
             !entry
                 .unwrap()
@@ -219,6 +206,47 @@ async fn data_directory_survives_restart_from_another_working_directory() {
                 .contains(".sqlite")
         }));
     }
+}
+
+fn inspect_crash_snapshot(data: &Path) {
+    // Simulate loss of the transient WAL index while retaining the committed frames.
+    let volatile_index = data.join("openwebhmi-history.sqlite-shm");
+    std::fs::write(&volatile_index, []).unwrap();
+    // After a kill, even a SELECT can require SQLite recovery. Allow recovery
+    // on a disposable copy so the next gateway still sees the original crash.
+    let snapshot = TempDir::new().unwrap();
+    for (name, table) in [
+        ("auth", "users"),
+        ("audit", "audit_log"),
+        ("alarms", "alarm_journal"),
+        ("history", "tag_history"),
+    ] {
+        let filename = format!("openwebhmi-{name}.sqlite");
+        let database = snapshot.path().join(&filename);
+        std::fs::copy(data.join(&filename), &database).unwrap();
+        for suffix in ["-wal", "-journal"] {
+            let sidecar = format!("{filename}{suffix}");
+            let source = data.join(&sidecar);
+            if source.try_exists().unwrap() {
+                std::fs::copy(source, snapshot.path().join(sidecar)).unwrap();
+            }
+        }
+        let connection =
+            Connection::open_with_flags(&database, OpenFlags::SQLITE_OPEN_READ_WRITE).unwrap();
+        let initialized: bool = connection
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ?1)",
+                [table],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(initialized, "missing {table} in {database:?}");
+    }
+    assert_eq!(
+        std::fs::metadata(&volatile_index).unwrap().len(),
+        0,
+        "the gateway itself must recover the live WAL index on restart"
+    );
 }
 
 #[tokio::test]

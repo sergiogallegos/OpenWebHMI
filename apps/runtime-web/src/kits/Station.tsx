@@ -8,11 +8,13 @@ import { ViewRenderer } from "../ViewRenderer";
 import type { BoundValue } from "@openwebhmi/component-library";
 import tokens from "../../../../packages/component-library/src/station-tokens.json";
 import "./station.css";
+import { DemoHome } from "./DemoHome";
 
 export type Display = ComponentProps<typeof ViewRenderer>;
 export type Inputs = Display["boundValues"];
 export function Station({
   display,
+  preview,
   brand,
   mode,
   page,
@@ -22,6 +24,7 @@ export function Station({
   footer,
 }: {
   display: Display;
+  preview: boolean;
   brand: string;
   mode: string;
   page: string;
@@ -38,9 +41,12 @@ export function Station({
   return (
     <div className="kit" style={{ fontFamily: tokens.fontFamily }}>
       <header>
-        <div>
-          <small>{mode}</small>
-          <h1>{brand}</h1>
+        <div className="demo-heading">
+          {preview && <DemoHome />}
+          <div>
+            <small>{mode}</small>
+            <h1>{brand}</h1>
+          </div>
         </div>
         {status}
       </header>

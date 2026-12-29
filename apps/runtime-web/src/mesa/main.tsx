@@ -14,6 +14,7 @@ import {
 import { Trend, clock, format } from "./Trend";
 import { Instruments } from "./Instruments";
 import "./mesa.css";
+import { DemoHome } from "../kits/DemoHome";
 
 const pages = [
   "Overview",
@@ -1106,9 +1107,12 @@ function Dashboard() {
   return (
     <div className="station" style={{ fontFamily: tokens.fontFamily }}>
       <header>
-        <div>
-          <small>SIMULATION • MC01</small>
-          <h1>Mesa Compute</h1>
+        <div className="demo-heading">
+          <DemoHome />
+          <div>
+            <small>SIMULATION • MC01</small>
+            <h1>Mesa Compute</h1>
+          </div>
         </div>
         <div className="mode">
           <b>{scenarios[plant.scenario]}</b>

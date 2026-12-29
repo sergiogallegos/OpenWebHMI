@@ -60,6 +60,9 @@ checks view properties and bindings, alarm and history settings, tag
 declarations, in-tree command files, script triggers and report inputs.
 Python is never executed. Simple literal calls are candidates only.
 Dynamic bindings, missing script sources and opaque Python require review.
+Even a `tag_missing` result includes the source revision and unresolved
+locations. Review those [call sites and generated project bindings](agent-projects.md#check-where-a-tag-is-used-before-editing)
+before concluding that a tag is unused.
 
 Generated projects use the existing CLI revision. For a regular project
 the pin covers the sorted JSON map of scanned source files with normalized

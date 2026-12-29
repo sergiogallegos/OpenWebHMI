@@ -506,6 +506,7 @@ body {
   .readout {
     grid-row: 2;
   }
+  .orbit .demo-home,
   .orbit .brand {
     width: 100%;
     justify-content: flex-start;

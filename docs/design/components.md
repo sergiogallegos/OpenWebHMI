@@ -66,6 +66,14 @@ For every kind, verify the longest label, keyboard order, light surfaces, the in
 
 **Acceptance** Compare zero with missing data. Check rounding, negative values, unit placement and visible quality without hovering.
 
+### PressureBadge
+
+**Behavior** Displays a labeled, read-only pressure in kPa to one decimal place. The packaged component accepts a static number or a single numeric tag binding on `value`.
+
+**States** Good and Static show a reading. Uncertain, Stale, Bad and Unavailable show a dash with the quality in text. A configured binding takes precedence over the static value even when the sample is missing.
+
+**Acceptance** Confirm that zero displays as `0.0 kPa`. Disconnect the binding with a static value configured and verify the badge shows Unavailable without substituting that value. Check each degraded quality and recovery.
+
 ### Indicator
 
 **Behavior** Shows a colored dot with the state. Boolean inputs use on/off colors, mapped strings use their configured colors and other values use truthiness.

@@ -32,6 +32,11 @@ jobs:
       - run: cargo build --workspace --all-features --locked
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: cargo test --workspace --all-features --locked
+      - name: Check historian workload and evidence validation
+        run: |
+          cargo test --locked -p openwebhmi-historian --example month_trend
+          python3 scripts/test_check_month_trend.py
+          python3 scripts/check_month_trend.py mixed docs/planning/month-trend-mixed.jsonl
       - run: cargo doc --workspace --no-deps --locked
 
   node:
@@ -66,7 +71,8 @@ jobs:
       - run: cargo build --locked -p openwebhmi-cli
       - run: pnpm --dir apps/runtime-web build:pump
       - run: python3 scripts/test_pump_station.py
-      - run: python3 scripts/pump_station.py examples/authoring/pump.json target/pump-check
+      # The generator refuses existing evidence directories, including those restored by rust-cache.
+      - run: python3 scripts/pump_station.py examples/authoring/pump.json "$RUNNER_TEMP/pump-check"
         env:
           STATION_CHROME: google-chrome
       - uses: actions/upload-artifact@v4
@@ -74,9 +80,9 @@ jobs:
         with:
           name: pump-simulation
           path: |
-            target/pump-check/*.png
-            target/pump-check/evidence.json
-            target/pump-check/daily.csv
+            ${{ runner.temp }}/pump-check/*.png
+            ${{ runner.temp }}/pump-check/evidence.json
+            ${{ runner.temp }}/pump-check/daily.csv
           if-no-files-found: ignore
 
   station-visuals:

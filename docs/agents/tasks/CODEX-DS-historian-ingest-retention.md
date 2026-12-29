@@ -138,6 +138,16 @@ eight trends finished together in 1.725 and 1.866 seconds. Each phase
 removed 32,768 expired samples. The historian, backup and month_trend
 tests passed three consecutive times.
 
+### 2026-12-29 15:39 codex [GPT-6]
+
+The [mixed recorder run](../../planning/month-trend.md#burst-recovery-under-continued-recording)
+verified all 900,000 publications after reopening and 325,400 live rows
+after snapshot restore. The burst left 26,849 uncommitted publications.
+Observed backlog reached 32,548 and cleared 8.76 seconds into continued
+baseline recording. Restore took 9.595 s with a sampled WAL peak of
+1,106,557,872 bytes. Full-size retention, disk pressure and power failure
+remain open.
+
 ## Claude review
 
 ## Verdict

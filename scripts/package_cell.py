@@ -389,7 +389,8 @@ def deployments():
     source = ROOT / "examples/projects/cnc-opcua"
     for name in ("PLC_PRG.st", "project.toml", "views/overview.json", "build_project.py", "README.md"):
         orbit[name] = (source / name).read_bytes()
-    for path in [runtime / "cnc.html", runtime / "vite.cnc.config.ts", *component_sources(runtime, "cnc")]:
+    for path in [runtime / "cnc.html", runtime / "vite.cnc.config.ts", *component_sources(runtime, "cnc"),
+                 runtime / "src/kits/DemoHome.tsx", runtime / "src/kits/demo-home.css"]:
         orbit["source/" + path.relative_to(ROOT).as_posix()] = path.read_bytes()
     write_kit("cnc-opcua", orbit)
 

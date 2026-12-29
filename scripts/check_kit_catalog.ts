@@ -100,16 +100,100 @@ try {
             Buffer.from(shot.data, "base64"),
           );
         }
+        if (path === "/") {
+          const preview = await evaluate<{
+            source: string;
+            width: number;
+          }>(`(async () => {
+            const heading = Array.from(document.querySelectorAll("h2"))
+              .find(node => node.textContent.trim() === "Check the screen an operator will see");
+            const image = heading?.closest("section")?.querySelector("img");
+            if (!image) throw Error("Missing operator screen preview");
+            image.scrollIntoView({behavior:"instant",block:"center"});
+            await image.decode();
+            return {source:image.currentSrc, width:image.naturalWidth};
+          })()`);
+          assert(
+            preview.source.endsWith("/screenshots/requirements-preview.png"),
+            preview.source,
+          );
+          assert(
+            preview.width > 0,
+            "Operator screen preview failed to load at " + width,
+          );
+          console.log("PASS", width, "operator preview", preview.width, "px");
+        }
       }
     }
     assert.equal(new Set(screens.values()).size, 8);
+    const failures: string[] = [];
     for (const path of screens.keys()) {
-      await visit(path, 1440);
-      assert(await evaluate("document.body.innerText.trim().length>60"), path);
+      for (const width of [1440, 390]) {
+        const phone = width === 390;
+        await call("Emulation.setTouchEmulationEnabled", { enabled: phone });
+        await visit(path, width);
+        assert(
+          await evaluate("document.body.innerText.trim().length>60"),
+          path,
+        );
+        const point = await evaluate<{ x: number; y: number } | null>(`(() => {
+          for (const link of document.querySelectorAll('a[href="/"][aria-label="Back to OpenWebHMI"]')) {
+            if (link.href !== location.origin + "/" || !["", "_self", "_top", "_parent"].includes(link.target)) continue;
+            if (!link.checkVisibility({opacityProperty: true, visibilityProperty: true})) continue;
+            const bounds = link.getBoundingClientRect();
+            if (bounds.left < 0 || bounds.top < 0 || bounds.right > innerWidth || bounds.bottom > innerHeight) continue;
+            const x = bounds.left + bounds.width / 2;
+            const y = bounds.top + bounds.height / 2;
+            if (link.contains(document.elementFromPoint(x, y))) return {x, y};
+          }
+          return null;
+        })()`);
+        if (!point) {
+          failures.push(
+            path + " at " + width + " missing a visible, clickable home link",
+          );
+          // A second navigation to the same #investigate fragment has no load event.
+          await visit("/", width);
+          continue;
+        }
+        const returned = receive(
+          (event) => event.method === "Page.loadEventFired",
+        );
+        if (phone) {
+          await call("Input.dispatchTouchEvent", {
+            type: "touchStart",
+            touchPoints: [point],
+          });
+          await call("Input.dispatchTouchEvent", {
+            type: "touchEnd",
+            touchPoints: [],
+          });
+        } else {
+          for (const type of ["mousePressed", "mouseReleased"])
+            await call("Input.dispatchMouseEvent", {
+              type,
+              ...point,
+              button: "left",
+              clickCount: 1,
+            });
+        }
+        await returned;
+        assert.equal(
+          await evaluate("location.href"),
+          base + "/",
+          path + " at " + width,
+        );
+        assert.equal(
+          await evaluate("document.querySelectorAll('.demo-choice').length"),
+          8,
+        );
+        console.log("PASS", path, width, phone ? "tap home" : "click home");
+      }
     }
+    assert.deepEqual(failures, []);
     console.log(
       version,
-      "6 catalog pages at 2 widths, 8 demo launches, downloads and guide anchors passed",
+      "6 catalog pages and 8 demo launches with return navigation at 2 widths, downloads and guide anchors passed",
     );
   });
 } finally {

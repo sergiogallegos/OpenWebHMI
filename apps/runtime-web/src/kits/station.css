@@ -1,3 +1,6 @@
+:root:has(.kit) {
+  scrollbar-gutter: stable;
+}
 .kit {
   --nav: 146px;
   --ink: #233846;
@@ -5,6 +8,8 @@
   color: var(--ink);
   display: grid;
   grid-template-columns: var(--nav) minmax(0, 1fr);
+  /* Short pages leave spare height below the menu, never above it. */
+  grid-template-rows: auto 1fr;
   align-items: start;
   font-size: 15px;
   line-height: 1.4;
