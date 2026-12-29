@@ -5,7 +5,7 @@ owner: codex
 phase: 4
 status: in-progress
 created: 2026-09-27
-last-update: 2026-12-28 codex [GPT-6]
+last-update: 2026-12-29 codex [GPT-6]
 ---
 
 # CODEX-DT — Establish Edge Standard Medium capacity and resource evidence
@@ -82,6 +82,14 @@ query processes returned the same 500 verified averages. Both example tests
 and the browser trace controls passed. Cache state was uncontrolled. This
 does not cover the eight-pen Medium workload, concurrent ingestion, native
 Linux, physical devices, retention or endurance.
+
+### 2026-12-29 10:40 codex [GPT-6]
+
+The [eight-pen fixture](../../planning/month-trend.md) verifies 16,000
+averages and counts committed writes during all eight concurrent reads.
+Three optimized trials took 2.508, 2.501 and 2.509 seconds. Single-row
+writes reached about 1,000/s in these runs. An earlier post-seed trial
+recorded only 51 writes. No cold-cache, full Medium or recorder claim.
 
 ## Claude review
 

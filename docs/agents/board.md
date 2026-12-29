@@ -83,7 +83,7 @@ Record simulator, browser and hardware evidence separately.
 2. **Prove source fidelity with DX, CC and EF.** Round-trip a project through files and existing Designer forms. Preserve Python source, IDs and unrelated settings. Run the binding and clipping scenarios against the resulting revision. Current migration covers generated machine and pump layouts only.
 3. **Prove submission with DR and ED.** Use the existing authenticated revision protocol. Reject stale or denied drafts, verify the active revision and rehearse rollback. A local simulation package or successful review grants no publication authority.
 
-Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. The [nine-station baseline](../planning/nine-station-capacity.md) measured complete delivery for one, five and twenty subscribers on Windows. Startup queue pressure and clock limitations are recorded. The [month baseline](../planning/month-trend.md) verifies 500 averages from 2,592,000 samples. CG reduced median read time to 7.43 seconds and peak working set to 10.42 MiB. Next separate reads from writes and test eight pens during ingestion. Track the existing briefs before opening another milestone for these tasks.
+Keep the separate P0 gateway and driver checks visible. BC–BH have local acceptance evidence and still need independent review. BL, BM and BN have local regression evidence. The [nine-station baseline](../planning/nine-station-capacity.md) measured complete delivery for one, five and twenty subscribers on Windows. Startup queue pressure and clock limitations are recorded. The [month baseline](../planning/month-trend.md) verifies 500 averages from 2,592,000 samples. CG reduced the single-tag debug median to 3.20 seconds and peak working set to 9.16 MiB. Eight pens returned 16,000 verified points in 2.51 seconds at the median during writes in an optimized build. Next test DS durable batching at 2,500 samples/s. Track the existing briefs before opening another milestone for these tasks.
 
 ## Phase 4 — 1.0 release (in progress)
 
@@ -159,7 +159,7 @@ See ED and DR for deployment progress.
 | CODEX-DQ | Deliver offline browser designer and configured gateway routing | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DQ-browser-designer-delivery.md`](tasks/CODEX-DQ-browser-designer-delivery.md) |
 | CODEX-DR | Add revision-checked drafts and atomic project publishing | codex | in-progress | 2026-12-27 codex [GPT-6] | [`CODEX-DR-draft-publish-integrity.md`](tasks/CODEX-DR-draft-publish-integrity.md) |
 | CODEX-DS | Implement bounded durable historian ingestion and thirty-day retention | codex | open | 2026-09-27 codex [GPT-6] | [`CODEX-DS-historian-ingest-retention.md`](tasks/CODEX-DS-historian-ingest-retention.md) |
-| CODEX-DT | Establish Edge Standard Medium capacity and resource evidence | codex | in-progress | 2026-12-28 codex [GPT-6] | [`CODEX-DT-capacity-resource-harness.md`](tasks/CODEX-DT-capacity-resource-harness.md) |
+| CODEX-DT | Establish Edge Standard Medium capacity and resource evidence | codex | in-progress | 2026-12-29 codex [GPT-6] | [`CODEX-DT-capacity-resource-harness.md`](tasks/CODEX-DT-capacity-resource-harness.md) |
 | CODEX-DU | Upgrade frontend tool families with compatibility and footprint checks | codex | submitted | 2026-10-21 codex [GPT-6] | [`CODEX-DU-frontend-toolchain-modernization.md`](tasks/CODEX-DU-frontend-toolchain-modernization.md) |
 | CODEX-DK | Rust 1.98.1 / TypeScript baseline and web-first architecture restart review | codex | submitted | 2026-10-11 codex [GPT-6] | [`CODEX-DK-modernization-baseline.md`](tasks/CODEX-DK-modernization-baseline.md) |
 | CODEX-BB | Rust 1.96 toolchain bump — 1.95.0 → 1.96.0 + one assert_matches! example conversion | codex | open | 2026-10-11 codex [GPT-6] | [`CODEX-BB-rust-1.96-toolchain-bump.md`](tasks/CODEX-BB-rust-1.96-toolchain-bump.md) |
@@ -283,7 +283,7 @@ Tier 5 — Frontend
 Tier 6 — SCADA feature parity (integrator blockers vs Ignition / FactoryTalk)
         ├── CODEX-CE  alarm deadband/hysteresis + on/off delay (analog-alarm chattering)
         ├── CODEX-CF  alarm ack state-machine fix (ack leaves a normalized alarm stuck Active)
-        ├── CODEX-CG  historian SQL downsampling (concurrent ingestion pending)
+        ├── CODEX-CG  historian SQL downsampling (full Medium load pending)
         └── CODEX-CH  audit query SQL pushdown (full-table load + Rust-side filter, indexes unused)
 
 Tier 7 — Docs / ops / CI (honesty + operability)

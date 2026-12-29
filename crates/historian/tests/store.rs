@@ -144,6 +144,7 @@ fn store_matches_aggregate_for_dense_sparse_and_fractional_ranges() {
         (0, 480, 1),
         (0, 480, 16),
         (0, 480, 37),
+        (0, 480, 4097),
         (0, 18, 14),
         (30, 32, 1),
         (3, 479, 600),

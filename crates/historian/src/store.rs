@@ -1,11 +1,12 @@
 //! SQLite store for historical tag samples.
 
 use std::path::Path;
-use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 
 use openwebhmi_protocol::{Quality, TagPath, TagValue};
 use rusqlite::functions::{Aggregate, Context, FunctionFlags};
-use rusqlite::{Connection, MAIN_DB, OptionalExtension, params};
+use rusqlite::{Connection, MAIN_DB, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
 use crate::aggregations::{Aggregation, AggregationError};
@@ -24,26 +25,74 @@ pub struct HistoryPoint {
 /// SQLite-backed historian store.
 #[derive(Clone)]
 pub struct HistorianStore {
+    // Drop read-only handles first so SQLite can checkpoint on final writer close.
+    readers: Option<Arc<Readers>>,
     conn: Arc<Mutex<Connection>>,
+}
+
+const MAX_READERS: usize = 8;
+
+struct Readers {
+    connections: Vec<Mutex<Connection>>,
+    next: AtomicUsize,
+}
+
+impl Readers {
+    fn acquire(&self) -> anyhow::Result<MutexGuard<'_, Connection>> {
+        let first = self.next.fetch_add(1, Ordering::Relaxed) % self.connections.len();
+        for reader in self.connections[first..]
+            .iter()
+            .chain(&self.connections[..first])
+        {
+            if let Ok(connection) = reader.try_lock() {
+                return Ok(connection);
+            }
+        }
+        self.connections[first]
+            .lock()
+            .map_err(|_| anyhow::anyhow!("historian reader lock poisoned"))
+    }
 }
 
 impl HistorianStore {
     /// Open a historian database and create the schema if needed.
+    ///
+    /// File-backed stores use SQLite WAL on local storage. The database directory
+    /// must allow SQLite to create and maintain its shared memory and journal files.
     pub fn open(path: impl AsRef<Path>) -> anyhow::Result<Self> {
         let conn = Connection::open(path)?;
         init_schema(&conn)?;
+        let readers = if let Some(filename) = conn.path().filter(|name| !name.is_empty()) {
+            let mode: String = conn.query_row("PRAGMA journal_mode=WAL", [], |row| row.get(0))?;
+            anyhow::ensure!(
+                mode == "wal",
+                "historian requires WAL for concurrent file reads"
+            );
+            conn.pragma_update(None, "synchronous", "FULL")?;
+            let mut connections = Vec::with_capacity(MAX_READERS);
+            for _ in 0..MAX_READERS {
+                let reader =
+                    Connection::open_with_flags(filename, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+                register_aggregates(&reader)?;
+                connections.push(Mutex::new(reader));
+            }
+            Some(Arc::new(Readers {
+                connections,
+                next: AtomicUsize::new(0),
+            }))
+        } else {
+            register_aggregates(&conn)?;
+            None
+        };
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
+            readers,
         })
     }
 
     /// Open an in-memory historian database.
     pub fn memory() -> anyhow::Result<Self> {
-        let conn = Connection::open_in_memory()?;
-        init_schema(&conn)?;
-        Ok(Self {
-            conn: Arc::new(Mutex::new(conn)),
-        })
+        Self::open(":memory:")
     }
 
     /// Write one sample at its gateway observation time. Only the last written
@@ -74,7 +123,8 @@ impl HistorianStore {
         Ok(())
     }
 
-    /// Read raw or aggregated samples for a tag.
+    /// Read raw or aggregated samples for a tag from a single SQLite snapshot.
+    /// File-backed stores allow up to eight simultaneous reads alongside the writer.
     pub fn read(
         &self,
         tag_path: impl Into<TagPath>,
@@ -87,45 +137,74 @@ impl HistorianStore {
         if max_points == 0 {
             return Ok(Vec::new());
         }
-        let connection = self.lock()?;
+        let mut reader = match &self.readers {
+            Some(readers) => readers.acquire()?,
+            None => self.lock()?,
+        };
+        // Resolve the dictionary ID and read its samples from one snapshot across restores.
+        let connection = reader.transaction()?;
         let Some(tag_id) = tag_id(&connection, &tag_path)? else {
             return Ok(Vec::new());
         };
         let width = t_end_ms.saturating_sub(t_start_ms).max(1) as f64 / f64::from(max_points);
-        let mut statement = connection.prepare(&read_sql(aggregation))?;
+        let indexed = max_points <= INDEXED_BUCKET_LIMIT
+            && t_start_ms < t_end_ms
+            && t_end_ms <= i64::MAX as u64;
+        let mut statement = connection.prepare(&read_sql(aggregation, indexed))?;
         let start = millis_to_i64(t_start_ms);
         let end = millis_to_i64(t_end_ms);
-        let mut rows = if aggregation == Aggregation::Raw {
-            statement.query(params![tag_id, start, end, max_points])?
-        } else {
-            statement.query(params![tag_id, start, end, max_points, width])?
-        };
         let mut points = Vec::new();
-        while let Some(row) = rows.next()? {
-            #[cfg(test)]
-            READ_ROWS.set(READ_ROWS.get() + 1);
-            let index = row.get::<_, i64>(0)? as u64;
-            let ts_ms = if aggregation == Aggregation::Raw {
-                index
-            } else {
-                t_start_ms + (index as f64 * width) as u64
-            };
-            let value = match aggregation {
-                Aggregation::Raw | Aggregation::First | Aggregation::Last => {
-                    serde_json::from_str(&row.get::<_, String>(1)?)?
+        let mut collect = |mut rows: rusqlite::Rows<'_>| -> anyhow::Result<()> {
+            while let Some(row) = rows.next()? {
+                #[cfg(test)]
+                {
+                    READ_ROWS.set(READ_ROWS.get() + 1);
+                    if let Some(callback) = DURING_READ.take() {
+                        callback();
+                    }
                 }
-                Aggregation::Count => TagValue::Int(row.get(1)?),
-                _ => TagValue::Real(
-                    row.get::<_, Option<f64>>(1)?
-                        .ok_or(AggregationError::NonNumeric)?,
-                ),
-            };
-            let quality = serde_json::from_value(serde_json::Value::String(row.get(2)?))?;
-            points.push(HistoryPoint {
-                ts_ms,
-                value,
-                quality,
-            });
+                let index = row.get::<_, i64>(0)? as u64;
+                let ts_ms = if aggregation == Aggregation::Raw {
+                    index
+                } else {
+                    t_start_ms + (index as f64 * width) as u64
+                };
+                let value = match aggregation {
+                    Aggregation::Raw | Aggregation::First | Aggregation::Last => {
+                        serde_json::from_str(&row.get::<_, String>(1)?)?
+                    }
+                    Aggregation::Count => TagValue::Int(row.get(1)?),
+                    _ => TagValue::Real(
+                        row.get::<_, Option<f64>>(1)?
+                            .ok_or(AggregationError::NonNumeric)?,
+                    ),
+                };
+                let quality = serde_json::from_value(serde_json::Value::String(row.get(2)?))?;
+                points.push(HistoryPoint {
+                    ts_ms,
+                    value,
+                    quality,
+                });
+            }
+            Ok(())
+        };
+        if aggregation == Aggregation::Raw {
+            collect(statement.query(params![tag_id, start, end, max_points])?)?;
+        } else if indexed {
+            let mut lower = start;
+            for index in 0..max_points {
+                let upper = if index + 1 == max_points {
+                    end
+                } else {
+                    bucket_start(start, end, width, index + 1) - 1
+                };
+                if lower <= upper {
+                    collect(statement.query(params![tag_id, lower, upper, index])?)?;
+                }
+                lower = upper.saturating_add(1);
+            }
+        } else {
+            collect(statement.query(params![tag_id, start, end, max_points, width])?)?;
         }
         Ok(points)
     }
@@ -225,7 +304,26 @@ fn millis_to_i64(value: u64) -> i64 {
     value.min(i64::MAX as u64) as i64
 }
 
-fn read_sql(mode: Aggregation) -> String {
+// Cap index seeks for large client limits and sparse histories.
+const INDEXED_BUCKET_LIMIT: u32 = 4096;
+
+// Invert the original floating-point test directly. Rounding index * width
+// would split buckets differently when a sample is exactly on a boundary.
+fn bucket_start(start: i64, end: i64, width: f64, index: u32) -> i64 {
+    let mut lower = start;
+    let mut upper = end;
+    while lower < upper {
+        let middle = lower.midpoint(upper);
+        if ((middle - start) as f64 / width) < f64::from(index) {
+            lower = middle + 1;
+        } else {
+            upper = middle;
+        }
+    }
+    lower
+}
+
+fn read_sql(mode: Aggregation, indexed: bool) -> String {
     const RANGE: &str = "FROM tag_history WHERE tag_id = ?1 AND ts_ms BETWEEN ?2 AND ?3";
     const WORST: &str = "CASE max(CASE quality WHEN 'good' THEN 0 WHEN 'uncertain' THEN 1
         WHEN 'stale' THEN 2 WHEN 'bad' THEN 3 ELSE 4 END)
@@ -241,6 +339,9 @@ fn read_sql(mode: Aggregation) -> String {
         Aggregation::Count => format!("count(*), {WORST}"),
         _ => format!("history_{}(value ORDER BY ts_ms), {WORST}", mode.as_str()),
     };
+    if indexed {
+        return format!("SELECT ?4, {projection} {RANGE} GROUP BY tag_id");
+    }
     format!("SELECT {BUCKET} AS bucket, {projection} {RANGE} GROUP BY bucket ORDER BY bucket")
 }
 
@@ -322,7 +423,7 @@ impl Aggregate<NumericState, Option<f64>> for NumericAggregate {
     }
 }
 
-fn init_schema(conn: &Connection) -> anyhow::Result<()> {
+fn register_aggregates(conn: &Connection) -> anyhow::Result<()> {
     for mode in [
         Aggregation::Sum,
         Aggregation::Avg,
@@ -336,6 +437,10 @@ fn init_schema(conn: &Connection) -> anyhow::Result<()> {
             NumericAggregate(mode),
         )?;
     }
+    Ok(())
+}
+
+fn init_schema(conn: &Connection) -> anyhow::Result<()> {
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS tag_dictionary (
             tag_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -372,12 +477,97 @@ fn tag_id(conn: &Connection, tag_path: &TagPath) -> anyhow::Result<Option<i64>> 
 
 #[cfg(test)]
 thread_local! {
+    static DURING_READ: std::cell::Cell<Option<Box<dyn FnOnce()>>> = const { std::cell::Cell::new(None) };
     static READ_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_read_keeps_snapshot_while_writer_commits() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("history.sqlite");
+        let store = HistorianStore::open(&path).unwrap();
+        for timestamp in 1..=3 {
+            store
+                .write_sample("flow", timestamp, &TagValue::Int(1), Quality::Good)
+                .unwrap();
+        }
+        let writer = store.clone();
+        DURING_READ.set(Some(Box::new(move || {
+            writer
+                .conn
+                .try_lock()
+                .expect("reader held the writer lock")
+                .busy_timeout(std::time::Duration::ZERO)
+                .unwrap();
+            writer
+                .write_sample("flow", 3, &TagValue::Int(9), Quality::Bad)
+                .unwrap();
+        })));
+        let points = store.read("flow", 1, 3, Aggregation::Avg, 2).unwrap();
+        assert_eq!(points[1].value, TagValue::Real(1.0));
+        assert_eq!(points[1].quality, Quality::Good);
+        let average = store.read("flow", 1, 3, Aggregation::Avg, 1).unwrap();
+        assert_eq!(average[0].value, TagValue::Real(11.0 / 3.0));
+        assert_eq!(average[0].quality, Quality::Bad);
+        let backup = directory.path().join("snapshot.sqlite");
+        store.backup_to_path(&backup).unwrap();
+        store.prune_older_than("flow", 4).unwrap();
+        store.restore_from_path(&backup).unwrap();
+        assert_eq!(
+            store.read("flow", 1, 3, Aggregation::Avg, 1).unwrap(),
+            average
+        );
+    }
+
+    #[test]
+    fn last_store_close_checkpoints_file() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("history.sqlite");
+        let store = HistorianStore::open(&path).unwrap();
+        store
+            .write_sample("flow", 1, &TagValue::Int(3), Quality::Good)
+            .unwrap();
+        store.read("flow", 1, 2, Aggregation::Avg, 1).unwrap();
+        drop(store);
+        assert!(!path.with_extension("sqlite-wal").exists());
+        let reopened = HistorianStore::open(path).unwrap();
+        assert_eq!(
+            reopened.read("flow", 1, 2, Aggregation::Count, 1).unwrap()[0].value,
+            TagValue::Int(1)
+        );
+    }
+
+    #[test]
+    fn trend_plan_avoids_sorting_the_whole_month() {
+        let store = HistorianStore::memory().unwrap();
+        let connection = store.lock().unwrap();
+        let sql = read_sql(Aggregation::Avg, true);
+        let mut statement = connection
+            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .unwrap();
+        let plan = statement
+            .query_map(
+                rusqlite::params_from_iter(vec![1; statement.parameter_count()]),
+                |row| row.get::<_, String>(3),
+            )
+            .unwrap()
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap();
+        assert!(
+            plan.iter().any(|line| line.contains("USING PRIMARY KEY")),
+            "{plan:?}"
+        );
+        assert!(
+            !plan
+                .iter()
+                .any(|line| line.contains("TEMP B-TREE FOR GROUP BY")),
+            "{plan:?}"
+        );
+    }
 
     #[test]
     fn sqlite_returns_only_requested_rows() {

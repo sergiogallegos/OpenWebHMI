@@ -139,6 +139,22 @@ averages at 7.43 s median and 10.42 MiB peak. Chrome replay preserved two
 gaps after earlier browser disconnects. The shared mutex still serializes
 reads and writes. Keep CG in progress for the concurrent Medium workload.
 
+### 2026-12-29 10:40 codex [GPT-6]
+
+File stores now use WAL, FULL synchronization and eight read connections.
+The old writer-lock regression failed with WouldBlock. The snapshot test
+now commits a replacement between buckets, verifies the original result,
+then checks the new value and quality after the read and a backup restore.
+Closing the writer first left a WAL file. The close and reopen test passed
+after reversing drop order. The old SQL plan failed the temporary grouping
+check. Indexed bucket reads avoid that sort and preserve the oracle. Larger
+limits retain the grouped fallback.
+
+Historian, backup and month example suites passed three times. Workspace
+strict Clippy, formatting and historian docs passed. Single-tag Chrome replay
+verified both gaps. The [eight-pen test](../../planning/month-trend.md)
+met the read budget during writes. Full Medium ingestion remains open.
+
 ## Claude review
 
 ## Verdict

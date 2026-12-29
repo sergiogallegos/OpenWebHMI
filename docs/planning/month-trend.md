@@ -1,6 +1,77 @@
 # Month-sized historian query comparison
 
-## SQL downsampling on 2026-12-29
+## Eight pens during writes on 2026-12-29
+
+All three optimized storage trials finished within five seconds on the
+Windows host described below. Each trial read **20,736,000 historical samples**
+across eight 1 Hz tags over 30 days. All 16,000 returned averages matched
+the expected timestamps, values and qualities. Distinct first samples
+identify each pen. Every pen contains a Bad and a Stale interruption.
+
+| Trial | Eight reads (s) | Committed samples | Commits entirely within all eight reads | Longest write (ms) | WAL size after reads (bytes) |
+|---|---:|---:|---:|---:|---:|
+| Fresh process | 2.508 | 2,572 | 2,536 | 5.17 | 23,677,672 |
+| Warm repeat | 2.501 | 2,537 | 2,491 | 6.34 | 23,677,672 |
+| Warm repeat | 2.509 | 2,586 | 2,541 | 7.16 | 23,793,032 |
+
+Eight threads start together. Timing covers the first read start through
+the last result, excluding setup and verification. The main thread calls
+`write_sample` continuously for a ninth tag, one synchronous transaction per
+sample. The harness counts the newly persisted rows after each trial.
+The OS cache was uncontrolled. A fresh process does not establish cold
+storage latency. An earlier run immediately after seeding recorded only
+51 writes in 2.44 seconds and one write took 193 ms. The cause is unknown.
+
+**The Medium profile remains unverified.** Sustained writes in the table
+were about 1,000/s against the 2,500/s target. The fixture covers the eight
+queried tags, well below the full 6.48 billion rows at that target. The
+trial excludes recorder queues, gateway transport, chart rendering,
+retention and crash recovery. The reference host and cold-cache trial are
+still pending. See the [capacity plan](engine-and-capacity.md).
+
+### Reproduce the eight-pen trial
+
+From the repository root, use a fresh working directory for the generated
+database and allow several GB of free space. The optimized build reproduces
+the performance issue. The original whole-range grouping took 4.62, 5.56
+and 4.91 seconds in the initial eight-reader trial before indexed reads
+and distinct pen markers.
+
+```powershell
+cargo build --release --locked -p openwebhmi-historian --example month_trend
+$example = (Resolve-Path target/release/examples/month_trend.exe).Path
+$work = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ([guid]::NewGuid().ToString()))
+Push-Location $work.FullName
+try {
+    & $example seed-pens
+    & $example pens
+} finally {
+    Pop-Location
+}
+```
+
+The database remains in the working directory for repeat measurements.
+The pens command checks the fixture identifier before opening it for writes.
+
+### Storage behavior
+
+File stores use SQLite WAL with FULL synchronization and eight read-only
+connections. Each read holds one snapshot across dictionary lookup and all
+buckets. Readers can delay checkpoint progress, so monitor WAL growth.
+Use a writable local directory and the online backup API for live snapshots.
+In-memory stores retain the single connection.
+
+For ordinary ranges of up to 4,096 buckets, SQLite aggregates indexed time
+ranges inside one transaction. A binary search locates each boundary using
+the same floating-point division as the original implementation. Larger
+limits use one grouped query to cap index seeks. Both paths still read
+matching samples. Raw requests retain their SQL limit.
+
+The separate single-tag debug fixture below took 3.352, 3.182 and 3.196
+seconds after this change, with a **3.20 s median** and **9.16 MiB** peak
+working set. Chrome again showed 498 Good readings and two gaps.
+
+## Initial SQL downsampling on 2026-12-29
 
 The same Windows debug fixture returned 500 verified averages in **7.43 seconds**
 at the median, down 18% from 9.04 seconds. Peak working set fell 94% to
@@ -19,8 +90,8 @@ segments. The SQL query groups by time bucket and returns one row per
 occupied bucket. SQLite still scans matching samples and can use temporary
 storage for grouping and ordering. Numeric aggregates call Rust once per
 sample inside SQLite to preserve JSON decoding and timestamp-ordered
-floating-point arithmetic. The shared connection lock still serializes
-reads and writes. Concurrent ingestion remains open.
+floating-point arithmetic. At that stage the shared connection lock still serialized
+reads and writes.
 
 ## Before SQL downsampling
 
