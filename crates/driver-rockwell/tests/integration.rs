@@ -15,6 +15,42 @@ use tokio::sync::oneshot;
 use tokio::time::{sleep, timeout};
 
 #[tokio::test]
+#[ignore = "requires an isolated bench with the selected synthetic kit loaded"]
+async fn training_kit_read_only_sample() {
+    let host = std::env::var("OPENWEBHMI_KIT_BENCH_HOST").unwrap();
+    let kit = std::env::var("OPENWEBHMI_KIT_BENCH_PROJECT").unwrap();
+    let names = match kit.as_str() {
+        "mesa-compute" => [
+            "MC01_Site_ItPower",
+            "MC01_FWS_P01_Trip",
+            "MC01_FWS_P03_RunProof",
+        ],
+        "arroyo-link" => ["K6_ORG_Sequence", "K6_BST_Sequence", "K6_RCV_Sequence"],
+        _ => panic!("select mesa-compute or arroyo-link"),
+    };
+    let mut driver = RockwellDriver::new();
+    driver
+        .connect(serde_json::json!({"host":host,"slot":0}))
+        .await
+        .unwrap();
+    let mut count = 0;
+    for name in names {
+        let result = timeout(Duration::from_secs(5), driver.read(&TagAddress::new(name))).await;
+        eprintln!("{name}: {result:?}");
+        if let Ok(Ok(value)) = result {
+            let correct = match name {
+                "MC01_Site_ItPower" => matches!(value, TagValue::Real(_)),
+                "MC01_FWS_P01_Trip" | "MC01_FWS_P03_RunProof" => matches!(value, TagValue::Bool(_)),
+                _ => matches!(value, TagValue::Int(_)),
+            };
+            count += usize::from(correct);
+        }
+    }
+    driver.disconnect().await.unwrap();
+    assert_eq!(count, names.len(), "{kit} typed read coverage");
+}
+
+#[tokio::test]
 #[ignore = "requires an isolated Automated Cell 1 bench with the 18 read-only tags"]
 async fn automated_cell_mixed_reads_have_good_quality() {
     let host = std::env::var("OPENWEBHMI_CELL_BENCH_HOST").unwrap();

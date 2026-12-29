@@ -1,3 +1,6 @@
+import { Batch } from "./luma/Batch";
+import { Utility } from "./rio/Utility";
+import { ControlRoom } from "./arroyo/ControlRoom";
 import { Reports } from "@openwebhmi/component-library";
 import {
   projectPalettes,
@@ -84,6 +87,7 @@ interface RuntimeSessionProps {
 function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) {
   const PROJECT_ID = portable ? "portable-demo"
     : params.get("project") ?? import.meta.env.VITE_PROJECT_ID ?? "phase1-demo";
+  const trainingKit = ["mesa-compute", "arroyo-link", "rio-claro", "luma-batch"].includes(PROJECT_ID);
   const INITIAL_VIEW = portable ? "home"
     : params.get("view") ?? import.meta.env.VITE_INITIAL_VIEW ?? "home";
   // Browsers differ on whether local files share storage or can access it at all.
@@ -95,7 +99,7 @@ function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) 
   );
   const clientRef = useRef<GatewayClient | null>(null);
   if (clientRef.current === null) {
-    const localGateway = PROJECT_ID === "cell1-station"
+    const localGateway = PROJECT_ID === "cell1-station" || trainingKit
       ? document.head.querySelector<HTMLMetaElement>('meta[name="gateway"]')?.content
       : undefined;
     const port = localGateway?.match(/^ws:\/\/127\.0\.0\.1:(\d{1,5})$/)?.[1];
@@ -250,7 +254,12 @@ function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) 
   const assemblyProtocol = PROJECT_ID === "cell1-modbus" ? "Modbus TCP"
     : PROJECT_ID === "cell1-opcua" ? "OPC UA"
     : PROJECT_ID === "cell1" || PROJECT_ID === "cell1-station" ? "EtherNet/IP" : undefined;
-  const monitorOnly = portable || cellMonitor || (INITIAL_VIEW === "machine" &&
+  const ProjectRenderer = view?.root.kind !== "Tabs" ? ViewRenderer
+    : PROJECT_ID === "rio-claro" ? Utility
+    : PROJECT_ID === "arroyo-link" ? ControlRoom
+    : PROJECT_ID === "luma-batch" ? Batch
+    : ViewRenderer;
+  const monitorOnly = trainingKit || portable || cellMonitor || (INITIAL_VIEW === "machine" &&
     (assemblyProtocol === "OPC UA" || assemblyProtocol === "Modbus TCP"));
   const machineFrame = station && assemblyProtocol && INITIAL_VIEW === "machine"
     && tagPaths.includes("cell/operation") && tagPaths.includes("cell/heartbeat")
@@ -300,7 +309,7 @@ function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) 
           {error}
         </section>
       ) : view ? (
-        <ViewRenderer
+        <ProjectRenderer
           projectTheme={projectTheme}
           onLogout={station ? logout : undefined}
           machineFrame={machineFrame}
@@ -329,7 +338,7 @@ function RuntimeSession({ reset, portable, sessionError }: RuntimeSessionProps) 
 }
 
 const lightDemoProjects = new Set([
-  "portable-demo", "phase1-demo", "material-demo", "automated-cell-1", "cooling-plant",
+  "portable-demo", "phase1-demo", "material-demo", "automated-cell-1", "cooling-plant", "mesa-compute", "arroyo-link", "rio-claro", "luma-batch",
   "cell1", "cell1-station", "cell1-modbus", "cell1-opcua",
 ]);
 

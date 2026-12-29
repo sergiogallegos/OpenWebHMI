@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import re
+import subprocess
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
@@ -190,6 +191,18 @@ The loopback gateway holds step 04. The isolated controller runs the six-step se
 [Report a bug or suggest an improvement](https://github.com/sergiogallegos/OpenWebHMI/issues/new?template=cell-feedback.yml). Omit private project data and sign-in details.
 """
         names = ("automated-cell-1-overview", "station-compact")
+    elif project == "luma-batch":
+        guide = (source / "README.md").read_text(encoding="utf-8")
+        names = ("luma-overview", "luma-process", "luma-phone")
+    elif project == "rio-claro":
+        guide = (source / "README.md").read_text(encoding="utf-8")
+        names = ("rio-overview", "rio-process", "rio-phone", "rio-pressure", "rio-history")
+    elif project == "arroyo-link":
+        guide = (source / "README.md").read_text(encoding="utf-8")
+        names = ("arroyo-overview", "arroyo-receipt", "arroyo-phone")
+    elif project == "mesa-compute":
+        guide = (source / "README.md").read_text(encoding="utf-8")
+        names = ("mesa-overview", "mesa-cooling", "mesa-events", "mesa-phone")
     elif project == "cooling-plant":
         guide = (source / "README.md").read_text(encoding="utf-8")
         names = ("cooling-plant-overview", "cooling-plant-trends", "cooling-plant-bench")
@@ -239,6 +252,11 @@ def runtime_bundle(runtime, name):
 
 def write_kit(project, files):
     files.update(deployment_guide(project))
+    if "SOURCE.md" in files:
+        for project_name, _ in TRAINING_PROJECTS.values():
+            for name, data in deployment_guide(project_name).items():
+                if name.startswith("screenshots/"):
+                    files["source/apps/website/public/" + name] = data
     if project == "packml-ads":
         files["README.md"] = files["DEPLOY.md"]
     downloads = PUBLIC / "downloads"
@@ -253,6 +271,102 @@ def packml_files():
     return {name: (source / name).read_bytes() for name in PACKML_PROJECT_FILES}
 
 
+# The connected Runtime imports multiple projects. Package the exact local inputs,
+# including the unpublished changes, without sweeping up local controllers or PKI.
+TRAINING_PROJECTS = {
+    "mesa": ("mesa-compute", ("Mesa_Compute_Points.json", "MesaCompute.L5X", "Sim.toml", "bench-s01.json")),
+    "arroyo": ("arroyo-link", ("Arroyo_Link_Points.json", "arroyo_replay.py", "ArroyoReplay.st", "ArroyoLink.L5X",
+                               "declarations.csv", "Sim.toml", "bench-s01.json")),
+    "rio": ("rio-claro", ("Rio_Claro_Points.json", "Rio_Claro_Register_Map.csv",
+                          "rio_claro_sim.py", "loopback.py", "traces.json")),
+    "luma": ("luma-batch", ("Luma_Batch.json", "Luma_Nodes.csv", "Luma_Example_EBR.json",
+                            "luma_sim.py", "loopback.py", "mes_client.py", "requirements.txt",
+                            "traces.json", "serve.ts", "test_bridge.ts")),
+}
+
+
+def project_sources(slug):
+    return ("project.toml", "views/overview.json", "alarms/alarms.json", "gateway.ts",
+            "points.csv", "bindings.json", "generate.py" if slug in ("rio", "luma") else "generate.ts",
+            "STATUS.md", *TRAINING_PROJECTS[slug][1])
+
+
+def component_sources(runtime, module):
+    return [path for path in sorted((runtime / "src" / module).iterdir())
+            if path.suffix in (".ts", ".tsx", ".css") and not path.is_symlink()]
+
+
+def training_overlay(runtime):
+    paths = [runtime / "src/App.tsx", runtime / "src/__tests__/theme-load.test.tsx",
+             runtime / "package.json", ROOT / "apps/website/package.json",
+             ROOT / "examples/sim-rockwell/src/tag_config.rs"]
+    for slug, (project, _) in TRAINING_PROJECTS.items():
+        paths.extend([runtime / (slug + ".html"), runtime / ("vite." + slug + ".config.ts")])
+        paths.extend(ROOT / "examples/projects" / project / name
+                     for name in (*project_sources(slug), "README.md"))
+    for module in (*TRAINING_PROJECTS, "kits", "cnc"):
+        paths.extend(component_sources(runtime, module))
+    paths.extend(ROOT / "scripts" / name for name in (
+        "package_cell.py", "kit_gateway.ts", "check_mesa.ts", "check_arroyo.ts",
+        "check_station_preview.ts", "check_kit_viewer.ts", "test_mesa.py", "test_rio.py"))
+    files = {"source/" + path.relative_to(ROOT).as_posix(): path.read_bytes() for path in paths}
+    try:
+        base = subprocess.check_output(["git", "rev-parse", "--verify", "HEAD"],
+                                       cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        base = "unversioned local checkout"
+    files["SOURCE.md"] = (
+        "# Runtime and simulation source\n\n"
+        f"Base revision `{base}`. Use the matching local OpenWebHMI checkout. "
+        "Overlay the contents of source/ on a clean copy, preserving relative paths. "
+        "This includes local changes and all four training projects used by the shared Runtime build. "
+        "Install the pinned workspace dependencies with pnpm install --frozen-lockfile. "
+        "From the checkout root run pnpm --dir apps/website run demo to build and package. "
+        "The packaging step also requires the website screenshots under apps/website/public/screenshots/. "
+        "See DEPLOY.md for the simulator and verification commands.\n"
+    ).encode()
+    return files
+
+
+def training_files(runtime, slug):
+    project, _ = TRAINING_PROJECTS[slug]
+    source = ROOT / "examples/projects" / project
+    files = offline_files(runtime / "build" / slug, slug + ".html")
+    for name, data in files.items():
+        target = ENTRY.parent / (slug + ".html") if name == "index.html" else PUBLIC / slug / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+    for name in project_sources(slug):
+        files[name] = (source / name).read_bytes()
+    files["package.json"] = MODULE_PACKAGE
+    host = source if slug == "luma" else source.parent / "cooling-plant"
+    files["serve.ts"] = (host / "serve.ts").read_bytes()
+    files["kit_gateway.ts"] = (ROOT / "scripts/kit_gateway.ts").read_bytes()
+    files["gateway.ts"] = files["gateway.ts"].replace(b"../../../scripts/", b"./")
+    for name, data in connected_files(runtime / "dist", "index.html").items():
+        files["runtime/" + name] = data
+    for name in ("LICENSE", "LICENSE-POLICY.md", "MPL-2.0.txt", "THIRD_PARTY_NOTICES.md"):
+        files["runtime/legal/" + name] = (runtime / "dist/legal" / name).read_bytes()
+    files.update(training_overlay(runtime))
+    return files
+
+
+def mesa_files(runtime):
+    return training_files(runtime, "mesa")
+
+
+def arroyo_files(runtime):
+    return training_files(runtime, "arroyo")
+
+
+def rio_files(runtime):
+    return training_files(runtime, "rio")
+
+
+def luma_files(runtime):
+    return training_files(runtime, "luma")
+
+
 def deployments():
     runtime = ROOT / "apps/runtime-web"
     project = ROOT / "examples/projects/cooling-plant"
@@ -265,12 +379,18 @@ def deployments():
     files["NorthLoop.L5X"] = (project / "NorthLoop.L5X").read_bytes()
     files["cooling_plant.ts"] = (ROOT / "scripts/cooling_plant.ts").read_bytes()
     write_kit("cooling-plant", files)
+    write_kit("mesa-compute", mesa_files(runtime))
+    write_kit("arroyo-link", arroyo_files(runtime))
+    write_kit("rio-claro", rio_files(runtime))
+    write_kit("luma-batch", luma_files(runtime))
 
     write_kit("packml-ads", runtime_bundle(runtime, "packml") | packml_files())
     orbit = runtime_bundle(runtime, "cnc")
     source = ROOT / "examples/projects/cnc-opcua"
     for name in ("PLC_PRG.st", "project.toml", "views/overview.json", "build_project.py", "README.md"):
         orbit[name] = (source / name).read_bytes()
+    for path in [runtime / "cnc.html", runtime / "vite.cnc.config.ts", *component_sources(runtime, "cnc")]:
+        orbit["source/" + path.relative_to(ROOT).as_posix()] = path.read_bytes()
     write_kit("cnc-opcua", orbit)
 
     station = connected_files(runtime / "dist", "index.html")

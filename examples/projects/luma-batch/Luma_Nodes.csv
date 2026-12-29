@@ -1,0 +1,65 @@
+id,node,type,unit,access,origin,symbol
+Sim.Tick,8001,Int32,s,read,fixture,DB_Kit08.Sim.Tick
+Sim.Sequence,8002,Int32,,read,fixture,DB_Kit08.Sim.Sequence
+Sim.Scenario,8003,String,,read,fixture,DB_Kit08.Sim.Scenario
+Sim.Training,8004,Boolean,,read,fixture,DB_Kit08.Sim.Training
+Order.Id,8005,String,,read,fixture,DB_Kit08.Order.Id
+Order.Batch,8006,String,,read,fixture,DB_Kit08.Order.Batch
+Order.Product,8007,String,,read,fixture,DB_Kit08.Order.Product
+Order.RecipeId,8008,String,,read,fixture,DB_Kit08.Order.RecipeId
+Order.Revision,8009,Int32,,read,fixture,DB_Kit08.Order.Revision
+Order.Planned,8010,Int32,items,read,fixture,DB_Kit08.Order.Planned
+Order.Status,8011,String,,read,fixture,DB_Kit08.Order.Status
+Batch.State,8012,String,,read,fixture,DB_Kit08.Batch.State
+Batch.Procedure,8013,String,,read,fixture,DB_Kit08.Batch.Procedure
+Batch.UnitProcedure,8014,String,,read,fixture,DB_Kit08.Batch.UnitProcedure
+Batch.Operation,8015,String,,read,fixture,DB_Kit08.Batch.Operation
+Batch.Phase,8016,String,,read,fixture,DB_Kit08.Batch.Phase
+Batch.LogicalTime,8017,Int32,s,read,fixture,DB_Kit08.Batch.LogicalTime
+Batch.Progress,8018,Double,pct,read,fixture,DB_Kit08.Batch.Progress
+Batch.Held,8019,Boolean,,read,fixture,DB_Kit08.Batch.Held
+Batch.Reason,8020,String,,read,fixture,DB_Kit08.Batch.Reason
+Batch.Done,8021,Boolean,,read,fixture,DB_Kit08.Batch.Done
+Checks.Clearance,8022,Boolean,,read,fixture,DB_Kit08.Checks.Clearance
+Checks.MaterialMatch,8023,Boolean,,read,fixture,DB_Kit08.Checks.MaterialMatch
+Checks.RevisionMatch,8024,Boolean,,read,fixture,DB_Kit08.Checks.RevisionMatch
+Checks.EquipmentReady,8025,Boolean,,read,fixture,DB_Kit08.Checks.EquipmentReady
+Checks.Deviation,8026,Boolean,,read,fixture,DB_Kit08.Checks.Deviation
+Material.LotA,8027,String,,read,fixture,DB_Kit08.Material.LotA
+Material.LotB,8028,String,,read,fixture,DB_Kit08.Material.LotB
+Material.CartonLot,8029,String,,read,fixture,DB_Kit08.Material.CartonLot
+Material.IssuedA,8030,Int32,credits,read,fixture,DB_Kit08.Material.IssuedA
+Material.IssuedB,8031,Int32,credits,read,fixture,DB_Kit08.Material.IssuedB
+Material.TotalIssued,8032,Int32,credits,read,fixture,DB_Kit08.Material.TotalIssued
+Blend.Unit,8033,String,,read,fixture,DB_Kit08.Blend.Unit
+Blend.Busy,8034,Boolean,,read,fixture,DB_Kit08.Blend.Busy
+Blend.Available,8035,Boolean,,read,fixture,DB_Kit08.Blend.Available
+Blend.Load,8036,Int32,credits,read,fixture,DB_Kit08.Blend.Load
+Blend.MixProof,8037,Boolean,,read,fixture,DB_Kit08.Blend.MixProof
+Blend.TransferProof,8038,Boolean,,read,fixture,DB_Kit08.Blend.TransferProof
+Blend.TransferTotal,8039,Int32,credits,read,fixture,DB_Kit08.Blend.TransferTotal
+Pack.Unit,8040,String,,read,fixture,DB_Kit08.Pack.Unit
+Pack.Ready,8041,Boolean,,read,fixture,DB_Kit08.Pack.Ready
+Pack.Busy,8042,Boolean,,read,fixture,DB_Kit08.Pack.Busy
+Pack.InspectionValid,8043,Boolean,,read,fixture,DB_Kit08.Pack.InspectionValid
+Pack.Buffer,8044,Int32,credits,read,fixture,DB_Kit08.Pack.Buffer
+Pack.Processed,8045,Int32,items,read,fixture,DB_Kit08.Pack.Processed
+Pack.Accepted,8046,Int32,items,read,fixture,DB_Kit08.Pack.Accepted
+Pack.Rejected,8047,Int32,items,read,fixture,DB_Kit08.Pack.Rejected
+Pack.LastSerial,8048,String,,read,fixture,DB_Kit08.Pack.LastSerial
+Pack.LastResult,8049,String,,read,fixture,DB_Kit08.Pack.LastResult
+Pack.LastCase,8050,String,,read,fixture,DB_Kit08.Pack.LastCase
+Quality.Status,8051,String,,read,fixture,DB_Kit08.Quality.Status
+Quality.ReviewRequired,8052,Boolean,,read,fixture,DB_Kit08.Quality.ReviewRequired
+Quality.Loss,8053,Int32,credits,read,fixture,DB_Kit08.Quality.Loss
+Quality.Credited,8054,Int32,credits,read,fixture,DB_Kit08.Quality.Credited
+Quality.Difference,8055,Int32,credits,read,fixture,DB_Kit08.Quality.Difference
+Quality.Reconciled,8056,Boolean,,read,fixture,DB_Kit08.Quality.Reconciled
+MES.LinkUp,8057,Boolean,,read,MES mirror,DB_Kit08.MES.LinkUp
+MES.QueueDepth,8058,Int32,events,read,MES mirror,DB_Kit08.MES.QueueDepth
+MES.Received,8059,Int32,events,read,MES mirror,DB_Kit08.MES.Received
+MES.LastAck,8060,Int32,,read,MES mirror,DB_Kit08.MES.LastAck
+MES.Retries,8061,Int32,,read,MES mirror,DB_Kit08.MES.Retries
+MES.DuplicateReceipts,8062,Int32,,read,MES mirror,DB_Kit08.MES.DuplicateReceipts
+MES.SentComplete,8063,Boolean,,read,MES mirror,DB_Kit08.MES.SentComplete
+MES.RecordState,8064,String,,read,MES mirror,DB_Kit08.MES.RecordState

@@ -1,0 +1,65 @@
+id,path,node,type,unit,access,ownership,proposed_bench
+Sim.Tick,luma/Sim_Tick,8001,Int32,s,read,fixture,
+Sim.Sequence,luma/Sim_Sequence,8002,Int32,,read,fixture,
+Sim.Scenario,luma/Sim_Scenario,8003,String,,read,fixture,
+Sim.Training,luma/Sim_Training,8004,Boolean,,read,fixture,
+Order.Id,luma/Order_Id,8005,String,,read,fixture,
+Order.Batch,luma/Order_Batch,8006,String,,read,fixture,
+Order.Product,luma/Order_Product,8007,String,,read,fixture,
+Order.RecipeId,luma/Order_RecipeId,8008,String,,read,fixture,
+Order.Revision,luma/Order_Revision,8009,Int32,,read,fixture,
+Order.Planned,luma/Order_Planned,8010,Int32,items,read,fixture,
+Order.Status,luma/Order_Status,8011,String,,read,fixture,
+Batch.State,luma/Batch_State,8012,String,,read,fixture,DB_Kit08.Batch.State
+Batch.Procedure,luma/Batch_Procedure,8013,String,,read,fixture,DB_Kit08.Batch.Procedure
+Batch.UnitProcedure,luma/Batch_UnitProcedure,8014,String,,read,fixture,DB_Kit08.Batch.UnitProcedure
+Batch.Operation,luma/Batch_Operation,8015,String,,read,fixture,DB_Kit08.Batch.Operation
+Batch.Phase,luma/Batch_Phase,8016,String,,read,fixture,DB_Kit08.Batch.Phase
+Batch.LogicalTime,luma/Batch_LogicalTime,8017,Int32,s,read,fixture,DB_Kit08.Batch.LogicalTime
+Batch.Progress,luma/Batch_Progress,8018,Double,pct,read,fixture,DB_Kit08.Batch.Progress
+Batch.Held,luma/Batch_Held,8019,Boolean,,read,fixture,DB_Kit08.Batch.Held
+Batch.Reason,luma/Batch_Reason,8020,String,,read,fixture,DB_Kit08.Batch.Reason
+Batch.Done,luma/Batch_Done,8021,Boolean,,read,fixture,DB_Kit08.Batch.Done
+Checks.Clearance,luma/Checks_Clearance,8022,Boolean,,read,fixture,DB_Kit08.Checks.Clearance
+Checks.MaterialMatch,luma/Checks_MaterialMatch,8023,Boolean,,read,fixture,DB_Kit08.Checks.MaterialMatch
+Checks.RevisionMatch,luma/Checks_RevisionMatch,8024,Boolean,,read,fixture,DB_Kit08.Checks.RevisionMatch
+Checks.EquipmentReady,luma/Checks_EquipmentReady,8025,Boolean,,read,fixture,DB_Kit08.Checks.EquipmentReady
+Checks.Deviation,luma/Checks_Deviation,8026,Boolean,,read,fixture,DB_Kit08.Checks.Deviation
+Material.LotA,luma/Material_LotA,8027,String,,read,fixture,DB_Kit08.Material.LotA
+Material.LotB,luma/Material_LotB,8028,String,,read,fixture,DB_Kit08.Material.LotB
+Material.CartonLot,luma/Material_CartonLot,8029,String,,read,fixture,DB_Kit08.Material.CartonLot
+Material.IssuedA,luma/Material_IssuedA,8030,Int32,credits,read,fixture,DB_Kit08.Material.IssuedA
+Material.IssuedB,luma/Material_IssuedB,8031,Int32,credits,read,fixture,DB_Kit08.Material.IssuedB
+Material.TotalIssued,luma/Material_TotalIssued,8032,Int32,credits,read,fixture,DB_Kit08.Material.TotalIssued
+Blend.Unit,luma/Blend_Unit,8033,String,,read,fixture,DB_Kit08.Blend.Unit
+Blend.Busy,luma/Blend_Busy,8034,Boolean,,read,fixture,DB_Kit08.Blend.Busy
+Blend.Available,luma/Blend_Available,8035,Boolean,,read,fixture,DB_Kit08.Blend.Available
+Blend.Load,luma/Blend_Load,8036,Int32,credits,read,fixture,DB_Kit08.Blend.Load
+Blend.MixProof,luma/Blend_MixProof,8037,Boolean,,read,fixture,DB_Kit08.Blend.MixProof
+Blend.TransferProof,luma/Blend_TransferProof,8038,Boolean,,read,fixture,DB_Kit08.Blend.TransferProof
+Blend.TransferTotal,luma/Blend_TransferTotal,8039,Int32,credits,read,fixture,DB_Kit08.Blend.TransferTotal
+Pack.Unit,luma/Pack_Unit,8040,String,,read,fixture,DB_Kit08.Pack.Unit
+Pack.Ready,luma/Pack_Ready,8041,Boolean,,read,fixture,DB_Kit08.Pack.Ready
+Pack.Busy,luma/Pack_Busy,8042,Boolean,,read,fixture,DB_Kit08.Pack.Busy
+Pack.InspectionValid,luma/Pack_InspectionValid,8043,Boolean,,read,fixture,DB_Kit08.Pack.InspectionValid
+Pack.Buffer,luma/Pack_Buffer,8044,Int32,credits,read,fixture,DB_Kit08.Pack.Buffer
+Pack.Processed,luma/Pack_Processed,8045,Int32,items,read,fixture,DB_Kit08.Pack.Processed
+Pack.Accepted,luma/Pack_Accepted,8046,Int32,items,read,fixture,DB_Kit08.Pack.Accepted
+Pack.Rejected,luma/Pack_Rejected,8047,Int32,items,read,fixture,DB_Kit08.Pack.Rejected
+Pack.LastSerial,luma/Pack_LastSerial,8048,String,,read,fixture,DB_Kit08.Pack.LastSerial
+Pack.LastResult,luma/Pack_LastResult,8049,String,,read,fixture,DB_Kit08.Pack.LastResult
+Pack.LastCase,luma/Pack_LastCase,8050,String,,read,fixture,DB_Kit08.Pack.LastCase
+Quality.Status,luma/Quality_Status,8051,String,,read,fixture,DB_Kit08.Quality.Status
+Quality.ReviewRequired,luma/Quality_ReviewRequired,8052,Boolean,,read,fixture,DB_Kit08.Quality.ReviewRequired
+Quality.Loss,luma/Quality_Loss,8053,Int32,credits,read,fixture,DB_Kit08.Quality.Loss
+Quality.Credited,luma/Quality_Credited,8054,Int32,credits,read,fixture,DB_Kit08.Quality.Credited
+Quality.Difference,luma/Quality_Difference,8055,Int32,credits,read,fixture,DB_Kit08.Quality.Difference
+Quality.Reconciled,luma/Quality_Reconciled,8056,Boolean,,read,fixture,DB_Kit08.Quality.Reconciled
+MES.LinkUp,luma/MES_LinkUp,8057,Boolean,,read,MES mirror,
+MES.QueueDepth,luma/MES_QueueDepth,8058,Int32,events,read,MES mirror,
+MES.Received,luma/MES_Received,8059,Int32,events,read,MES mirror,
+MES.LastAck,luma/MES_LastAck,8060,Int32,,read,MES mirror,
+MES.Retries,luma/MES_Retries,8061,Int32,,read,MES mirror,
+MES.DuplicateReceipts,luma/MES_DuplicateReceipts,8062,Int32,,read,MES mirror,
+MES.SentComplete,luma/MES_SentComplete,8063,Boolean,,read,MES mirror,
+MES.RecordState,luma/MES_RecordState,8064,String,,read,MES mirror,

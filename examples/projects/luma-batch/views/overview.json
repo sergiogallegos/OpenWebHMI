@@ -1,0 +1,3495 @@
+{
+  "id": "overview",
+  "schema_version": 1,
+  "title": "Luma Batch",
+  "root": {
+    "id": "batch262",
+    "kind": "Tabs",
+    "props": {
+      "tabs": [
+        {
+          "id": "Desk",
+          "label": "Desk"
+        },
+        {
+          "id": "Order",
+          "label": "Order"
+        },
+        {
+          "id": "Recipe",
+          "label": "Recipe"
+        },
+        {
+          "id": "Materials",
+          "label": "Materials"
+        },
+        {
+          "id": "Blend",
+          "label": "Blend"
+        },
+        {
+          "id": "Packaging",
+          "label": "Packaging"
+        },
+        {
+          "id": "Genealogy",
+          "label": "Genealogy"
+        },
+        {
+          "id": "Balance",
+          "label": "Balance"
+        },
+        {
+          "id": "Quality",
+          "label": "Quality"
+        },
+        {
+          "id": "MES",
+          "label": "MES"
+        },
+        {
+          "id": "Record",
+          "label": "Record"
+        },
+        {
+          "id": "Diagnostics",
+          "label": "Diagnostics"
+        }
+      ],
+      "activeTab": "Desk",
+      "tabPosition": "left"
+    },
+    "children": [
+      {
+        "id": "Desk",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch1",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Desk"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch14",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch4",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch2",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.State"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch3",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_State"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch7",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch5",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.Done"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch6",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_Done"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch8",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Pack.Accepted",
+                  "unit": "items",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Pack_Accepted"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch15",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch9",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Pack.Rejected",
+                  "unit": "items",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Pack_Rejected"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch12",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch10",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Quality.Status"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch11",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Quality_Status"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch13",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "MES.QueueDepth",
+                  "unit": "events",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/MES_QueueDepth"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Order",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch17",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Order"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch50",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch20",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch18",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Order.Id"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch19",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Order_Id"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch23",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch21",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Order.Batch"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch22",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Order_Batch"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch26",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch24",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Order.Product"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch25",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Order_Product"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch51",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch29",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch27",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Order.RecipeId"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch28",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Order_RecipeId"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch30",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Order.Revision",
+                  "unit": "",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Order_Revision"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch31",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Order.Planned",
+                  "unit": "items",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Order_Planned"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch52",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch34",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch32",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Order.Status"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch33",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Order_Status"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch37",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch35",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.Clearance"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch36",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_Clearance"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch40",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch38",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.MaterialMatch"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch39",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_MaterialMatch"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch53",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch43",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch41",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.RevisionMatch"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch42",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_RevisionMatch"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch46",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch44",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.EquipmentReady"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch45",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_EquipmentReady"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch49",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch47",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.Deviation"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch48",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_Deviation"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Recipe",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch55",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Recipe"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch82",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch58",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch56",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.State"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch57",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_State"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch61",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch59",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.Procedure"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch60",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_Procedure"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch64",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch62",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.UnitProcedure"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch63",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_UnitProcedure"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch83",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch67",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch65",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.Operation"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch66",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_Operation"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch70",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch68",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.Phase"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch69",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_Phase"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch71",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Batch.LogicalTime",
+                  "unit": "s",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Batch_LogicalTime"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch84",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch72",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Batch.Progress",
+                  "unit": "pct",
+                  "decimals": 1
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Batch_Progress"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch75",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch73",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.Held"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch74",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_Held"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch78",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch76",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.Reason"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch77",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_Reason"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch85",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch81",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch79",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Batch.Done"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch80",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Batch_Done"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Materials",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch87",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Materials"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch100",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch90",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch88",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Material.LotA"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch89",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Material_LotA"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch93",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch91",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Material.LotB"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch92",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Material_LotB"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch96",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch94",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Material.CartonLot"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch95",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Material_CartonLot"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch101",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch97",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Material.IssuedA",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Material_IssuedA"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch98",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Material.IssuedB",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Material_IssuedB"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch99",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Material.TotalIssued",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Material_TotalIssued"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Blend",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch103",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Blend"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch122",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch106",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch104",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Blend.Unit"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch105",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Blend_Unit"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch109",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch107",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Blend.Busy"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch108",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Blend_Busy"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch112",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch110",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Blend.Available"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch111",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Blend_Available"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch123",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch113",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blend.Load",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Blend_Load"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch116",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch114",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Blend.MixProof"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch115",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Blend_MixProof"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch119",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch117",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Blend.TransferProof"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch118",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Blend_TransferProof"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch124",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch120",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blend.TransferTotal",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Blend_TransferTotal"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch121",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Pack.Buffer",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Pack_Buffer"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Packaging",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch126",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Packaging"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch152",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch129",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch127",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Pack.Unit"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch128",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Pack_Unit"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch132",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch130",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Pack.Ready"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch131",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Pack_Ready"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch135",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch133",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Pack.Busy"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch134",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Pack_Busy"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch153",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch138",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch136",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Pack.InspectionValid"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch137",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Pack_InspectionValid"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch139",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Pack.Buffer",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Pack_Buffer"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch140",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Pack.Processed",
+                  "unit": "items",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Pack_Processed"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch154",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch141",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Pack.Accepted",
+                  "unit": "items",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Pack_Accepted"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch142",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Pack.Rejected",
+                  "unit": "items",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Pack_Rejected"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch145",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch143",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Pack.LastSerial"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch144",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Pack_LastSerial"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch155",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch148",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch146",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Pack.LastResult"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch147",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Pack_LastResult"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch151",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch149",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Pack.LastCase"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch150",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Pack_LastCase"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Genealogy",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch157",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Genealogy"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch167",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch160",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch158",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Material.LotA"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch159",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Material_LotA"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch163",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch161",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Material.LotB"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch162",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Material_LotB"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch166",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch164",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Material.CartonLot"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch165",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Material_CartonLot"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Balance",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch169",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Balance"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch183",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch170",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Material.TotalIssued",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Material_TotalIssued"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch173",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch171",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Quality.Status"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch172",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Quality_Status"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch176",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch174",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Quality.ReviewRequired"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch175",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Quality_ReviewRequired"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch184",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch177",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Quality.Loss",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Quality_Loss"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch178",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Quality.Credited",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Quality_Credited"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch179",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Quality.Difference",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Quality_Difference"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch185",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch182",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch180",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Quality.Reconciled"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch181",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Quality_Reconciled"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Quality",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch187",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Quality"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch188",
+            "kind": "AlarmTable",
+            "props": {
+              "projectId": "luma-batch",
+              "title": "Gateway hold events",
+              "stateFilter": "all"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch216",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch191",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch189",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.Clearance"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch190",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_Clearance"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch194",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch192",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.MaterialMatch"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch193",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_MaterialMatch"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch197",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch195",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.RevisionMatch"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch196",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_RevisionMatch"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch217",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch200",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch198",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.EquipmentReady"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch199",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_EquipmentReady"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch203",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch201",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Checks.Deviation"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch202",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Checks_Deviation"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch206",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch204",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Quality.Status"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch205",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Quality_Status"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch218",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch209",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch207",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Quality.ReviewRequired"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch208",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Quality_ReviewRequired"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch210",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Quality.Loss",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Quality_Loss"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch211",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Quality.Credited",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Quality_Credited"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch219",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch212",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Quality.Difference",
+                  "unit": "credits",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Quality_Difference"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch215",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch213",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Quality.Reconciled"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch214",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Quality_Reconciled"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "MES",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch221",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   MES"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch236",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch224",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch222",
+                    "kind": "Label",
+                    "props": {
+                      "text": "MES.LinkUp"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch223",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/MES_LinkUp"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch225",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "MES.QueueDepth",
+                  "unit": "events",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/MES_QueueDepth"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch226",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "MES.Received",
+                  "unit": "events",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/MES_Received"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch237",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch227",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "MES.LastAck",
+                  "unit": "",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/MES_LastAck"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch228",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "MES.Retries",
+                  "unit": "",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/MES_Retries"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch229",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "MES.DuplicateReceipts",
+                  "unit": "",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/MES_DuplicateReceipts"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch238",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch232",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch230",
+                    "kind": "Label",
+                    "props": {
+                      "text": "MES.SentComplete"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch231",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/MES_SentComplete"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch235",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch233",
+                    "kind": "Label",
+                    "props": {
+                      "text": "MES.RecordState"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch234",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/MES_RecordState"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Record",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch240",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Record"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch247",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch243",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch241",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Order.Batch"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch242",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Order_Batch"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              },
+              {
+                "id": "batch246",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch244",
+                    "kind": "Label",
+                    "props": {
+                      "text": "MES.RecordState"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch245",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/MES_RecordState"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Diagnostics",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "batch249",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC RECORD • NO PRODUCT RELEASE   /   Diagnostics"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch250",
+            "kind": "Trend",
+            "props": {
+              "tagPaths": [
+                "luma/MES_QueueDepth",
+                "luma/Pack_Processed"
+              ],
+              "windowSeconds": 240,
+              "maxPoints": 300,
+              "showLegend": true
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "batch259",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch251",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Sim.Tick",
+                  "unit": "s",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Sim_Tick"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch252",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Sim.Sequence",
+                  "unit": "",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "luma/Sim_Sequence"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "batch255",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch253",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Sim.Scenario"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch254",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Sim_Scenario"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "batch260",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "gap": 8,
+              "padding": 4
+            },
+            "children": [
+              {
+                "id": "batch258",
+                "kind": "Container",
+                "props": {
+                  "direction": "column",
+                  "gap": 4,
+                  "padding": 4
+                },
+                "children": [
+                  {
+                    "id": "batch256",
+                    "kind": "Label",
+                    "props": {
+                      "text": "Sim.Training"
+                    },
+                    "children": [],
+                    "bindings": []
+                  },
+                  {
+                    "id": "batch257",
+                    "kind": "ValueDisplay",
+                    "props": {
+                      "format": "auto"
+                    },
+                    "children": [],
+                    "bindings": [
+                      {
+                        "prop": "value",
+                        "source": {
+                          "kind": "tag",
+                          "path": "luma/Sim_Training"
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "bindings": []
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      }
+    ],
+    "bindings": []
+  }
+}

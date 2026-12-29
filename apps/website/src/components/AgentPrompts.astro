@@ -1,4 +1,5 @@
 ---
+import { training } from "../training";
 import CopyPrompt from "./CopyPrompt.astro";
 
 const source = "https://github.com/sergiogallegos/OpenWebHMI";
@@ -20,6 +21,10 @@ const prompts = [
     name: "Simulate a CNC toolpath",
     text: `Use https://openwebhmi.com/downloads/cnc-opcua.zip. ${local} Press Feed Hold at N30 in Orbit 03 and open Tags. Check the center, radius and depth against PLC_PRG.st, then verify one part completes after retract. Record the observed coordinates, screenshot and discrepancies. Draft the seven read-only CODESYS OPC UA mappings and flag every unverified NodeId. Leave runtime configuration unchanged.`,
   },
+  ...training.map(kit => ({
+    name: "Investigate " + kit.name,
+    text: `Use my local ${kit.project}.zip. ${local} ${kit.task} ${kit.investigate} Compare the observations with the supplied contract and STATUS.md. Record evidence and gaps separately for the browser and gateway. Keep controller mappings offline.`,
+  })),
   {
     name: "Review a generated HMI",
     text: `Use ${source} and docs/requirements.md. Plan my structured brief, generate a new offline draft, validate it and inspect the Designer preview. Extract evidence_template and record only checks you actually run. Use owhmi project review with the original brief, draft and evidence. Return both revisions, the outcome, observations and unresolved mappings. Do not deploy.`,

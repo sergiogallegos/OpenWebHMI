@@ -1,0 +1,1597 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="37.00" TargetName="ArroyoLink" TargetType="Controller" ContainsContext="false" Owner="OpenWebHMI" ExportDate="Mon Dec 21 10:06:53 2026" ExportOptions="NoRawData L5KData DecoratedData Dependencies ForceProtectedEncoding AllProjDocTrans">
+<Controller Use="Target" Name="ArroyoLink" ProcessorType="5069-L330ERM" MajorRev="37" MinorRev="11" ProjectCreationDate="Mon Dec 21 10:06:50 2026" LastModifiedDate="Mon Dec 21 10:06:52 2026" SFCExecutionControl="CurrentActive" SFCRestartPosition="MostRecent" SFCLastScan="DontScan" ProjectSN="16#0000_0000"
+ MatchProjectToController="false" CanUseRPIFromProducer="false" InhibitAutomaticFirmwareUpdate="0" PassThroughConfiguration="EnabledWithAppend" DownloadProjectDocumentationAndExtendedProperties="true" DownloadProjectCustomProperties="true" ReportMinorOverflow="false" EtherNetIPMode="A1/A2: Dual-IP" AutoDiagsEnabled="true" WebServerEnabled="false"
+>
+<RedundancyInfo Enabled="false" KeepTestEditsOnSwitchOver="false"/>
+<Security Code="0" ChangesToDetect="16#ffff_ffff_ffff_ffff"/>
+<SafetyInfo/>
+<DataTypes/>
+<Modules>
+<Module Name="Local" CatalogNumber="5069-L330ERM" Vendor="1" ProductType="14" ProductCode="193" Major="37" Minor="11" ParentModule="Local" ParentModPortId="1" Inhibited="false" MajorFault="true"
+>
+<EKey State="Disabled"/>
+<Ports>
+<Port Id="1" Address="0" Type="5069" Upstream="false">
+<Bus Size="32"/>
+</Port>
+<Port Id="3" Type="Ethernet" Upstream="false">
+<Bus/>
+</Port>
+<Port Id="4" Type="Ethernet" Upstream="false">
+<Bus/>
+</Port>
+</Ports>
+</Module>
+</Modules>
+<AddOnInstructionDefinitions/>
+<Tags>
+<Tag Name="K6_ORG_Sequence" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Online" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Auto" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Permissive" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Running" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_InletPressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_OutletPressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Flow" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Temperature" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_FlowTarget" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_BatchCode" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV01_OpenRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV01_OpenProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV01_ClosedProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV01_Traveling" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV01_Fault" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV01_Position" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV02_OpenRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV02_OpenProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV02_ClosedProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV02_Traveling" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV02_Fault" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_XV02_Position" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_RunRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_RunProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_Auto" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_Available" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_Trip" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_Speed" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_Power" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_RunHours" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P01_Maintenance" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_RunRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_RunProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_Auto" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_Available" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_Trip" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_Speed" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_Power" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_RunHours" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_P02_Maintenance" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK01_Volume" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK01_Capacity" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK01_Level" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK01_Temperature" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK01_Selected" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK01_LevelValid" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK01_ProductCode" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK02_Volume" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK02_Capacity" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK02_Level" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK02_Temperature" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK02_Selected" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK02_LevelValid" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_TK02_ProductCode" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Meter_Valid" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Meter_Rate" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Meter_Total" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_ORG_Meter_Epoch" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_Sequence" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_Online" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_Auto" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_Permissive" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_Running" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_InletPressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_OutletPressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_Flow" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_Temperature" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_FlowTarget" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_BatchCode" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV01_OpenRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV01_OpenProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV01_ClosedProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV01_Traveling" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV01_Fault" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV01_Position" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV02_OpenRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV02_OpenProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV02_ClosedProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV02_Traveling" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV02_Fault" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_XV02_Position" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_RunRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_RunProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_Auto" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_Available" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_Trip" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_Speed" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_Power" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_RunHours" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P01_Maintenance" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_RunRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_RunProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_Auto" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_Available" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_Trip" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_Speed" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_Power" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_RunHours" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_BST_P02_Maintenance" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Sequence" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Online" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Auto" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Permissive" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Running" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_InletPressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_OutletPressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Flow" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Temperature" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_FlowTarget" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_BatchCode" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV01_OpenRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV01_OpenProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV01_ClosedProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV01_Traveling" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV01_Fault" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV01_Position" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV02_OpenRequest" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV02_OpenProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV02_ClosedProof" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV02_Traveling" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV02_Fault" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_XV02_Position" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Density_Reading" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Density_Valid" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK01_Volume" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK01_Capacity" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK01_Level" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK01_Temperature" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK01_Selected" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK01_LevelValid" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK01_ProductCode" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK02_Volume" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK02_Capacity" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK02_Level" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK02_Temperature" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK02_Selected" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK02_LevelValid" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_TK02_ProductCode" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Meter_Valid" TagType="Base" DataType="BOOL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Meter_Rate" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Meter_Total" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_RCV_Meter_Epoch" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_SEG01_Inventory" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_SEG01_MidPressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_SEG01_Temp" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_SEG02_Inventory" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_SEG02_MidPressure" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_SEG02_Temp" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_Transfer_BatchId" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_Transfer_Target" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_Transfer_Phase" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="K6_Transfer_InletTotal" TagType="Base" DataType="REAL" Constant="false" ExternalAccess="Read Only" OpcUaAccess="None"/>
+<Tag Name="ReplaySecond" TagType="Base" DataType="DINT" Constant="false" ExternalAccess="None" OpcUaAccess="None"/>
+</Tags>
+<Programs><Program Name="Replay" MainRoutineName="Incident" Disabled="false"><Tags/><Routines><Routine Name="Incident" Type="ST"><STContent>
+<Line Number="0"><![CDATA[// TRAINING • SYNTHETIC DATA · offline ST draft for a one-second memory-only task.]]></Line>
+<Line Number="1"><![CDATA[// Declare ReplaySecond as private DINT. All K6 tags are controller scope with Read Only external access.]]></Line>
+<Line Number="2"><![CDATA[IF S:FS OR ReplaySecond >= 120 THEN ReplaySecond := 0; ELSE ReplaySecond := ReplaySecond + 1; END_IF;]]></Line>
+<Line Number="3"><![CDATA[CASE ReplaySecond OF]]></Line>
+<Line Number="4"><![CDATA[0:]]></Line>
+<Line Number="5"><![CDATA[K6_ORG_Sequence := 0;]]></Line>
+<Line Number="6"><![CDATA[K6_ORG_Online := 1;]]></Line>
+<Line Number="7"><![CDATA[K6_ORG_Auto := 1;]]></Line>
+<Line Number="8"><![CDATA[K6_ORG_Permissive := 1;]]></Line>
+<Line Number="9"><![CDATA[K6_ORG_Running := 1;]]></Line>
+<Line Number="10"><![CDATA[K6_ORG_InletPressure := 24.000000;]]></Line>
+<Line Number="11"><![CDATA[K6_ORG_OutletPressure := 360.000000;]]></Line>
+<Line Number="12"><![CDATA[K6_ORG_Flow := 3600.000000;]]></Line>
+<Line Number="13"><![CDATA[K6_ORG_Temperature := 75.000000;]]></Line>
+<Line Number="14"><![CDATA[K6_ORG_FlowTarget := 3600.000000;]]></Line>
+<Line Number="15"><![CDATA[K6_ORG_BatchCode := 1;]]></Line>
+<Line Number="16"><![CDATA[K6_ORG_XV01_OpenRequest := 1;]]></Line>
+<Line Number="17"><![CDATA[K6_ORG_XV01_OpenProof := 1;]]></Line>
+<Line Number="18"><![CDATA[K6_ORG_XV01_ClosedProof := 0;]]></Line>
+<Line Number="19"><![CDATA[K6_ORG_XV01_Traveling := 0;]]></Line>
+<Line Number="20"><![CDATA[K6_ORG_XV01_Fault := 0;]]></Line>
+<Line Number="21"><![CDATA[K6_ORG_XV01_Position := 100.000000;]]></Line>
+<Line Number="22"><![CDATA[K6_ORG_XV02_OpenRequest := 1;]]></Line>
+<Line Number="23"><![CDATA[K6_ORG_XV02_OpenProof := 1;]]></Line>
+<Line Number="24"><![CDATA[K6_ORG_XV02_ClosedProof := 0;]]></Line>
+<Line Number="25"><![CDATA[K6_ORG_XV02_Traveling := 0;]]></Line>
+<Line Number="26"><![CDATA[K6_ORG_XV02_Fault := 0;]]></Line>
+<Line Number="27"><![CDATA[K6_ORG_XV02_Position := 100.000000;]]></Line>
+<Line Number="28"><![CDATA[K6_ORG_P01_RunRequest := 1;]]></Line>
+<Line Number="29"><![CDATA[K6_ORG_P01_RunProof := 1;]]></Line>
+<Line Number="30"><![CDATA[K6_ORG_P01_Auto := 1;]]></Line>
+<Line Number="31"><![CDATA[K6_ORG_P01_Available := 1;]]></Line>
+<Line Number="32"><![CDATA[K6_ORG_P01_Trip := 0;]]></Line>
+<Line Number="33"><![CDATA[K6_ORG_P01_Speed := 72.000000;]]></Line>
+<Line Number="34"><![CDATA[K6_ORG_P01_Power := 170.000000;]]></Line>
+<Line Number="35"><![CDATA[K6_ORG_P01_RunHours := 250.000000;]]></Line>
+<Line Number="36"><![CDATA[K6_ORG_P01_Maintenance := 0;]]></Line>
+<Line Number="37"><![CDATA[K6_ORG_P02_RunRequest := 0;]]></Line>
+<Line Number="38"><![CDATA[K6_ORG_P02_RunProof := 0;]]></Line>
+<Line Number="39"><![CDATA[K6_ORG_P02_Auto := 1;]]></Line>
+<Line Number="40"><![CDATA[K6_ORG_P02_Available := 1;]]></Line>
+<Line Number="41"><![CDATA[K6_ORG_P02_Trip := 0;]]></Line>
+<Line Number="42"><![CDATA[K6_ORG_P02_Speed := 0.000000;]]></Line>
+<Line Number="43"><![CDATA[K6_ORG_P02_Power := 0.000000;]]></Line>
+<Line Number="44"><![CDATA[K6_ORG_P02_RunHours := 185.000000;]]></Line>
+<Line Number="45"><![CDATA[K6_ORG_P02_Maintenance := 0;]]></Line>
+<Line Number="46"><![CDATA[K6_ORG_TK01_Volume := 12500.000000;]]></Line>
+<Line Number="47"><![CDATA[K6_ORG_TK01_Capacity := 20000.000000;]]></Line>
+<Line Number="48"><![CDATA[K6_ORG_TK01_Level := 62.500000;]]></Line>
+<Line Number="49"><![CDATA[K6_ORG_TK01_Temperature := 75.000000;]]></Line>
+<Line Number="50"><![CDATA[K6_ORG_TK01_Selected := 1;]]></Line>
+<Line Number="51"><![CDATA[K6_ORG_TK01_LevelValid := 1;]]></Line>
+<Line Number="52"><![CDATA[K6_ORG_TK01_ProductCode := 1;]]></Line>
+<Line Number="53"><![CDATA[K6_ORG_TK02_Volume := 8000.000000;]]></Line>
+<Line Number="54"><![CDATA[K6_ORG_TK02_Capacity := 20000.000000;]]></Line>
+<Line Number="55"><![CDATA[K6_ORG_TK02_Level := 40.000000;]]></Line>
+<Line Number="56"><![CDATA[K6_ORG_TK02_Temperature := 75.000000;]]></Line>
+<Line Number="57"><![CDATA[K6_ORG_TK02_Selected := 0;]]></Line>
+<Line Number="58"><![CDATA[K6_ORG_TK02_LevelValid := 1;]]></Line>
+<Line Number="59"><![CDATA[K6_ORG_TK02_ProductCode := 2;]]></Line>
+<Line Number="60"><![CDATA[K6_ORG_Meter_Valid := 1;]]></Line>
+<Line Number="61"><![CDATA[K6_ORG_Meter_Rate := 3600.000000;]]></Line>
+<Line Number="62"><![CDATA[K6_ORG_Meter_Total := 0.000000;]]></Line>
+<Line Number="63"><![CDATA[K6_ORG_Meter_Epoch := 1;]]></Line>
+<Line Number="64"><![CDATA[K6_BST_Sequence := 0;]]></Line>
+<Line Number="65"><![CDATA[K6_BST_Online := 1;]]></Line>
+<Line Number="66"><![CDATA[K6_BST_Auto := 1;]]></Line>
+<Line Number="67"><![CDATA[K6_BST_Permissive := 1;]]></Line>
+<Line Number="68"><![CDATA[K6_BST_Running := 1;]]></Line>
+<Line Number="69"><![CDATA[K6_BST_InletPressure := 190.000000;]]></Line>
+<Line Number="70"><![CDATA[K6_BST_OutletPressure := 330.000000;]]></Line>
+<Line Number="71"><![CDATA[K6_BST_Flow := 3600.000000;]]></Line>
+<Line Number="72"><![CDATA[K6_BST_Temperature := 75.000000;]]></Line>
+<Line Number="73"><![CDATA[K6_BST_FlowTarget := 3600.000000;]]></Line>
+<Line Number="74"><![CDATA[K6_BST_BatchCode := 1;]]></Line>
+<Line Number="75"><![CDATA[K6_BST_XV01_OpenRequest := 1;]]></Line>
+<Line Number="76"><![CDATA[K6_BST_XV01_OpenProof := 1;]]></Line>
+<Line Number="77"><![CDATA[K6_BST_XV01_ClosedProof := 0;]]></Line>
+<Line Number="78"><![CDATA[K6_BST_XV01_Traveling := 0;]]></Line>
+<Line Number="79"><![CDATA[K6_BST_XV01_Fault := 0;]]></Line>
+<Line Number="80"><![CDATA[K6_BST_XV01_Position := 100.000000;]]></Line>
+<Line Number="81"><![CDATA[K6_BST_XV02_OpenRequest := 1;]]></Line>
+<Line Number="82"><![CDATA[K6_BST_XV02_OpenProof := 1;]]></Line>
+<Line Number="83"><![CDATA[K6_BST_XV02_ClosedProof := 0;]]></Line>
+<Line Number="84"><![CDATA[K6_BST_XV02_Traveling := 0;]]></Line>
+<Line Number="85"><![CDATA[K6_BST_XV02_Fault := 0;]]></Line>
+<Line Number="86"><![CDATA[K6_BST_XV02_Position := 100.000000;]]></Line>
+<Line Number="87"><![CDATA[K6_BST_P01_RunRequest := 1;]]></Line>
+<Line Number="88"><![CDATA[K6_BST_P01_RunProof := 1;]]></Line>
+<Line Number="89"><![CDATA[K6_BST_P01_Auto := 1;]]></Line>
+<Line Number="90"><![CDATA[K6_BST_P01_Available := 1;]]></Line>
+<Line Number="91"><![CDATA[K6_BST_P01_Trip := 0;]]></Line>
+<Line Number="92"><![CDATA[K6_BST_P01_Speed := 72.000000;]]></Line>
+<Line Number="93"><![CDATA[K6_BST_P01_Power := 80.000000;]]></Line>
+<Line Number="94"><![CDATA[K6_BST_P01_RunHours := 250.000000;]]></Line>
+<Line Number="95"><![CDATA[K6_BST_P01_Maintenance := 0;]]></Line>
+<Line Number="96"><![CDATA[K6_BST_P02_RunRequest := 0;]]></Line>
+<Line Number="97"><![CDATA[K6_BST_P02_RunProof := 0;]]></Line>
+<Line Number="98"><![CDATA[K6_BST_P02_Auto := 1;]]></Line>
+<Line Number="99"><![CDATA[K6_BST_P02_Available := 1;]]></Line>
+<Line Number="100"><![CDATA[K6_BST_P02_Trip := 0;]]></Line>
+<Line Number="101"><![CDATA[K6_BST_P02_Speed := 0.000000;]]></Line>
+<Line Number="102"><![CDATA[K6_BST_P02_Power := 0.000000;]]></Line>
+<Line Number="103"><![CDATA[K6_BST_P02_RunHours := 185.000000;]]></Line>
+<Line Number="104"><![CDATA[K6_BST_P02_Maintenance := 0;]]></Line>
+<Line Number="105"><![CDATA[K6_RCV_Sequence := 0;]]></Line>
+<Line Number="106"><![CDATA[K6_RCV_Online := 1;]]></Line>
+<Line Number="107"><![CDATA[K6_RCV_Auto := 1;]]></Line>
+<Line Number="108"><![CDATA[K6_RCV_Permissive := 1;]]></Line>
+<Line Number="109"><![CDATA[K6_RCV_Running := 1;]]></Line>
+<Line Number="110"><![CDATA[K6_RCV_InletPressure := 85.000000;]]></Line>
+<Line Number="111"><![CDATA[K6_RCV_OutletPressure := 23.000000;]]></Line>
+<Line Number="112"><![CDATA[K6_RCV_Flow := 3600.000000;]]></Line>
+<Line Number="113"><![CDATA[K6_RCV_Temperature := 75.000000;]]></Line>
+<Line Number="114"><![CDATA[K6_RCV_FlowTarget := 3600.000000;]]></Line>
+<Line Number="115"><![CDATA[K6_RCV_BatchCode := 1;]]></Line>
+<Line Number="116"><![CDATA[K6_RCV_XV01_OpenRequest := 1;]]></Line>
+<Line Number="117"><![CDATA[K6_RCV_XV01_OpenProof := 1;]]></Line>
+<Line Number="118"><![CDATA[K6_RCV_XV01_ClosedProof := 0;]]></Line>
+<Line Number="119"><![CDATA[K6_RCV_XV01_Traveling := 0;]]></Line>
+<Line Number="120"><![CDATA[K6_RCV_XV01_Fault := 0;]]></Line>
+<Line Number="121"><![CDATA[K6_RCV_XV01_Position := 100.000000;]]></Line>
+<Line Number="122"><![CDATA[K6_RCV_XV02_OpenRequest := 1;]]></Line>
+<Line Number="123"><![CDATA[K6_RCV_XV02_OpenProof := 1;]]></Line>
+<Line Number="124"><![CDATA[K6_RCV_XV02_ClosedProof := 0;]]></Line>
+<Line Number="125"><![CDATA[K6_RCV_XV02_Traveling := 0;]]></Line>
+<Line Number="126"><![CDATA[K6_RCV_XV02_Fault := 0;]]></Line>
+<Line Number="127"><![CDATA[K6_RCV_XV02_Position := 100.000000;]]></Line>
+<Line Number="128"><![CDATA[K6_RCV_Density_Reading := 810.000000;]]></Line>
+<Line Number="129"><![CDATA[K6_RCV_Density_Valid := 1;]]></Line>
+<Line Number="130"><![CDATA[K6_RCV_TK01_Volume := 5000.000000;]]></Line>
+<Line Number="131"><![CDATA[K6_RCV_TK01_Capacity := 20000.000000;]]></Line>
+<Line Number="132"><![CDATA[K6_RCV_TK01_Level := 25.000000;]]></Line>
+<Line Number="133"><![CDATA[K6_RCV_TK01_Temperature := 75.000000;]]></Line>
+<Line Number="134"><![CDATA[K6_RCV_TK01_Selected := 1;]]></Line>
+<Line Number="135"><![CDATA[K6_RCV_TK01_LevelValid := 1;]]></Line>
+<Line Number="136"><![CDATA[K6_RCV_TK01_ProductCode := 1;]]></Line>
+<Line Number="137"><![CDATA[K6_RCV_TK02_Volume := 8000.000000;]]></Line>
+<Line Number="138"><![CDATA[K6_RCV_TK02_Capacity := 20000.000000;]]></Line>
+<Line Number="139"><![CDATA[K6_RCV_TK02_Level := 40.000000;]]></Line>
+<Line Number="140"><![CDATA[K6_RCV_TK02_Temperature := 75.000000;]]></Line>
+<Line Number="141"><![CDATA[K6_RCV_TK02_Selected := 0;]]></Line>
+<Line Number="142"><![CDATA[K6_RCV_TK02_LevelValid := 1;]]></Line>
+<Line Number="143"><![CDATA[K6_RCV_TK02_ProductCode := 2;]]></Line>
+<Line Number="144"><![CDATA[K6_RCV_Meter_Valid := 1;]]></Line>
+<Line Number="145"><![CDATA[K6_RCV_Meter_Rate := 3600.000000;]]></Line>
+<Line Number="146"><![CDATA[K6_RCV_Meter_Total := 0.000000;]]></Line>
+<Line Number="147"><![CDATA[K6_RCV_Meter_Epoch := 1;]]></Line>
+<Line Number="148"><![CDATA[K6_SEG01_Inventory := 1800.000000;]]></Line>
+<Line Number="149"><![CDATA[K6_SEG01_MidPressure := 275.000000;]]></Line>
+<Line Number="150"><![CDATA[K6_SEG01_Temp := 75.000000;]]></Line>
+<Line Number="151"><![CDATA[K6_SEG02_Inventory := 1800.000000;]]></Line>
+<Line Number="152"><![CDATA[K6_SEG02_MidPressure := 207.500000;]]></Line>
+<Line Number="153"><![CDATA[K6_SEG02_Temp := 75.000000;]]></Line>
+<Line Number="154"><![CDATA[K6_Transfer_BatchId := 101;]]></Line>
+<Line Number="155"><![CDATA[K6_Transfer_Target := 1200.000000;]]></Line>
+<Line Number="156"><![CDATA[K6_Transfer_Phase := 1;]]></Line>
+<Line Number="157"><![CDATA[K6_Transfer_InletTotal := 0.000000;]]></Line>
+<Line Number="158"><![CDATA[1:]]></Line>
+<Line Number="159"><![CDATA[K6_ORG_Sequence := 1;]]></Line>
+<Line Number="160"><![CDATA[K6_ORG_TK01_Volume := 12499.000000;]]></Line>
+<Line Number="161"><![CDATA[K6_ORG_TK01_Level := 62.495000;]]></Line>
+<Line Number="162"><![CDATA[K6_ORG_Meter_Total := 1.000000;]]></Line>
+<Line Number="163"><![CDATA[K6_BST_Sequence := 1;]]></Line>
+<Line Number="164"><![CDATA[K6_RCV_Sequence := 1;]]></Line>
+<Line Number="165"><![CDATA[K6_RCV_TK01_Volume := 5001.000000;]]></Line>
+<Line Number="166"><![CDATA[K6_RCV_TK01_Level := 25.005000;]]></Line>
+<Line Number="167"><![CDATA[K6_RCV_Meter_Total := 1.000000;]]></Line>
+<Line Number="168"><![CDATA[K6_Transfer_InletTotal := 1.000000;]]></Line>
+<Line Number="169"><![CDATA[2:]]></Line>
+<Line Number="170"><![CDATA[K6_ORG_Sequence := 2;]]></Line>
+<Line Number="171"><![CDATA[K6_ORG_TK01_Volume := 12498.000000;]]></Line>
+<Line Number="172"><![CDATA[K6_ORG_TK01_Level := 62.490000;]]></Line>
+<Line Number="173"><![CDATA[K6_ORG_Meter_Total := 2.000000;]]></Line>
+<Line Number="174"><![CDATA[K6_BST_Sequence := 2;]]></Line>
+<Line Number="175"><![CDATA[K6_RCV_Sequence := 2;]]></Line>
+<Line Number="176"><![CDATA[K6_RCV_TK01_Volume := 5002.000000;]]></Line>
+<Line Number="177"><![CDATA[K6_RCV_TK01_Level := 25.010000;]]></Line>
+<Line Number="178"><![CDATA[K6_RCV_Meter_Total := 2.000000;]]></Line>
+<Line Number="179"><![CDATA[K6_Transfer_InletTotal := 2.000000;]]></Line>
+<Line Number="180"><![CDATA[3:]]></Line>
+<Line Number="181"><![CDATA[K6_ORG_Sequence := 3;]]></Line>
+<Line Number="182"><![CDATA[K6_ORG_TK01_Volume := 12497.000000;]]></Line>
+<Line Number="183"><![CDATA[K6_ORG_TK01_Level := 62.485000;]]></Line>
+<Line Number="184"><![CDATA[K6_ORG_Meter_Total := 3.000000;]]></Line>
+<Line Number="185"><![CDATA[K6_BST_Sequence := 3;]]></Line>
+<Line Number="186"><![CDATA[K6_RCV_Sequence := 3;]]></Line>
+<Line Number="187"><![CDATA[K6_RCV_TK01_Volume := 5003.000000;]]></Line>
+<Line Number="188"><![CDATA[K6_RCV_TK01_Level := 25.015000;]]></Line>
+<Line Number="189"><![CDATA[K6_RCV_Meter_Total := 3.000000;]]></Line>
+<Line Number="190"><![CDATA[K6_Transfer_InletTotal := 3.000000;]]></Line>
+<Line Number="191"><![CDATA[4:]]></Line>
+<Line Number="192"><![CDATA[K6_ORG_Sequence := 4;]]></Line>
+<Line Number="193"><![CDATA[K6_ORG_TK01_Volume := 12496.000000;]]></Line>
+<Line Number="194"><![CDATA[K6_ORG_TK01_Level := 62.480000;]]></Line>
+<Line Number="195"><![CDATA[K6_ORG_Meter_Total := 4.000000;]]></Line>
+<Line Number="196"><![CDATA[K6_BST_Sequence := 4;]]></Line>
+<Line Number="197"><![CDATA[K6_RCV_Sequence := 4;]]></Line>
+<Line Number="198"><![CDATA[K6_RCV_TK01_Volume := 5004.000000;]]></Line>
+<Line Number="199"><![CDATA[K6_RCV_TK01_Level := 25.020000;]]></Line>
+<Line Number="200"><![CDATA[K6_RCV_Meter_Total := 4.000000;]]></Line>
+<Line Number="201"><![CDATA[K6_Transfer_InletTotal := 4.000000;]]></Line>
+<Line Number="202"><![CDATA[5:]]></Line>
+<Line Number="203"><![CDATA[K6_ORG_Sequence := 5;]]></Line>
+<Line Number="204"><![CDATA[K6_ORG_TK01_Volume := 12495.000000;]]></Line>
+<Line Number="205"><![CDATA[K6_ORG_TK01_Level := 62.475000;]]></Line>
+<Line Number="206"><![CDATA[K6_ORG_Meter_Total := 5.000000;]]></Line>
+<Line Number="207"><![CDATA[K6_BST_Sequence := 5;]]></Line>
+<Line Number="208"><![CDATA[K6_RCV_Sequence := 5;]]></Line>
+<Line Number="209"><![CDATA[K6_RCV_TK01_Volume := 5005.000000;]]></Line>
+<Line Number="210"><![CDATA[K6_RCV_TK01_Level := 25.025000;]]></Line>
+<Line Number="211"><![CDATA[K6_RCV_Meter_Total := 5.000000;]]></Line>
+<Line Number="212"><![CDATA[K6_Transfer_InletTotal := 5.000000;]]></Line>
+<Line Number="213"><![CDATA[6:]]></Line>
+<Line Number="214"><![CDATA[K6_ORG_Sequence := 6;]]></Line>
+<Line Number="215"><![CDATA[K6_ORG_TK01_Volume := 12494.000000;]]></Line>
+<Line Number="216"><![CDATA[K6_ORG_TK01_Level := 62.470000;]]></Line>
+<Line Number="217"><![CDATA[K6_ORG_Meter_Total := 6.000000;]]></Line>
+<Line Number="218"><![CDATA[K6_BST_Sequence := 6;]]></Line>
+<Line Number="219"><![CDATA[K6_RCV_Sequence := 6;]]></Line>
+<Line Number="220"><![CDATA[K6_RCV_TK01_Volume := 5006.000000;]]></Line>
+<Line Number="221"><![CDATA[K6_RCV_TK01_Level := 25.030000;]]></Line>
+<Line Number="222"><![CDATA[K6_RCV_Meter_Total := 6.000000;]]></Line>
+<Line Number="223"><![CDATA[K6_Transfer_InletTotal := 6.000000;]]></Line>
+<Line Number="224"><![CDATA[7:]]></Line>
+<Line Number="225"><![CDATA[K6_ORG_Sequence := 7;]]></Line>
+<Line Number="226"><![CDATA[K6_ORG_TK01_Volume := 12493.000000;]]></Line>
+<Line Number="227"><![CDATA[K6_ORG_TK01_Level := 62.465000;]]></Line>
+<Line Number="228"><![CDATA[K6_ORG_Meter_Total := 7.000000;]]></Line>
+<Line Number="229"><![CDATA[K6_BST_Sequence := 7;]]></Line>
+<Line Number="230"><![CDATA[K6_RCV_Sequence := 7;]]></Line>
+<Line Number="231"><![CDATA[K6_RCV_TK01_Volume := 5007.000000;]]></Line>
+<Line Number="232"><![CDATA[K6_RCV_TK01_Level := 25.035000;]]></Line>
+<Line Number="233"><![CDATA[K6_RCV_Meter_Total := 7.000000;]]></Line>
+<Line Number="234"><![CDATA[K6_Transfer_InletTotal := 7.000000;]]></Line>
+<Line Number="235"><![CDATA[8:]]></Line>
+<Line Number="236"><![CDATA[K6_ORG_Sequence := 8;]]></Line>
+<Line Number="237"><![CDATA[K6_ORG_TK01_Volume := 12492.000000;]]></Line>
+<Line Number="238"><![CDATA[K6_ORG_TK01_Level := 62.460000;]]></Line>
+<Line Number="239"><![CDATA[K6_ORG_Meter_Total := 8.000000;]]></Line>
+<Line Number="240"><![CDATA[K6_BST_Sequence := 8;]]></Line>
+<Line Number="241"><![CDATA[K6_RCV_Sequence := 8;]]></Line>
+<Line Number="242"><![CDATA[K6_RCV_TK01_Volume := 5008.000000;]]></Line>
+<Line Number="243"><![CDATA[K6_RCV_TK01_Level := 25.040000;]]></Line>
+<Line Number="244"><![CDATA[K6_RCV_Meter_Total := 8.000000;]]></Line>
+<Line Number="245"><![CDATA[K6_Transfer_InletTotal := 8.000000;]]></Line>
+<Line Number="246"><![CDATA[9:]]></Line>
+<Line Number="247"><![CDATA[K6_ORG_Sequence := 9;]]></Line>
+<Line Number="248"><![CDATA[K6_ORG_TK01_Volume := 12491.000000;]]></Line>
+<Line Number="249"><![CDATA[K6_ORG_TK01_Level := 62.455000;]]></Line>
+<Line Number="250"><![CDATA[K6_ORG_Meter_Total := 9.000000;]]></Line>
+<Line Number="251"><![CDATA[K6_BST_Sequence := 9;]]></Line>
+<Line Number="252"><![CDATA[K6_RCV_Sequence := 9;]]></Line>
+<Line Number="253"><![CDATA[K6_RCV_TK01_Volume := 5009.000000;]]></Line>
+<Line Number="254"><![CDATA[K6_RCV_TK01_Level := 25.045000;]]></Line>
+<Line Number="255"><![CDATA[K6_RCV_Meter_Total := 9.000000;]]></Line>
+<Line Number="256"><![CDATA[K6_Transfer_InletTotal := 9.000000;]]></Line>
+<Line Number="257"><![CDATA[10:]]></Line>
+<Line Number="258"><![CDATA[K6_ORG_Sequence := 10;]]></Line>
+<Line Number="259"><![CDATA[K6_ORG_TK01_Volume := 12490.000000;]]></Line>
+<Line Number="260"><![CDATA[K6_ORG_TK01_Level := 62.450000;]]></Line>
+<Line Number="261"><![CDATA[K6_ORG_Meter_Total := 10.000000;]]></Line>
+<Line Number="262"><![CDATA[K6_BST_Sequence := 10;]]></Line>
+<Line Number="263"><![CDATA[K6_RCV_Sequence := 10;]]></Line>
+<Line Number="264"><![CDATA[K6_RCV_TK01_Volume := 5010.000000;]]></Line>
+<Line Number="265"><![CDATA[K6_RCV_TK01_Level := 25.050000;]]></Line>
+<Line Number="266"><![CDATA[K6_RCV_Meter_Total := 10.000000;]]></Line>
+<Line Number="267"><![CDATA[K6_Transfer_InletTotal := 10.000000;]]></Line>
+<Line Number="268"><![CDATA[11:]]></Line>
+<Line Number="269"><![CDATA[K6_ORG_Sequence := 11;]]></Line>
+<Line Number="270"><![CDATA[K6_ORG_TK01_Volume := 12489.000000;]]></Line>
+<Line Number="271"><![CDATA[K6_ORG_TK01_Level := 62.445000;]]></Line>
+<Line Number="272"><![CDATA[K6_ORG_Meter_Total := 11.000000;]]></Line>
+<Line Number="273"><![CDATA[K6_BST_Sequence := 11;]]></Line>
+<Line Number="274"><![CDATA[K6_RCV_Sequence := 11;]]></Line>
+<Line Number="275"><![CDATA[K6_RCV_TK01_Volume := 5011.000000;]]></Line>
+<Line Number="276"><![CDATA[K6_RCV_TK01_Level := 25.055000;]]></Line>
+<Line Number="277"><![CDATA[K6_RCV_Meter_Total := 11.000000;]]></Line>
+<Line Number="278"><![CDATA[K6_Transfer_InletTotal := 11.000000;]]></Line>
+<Line Number="279"><![CDATA[12:]]></Line>
+<Line Number="280"><![CDATA[K6_ORG_Sequence := 12;]]></Line>
+<Line Number="281"><![CDATA[K6_ORG_TK01_Volume := 12488.000000;]]></Line>
+<Line Number="282"><![CDATA[K6_ORG_TK01_Level := 62.440000;]]></Line>
+<Line Number="283"><![CDATA[K6_ORG_Meter_Total := 12.000000;]]></Line>
+<Line Number="284"><![CDATA[K6_BST_Sequence := 12;]]></Line>
+<Line Number="285"><![CDATA[K6_RCV_Sequence := 12;]]></Line>
+<Line Number="286"><![CDATA[K6_RCV_TK01_Volume := 5012.000000;]]></Line>
+<Line Number="287"><![CDATA[K6_RCV_TK01_Level := 25.060000;]]></Line>
+<Line Number="288"><![CDATA[K6_RCV_Meter_Total := 12.000000;]]></Line>
+<Line Number="289"><![CDATA[K6_Transfer_InletTotal := 12.000000;]]></Line>
+<Line Number="290"><![CDATA[13:]]></Line>
+<Line Number="291"><![CDATA[K6_ORG_Sequence := 13;]]></Line>
+<Line Number="292"><![CDATA[K6_ORG_TK01_Volume := 12487.000000;]]></Line>
+<Line Number="293"><![CDATA[K6_ORG_TK01_Level := 62.435000;]]></Line>
+<Line Number="294"><![CDATA[K6_ORG_Meter_Total := 13.000000;]]></Line>
+<Line Number="295"><![CDATA[K6_BST_Sequence := 13;]]></Line>
+<Line Number="296"><![CDATA[K6_RCV_Sequence := 13;]]></Line>
+<Line Number="297"><![CDATA[K6_RCV_TK01_Volume := 5013.000000;]]></Line>
+<Line Number="298"><![CDATA[K6_RCV_TK01_Level := 25.065000;]]></Line>
+<Line Number="299"><![CDATA[K6_RCV_Meter_Total := 13.000000;]]></Line>
+<Line Number="300"><![CDATA[K6_Transfer_InletTotal := 13.000000;]]></Line>
+<Line Number="301"><![CDATA[14:]]></Line>
+<Line Number="302"><![CDATA[K6_ORG_Sequence := 14;]]></Line>
+<Line Number="303"><![CDATA[K6_ORG_TK01_Volume := 12486.000000;]]></Line>
+<Line Number="304"><![CDATA[K6_ORG_TK01_Level := 62.430000;]]></Line>
+<Line Number="305"><![CDATA[K6_ORG_Meter_Total := 14.000000;]]></Line>
+<Line Number="306"><![CDATA[K6_BST_Sequence := 14;]]></Line>
+<Line Number="307"><![CDATA[K6_RCV_Sequence := 14;]]></Line>
+<Line Number="308"><![CDATA[K6_RCV_TK01_Volume := 5014.000000;]]></Line>
+<Line Number="309"><![CDATA[K6_RCV_TK01_Level := 25.070000;]]></Line>
+<Line Number="310"><![CDATA[K6_RCV_Meter_Total := 14.000000;]]></Line>
+<Line Number="311"><![CDATA[K6_Transfer_InletTotal := 14.000000;]]></Line>
+<Line Number="312"><![CDATA[15:]]></Line>
+<Line Number="313"><![CDATA[K6_ORG_Sequence := 15;]]></Line>
+<Line Number="314"><![CDATA[K6_ORG_TK01_Volume := 12485.000000;]]></Line>
+<Line Number="315"><![CDATA[K6_ORG_TK01_Level := 62.425000;]]></Line>
+<Line Number="316"><![CDATA[K6_ORG_Meter_Total := 15.000000;]]></Line>
+<Line Number="317"><![CDATA[K6_BST_Sequence := 15;]]></Line>
+<Line Number="318"><![CDATA[K6_RCV_Sequence := 15;]]></Line>
+<Line Number="319"><![CDATA[K6_RCV_TK01_Volume := 5015.000000;]]></Line>
+<Line Number="320"><![CDATA[K6_RCV_TK01_Level := 25.075000;]]></Line>
+<Line Number="321"><![CDATA[K6_RCV_Meter_Total := 15.000000;]]></Line>
+<Line Number="322"><![CDATA[K6_Transfer_InletTotal := 15.000000;]]></Line>
+<Line Number="323"><![CDATA[16:]]></Line>
+<Line Number="324"><![CDATA[K6_ORG_Sequence := 16;]]></Line>
+<Line Number="325"><![CDATA[K6_ORG_TK01_Volume := 12484.000000;]]></Line>
+<Line Number="326"><![CDATA[K6_ORG_TK01_Level := 62.420000;]]></Line>
+<Line Number="327"><![CDATA[K6_ORG_Meter_Total := 16.000000;]]></Line>
+<Line Number="328"><![CDATA[K6_BST_Sequence := 16;]]></Line>
+<Line Number="329"><![CDATA[K6_RCV_Sequence := 16;]]></Line>
+<Line Number="330"><![CDATA[K6_RCV_TK01_Volume := 5016.000000;]]></Line>
+<Line Number="331"><![CDATA[K6_RCV_TK01_Level := 25.080000;]]></Line>
+<Line Number="332"><![CDATA[K6_RCV_Meter_Total := 16.000000;]]></Line>
+<Line Number="333"><![CDATA[K6_Transfer_InletTotal := 16.000000;]]></Line>
+<Line Number="334"><![CDATA[17:]]></Line>
+<Line Number="335"><![CDATA[K6_ORG_Sequence := 17;]]></Line>
+<Line Number="336"><![CDATA[K6_ORG_TK01_Volume := 12483.000000;]]></Line>
+<Line Number="337"><![CDATA[K6_ORG_TK01_Level := 62.415000;]]></Line>
+<Line Number="338"><![CDATA[K6_ORG_Meter_Total := 17.000000;]]></Line>
+<Line Number="339"><![CDATA[K6_BST_Sequence := 17;]]></Line>
+<Line Number="340"><![CDATA[K6_RCV_Sequence := 17;]]></Line>
+<Line Number="341"><![CDATA[K6_RCV_TK01_Volume := 5017.000000;]]></Line>
+<Line Number="342"><![CDATA[K6_RCV_TK01_Level := 25.085000;]]></Line>
+<Line Number="343"><![CDATA[K6_RCV_Meter_Total := 17.000000;]]></Line>
+<Line Number="344"><![CDATA[K6_Transfer_InletTotal := 17.000000;]]></Line>
+<Line Number="345"><![CDATA[18:]]></Line>
+<Line Number="346"><![CDATA[K6_ORG_Sequence := 18;]]></Line>
+<Line Number="347"><![CDATA[K6_ORG_TK01_Volume := 12482.000000;]]></Line>
+<Line Number="348"><![CDATA[K6_ORG_TK01_Level := 62.410000;]]></Line>
+<Line Number="349"><![CDATA[K6_ORG_Meter_Total := 18.000000;]]></Line>
+<Line Number="350"><![CDATA[K6_BST_Sequence := 18;]]></Line>
+<Line Number="351"><![CDATA[K6_RCV_Sequence := 18;]]></Line>
+<Line Number="352"><![CDATA[K6_RCV_TK01_Volume := 5018.000000;]]></Line>
+<Line Number="353"><![CDATA[K6_RCV_TK01_Level := 25.090000;]]></Line>
+<Line Number="354"><![CDATA[K6_RCV_Meter_Total := 18.000000;]]></Line>
+<Line Number="355"><![CDATA[K6_Transfer_InletTotal := 18.000000;]]></Line>
+<Line Number="356"><![CDATA[19:]]></Line>
+<Line Number="357"><![CDATA[K6_ORG_Sequence := 19;]]></Line>
+<Line Number="358"><![CDATA[K6_ORG_TK01_Volume := 12481.000000;]]></Line>
+<Line Number="359"><![CDATA[K6_ORG_TK01_Level := 62.405000;]]></Line>
+<Line Number="360"><![CDATA[K6_ORG_Meter_Total := 19.000000;]]></Line>
+<Line Number="361"><![CDATA[K6_BST_Sequence := 19;]]></Line>
+<Line Number="362"><![CDATA[K6_RCV_Sequence := 19;]]></Line>
+<Line Number="363"><![CDATA[K6_RCV_TK01_Volume := 5019.000000;]]></Line>
+<Line Number="364"><![CDATA[K6_RCV_TK01_Level := 25.095000;]]></Line>
+<Line Number="365"><![CDATA[K6_RCV_Meter_Total := 19.000000;]]></Line>
+<Line Number="366"><![CDATA[K6_Transfer_InletTotal := 19.000000;]]></Line>
+<Line Number="367"><![CDATA[20:]]></Line>
+<Line Number="368"><![CDATA[K6_ORG_Sequence := 20;]]></Line>
+<Line Number="369"><![CDATA[K6_ORG_TK01_Volume := 12480.000000;]]></Line>
+<Line Number="370"><![CDATA[K6_ORG_TK01_Level := 62.400000;]]></Line>
+<Line Number="371"><![CDATA[K6_ORG_Meter_Total := 20.000000;]]></Line>
+<Line Number="372"><![CDATA[K6_BST_Sequence := 20;]]></Line>
+<Line Number="373"><![CDATA[K6_Transfer_InletTotal := 20.000000;]]></Line>
+<Line Number="374"><![CDATA[21:]]></Line>
+<Line Number="375"><![CDATA[K6_ORG_Sequence := 21;]]></Line>
+<Line Number="376"><![CDATA[K6_ORG_TK01_Volume := 12479.000000;]]></Line>
+<Line Number="377"><![CDATA[K6_ORG_TK01_Level := 62.395000;]]></Line>
+<Line Number="378"><![CDATA[K6_ORG_Meter_Total := 21.000000;]]></Line>
+<Line Number="379"><![CDATA[K6_BST_Sequence := 21;]]></Line>
+<Line Number="380"><![CDATA[K6_Transfer_InletTotal := 21.000000;]]></Line>
+<Line Number="381"><![CDATA[22:]]></Line>
+<Line Number="382"><![CDATA[K6_ORG_Sequence := 22;]]></Line>
+<Line Number="383"><![CDATA[K6_ORG_TK01_Volume := 12478.000000;]]></Line>
+<Line Number="384"><![CDATA[K6_ORG_TK01_Level := 62.390000;]]></Line>
+<Line Number="385"><![CDATA[K6_ORG_Meter_Total := 22.000000;]]></Line>
+<Line Number="386"><![CDATA[K6_BST_Sequence := 22;]]></Line>
+<Line Number="387"><![CDATA[K6_Transfer_InletTotal := 22.000000;]]></Line>
+<Line Number="388"><![CDATA[23:]]></Line>
+<Line Number="389"><![CDATA[K6_ORG_Sequence := 23;]]></Line>
+<Line Number="390"><![CDATA[K6_ORG_TK01_Volume := 12477.000000;]]></Line>
+<Line Number="391"><![CDATA[K6_ORG_TK01_Level := 62.385000;]]></Line>
+<Line Number="392"><![CDATA[K6_ORG_Meter_Total := 23.000000;]]></Line>
+<Line Number="393"><![CDATA[K6_BST_Sequence := 23;]]></Line>
+<Line Number="394"><![CDATA[K6_Transfer_InletTotal := 23.000000;]]></Line>
+<Line Number="395"><![CDATA[24:]]></Line>
+<Line Number="396"><![CDATA[K6_ORG_Sequence := 24;]]></Line>
+<Line Number="397"><![CDATA[K6_ORG_TK01_Volume := 12476.000000;]]></Line>
+<Line Number="398"><![CDATA[K6_ORG_TK01_Level := 62.380000;]]></Line>
+<Line Number="399"><![CDATA[K6_ORG_Meter_Total := 24.000000;]]></Line>
+<Line Number="400"><![CDATA[K6_BST_Sequence := 24;]]></Line>
+<Line Number="401"><![CDATA[K6_Transfer_InletTotal := 24.000000;]]></Line>
+<Line Number="402"><![CDATA[25:]]></Line>
+<Line Number="403"><![CDATA[K6_ORG_Sequence := 25;]]></Line>
+<Line Number="404"><![CDATA[K6_ORG_TK01_Volume := 12475.000000;]]></Line>
+<Line Number="405"><![CDATA[K6_ORG_TK01_Level := 62.375000;]]></Line>
+<Line Number="406"><![CDATA[K6_ORG_Meter_Total := 25.000000;]]></Line>
+<Line Number="407"><![CDATA[K6_BST_Sequence := 25;]]></Line>
+<Line Number="408"><![CDATA[K6_Transfer_InletTotal := 25.000000;]]></Line>
+<Line Number="409"><![CDATA[26:]]></Line>
+<Line Number="410"><![CDATA[K6_ORG_Sequence := 26;]]></Line>
+<Line Number="411"><![CDATA[K6_ORG_TK01_Volume := 12474.000000;]]></Line>
+<Line Number="412"><![CDATA[K6_ORG_TK01_Level := 62.370000;]]></Line>
+<Line Number="413"><![CDATA[K6_ORG_Meter_Total := 26.000000;]]></Line>
+<Line Number="414"><![CDATA[K6_BST_Sequence := 26;]]></Line>
+<Line Number="415"><![CDATA[K6_Transfer_InletTotal := 26.000000;]]></Line>
+<Line Number="416"><![CDATA[27:]]></Line>
+<Line Number="417"><![CDATA[K6_ORG_Sequence := 27;]]></Line>
+<Line Number="418"><![CDATA[K6_ORG_TK01_Volume := 12473.000000;]]></Line>
+<Line Number="419"><![CDATA[K6_ORG_TK01_Level := 62.365000;]]></Line>
+<Line Number="420"><![CDATA[K6_ORG_Meter_Total := 27.000000;]]></Line>
+<Line Number="421"><![CDATA[K6_BST_Sequence := 27;]]></Line>
+<Line Number="422"><![CDATA[K6_Transfer_InletTotal := 27.000000;]]></Line>
+<Line Number="423"><![CDATA[28:]]></Line>
+<Line Number="424"><![CDATA[K6_ORG_Sequence := 28;]]></Line>
+<Line Number="425"><![CDATA[K6_ORG_TK01_Volume := 12472.000000;]]></Line>
+<Line Number="426"><![CDATA[K6_ORG_TK01_Level := 62.360000;]]></Line>
+<Line Number="427"><![CDATA[K6_ORG_Meter_Total := 28.000000;]]></Line>
+<Line Number="428"><![CDATA[K6_BST_Sequence := 28;]]></Line>
+<Line Number="429"><![CDATA[K6_Transfer_InletTotal := 28.000000;]]></Line>
+<Line Number="430"><![CDATA[29:]]></Line>
+<Line Number="431"><![CDATA[K6_ORG_Sequence := 29;]]></Line>
+<Line Number="432"><![CDATA[K6_ORG_TK01_Volume := 12471.000000;]]></Line>
+<Line Number="433"><![CDATA[K6_ORG_TK01_Level := 62.355000;]]></Line>
+<Line Number="434"><![CDATA[K6_ORG_Meter_Total := 29.000000;]]></Line>
+<Line Number="435"><![CDATA[K6_BST_Sequence := 29;]]></Line>
+<Line Number="436"><![CDATA[K6_Transfer_InletTotal := 29.000000;]]></Line>
+<Line Number="437"><![CDATA[30:]]></Line>
+<Line Number="438"><![CDATA[K6_ORG_Sequence := 30;]]></Line>
+<Line Number="439"><![CDATA[K6_ORG_TK01_Volume := 12470.000000;]]></Line>
+<Line Number="440"><![CDATA[K6_ORG_TK01_Level := 62.350000;]]></Line>
+<Line Number="441"><![CDATA[K6_ORG_Meter_Total := 30.000000;]]></Line>
+<Line Number="442"><![CDATA[K6_BST_Sequence := 30;]]></Line>
+<Line Number="443"><![CDATA[K6_Transfer_InletTotal := 30.000000;]]></Line>
+<Line Number="444"><![CDATA[31:]]></Line>
+<Line Number="445"><![CDATA[K6_ORG_Sequence := 31;]]></Line>
+<Line Number="446"><![CDATA[K6_ORG_TK01_Volume := 12469.000000;]]></Line>
+<Line Number="447"><![CDATA[K6_ORG_TK01_Level := 62.345000;]]></Line>
+<Line Number="448"><![CDATA[K6_ORG_Meter_Total := 31.000000;]]></Line>
+<Line Number="449"><![CDATA[K6_BST_Sequence := 31;]]></Line>
+<Line Number="450"><![CDATA[K6_Transfer_InletTotal := 31.000000;]]></Line>
+<Line Number="451"><![CDATA[32:]]></Line>
+<Line Number="452"><![CDATA[K6_ORG_Sequence := 32;]]></Line>
+<Line Number="453"><![CDATA[K6_ORG_TK01_Volume := 12468.000000;]]></Line>
+<Line Number="454"><![CDATA[K6_ORG_TK01_Level := 62.340000;]]></Line>
+<Line Number="455"><![CDATA[K6_ORG_Meter_Total := 32.000000;]]></Line>
+<Line Number="456"><![CDATA[K6_BST_Sequence := 32;]]></Line>
+<Line Number="457"><![CDATA[K6_Transfer_InletTotal := 32.000000;]]></Line>
+<Line Number="458"><![CDATA[33:]]></Line>
+<Line Number="459"><![CDATA[K6_ORG_Sequence := 33;]]></Line>
+<Line Number="460"><![CDATA[K6_ORG_TK01_Volume := 12467.000000;]]></Line>
+<Line Number="461"><![CDATA[K6_ORG_TK01_Level := 62.335000;]]></Line>
+<Line Number="462"><![CDATA[K6_ORG_Meter_Total := 33.000000;]]></Line>
+<Line Number="463"><![CDATA[K6_BST_Sequence := 33;]]></Line>
+<Line Number="464"><![CDATA[K6_Transfer_InletTotal := 33.000000;]]></Line>
+<Line Number="465"><![CDATA[34:]]></Line>
+<Line Number="466"><![CDATA[K6_ORG_Sequence := 34;]]></Line>
+<Line Number="467"><![CDATA[K6_ORG_TK01_Volume := 12466.000000;]]></Line>
+<Line Number="468"><![CDATA[K6_ORG_TK01_Level := 62.330000;]]></Line>
+<Line Number="469"><![CDATA[K6_ORG_Meter_Total := 34.000000;]]></Line>
+<Line Number="470"><![CDATA[K6_BST_Sequence := 34;]]></Line>
+<Line Number="471"><![CDATA[K6_Transfer_InletTotal := 34.000000;]]></Line>
+<Line Number="472"><![CDATA[35:]]></Line>
+<Line Number="473"><![CDATA[K6_ORG_Sequence := 35;]]></Line>
+<Line Number="474"><![CDATA[K6_ORG_TK01_Volume := 12465.000000;]]></Line>
+<Line Number="475"><![CDATA[K6_ORG_TK01_Level := 62.325000;]]></Line>
+<Line Number="476"><![CDATA[K6_ORG_Meter_Total := 35.000000;]]></Line>
+<Line Number="477"><![CDATA[K6_BST_Sequence := 35;]]></Line>
+<Line Number="478"><![CDATA[K6_Transfer_InletTotal := 35.000000;]]></Line>
+<Line Number="479"><![CDATA[36:]]></Line>
+<Line Number="480"><![CDATA[K6_ORG_Sequence := 36;]]></Line>
+<Line Number="481"><![CDATA[K6_ORG_TK01_Volume := 12464.000000;]]></Line>
+<Line Number="482"><![CDATA[K6_ORG_TK01_Level := 62.320000;]]></Line>
+<Line Number="483"><![CDATA[K6_ORG_Meter_Total := 36.000000;]]></Line>
+<Line Number="484"><![CDATA[K6_BST_Sequence := 36;]]></Line>
+<Line Number="485"><![CDATA[K6_Transfer_InletTotal := 36.000000;]]></Line>
+<Line Number="486"><![CDATA[37:]]></Line>
+<Line Number="487"><![CDATA[K6_ORG_Sequence := 37;]]></Line>
+<Line Number="488"><![CDATA[K6_ORG_TK01_Volume := 12463.000000;]]></Line>
+<Line Number="489"><![CDATA[K6_ORG_TK01_Level := 62.315000;]]></Line>
+<Line Number="490"><![CDATA[K6_ORG_Meter_Total := 37.000000;]]></Line>
+<Line Number="491"><![CDATA[K6_BST_Sequence := 37;]]></Line>
+<Line Number="492"><![CDATA[K6_Transfer_InletTotal := 37.000000;]]></Line>
+<Line Number="493"><![CDATA[38:]]></Line>
+<Line Number="494"><![CDATA[K6_ORG_Sequence := 38;]]></Line>
+<Line Number="495"><![CDATA[K6_ORG_TK01_Volume := 12462.000000;]]></Line>
+<Line Number="496"><![CDATA[K6_ORG_TK01_Level := 62.310000;]]></Line>
+<Line Number="497"><![CDATA[K6_ORG_Meter_Total := 38.000000;]]></Line>
+<Line Number="498"><![CDATA[K6_BST_Sequence := 38;]]></Line>
+<Line Number="499"><![CDATA[K6_Transfer_InletTotal := 38.000000;]]></Line>
+<Line Number="500"><![CDATA[39:]]></Line>
+<Line Number="501"><![CDATA[K6_ORG_Sequence := 39;]]></Line>
+<Line Number="502"><![CDATA[K6_ORG_TK01_Volume := 12461.000000;]]></Line>
+<Line Number="503"><![CDATA[K6_ORG_TK01_Level := 62.305000;]]></Line>
+<Line Number="504"><![CDATA[K6_ORG_Meter_Total := 39.000000;]]></Line>
+<Line Number="505"><![CDATA[K6_BST_Sequence := 39;]]></Line>
+<Line Number="506"><![CDATA[K6_Transfer_InletTotal := 39.000000;]]></Line>
+<Line Number="507"><![CDATA[40:]]></Line>
+<Line Number="508"><![CDATA[K6_ORG_Sequence := 40;]]></Line>
+<Line Number="509"><![CDATA[K6_ORG_TK01_Volume := 12460.000000;]]></Line>
+<Line Number="510"><![CDATA[K6_ORG_TK01_Level := 62.300000;]]></Line>
+<Line Number="511"><![CDATA[K6_ORG_Meter_Total := 40.000000;]]></Line>
+<Line Number="512"><![CDATA[K6_BST_Sequence := 40;]]></Line>
+<Line Number="513"><![CDATA[K6_RCV_Sequence := 40;]]></Line>
+<Line Number="514"><![CDATA[K6_RCV_TK01_Volume := 5040.000000;]]></Line>
+<Line Number="515"><![CDATA[K6_RCV_TK01_Level := 25.200000;]]></Line>
+<Line Number="516"><![CDATA[K6_RCV_Meter_Total := 40.000000;]]></Line>
+<Line Number="517"><![CDATA[K6_Transfer_InletTotal := 40.000000;]]></Line>
+<Line Number="518"><![CDATA[41:]]></Line>
+<Line Number="519"><![CDATA[K6_ORG_Sequence := 41;]]></Line>
+<Line Number="520"><![CDATA[K6_ORG_TK01_Volume := 12459.000000;]]></Line>
+<Line Number="521"><![CDATA[K6_ORG_TK01_Level := 62.295000;]]></Line>
+<Line Number="522"><![CDATA[K6_ORG_Meter_Total := 41.000000;]]></Line>
+<Line Number="523"><![CDATA[K6_BST_Sequence := 41;]]></Line>
+<Line Number="524"><![CDATA[K6_RCV_Sequence := 41;]]></Line>
+<Line Number="525"><![CDATA[K6_RCV_TK01_Volume := 5041.000000;]]></Line>
+<Line Number="526"><![CDATA[K6_RCV_TK01_Level := 25.205000;]]></Line>
+<Line Number="527"><![CDATA[K6_RCV_Meter_Total := 41.000000;]]></Line>
+<Line Number="528"><![CDATA[K6_Transfer_InletTotal := 41.000000;]]></Line>
+<Line Number="529"><![CDATA[42:]]></Line>
+<Line Number="530"><![CDATA[K6_ORG_Sequence := 42;]]></Line>
+<Line Number="531"><![CDATA[K6_ORG_TK01_Volume := 12458.000000;]]></Line>
+<Line Number="532"><![CDATA[K6_ORG_TK01_Level := 62.290000;]]></Line>
+<Line Number="533"><![CDATA[K6_ORG_Meter_Total := 42.000000;]]></Line>
+<Line Number="534"><![CDATA[K6_BST_Sequence := 42;]]></Line>
+<Line Number="535"><![CDATA[K6_RCV_Sequence := 42;]]></Line>
+<Line Number="536"><![CDATA[K6_RCV_TK01_Volume := 5042.000000;]]></Line>
+<Line Number="537"><![CDATA[K6_RCV_TK01_Level := 25.210000;]]></Line>
+<Line Number="538"><![CDATA[K6_RCV_Meter_Total := 42.000000;]]></Line>
+<Line Number="539"><![CDATA[K6_Transfer_InletTotal := 42.000000;]]></Line>
+<Line Number="540"><![CDATA[43:]]></Line>
+<Line Number="541"><![CDATA[K6_ORG_Sequence := 43;]]></Line>
+<Line Number="542"><![CDATA[K6_ORG_TK01_Volume := 12457.000000;]]></Line>
+<Line Number="543"><![CDATA[K6_ORG_TK01_Level := 62.285000;]]></Line>
+<Line Number="544"><![CDATA[K6_ORG_Meter_Total := 43.000000;]]></Line>
+<Line Number="545"><![CDATA[K6_BST_Sequence := 43;]]></Line>
+<Line Number="546"><![CDATA[K6_RCV_Sequence := 43;]]></Line>
+<Line Number="547"><![CDATA[K6_RCV_TK01_Volume := 5043.000000;]]></Line>
+<Line Number="548"><![CDATA[K6_RCV_TK01_Level := 25.215000;]]></Line>
+<Line Number="549"><![CDATA[K6_RCV_Meter_Total := 43.000000;]]></Line>
+<Line Number="550"><![CDATA[K6_Transfer_InletTotal := 43.000000;]]></Line>
+<Line Number="551"><![CDATA[44:]]></Line>
+<Line Number="552"><![CDATA[K6_ORG_Sequence := 44;]]></Line>
+<Line Number="553"><![CDATA[K6_ORG_TK01_Volume := 12456.000000;]]></Line>
+<Line Number="554"><![CDATA[K6_ORG_TK01_Level := 62.280000;]]></Line>
+<Line Number="555"><![CDATA[K6_ORG_Meter_Total := 44.000000;]]></Line>
+<Line Number="556"><![CDATA[K6_BST_Sequence := 44;]]></Line>
+<Line Number="557"><![CDATA[K6_RCV_Sequence := 44;]]></Line>
+<Line Number="558"><![CDATA[K6_RCV_TK01_Volume := 5044.000000;]]></Line>
+<Line Number="559"><![CDATA[K6_RCV_TK01_Level := 25.220000;]]></Line>
+<Line Number="560"><![CDATA[K6_RCV_Meter_Total := 44.000000;]]></Line>
+<Line Number="561"><![CDATA[K6_Transfer_InletTotal := 44.000000;]]></Line>
+<Line Number="562"><![CDATA[45:]]></Line>
+<Line Number="563"><![CDATA[K6_ORG_Sequence := 45;]]></Line>
+<Line Number="564"><![CDATA[K6_ORG_TK01_Volume := 12455.000000;]]></Line>
+<Line Number="565"><![CDATA[K6_ORG_TK01_Level := 62.275000;]]></Line>
+<Line Number="566"><![CDATA[K6_ORG_Meter_Total := 45.000000;]]></Line>
+<Line Number="567"><![CDATA[K6_BST_Sequence := 45;]]></Line>
+<Line Number="568"><![CDATA[K6_RCV_Sequence := 45;]]></Line>
+<Line Number="569"><![CDATA[K6_RCV_TK01_Volume := 5045.000000;]]></Line>
+<Line Number="570"><![CDATA[K6_RCV_TK01_Level := 25.225000;]]></Line>
+<Line Number="571"><![CDATA[K6_RCV_Meter_Total := 45.000000;]]></Line>
+<Line Number="572"><![CDATA[K6_Transfer_InletTotal := 45.000000;]]></Line>
+<Line Number="573"><![CDATA[46:]]></Line>
+<Line Number="574"><![CDATA[K6_ORG_Sequence := 46;]]></Line>
+<Line Number="575"><![CDATA[K6_ORG_TK01_Volume := 12454.000000;]]></Line>
+<Line Number="576"><![CDATA[K6_ORG_TK01_Level := 62.270000;]]></Line>
+<Line Number="577"><![CDATA[K6_ORG_Meter_Total := 46.000000;]]></Line>
+<Line Number="578"><![CDATA[K6_BST_Sequence := 46;]]></Line>
+<Line Number="579"><![CDATA[K6_RCV_Sequence := 46;]]></Line>
+<Line Number="580"><![CDATA[K6_RCV_TK01_Volume := 5046.000000;]]></Line>
+<Line Number="581"><![CDATA[K6_RCV_TK01_Level := 25.230000;]]></Line>
+<Line Number="582"><![CDATA[K6_RCV_Meter_Total := 46.000000;]]></Line>
+<Line Number="583"><![CDATA[K6_Transfer_InletTotal := 46.000000;]]></Line>
+<Line Number="584"><![CDATA[47:]]></Line>
+<Line Number="585"><![CDATA[K6_ORG_Sequence := 47;]]></Line>
+<Line Number="586"><![CDATA[K6_ORG_TK01_Volume := 12453.000000;]]></Line>
+<Line Number="587"><![CDATA[K6_ORG_TK01_Level := 62.265000;]]></Line>
+<Line Number="588"><![CDATA[K6_ORG_Meter_Total := 47.000000;]]></Line>
+<Line Number="589"><![CDATA[K6_BST_Sequence := 47;]]></Line>
+<Line Number="590"><![CDATA[K6_RCV_Sequence := 47;]]></Line>
+<Line Number="591"><![CDATA[K6_RCV_TK01_Volume := 5047.000000;]]></Line>
+<Line Number="592"><![CDATA[K6_RCV_TK01_Level := 25.235000;]]></Line>
+<Line Number="593"><![CDATA[K6_RCV_Meter_Total := 47.000000;]]></Line>
+<Line Number="594"><![CDATA[K6_Transfer_InletTotal := 47.000000;]]></Line>
+<Line Number="595"><![CDATA[48:]]></Line>
+<Line Number="596"><![CDATA[K6_ORG_Sequence := 48;]]></Line>
+<Line Number="597"><![CDATA[K6_ORG_TK01_Volume := 12452.000000;]]></Line>
+<Line Number="598"><![CDATA[K6_ORG_TK01_Level := 62.260000;]]></Line>
+<Line Number="599"><![CDATA[K6_ORG_Meter_Total := 48.000000;]]></Line>
+<Line Number="600"><![CDATA[K6_BST_Sequence := 48;]]></Line>
+<Line Number="601"><![CDATA[K6_RCV_Sequence := 48;]]></Line>
+<Line Number="602"><![CDATA[K6_RCV_TK01_Volume := 5048.000000;]]></Line>
+<Line Number="603"><![CDATA[K6_RCV_TK01_Level := 25.240000;]]></Line>
+<Line Number="604"><![CDATA[K6_RCV_Meter_Total := 48.000000;]]></Line>
+<Line Number="605"><![CDATA[K6_Transfer_InletTotal := 48.000000;]]></Line>
+<Line Number="606"><![CDATA[49:]]></Line>
+<Line Number="607"><![CDATA[K6_ORG_Sequence := 49;]]></Line>
+<Line Number="608"><![CDATA[K6_ORG_TK01_Volume := 12451.000000;]]></Line>
+<Line Number="609"><![CDATA[K6_ORG_TK01_Level := 62.255000;]]></Line>
+<Line Number="610"><![CDATA[K6_ORG_Meter_Total := 49.000000;]]></Line>
+<Line Number="611"><![CDATA[K6_BST_Sequence := 49;]]></Line>
+<Line Number="612"><![CDATA[K6_RCV_Sequence := 49;]]></Line>
+<Line Number="613"><![CDATA[K6_RCV_TK01_Volume := 5049.000000;]]></Line>
+<Line Number="614"><![CDATA[K6_RCV_TK01_Level := 25.245000;]]></Line>
+<Line Number="615"><![CDATA[K6_RCV_Meter_Total := 49.000000;]]></Line>
+<Line Number="616"><![CDATA[K6_Transfer_InletTotal := 49.000000;]]></Line>
+<Line Number="617"><![CDATA[50:]]></Line>
+<Line Number="618"><![CDATA[K6_ORG_Sequence := 50;]]></Line>
+<Line Number="619"><![CDATA[K6_ORG_TK01_Volume := 12450.000000;]]></Line>
+<Line Number="620"><![CDATA[K6_ORG_TK01_Level := 62.250000;]]></Line>
+<Line Number="621"><![CDATA[K6_ORG_Meter_Total := 50.000000;]]></Line>
+<Line Number="622"><![CDATA[K6_BST_Sequence := 50;]]></Line>
+<Line Number="623"><![CDATA[K6_RCV_Sequence := 50;]]></Line>
+<Line Number="624"><![CDATA[K6_RCV_TK01_Volume := 5050.000000;]]></Line>
+<Line Number="625"><![CDATA[K6_RCV_TK01_Level := 25.250000;]]></Line>
+<Line Number="626"><![CDATA[K6_RCV_Meter_Total := 50.000000;]]></Line>
+<Line Number="627"><![CDATA[K6_Transfer_InletTotal := 50.000000;]]></Line>
+<Line Number="628"><![CDATA[51:]]></Line>
+<Line Number="629"><![CDATA[K6_ORG_Sequence := 51;]]></Line>
+<Line Number="630"><![CDATA[K6_ORG_TK01_Volume := 12449.000000;]]></Line>
+<Line Number="631"><![CDATA[K6_ORG_TK01_Level := 62.245000;]]></Line>
+<Line Number="632"><![CDATA[K6_ORG_Meter_Total := 51.000000;]]></Line>
+<Line Number="633"><![CDATA[K6_BST_Sequence := 51;]]></Line>
+<Line Number="634"><![CDATA[K6_RCV_Sequence := 51;]]></Line>
+<Line Number="635"><![CDATA[K6_RCV_TK01_Volume := 5051.000000;]]></Line>
+<Line Number="636"><![CDATA[K6_RCV_TK01_Level := 25.255000;]]></Line>
+<Line Number="637"><![CDATA[K6_RCV_Meter_Total := 51.000000;]]></Line>
+<Line Number="638"><![CDATA[K6_Transfer_InletTotal := 51.000000;]]></Line>
+<Line Number="639"><![CDATA[52:]]></Line>
+<Line Number="640"><![CDATA[K6_ORG_Sequence := 52;]]></Line>
+<Line Number="641"><![CDATA[K6_ORG_TK01_Volume := 12448.000000;]]></Line>
+<Line Number="642"><![CDATA[K6_ORG_TK01_Level := 62.240000;]]></Line>
+<Line Number="643"><![CDATA[K6_ORG_Meter_Total := 52.000000;]]></Line>
+<Line Number="644"><![CDATA[K6_BST_Sequence := 52;]]></Line>
+<Line Number="645"><![CDATA[K6_RCV_Sequence := 52;]]></Line>
+<Line Number="646"><![CDATA[K6_RCV_TK01_Volume := 5052.000000;]]></Line>
+<Line Number="647"><![CDATA[K6_RCV_TK01_Level := 25.260000;]]></Line>
+<Line Number="648"><![CDATA[K6_RCV_Meter_Total := 52.000000;]]></Line>
+<Line Number="649"><![CDATA[K6_Transfer_InletTotal := 52.000000;]]></Line>
+<Line Number="650"><![CDATA[53:]]></Line>
+<Line Number="651"><![CDATA[K6_ORG_Sequence := 53;]]></Line>
+<Line Number="652"><![CDATA[K6_ORG_TK01_Volume := 12447.000000;]]></Line>
+<Line Number="653"><![CDATA[K6_ORG_TK01_Level := 62.235000;]]></Line>
+<Line Number="654"><![CDATA[K6_ORG_Meter_Total := 53.000000;]]></Line>
+<Line Number="655"><![CDATA[K6_BST_Sequence := 53;]]></Line>
+<Line Number="656"><![CDATA[K6_RCV_Sequence := 53;]]></Line>
+<Line Number="657"><![CDATA[K6_RCV_TK01_Volume := 5053.000000;]]></Line>
+<Line Number="658"><![CDATA[K6_RCV_TK01_Level := 25.265000;]]></Line>
+<Line Number="659"><![CDATA[K6_RCV_Meter_Total := 53.000000;]]></Line>
+<Line Number="660"><![CDATA[K6_Transfer_InletTotal := 53.000000;]]></Line>
+<Line Number="661"><![CDATA[54:]]></Line>
+<Line Number="662"><![CDATA[K6_ORG_Sequence := 54;]]></Line>
+<Line Number="663"><![CDATA[K6_ORG_TK01_Volume := 12446.000000;]]></Line>
+<Line Number="664"><![CDATA[K6_ORG_TK01_Level := 62.230000;]]></Line>
+<Line Number="665"><![CDATA[K6_ORG_Meter_Total := 54.000000;]]></Line>
+<Line Number="666"><![CDATA[K6_BST_Sequence := 54;]]></Line>
+<Line Number="667"><![CDATA[K6_RCV_Sequence := 54;]]></Line>
+<Line Number="668"><![CDATA[K6_RCV_TK01_Volume := 5054.000000;]]></Line>
+<Line Number="669"><![CDATA[K6_RCV_TK01_Level := 25.270000;]]></Line>
+<Line Number="670"><![CDATA[K6_RCV_Meter_Total := 54.000000;]]></Line>
+<Line Number="671"><![CDATA[K6_Transfer_InletTotal := 54.000000;]]></Line>
+<Line Number="672"><![CDATA[55:]]></Line>
+<Line Number="673"><![CDATA[K6_ORG_Sequence := 55;]]></Line>
+<Line Number="674"><![CDATA[K6_ORG_TK01_Volume := 12445.000000;]]></Line>
+<Line Number="675"><![CDATA[K6_ORG_TK01_Level := 62.225000;]]></Line>
+<Line Number="676"><![CDATA[K6_ORG_Meter_Total := 55.000000;]]></Line>
+<Line Number="677"><![CDATA[K6_BST_Sequence := 55;]]></Line>
+<Line Number="678"><![CDATA[K6_RCV_Sequence := 55;]]></Line>
+<Line Number="679"><![CDATA[K6_RCV_TK01_Volume := 5055.000000;]]></Line>
+<Line Number="680"><![CDATA[K6_RCV_TK01_Level := 25.275000;]]></Line>
+<Line Number="681"><![CDATA[K6_RCV_Meter_Total := 55.000000;]]></Line>
+<Line Number="682"><![CDATA[K6_Transfer_InletTotal := 55.000000;]]></Line>
+<Line Number="683"><![CDATA[56:]]></Line>
+<Line Number="684"><![CDATA[K6_ORG_Sequence := 56;]]></Line>
+<Line Number="685"><![CDATA[K6_ORG_TK01_Volume := 12444.000000;]]></Line>
+<Line Number="686"><![CDATA[K6_ORG_TK01_Level := 62.220000;]]></Line>
+<Line Number="687"><![CDATA[K6_ORG_Meter_Total := 56.000000;]]></Line>
+<Line Number="688"><![CDATA[K6_BST_Sequence := 56;]]></Line>
+<Line Number="689"><![CDATA[K6_RCV_Sequence := 56;]]></Line>
+<Line Number="690"><![CDATA[K6_RCV_TK01_Volume := 5056.000000;]]></Line>
+<Line Number="691"><![CDATA[K6_RCV_TK01_Level := 25.280000;]]></Line>
+<Line Number="692"><![CDATA[K6_RCV_Meter_Total := 56.000000;]]></Line>
+<Line Number="693"><![CDATA[K6_Transfer_InletTotal := 56.000000;]]></Line>
+<Line Number="694"><![CDATA[57:]]></Line>
+<Line Number="695"><![CDATA[K6_ORG_Sequence := 57;]]></Line>
+<Line Number="696"><![CDATA[K6_ORG_TK01_Volume := 12443.000000;]]></Line>
+<Line Number="697"><![CDATA[K6_ORG_TK01_Level := 62.215000;]]></Line>
+<Line Number="698"><![CDATA[K6_ORG_Meter_Total := 57.000000;]]></Line>
+<Line Number="699"><![CDATA[K6_BST_Sequence := 57;]]></Line>
+<Line Number="700"><![CDATA[K6_RCV_Sequence := 57;]]></Line>
+<Line Number="701"><![CDATA[K6_RCV_TK01_Volume := 5057.000000;]]></Line>
+<Line Number="702"><![CDATA[K6_RCV_TK01_Level := 25.285000;]]></Line>
+<Line Number="703"><![CDATA[K6_RCV_Meter_Total := 57.000000;]]></Line>
+<Line Number="704"><![CDATA[K6_Transfer_InletTotal := 57.000000;]]></Line>
+<Line Number="705"><![CDATA[58:]]></Line>
+<Line Number="706"><![CDATA[K6_ORG_Sequence := 58;]]></Line>
+<Line Number="707"><![CDATA[K6_ORG_TK01_Volume := 12442.000000;]]></Line>
+<Line Number="708"><![CDATA[K6_ORG_TK01_Level := 62.210000;]]></Line>
+<Line Number="709"><![CDATA[K6_ORG_Meter_Total := 58.000000;]]></Line>
+<Line Number="710"><![CDATA[K6_BST_Sequence := 58;]]></Line>
+<Line Number="711"><![CDATA[K6_RCV_Sequence := 58;]]></Line>
+<Line Number="712"><![CDATA[K6_RCV_TK01_Volume := 5058.000000;]]></Line>
+<Line Number="713"><![CDATA[K6_RCV_TK01_Level := 25.290000;]]></Line>
+<Line Number="714"><![CDATA[K6_RCV_Meter_Total := 58.000000;]]></Line>
+<Line Number="715"><![CDATA[K6_Transfer_InletTotal := 58.000000;]]></Line>
+<Line Number="716"><![CDATA[59:]]></Line>
+<Line Number="717"><![CDATA[K6_ORG_Sequence := 59;]]></Line>
+<Line Number="718"><![CDATA[K6_ORG_TK01_Volume := 12441.000000;]]></Line>
+<Line Number="719"><![CDATA[K6_ORG_TK01_Level := 62.205000;]]></Line>
+<Line Number="720"><![CDATA[K6_ORG_Meter_Total := 59.000000;]]></Line>
+<Line Number="721"><![CDATA[K6_BST_Sequence := 59;]]></Line>
+<Line Number="722"><![CDATA[K6_RCV_Sequence := 59;]]></Line>
+<Line Number="723"><![CDATA[K6_RCV_TK01_Volume := 5059.000000;]]></Line>
+<Line Number="724"><![CDATA[K6_RCV_TK01_Level := 25.295000;]]></Line>
+<Line Number="725"><![CDATA[K6_RCV_Meter_Total := 59.000000;]]></Line>
+<Line Number="726"><![CDATA[K6_Transfer_InletTotal := 59.000000;]]></Line>
+<Line Number="727"><![CDATA[60:]]></Line>
+<Line Number="728"><![CDATA[K6_ORG_Sequence := 60;]]></Line>
+<Line Number="729"><![CDATA[K6_ORG_TK01_Volume := 12440.000000;]]></Line>
+<Line Number="730"><![CDATA[K6_ORG_TK01_Level := 62.200000;]]></Line>
+<Line Number="731"><![CDATA[K6_ORG_Meter_Total := 60.000000;]]></Line>
+<Line Number="732"><![CDATA[K6_BST_Sequence := 60;]]></Line>
+<Line Number="733"><![CDATA[K6_RCV_Sequence := 60;]]></Line>
+<Line Number="734"><![CDATA[K6_RCV_TK01_Volume := 5060.000000;]]></Line>
+<Line Number="735"><![CDATA[K6_RCV_TK01_Level := 25.300000;]]></Line>
+<Line Number="736"><![CDATA[K6_RCV_Meter_Total := 60.000000;]]></Line>
+<Line Number="737"><![CDATA[K6_Transfer_InletTotal := 60.000000;]]></Line>
+<Line Number="738"><![CDATA[61:]]></Line>
+<Line Number="739"><![CDATA[K6_ORG_Sequence := 61;]]></Line>
+<Line Number="740"><![CDATA[K6_ORG_TK01_Volume := 12439.000000;]]></Line>
+<Line Number="741"><![CDATA[K6_ORG_TK01_Level := 62.195000;]]></Line>
+<Line Number="742"><![CDATA[K6_ORG_Meter_Total := 61.000000;]]></Line>
+<Line Number="743"><![CDATA[K6_BST_Sequence := 61;]]></Line>
+<Line Number="744"><![CDATA[K6_RCV_Sequence := 61;]]></Line>
+<Line Number="745"><![CDATA[K6_RCV_TK01_Volume := 5061.000000;]]></Line>
+<Line Number="746"><![CDATA[K6_RCV_TK01_Level := 25.305000;]]></Line>
+<Line Number="747"><![CDATA[K6_RCV_Meter_Total := 61.000000;]]></Line>
+<Line Number="748"><![CDATA[K6_Transfer_InletTotal := 61.000000;]]></Line>
+<Line Number="749"><![CDATA[62:]]></Line>
+<Line Number="750"><![CDATA[K6_ORG_Sequence := 62;]]></Line>
+<Line Number="751"><![CDATA[K6_ORG_TK01_Volume := 12438.000000;]]></Line>
+<Line Number="752"><![CDATA[K6_ORG_TK01_Level := 62.190000;]]></Line>
+<Line Number="753"><![CDATA[K6_ORG_Meter_Total := 62.000000;]]></Line>
+<Line Number="754"><![CDATA[K6_BST_Sequence := 62;]]></Line>
+<Line Number="755"><![CDATA[K6_RCV_Sequence := 62;]]></Line>
+<Line Number="756"><![CDATA[K6_RCV_TK01_Volume := 5062.000000;]]></Line>
+<Line Number="757"><![CDATA[K6_RCV_TK01_Level := 25.310000;]]></Line>
+<Line Number="758"><![CDATA[K6_RCV_Meter_Total := 62.000000;]]></Line>
+<Line Number="759"><![CDATA[K6_Transfer_InletTotal := 62.000000;]]></Line>
+<Line Number="760"><![CDATA[63:]]></Line>
+<Line Number="761"><![CDATA[K6_ORG_Sequence := 63;]]></Line>
+<Line Number="762"><![CDATA[K6_ORG_TK01_Volume := 12437.000000;]]></Line>
+<Line Number="763"><![CDATA[K6_ORG_TK01_Level := 62.185000;]]></Line>
+<Line Number="764"><![CDATA[K6_ORG_Meter_Total := 63.000000;]]></Line>
+<Line Number="765"><![CDATA[K6_BST_Sequence := 63;]]></Line>
+<Line Number="766"><![CDATA[K6_RCV_Sequence := 63;]]></Line>
+<Line Number="767"><![CDATA[K6_RCV_TK01_Volume := 5063.000000;]]></Line>
+<Line Number="768"><![CDATA[K6_RCV_TK01_Level := 25.315000;]]></Line>
+<Line Number="769"><![CDATA[K6_RCV_Meter_Total := 63.000000;]]></Line>
+<Line Number="770"><![CDATA[K6_Transfer_InletTotal := 63.000000;]]></Line>
+<Line Number="771"><![CDATA[64:]]></Line>
+<Line Number="772"><![CDATA[K6_ORG_Sequence := 64;]]></Line>
+<Line Number="773"><![CDATA[K6_ORG_TK01_Volume := 12436.000000;]]></Line>
+<Line Number="774"><![CDATA[K6_ORG_TK01_Level := 62.180000;]]></Line>
+<Line Number="775"><![CDATA[K6_ORG_Meter_Total := 64.000000;]]></Line>
+<Line Number="776"><![CDATA[K6_BST_Sequence := 64;]]></Line>
+<Line Number="777"><![CDATA[K6_RCV_Sequence := 64;]]></Line>
+<Line Number="778"><![CDATA[K6_RCV_TK01_Volume := 5064.000000;]]></Line>
+<Line Number="779"><![CDATA[K6_RCV_TK01_Level := 25.320000;]]></Line>
+<Line Number="780"><![CDATA[K6_RCV_Meter_Total := 64.000000;]]></Line>
+<Line Number="781"><![CDATA[K6_Transfer_InletTotal := 64.000000;]]></Line>
+<Line Number="782"><![CDATA[65:]]></Line>
+<Line Number="783"><![CDATA[K6_ORG_Sequence := 65;]]></Line>
+<Line Number="784"><![CDATA[K6_ORG_TK01_Volume := 12435.000000;]]></Line>
+<Line Number="785"><![CDATA[K6_ORG_TK01_Level := 62.175000;]]></Line>
+<Line Number="786"><![CDATA[K6_ORG_Meter_Total := 65.000000;]]></Line>
+<Line Number="787"><![CDATA[K6_BST_Sequence := 65;]]></Line>
+<Line Number="788"><![CDATA[K6_RCV_Sequence := 65;]]></Line>
+<Line Number="789"><![CDATA[K6_RCV_TK01_Volume := 5065.000000;]]></Line>
+<Line Number="790"><![CDATA[K6_RCV_TK01_Level := 25.325000;]]></Line>
+<Line Number="791"><![CDATA[K6_RCV_Meter_Total := 65.000000;]]></Line>
+<Line Number="792"><![CDATA[K6_Transfer_InletTotal := 65.000000;]]></Line>
+<Line Number="793"><![CDATA[66:]]></Line>
+<Line Number="794"><![CDATA[K6_ORG_Sequence := 66;]]></Line>
+<Line Number="795"><![CDATA[K6_ORG_TK01_Volume := 12434.000000;]]></Line>
+<Line Number="796"><![CDATA[K6_ORG_TK01_Level := 62.170000;]]></Line>
+<Line Number="797"><![CDATA[K6_ORG_Meter_Total := 66.000000;]]></Line>
+<Line Number="798"><![CDATA[K6_BST_Sequence := 66;]]></Line>
+<Line Number="799"><![CDATA[K6_RCV_Sequence := 66;]]></Line>
+<Line Number="800"><![CDATA[K6_RCV_TK01_Volume := 5066.000000;]]></Line>
+<Line Number="801"><![CDATA[K6_RCV_TK01_Level := 25.330000;]]></Line>
+<Line Number="802"><![CDATA[K6_RCV_Meter_Total := 66.000000;]]></Line>
+<Line Number="803"><![CDATA[K6_Transfer_InletTotal := 66.000000;]]></Line>
+<Line Number="804"><![CDATA[67:]]></Line>
+<Line Number="805"><![CDATA[K6_ORG_Sequence := 67;]]></Line>
+<Line Number="806"><![CDATA[K6_ORG_TK01_Volume := 12433.000000;]]></Line>
+<Line Number="807"><![CDATA[K6_ORG_TK01_Level := 62.165000;]]></Line>
+<Line Number="808"><![CDATA[K6_ORG_Meter_Total := 67.000000;]]></Line>
+<Line Number="809"><![CDATA[K6_BST_Sequence := 67;]]></Line>
+<Line Number="810"><![CDATA[K6_RCV_Sequence := 67;]]></Line>
+<Line Number="811"><![CDATA[K6_RCV_TK01_Volume := 5067.000000;]]></Line>
+<Line Number="812"><![CDATA[K6_RCV_TK01_Level := 25.335000;]]></Line>
+<Line Number="813"><![CDATA[K6_RCV_Meter_Total := 67.000000;]]></Line>
+<Line Number="814"><![CDATA[K6_Transfer_InletTotal := 67.000000;]]></Line>
+<Line Number="815"><![CDATA[68:]]></Line>
+<Line Number="816"><![CDATA[K6_ORG_Sequence := 68;]]></Line>
+<Line Number="817"><![CDATA[K6_ORG_TK01_Volume := 12432.000000;]]></Line>
+<Line Number="818"><![CDATA[K6_ORG_TK01_Level := 62.160000;]]></Line>
+<Line Number="819"><![CDATA[K6_ORG_Meter_Total := 68.000000;]]></Line>
+<Line Number="820"><![CDATA[K6_BST_Sequence := 68;]]></Line>
+<Line Number="821"><![CDATA[K6_RCV_Sequence := 68;]]></Line>
+<Line Number="822"><![CDATA[K6_RCV_TK01_Volume := 5068.000000;]]></Line>
+<Line Number="823"><![CDATA[K6_RCV_TK01_Level := 25.340000;]]></Line>
+<Line Number="824"><![CDATA[K6_RCV_Meter_Total := 68.000000;]]></Line>
+<Line Number="825"><![CDATA[K6_Transfer_InletTotal := 68.000000;]]></Line>
+<Line Number="826"><![CDATA[69:]]></Line>
+<Line Number="827"><![CDATA[K6_ORG_Sequence := 69;]]></Line>
+<Line Number="828"><![CDATA[K6_ORG_TK01_Volume := 12431.000000;]]></Line>
+<Line Number="829"><![CDATA[K6_ORG_TK01_Level := 62.155000;]]></Line>
+<Line Number="830"><![CDATA[K6_ORG_Meter_Total := 69.000000;]]></Line>
+<Line Number="831"><![CDATA[K6_BST_Sequence := 69;]]></Line>
+<Line Number="832"><![CDATA[K6_RCV_Sequence := 69;]]></Line>
+<Line Number="833"><![CDATA[K6_RCV_TK01_Volume := 5069.000000;]]></Line>
+<Line Number="834"><![CDATA[K6_RCV_TK01_Level := 25.345000;]]></Line>
+<Line Number="835"><![CDATA[K6_RCV_Meter_Total := 69.000000;]]></Line>
+<Line Number="836"><![CDATA[K6_Transfer_InletTotal := 69.000000;]]></Line>
+<Line Number="837"><![CDATA[70:]]></Line>
+<Line Number="838"><![CDATA[K6_ORG_Sequence := 70;]]></Line>
+<Line Number="839"><![CDATA[K6_ORG_TK01_Volume := 12430.000000;]]></Line>
+<Line Number="840"><![CDATA[K6_ORG_TK01_Level := 62.150000;]]></Line>
+<Line Number="841"><![CDATA[K6_ORG_Meter_Total := 70.000000;]]></Line>
+<Line Number="842"><![CDATA[K6_BST_Sequence := 70;]]></Line>
+<Line Number="843"><![CDATA[K6_RCV_Sequence := 70;]]></Line>
+<Line Number="844"><![CDATA[K6_RCV_TK01_Volume := 5070.000000;]]></Line>
+<Line Number="845"><![CDATA[K6_RCV_TK01_Level := 25.350000;]]></Line>
+<Line Number="846"><![CDATA[K6_RCV_Meter_Total := 70.000000;]]></Line>
+<Line Number="847"><![CDATA[K6_Transfer_InletTotal := 70.000000;]]></Line>
+<Line Number="848"><![CDATA[71:]]></Line>
+<Line Number="849"><![CDATA[K6_ORG_Sequence := 71;]]></Line>
+<Line Number="850"><![CDATA[K6_ORG_TK01_Volume := 12429.000000;]]></Line>
+<Line Number="851"><![CDATA[K6_ORG_TK01_Level := 62.145000;]]></Line>
+<Line Number="852"><![CDATA[K6_ORG_Meter_Total := 71.000000;]]></Line>
+<Line Number="853"><![CDATA[K6_BST_Sequence := 71;]]></Line>
+<Line Number="854"><![CDATA[K6_RCV_Sequence := 71;]]></Line>
+<Line Number="855"><![CDATA[K6_RCV_TK01_Volume := 5071.000000;]]></Line>
+<Line Number="856"><![CDATA[K6_RCV_TK01_Level := 25.355000;]]></Line>
+<Line Number="857"><![CDATA[K6_RCV_Meter_Total := 71.000000;]]></Line>
+<Line Number="858"><![CDATA[K6_Transfer_InletTotal := 71.000000;]]></Line>
+<Line Number="859"><![CDATA[72:]]></Line>
+<Line Number="860"><![CDATA[K6_ORG_Sequence := 72;]]></Line>
+<Line Number="861"><![CDATA[K6_ORG_TK01_Volume := 12428.000000;]]></Line>
+<Line Number="862"><![CDATA[K6_ORG_TK01_Level := 62.140000;]]></Line>
+<Line Number="863"><![CDATA[K6_ORG_Meter_Total := 72.000000;]]></Line>
+<Line Number="864"><![CDATA[K6_BST_Sequence := 72;]]></Line>
+<Line Number="865"><![CDATA[K6_RCV_Sequence := 72;]]></Line>
+<Line Number="866"><![CDATA[K6_RCV_TK01_Volume := 5072.000000;]]></Line>
+<Line Number="867"><![CDATA[K6_RCV_TK01_Level := 25.360000;]]></Line>
+<Line Number="868"><![CDATA[K6_RCV_Meter_Total := 72.000000;]]></Line>
+<Line Number="869"><![CDATA[K6_Transfer_InletTotal := 72.000000;]]></Line>
+<Line Number="870"><![CDATA[73:]]></Line>
+<Line Number="871"><![CDATA[K6_ORG_Sequence := 73;]]></Line>
+<Line Number="872"><![CDATA[K6_ORG_TK01_Volume := 12427.000000;]]></Line>
+<Line Number="873"><![CDATA[K6_ORG_TK01_Level := 62.135000;]]></Line>
+<Line Number="874"><![CDATA[K6_ORG_Meter_Total := 73.000000;]]></Line>
+<Line Number="875"><![CDATA[K6_BST_Sequence := 73;]]></Line>
+<Line Number="876"><![CDATA[K6_RCV_Sequence := 73;]]></Line>
+<Line Number="877"><![CDATA[K6_RCV_TK01_Volume := 5073.000000;]]></Line>
+<Line Number="878"><![CDATA[K6_RCV_TK01_Level := 25.365000;]]></Line>
+<Line Number="879"><![CDATA[K6_RCV_Meter_Total := 73.000000;]]></Line>
+<Line Number="880"><![CDATA[K6_Transfer_InletTotal := 73.000000;]]></Line>
+<Line Number="881"><![CDATA[74:]]></Line>
+<Line Number="882"><![CDATA[K6_ORG_Sequence := 74;]]></Line>
+<Line Number="883"><![CDATA[K6_ORG_TK01_Volume := 12426.000000;]]></Line>
+<Line Number="884"><![CDATA[K6_ORG_TK01_Level := 62.130000;]]></Line>
+<Line Number="885"><![CDATA[K6_ORG_Meter_Total := 74.000000;]]></Line>
+<Line Number="886"><![CDATA[K6_BST_Sequence := 74;]]></Line>
+<Line Number="887"><![CDATA[K6_RCV_Sequence := 74;]]></Line>
+<Line Number="888"><![CDATA[K6_RCV_TK01_Volume := 5074.000000;]]></Line>
+<Line Number="889"><![CDATA[K6_RCV_TK01_Level := 25.370000;]]></Line>
+<Line Number="890"><![CDATA[K6_RCV_Meter_Total := 74.000000;]]></Line>
+<Line Number="891"><![CDATA[K6_Transfer_InletTotal := 74.000000;]]></Line>
+<Line Number="892"><![CDATA[75:]]></Line>
+<Line Number="893"><![CDATA[K6_ORG_Sequence := 75;]]></Line>
+<Line Number="894"><![CDATA[K6_ORG_TK01_Volume := 12425.000000;]]></Line>
+<Line Number="895"><![CDATA[K6_ORG_TK01_Level := 62.125000;]]></Line>
+<Line Number="896"><![CDATA[K6_ORG_Meter_Total := 75.000000;]]></Line>
+<Line Number="897"><![CDATA[K6_BST_Sequence := 75;]]></Line>
+<Line Number="898"><![CDATA[K6_RCV_Sequence := 75;]]></Line>
+<Line Number="899"><![CDATA[K6_RCV_TK01_Volume := 5075.000000;]]></Line>
+<Line Number="900"><![CDATA[K6_RCV_TK01_Level := 25.375000;]]></Line>
+<Line Number="901"><![CDATA[K6_RCV_Meter_Total := 75.000000;]]></Line>
+<Line Number="902"><![CDATA[K6_Transfer_InletTotal := 75.000000;]]></Line>
+<Line Number="903"><![CDATA[76:]]></Line>
+<Line Number="904"><![CDATA[K6_ORG_Sequence := 76;]]></Line>
+<Line Number="905"><![CDATA[K6_ORG_TK01_Volume := 12424.000000;]]></Line>
+<Line Number="906"><![CDATA[K6_ORG_TK01_Level := 62.120000;]]></Line>
+<Line Number="907"><![CDATA[K6_ORG_Meter_Total := 76.000000;]]></Line>
+<Line Number="908"><![CDATA[K6_BST_Sequence := 76;]]></Line>
+<Line Number="909"><![CDATA[K6_RCV_Sequence := 76;]]></Line>
+<Line Number="910"><![CDATA[K6_RCV_TK01_Volume := 5076.000000;]]></Line>
+<Line Number="911"><![CDATA[K6_RCV_TK01_Level := 25.380000;]]></Line>
+<Line Number="912"><![CDATA[K6_RCV_Meter_Total := 76.000000;]]></Line>
+<Line Number="913"><![CDATA[K6_Transfer_InletTotal := 76.000000;]]></Line>
+<Line Number="914"><![CDATA[77:]]></Line>
+<Line Number="915"><![CDATA[K6_ORG_Sequence := 77;]]></Line>
+<Line Number="916"><![CDATA[K6_ORG_TK01_Volume := 12423.000000;]]></Line>
+<Line Number="917"><![CDATA[K6_ORG_TK01_Level := 62.115000;]]></Line>
+<Line Number="918"><![CDATA[K6_ORG_Meter_Total := 77.000000;]]></Line>
+<Line Number="919"><![CDATA[K6_BST_Sequence := 77;]]></Line>
+<Line Number="920"><![CDATA[K6_RCV_Sequence := 77;]]></Line>
+<Line Number="921"><![CDATA[K6_RCV_TK01_Volume := 5077.000000;]]></Line>
+<Line Number="922"><![CDATA[K6_RCV_TK01_Level := 25.385000;]]></Line>
+<Line Number="923"><![CDATA[K6_RCV_Meter_Total := 77.000000;]]></Line>
+<Line Number="924"><![CDATA[K6_Transfer_InletTotal := 77.000000;]]></Line>
+<Line Number="925"><![CDATA[78:]]></Line>
+<Line Number="926"><![CDATA[K6_ORG_Sequence := 78;]]></Line>
+<Line Number="927"><![CDATA[K6_ORG_TK01_Volume := 12422.000000;]]></Line>
+<Line Number="928"><![CDATA[K6_ORG_TK01_Level := 62.110000;]]></Line>
+<Line Number="929"><![CDATA[K6_ORG_Meter_Total := 78.000000;]]></Line>
+<Line Number="930"><![CDATA[K6_BST_Sequence := 78;]]></Line>
+<Line Number="931"><![CDATA[K6_RCV_Sequence := 78;]]></Line>
+<Line Number="932"><![CDATA[K6_RCV_TK01_Volume := 5078.000000;]]></Line>
+<Line Number="933"><![CDATA[K6_RCV_TK01_Level := 25.390000;]]></Line>
+<Line Number="934"><![CDATA[K6_RCV_Meter_Total := 78.000000;]]></Line>
+<Line Number="935"><![CDATA[K6_Transfer_InletTotal := 78.000000;]]></Line>
+<Line Number="936"><![CDATA[79:]]></Line>
+<Line Number="937"><![CDATA[K6_ORG_Sequence := 79;]]></Line>
+<Line Number="938"><![CDATA[K6_ORG_TK01_Volume := 12421.000000;]]></Line>
+<Line Number="939"><![CDATA[K6_ORG_TK01_Level := 62.105000;]]></Line>
+<Line Number="940"><![CDATA[K6_ORG_Meter_Total := 79.000000;]]></Line>
+<Line Number="941"><![CDATA[K6_BST_Sequence := 79;]]></Line>
+<Line Number="942"><![CDATA[K6_RCV_Sequence := 79;]]></Line>
+<Line Number="943"><![CDATA[K6_RCV_TK01_Volume := 5079.000000;]]></Line>
+<Line Number="944"><![CDATA[K6_RCV_TK01_Level := 25.395000;]]></Line>
+<Line Number="945"><![CDATA[K6_RCV_Meter_Total := 79.000000;]]></Line>
+<Line Number="946"><![CDATA[K6_Transfer_InletTotal := 79.000000;]]></Line>
+<Line Number="947"><![CDATA[80:]]></Line>
+<Line Number="948"><![CDATA[K6_ORG_Sequence := 80;]]></Line>
+<Line Number="949"><![CDATA[K6_ORG_TK01_Volume := 12420.000000;]]></Line>
+<Line Number="950"><![CDATA[K6_ORG_TK01_Level := 62.100000;]]></Line>
+<Line Number="951"><![CDATA[K6_ORG_Meter_Total := 80.000000;]]></Line>
+<Line Number="952"><![CDATA[K6_BST_Sequence := 80;]]></Line>
+<Line Number="953"><![CDATA[K6_RCV_Sequence := 80;]]></Line>
+<Line Number="954"><![CDATA[K6_RCV_TK01_Volume := 5080.000000;]]></Line>
+<Line Number="955"><![CDATA[K6_RCV_TK01_Level := 25.400000;]]></Line>
+<Line Number="956"><![CDATA[K6_RCV_Meter_Total := 80.000000;]]></Line>
+<Line Number="957"><![CDATA[K6_Transfer_InletTotal := 80.000000;]]></Line>
+<Line Number="958"><![CDATA[81:]]></Line>
+<Line Number="959"><![CDATA[K6_ORG_Sequence := 81;]]></Line>
+<Line Number="960"><![CDATA[K6_ORG_TK01_Volume := 12419.000000;]]></Line>
+<Line Number="961"><![CDATA[K6_ORG_TK01_Level := 62.095000;]]></Line>
+<Line Number="962"><![CDATA[K6_ORG_Meter_Total := 81.000000;]]></Line>
+<Line Number="963"><![CDATA[K6_BST_Sequence := 81;]]></Line>
+<Line Number="964"><![CDATA[K6_RCV_Sequence := 81;]]></Line>
+<Line Number="965"><![CDATA[K6_RCV_TK01_Volume := 5081.000000;]]></Line>
+<Line Number="966"><![CDATA[K6_RCV_TK01_Level := 25.405000;]]></Line>
+<Line Number="967"><![CDATA[K6_RCV_Meter_Total := 81.000000;]]></Line>
+<Line Number="968"><![CDATA[K6_Transfer_InletTotal := 81.000000;]]></Line>
+<Line Number="969"><![CDATA[82:]]></Line>
+<Line Number="970"><![CDATA[K6_ORG_Sequence := 82;]]></Line>
+<Line Number="971"><![CDATA[K6_ORG_TK01_Volume := 12418.000000;]]></Line>
+<Line Number="972"><![CDATA[K6_ORG_TK01_Level := 62.090000;]]></Line>
+<Line Number="973"><![CDATA[K6_ORG_Meter_Total := 82.000000;]]></Line>
+<Line Number="974"><![CDATA[K6_BST_Sequence := 82;]]></Line>
+<Line Number="975"><![CDATA[K6_RCV_Sequence := 82;]]></Line>
+<Line Number="976"><![CDATA[K6_RCV_TK01_Volume := 5082.000000;]]></Line>
+<Line Number="977"><![CDATA[K6_RCV_TK01_Level := 25.410000;]]></Line>
+<Line Number="978"><![CDATA[K6_RCV_Meter_Total := 82.000000;]]></Line>
+<Line Number="979"><![CDATA[K6_Transfer_InletTotal := 82.000000;]]></Line>
+<Line Number="980"><![CDATA[83:]]></Line>
+<Line Number="981"><![CDATA[K6_ORG_Sequence := 83;]]></Line>
+<Line Number="982"><![CDATA[K6_ORG_TK01_Volume := 12417.000000;]]></Line>
+<Line Number="983"><![CDATA[K6_ORG_TK01_Level := 62.085000;]]></Line>
+<Line Number="984"><![CDATA[K6_ORG_Meter_Total := 83.000000;]]></Line>
+<Line Number="985"><![CDATA[K6_BST_Sequence := 83;]]></Line>
+<Line Number="986"><![CDATA[K6_RCV_Sequence := 83;]]></Line>
+<Line Number="987"><![CDATA[K6_RCV_TK01_Volume := 5083.000000;]]></Line>
+<Line Number="988"><![CDATA[K6_RCV_TK01_Level := 25.415000;]]></Line>
+<Line Number="989"><![CDATA[K6_RCV_Meter_Total := 83.000000;]]></Line>
+<Line Number="990"><![CDATA[K6_Transfer_InletTotal := 83.000000;]]></Line>
+<Line Number="991"><![CDATA[84:]]></Line>
+<Line Number="992"><![CDATA[K6_ORG_Sequence := 84;]]></Line>
+<Line Number="993"><![CDATA[K6_ORG_TK01_Volume := 12416.000000;]]></Line>
+<Line Number="994"><![CDATA[K6_ORG_TK01_Level := 62.080000;]]></Line>
+<Line Number="995"><![CDATA[K6_ORG_Meter_Total := 84.000000;]]></Line>
+<Line Number="996"><![CDATA[K6_BST_Sequence := 84;]]></Line>
+<Line Number="997"><![CDATA[K6_RCV_Sequence := 84;]]></Line>
+<Line Number="998"><![CDATA[K6_RCV_TK01_Volume := 5084.000000;]]></Line>
+<Line Number="999"><![CDATA[K6_RCV_TK01_Level := 25.420000;]]></Line>
+<Line Number="1000"><![CDATA[K6_RCV_Meter_Total := 84.000000;]]></Line>
+<Line Number="1001"><![CDATA[K6_Transfer_InletTotal := 84.000000;]]></Line>
+<Line Number="1002"><![CDATA[85:]]></Line>
+<Line Number="1003"><![CDATA[K6_ORG_Sequence := 85;]]></Line>
+<Line Number="1004"><![CDATA[K6_ORG_TK01_Volume := 12415.000000;]]></Line>
+<Line Number="1005"><![CDATA[K6_ORG_TK01_Level := 62.075000;]]></Line>
+<Line Number="1006"><![CDATA[K6_ORG_Meter_Total := 85.000000;]]></Line>
+<Line Number="1007"><![CDATA[K6_BST_Sequence := 85;]]></Line>
+<Line Number="1008"><![CDATA[K6_RCV_Sequence := 85;]]></Line>
+<Line Number="1009"><![CDATA[K6_RCV_TK01_Volume := 5085.000000;]]></Line>
+<Line Number="1010"><![CDATA[K6_RCV_TK01_Level := 25.425000;]]></Line>
+<Line Number="1011"><![CDATA[K6_RCV_Meter_Total := 85.000000;]]></Line>
+<Line Number="1012"><![CDATA[K6_Transfer_InletTotal := 85.000000;]]></Line>
+<Line Number="1013"><![CDATA[86:]]></Line>
+<Line Number="1014"><![CDATA[K6_ORG_Sequence := 86;]]></Line>
+<Line Number="1015"><![CDATA[K6_ORG_TK01_Volume := 12414.000000;]]></Line>
+<Line Number="1016"><![CDATA[K6_ORG_TK01_Level := 62.070000;]]></Line>
+<Line Number="1017"><![CDATA[K6_ORG_Meter_Total := 86.000000;]]></Line>
+<Line Number="1018"><![CDATA[K6_BST_Sequence := 86;]]></Line>
+<Line Number="1019"><![CDATA[K6_RCV_Sequence := 86;]]></Line>
+<Line Number="1020"><![CDATA[K6_RCV_TK01_Volume := 5086.000000;]]></Line>
+<Line Number="1021"><![CDATA[K6_RCV_TK01_Level := 25.430000;]]></Line>
+<Line Number="1022"><![CDATA[K6_RCV_Meter_Total := 86.000000;]]></Line>
+<Line Number="1023"><![CDATA[K6_Transfer_InletTotal := 86.000000;]]></Line>
+<Line Number="1024"><![CDATA[87:]]></Line>
+<Line Number="1025"><![CDATA[K6_ORG_Sequence := 87;]]></Line>
+<Line Number="1026"><![CDATA[K6_ORG_TK01_Volume := 12413.000000;]]></Line>
+<Line Number="1027"><![CDATA[K6_ORG_TK01_Level := 62.065000;]]></Line>
+<Line Number="1028"><![CDATA[K6_ORG_Meter_Total := 87.000000;]]></Line>
+<Line Number="1029"><![CDATA[K6_BST_Sequence := 87;]]></Line>
+<Line Number="1030"><![CDATA[K6_RCV_Sequence := 87;]]></Line>
+<Line Number="1031"><![CDATA[K6_RCV_TK01_Volume := 5087.000000;]]></Line>
+<Line Number="1032"><![CDATA[K6_RCV_TK01_Level := 25.435000;]]></Line>
+<Line Number="1033"><![CDATA[K6_RCV_Meter_Total := 87.000000;]]></Line>
+<Line Number="1034"><![CDATA[K6_Transfer_InletTotal := 87.000000;]]></Line>
+<Line Number="1035"><![CDATA[88:]]></Line>
+<Line Number="1036"><![CDATA[K6_ORG_Sequence := 88;]]></Line>
+<Line Number="1037"><![CDATA[K6_ORG_TK01_Volume := 12412.000000;]]></Line>
+<Line Number="1038"><![CDATA[K6_ORG_TK01_Level := 62.060000;]]></Line>
+<Line Number="1039"><![CDATA[K6_ORG_Meter_Total := 88.000000;]]></Line>
+<Line Number="1040"><![CDATA[K6_BST_Sequence := 88;]]></Line>
+<Line Number="1041"><![CDATA[K6_RCV_Sequence := 88;]]></Line>
+<Line Number="1042"><![CDATA[K6_RCV_TK01_Volume := 5088.000000;]]></Line>
+<Line Number="1043"><![CDATA[K6_RCV_TK01_Level := 25.440000;]]></Line>
+<Line Number="1044"><![CDATA[K6_RCV_Meter_Total := 88.000000;]]></Line>
+<Line Number="1045"><![CDATA[K6_Transfer_InletTotal := 88.000000;]]></Line>
+<Line Number="1046"><![CDATA[89:]]></Line>
+<Line Number="1047"><![CDATA[K6_ORG_Sequence := 89;]]></Line>
+<Line Number="1048"><![CDATA[K6_ORG_TK01_Volume := 12411.000000;]]></Line>
+<Line Number="1049"><![CDATA[K6_ORG_TK01_Level := 62.055000;]]></Line>
+<Line Number="1050"><![CDATA[K6_ORG_Meter_Total := 89.000000;]]></Line>
+<Line Number="1051"><![CDATA[K6_BST_Sequence := 89;]]></Line>
+<Line Number="1052"><![CDATA[K6_RCV_Sequence := 89;]]></Line>
+<Line Number="1053"><![CDATA[K6_RCV_TK01_Volume := 5089.000000;]]></Line>
+<Line Number="1054"><![CDATA[K6_RCV_TK01_Level := 25.445000;]]></Line>
+<Line Number="1055"><![CDATA[K6_RCV_Meter_Total := 89.000000;]]></Line>
+<Line Number="1056"><![CDATA[K6_Transfer_InletTotal := 89.000000;]]></Line>
+<Line Number="1057"><![CDATA[90:]]></Line>
+<Line Number="1058"><![CDATA[K6_ORG_Sequence := 90;]]></Line>
+<Line Number="1059"><![CDATA[K6_ORG_TK01_Volume := 12410.000000;]]></Line>
+<Line Number="1060"><![CDATA[K6_ORG_TK01_Level := 62.050000;]]></Line>
+<Line Number="1061"><![CDATA[K6_ORG_Meter_Total := 90.000000;]]></Line>
+<Line Number="1062"><![CDATA[K6_BST_Sequence := 90;]]></Line>
+<Line Number="1063"><![CDATA[K6_RCV_Sequence := 90;]]></Line>
+<Line Number="1064"><![CDATA[K6_RCV_TK01_Volume := 5090.000000;]]></Line>
+<Line Number="1065"><![CDATA[K6_RCV_TK01_Level := 25.450000;]]></Line>
+<Line Number="1066"><![CDATA[K6_RCV_Meter_Total := 90.000000;]]></Line>
+<Line Number="1067"><![CDATA[K6_Transfer_InletTotal := 90.000000;]]></Line>
+<Line Number="1068"><![CDATA[91:]]></Line>
+<Line Number="1069"><![CDATA[K6_ORG_Sequence := 91;]]></Line>
+<Line Number="1070"><![CDATA[K6_ORG_TK01_Volume := 12409.000000;]]></Line>
+<Line Number="1071"><![CDATA[K6_ORG_TK01_Level := 62.045000;]]></Line>
+<Line Number="1072"><![CDATA[K6_ORG_Meter_Total := 91.000000;]]></Line>
+<Line Number="1073"><![CDATA[K6_BST_Sequence := 91;]]></Line>
+<Line Number="1074"><![CDATA[K6_RCV_Sequence := 91;]]></Line>
+<Line Number="1075"><![CDATA[K6_RCV_TK01_Volume := 5091.000000;]]></Line>
+<Line Number="1076"><![CDATA[K6_RCV_TK01_Level := 25.455000;]]></Line>
+<Line Number="1077"><![CDATA[K6_RCV_Meter_Total := 91.000000;]]></Line>
+<Line Number="1078"><![CDATA[K6_Transfer_InletTotal := 91.000000;]]></Line>
+<Line Number="1079"><![CDATA[92:]]></Line>
+<Line Number="1080"><![CDATA[K6_ORG_Sequence := 92;]]></Line>
+<Line Number="1081"><![CDATA[K6_ORG_TK01_Volume := 12408.000000;]]></Line>
+<Line Number="1082"><![CDATA[K6_ORG_TK01_Level := 62.040000;]]></Line>
+<Line Number="1083"><![CDATA[K6_ORG_Meter_Total := 92.000000;]]></Line>
+<Line Number="1084"><![CDATA[K6_BST_Sequence := 92;]]></Line>
+<Line Number="1085"><![CDATA[K6_RCV_Sequence := 92;]]></Line>
+<Line Number="1086"><![CDATA[K6_RCV_TK01_Volume := 5092.000000;]]></Line>
+<Line Number="1087"><![CDATA[K6_RCV_TK01_Level := 25.460000;]]></Line>
+<Line Number="1088"><![CDATA[K6_RCV_Meter_Total := 92.000000;]]></Line>
+<Line Number="1089"><![CDATA[K6_Transfer_InletTotal := 92.000000;]]></Line>
+<Line Number="1090"><![CDATA[93:]]></Line>
+<Line Number="1091"><![CDATA[K6_ORG_Sequence := 93;]]></Line>
+<Line Number="1092"><![CDATA[K6_ORG_TK01_Volume := 12407.000000;]]></Line>
+<Line Number="1093"><![CDATA[K6_ORG_TK01_Level := 62.035000;]]></Line>
+<Line Number="1094"><![CDATA[K6_ORG_Meter_Total := 93.000000;]]></Line>
+<Line Number="1095"><![CDATA[K6_BST_Sequence := 93;]]></Line>
+<Line Number="1096"><![CDATA[K6_RCV_Sequence := 93;]]></Line>
+<Line Number="1097"><![CDATA[K6_RCV_TK01_Volume := 5093.000000;]]></Line>
+<Line Number="1098"><![CDATA[K6_RCV_TK01_Level := 25.465000;]]></Line>
+<Line Number="1099"><![CDATA[K6_RCV_Meter_Total := 93.000000;]]></Line>
+<Line Number="1100"><![CDATA[K6_Transfer_InletTotal := 93.000000;]]></Line>
+<Line Number="1101"><![CDATA[94:]]></Line>
+<Line Number="1102"><![CDATA[K6_ORG_Sequence := 94;]]></Line>
+<Line Number="1103"><![CDATA[K6_ORG_TK01_Volume := 12406.000000;]]></Line>
+<Line Number="1104"><![CDATA[K6_ORG_TK01_Level := 62.030000;]]></Line>
+<Line Number="1105"><![CDATA[K6_ORG_Meter_Total := 94.000000;]]></Line>
+<Line Number="1106"><![CDATA[K6_BST_Sequence := 94;]]></Line>
+<Line Number="1107"><![CDATA[K6_RCV_Sequence := 94;]]></Line>
+<Line Number="1108"><![CDATA[K6_RCV_TK01_Volume := 5094.000000;]]></Line>
+<Line Number="1109"><![CDATA[K6_RCV_TK01_Level := 25.470000;]]></Line>
+<Line Number="1110"><![CDATA[K6_RCV_Meter_Total := 94.000000;]]></Line>
+<Line Number="1111"><![CDATA[K6_Transfer_InletTotal := 94.000000;]]></Line>
+<Line Number="1112"><![CDATA[95:]]></Line>
+<Line Number="1113"><![CDATA[K6_ORG_Sequence := 95;]]></Line>
+<Line Number="1114"><![CDATA[K6_ORG_TK01_Volume := 12405.000000;]]></Line>
+<Line Number="1115"><![CDATA[K6_ORG_TK01_Level := 62.025000;]]></Line>
+<Line Number="1116"><![CDATA[K6_ORG_Meter_Total := 95.000000;]]></Line>
+<Line Number="1117"><![CDATA[K6_BST_Sequence := 95;]]></Line>
+<Line Number="1118"><![CDATA[K6_RCV_Sequence := 95;]]></Line>
+<Line Number="1119"><![CDATA[K6_RCV_TK01_Volume := 5095.000000;]]></Line>
+<Line Number="1120"><![CDATA[K6_RCV_TK01_Level := 25.475000;]]></Line>
+<Line Number="1121"><![CDATA[K6_RCV_Meter_Total := 95.000000;]]></Line>
+<Line Number="1122"><![CDATA[K6_Transfer_InletTotal := 95.000000;]]></Line>
+<Line Number="1123"><![CDATA[96:]]></Line>
+<Line Number="1124"><![CDATA[K6_ORG_Sequence := 96;]]></Line>
+<Line Number="1125"><![CDATA[K6_ORG_TK01_Volume := 12404.000000;]]></Line>
+<Line Number="1126"><![CDATA[K6_ORG_TK01_Level := 62.020000;]]></Line>
+<Line Number="1127"><![CDATA[K6_ORG_Meter_Total := 96.000000;]]></Line>
+<Line Number="1128"><![CDATA[K6_BST_Sequence := 96;]]></Line>
+<Line Number="1129"><![CDATA[K6_RCV_Sequence := 96;]]></Line>
+<Line Number="1130"><![CDATA[K6_RCV_TK01_Volume := 5096.000000;]]></Line>
+<Line Number="1131"><![CDATA[K6_RCV_TK01_Level := 25.480000;]]></Line>
+<Line Number="1132"><![CDATA[K6_RCV_Meter_Total := 96.000000;]]></Line>
+<Line Number="1133"><![CDATA[K6_Transfer_InletTotal := 96.000000;]]></Line>
+<Line Number="1134"><![CDATA[97:]]></Line>
+<Line Number="1135"><![CDATA[K6_ORG_Sequence := 97;]]></Line>
+<Line Number="1136"><![CDATA[K6_ORG_TK01_Volume := 12403.000000;]]></Line>
+<Line Number="1137"><![CDATA[K6_ORG_TK01_Level := 62.015000;]]></Line>
+<Line Number="1138"><![CDATA[K6_ORG_Meter_Total := 97.000000;]]></Line>
+<Line Number="1139"><![CDATA[K6_BST_Sequence := 97;]]></Line>
+<Line Number="1140"><![CDATA[K6_RCV_Sequence := 97;]]></Line>
+<Line Number="1141"><![CDATA[K6_RCV_TK01_Volume := 5097.000000;]]></Line>
+<Line Number="1142"><![CDATA[K6_RCV_TK01_Level := 25.485000;]]></Line>
+<Line Number="1143"><![CDATA[K6_RCV_Meter_Total := 97.000000;]]></Line>
+<Line Number="1144"><![CDATA[K6_Transfer_InletTotal := 97.000000;]]></Line>
+<Line Number="1145"><![CDATA[98:]]></Line>
+<Line Number="1146"><![CDATA[K6_ORG_Sequence := 98;]]></Line>
+<Line Number="1147"><![CDATA[K6_ORG_TK01_Volume := 12402.000000;]]></Line>
+<Line Number="1148"><![CDATA[K6_ORG_TK01_Level := 62.010000;]]></Line>
+<Line Number="1149"><![CDATA[K6_ORG_Meter_Total := 98.000000;]]></Line>
+<Line Number="1150"><![CDATA[K6_BST_Sequence := 98;]]></Line>
+<Line Number="1151"><![CDATA[K6_RCV_Sequence := 98;]]></Line>
+<Line Number="1152"><![CDATA[K6_RCV_TK01_Volume := 5098.000000;]]></Line>
+<Line Number="1153"><![CDATA[K6_RCV_TK01_Level := 25.490000;]]></Line>
+<Line Number="1154"><![CDATA[K6_RCV_Meter_Total := 98.000000;]]></Line>
+<Line Number="1155"><![CDATA[K6_Transfer_InletTotal := 98.000000;]]></Line>
+<Line Number="1156"><![CDATA[99:]]></Line>
+<Line Number="1157"><![CDATA[K6_ORG_Sequence := 99;]]></Line>
+<Line Number="1158"><![CDATA[K6_ORG_TK01_Volume := 12401.000000;]]></Line>
+<Line Number="1159"><![CDATA[K6_ORG_TK01_Level := 62.005000;]]></Line>
+<Line Number="1160"><![CDATA[K6_ORG_Meter_Total := 99.000000;]]></Line>
+<Line Number="1161"><![CDATA[K6_BST_Sequence := 99;]]></Line>
+<Line Number="1162"><![CDATA[K6_RCV_Sequence := 99;]]></Line>
+<Line Number="1163"><![CDATA[K6_RCV_TK01_Volume := 5099.000000;]]></Line>
+<Line Number="1164"><![CDATA[K6_RCV_TK01_Level := 25.495000;]]></Line>
+<Line Number="1165"><![CDATA[K6_RCV_Meter_Total := 99.000000;]]></Line>
+<Line Number="1166"><![CDATA[K6_Transfer_InletTotal := 99.000000;]]></Line>
+<Line Number="1167"><![CDATA[100:]]></Line>
+<Line Number="1168"><![CDATA[K6_ORG_Sequence := 100;]]></Line>
+<Line Number="1169"><![CDATA[K6_ORG_TK01_Volume := 12400.000000;]]></Line>
+<Line Number="1170"><![CDATA[K6_ORG_TK01_Level := 62.000000;]]></Line>
+<Line Number="1171"><![CDATA[K6_ORG_Meter_Total := 100.000000;]]></Line>
+<Line Number="1172"><![CDATA[K6_BST_Sequence := 100;]]></Line>
+<Line Number="1173"><![CDATA[K6_RCV_Sequence := 100;]]></Line>
+<Line Number="1174"><![CDATA[K6_RCV_TK01_Volume := 5100.000000;]]></Line>
+<Line Number="1175"><![CDATA[K6_RCV_TK01_Level := 25.500000;]]></Line>
+<Line Number="1176"><![CDATA[K6_RCV_Meter_Total := 100.000000;]]></Line>
+<Line Number="1177"><![CDATA[K6_Transfer_InletTotal := 100.000000;]]></Line>
+<Line Number="1178"><![CDATA[101:]]></Line>
+<Line Number="1179"><![CDATA[K6_ORG_Sequence := 101;]]></Line>
+<Line Number="1180"><![CDATA[K6_ORG_TK01_Volume := 12399.000000;]]></Line>
+<Line Number="1181"><![CDATA[K6_ORG_TK01_Level := 61.995000;]]></Line>
+<Line Number="1182"><![CDATA[K6_ORG_Meter_Total := 101.000000;]]></Line>
+<Line Number="1183"><![CDATA[K6_BST_Sequence := 101;]]></Line>
+<Line Number="1184"><![CDATA[K6_RCV_Sequence := 101;]]></Line>
+<Line Number="1185"><![CDATA[K6_RCV_TK01_Volume := 5101.000000;]]></Line>
+<Line Number="1186"><![CDATA[K6_RCV_TK01_Level := 25.505000;]]></Line>
+<Line Number="1187"><![CDATA[K6_RCV_Meter_Total := 101.000000;]]></Line>
+<Line Number="1188"><![CDATA[K6_Transfer_InletTotal := 101.000000;]]></Line>
+<Line Number="1189"><![CDATA[102:]]></Line>
+<Line Number="1190"><![CDATA[K6_ORG_Sequence := 102;]]></Line>
+<Line Number="1191"><![CDATA[K6_ORG_TK01_Volume := 12398.000000;]]></Line>
+<Line Number="1192"><![CDATA[K6_ORG_TK01_Level := 61.990000;]]></Line>
+<Line Number="1193"><![CDATA[K6_ORG_Meter_Total := 102.000000;]]></Line>
+<Line Number="1194"><![CDATA[K6_BST_Sequence := 102;]]></Line>
+<Line Number="1195"><![CDATA[K6_RCV_Sequence := 102;]]></Line>
+<Line Number="1196"><![CDATA[K6_RCV_TK01_Volume := 5102.000000;]]></Line>
+<Line Number="1197"><![CDATA[K6_RCV_TK01_Level := 25.510000;]]></Line>
+<Line Number="1198"><![CDATA[K6_RCV_Meter_Total := 102.000000;]]></Line>
+<Line Number="1199"><![CDATA[K6_Transfer_InletTotal := 102.000000;]]></Line>
+<Line Number="1200"><![CDATA[103:]]></Line>
+<Line Number="1201"><![CDATA[K6_ORG_Sequence := 103;]]></Line>
+<Line Number="1202"><![CDATA[K6_ORG_TK01_Volume := 12397.000000;]]></Line>
+<Line Number="1203"><![CDATA[K6_ORG_TK01_Level := 61.985000;]]></Line>
+<Line Number="1204"><![CDATA[K6_ORG_Meter_Total := 103.000000;]]></Line>
+<Line Number="1205"><![CDATA[K6_BST_Sequence := 103;]]></Line>
+<Line Number="1206"><![CDATA[K6_RCV_Sequence := 103;]]></Line>
+<Line Number="1207"><![CDATA[K6_RCV_TK01_Volume := 5103.000000;]]></Line>
+<Line Number="1208"><![CDATA[K6_RCV_TK01_Level := 25.515000;]]></Line>
+<Line Number="1209"><![CDATA[K6_RCV_Meter_Total := 103.000000;]]></Line>
+<Line Number="1210"><![CDATA[K6_Transfer_InletTotal := 103.000000;]]></Line>
+<Line Number="1211"><![CDATA[104:]]></Line>
+<Line Number="1212"><![CDATA[K6_ORG_Sequence := 104;]]></Line>
+<Line Number="1213"><![CDATA[K6_ORG_TK01_Volume := 12396.000000;]]></Line>
+<Line Number="1214"><![CDATA[K6_ORG_TK01_Level := 61.980000;]]></Line>
+<Line Number="1215"><![CDATA[K6_ORG_Meter_Total := 104.000000;]]></Line>
+<Line Number="1216"><![CDATA[K6_BST_Sequence := 104;]]></Line>
+<Line Number="1217"><![CDATA[K6_RCV_Sequence := 104;]]></Line>
+<Line Number="1218"><![CDATA[K6_RCV_TK01_Volume := 5104.000000;]]></Line>
+<Line Number="1219"><![CDATA[K6_RCV_TK01_Level := 25.520000;]]></Line>
+<Line Number="1220"><![CDATA[K6_RCV_Meter_Total := 104.000000;]]></Line>
+<Line Number="1221"><![CDATA[K6_Transfer_InletTotal := 104.000000;]]></Line>
+<Line Number="1222"><![CDATA[105:]]></Line>
+<Line Number="1223"><![CDATA[K6_ORG_Sequence := 105;]]></Line>
+<Line Number="1224"><![CDATA[K6_ORG_TK01_Volume := 12395.000000;]]></Line>
+<Line Number="1225"><![CDATA[K6_ORG_TK01_Level := 61.975000;]]></Line>
+<Line Number="1226"><![CDATA[K6_ORG_Meter_Total := 105.000000;]]></Line>
+<Line Number="1227"><![CDATA[K6_BST_Sequence := 105;]]></Line>
+<Line Number="1228"><![CDATA[K6_RCV_Sequence := 105;]]></Line>
+<Line Number="1229"><![CDATA[K6_RCV_TK01_Volume := 5105.000000;]]></Line>
+<Line Number="1230"><![CDATA[K6_RCV_TK01_Level := 25.525000;]]></Line>
+<Line Number="1231"><![CDATA[K6_RCV_Meter_Total := 105.000000;]]></Line>
+<Line Number="1232"><![CDATA[K6_Transfer_InletTotal := 105.000000;]]></Line>
+<Line Number="1233"><![CDATA[106:]]></Line>
+<Line Number="1234"><![CDATA[K6_ORG_Sequence := 106;]]></Line>
+<Line Number="1235"><![CDATA[K6_ORG_TK01_Volume := 12394.000000;]]></Line>
+<Line Number="1236"><![CDATA[K6_ORG_TK01_Level := 61.970000;]]></Line>
+<Line Number="1237"><![CDATA[K6_ORG_Meter_Total := 106.000000;]]></Line>
+<Line Number="1238"><![CDATA[K6_BST_Sequence := 106;]]></Line>
+<Line Number="1239"><![CDATA[K6_RCV_Sequence := 106;]]></Line>
+<Line Number="1240"><![CDATA[K6_RCV_TK01_Volume := 5106.000000;]]></Line>
+<Line Number="1241"><![CDATA[K6_RCV_TK01_Level := 25.530000;]]></Line>
+<Line Number="1242"><![CDATA[K6_RCV_Meter_Total := 106.000000;]]></Line>
+<Line Number="1243"><![CDATA[K6_Transfer_InletTotal := 106.000000;]]></Line>
+<Line Number="1244"><![CDATA[107:]]></Line>
+<Line Number="1245"><![CDATA[K6_ORG_Sequence := 107;]]></Line>
+<Line Number="1246"><![CDATA[K6_ORG_TK01_Volume := 12393.000000;]]></Line>
+<Line Number="1247"><![CDATA[K6_ORG_TK01_Level := 61.965000;]]></Line>
+<Line Number="1248"><![CDATA[K6_ORG_Meter_Total := 107.000000;]]></Line>
+<Line Number="1249"><![CDATA[K6_BST_Sequence := 107;]]></Line>
+<Line Number="1250"><![CDATA[K6_RCV_Sequence := 107;]]></Line>
+<Line Number="1251"><![CDATA[K6_RCV_TK01_Volume := 5107.000000;]]></Line>
+<Line Number="1252"><![CDATA[K6_RCV_TK01_Level := 25.535000;]]></Line>
+<Line Number="1253"><![CDATA[K6_RCV_Meter_Total := 107.000000;]]></Line>
+<Line Number="1254"><![CDATA[K6_Transfer_InletTotal := 107.000000;]]></Line>
+<Line Number="1255"><![CDATA[108:]]></Line>
+<Line Number="1256"><![CDATA[K6_ORG_Sequence := 108;]]></Line>
+<Line Number="1257"><![CDATA[K6_ORG_TK01_Volume := 12392.000000;]]></Line>
+<Line Number="1258"><![CDATA[K6_ORG_TK01_Level := 61.960000;]]></Line>
+<Line Number="1259"><![CDATA[K6_ORG_Meter_Total := 108.000000;]]></Line>
+<Line Number="1260"><![CDATA[K6_BST_Sequence := 108;]]></Line>
+<Line Number="1261"><![CDATA[K6_RCV_Sequence := 108;]]></Line>
+<Line Number="1262"><![CDATA[K6_RCV_TK01_Volume := 5108.000000;]]></Line>
+<Line Number="1263"><![CDATA[K6_RCV_TK01_Level := 25.540000;]]></Line>
+<Line Number="1264"><![CDATA[K6_RCV_Meter_Total := 108.000000;]]></Line>
+<Line Number="1265"><![CDATA[K6_Transfer_InletTotal := 108.000000;]]></Line>
+<Line Number="1266"><![CDATA[109:]]></Line>
+<Line Number="1267"><![CDATA[K6_ORG_Sequence := 109;]]></Line>
+<Line Number="1268"><![CDATA[K6_ORG_TK01_Volume := 12391.000000;]]></Line>
+<Line Number="1269"><![CDATA[K6_ORG_TK01_Level := 61.955000;]]></Line>
+<Line Number="1270"><![CDATA[K6_ORG_Meter_Total := 109.000000;]]></Line>
+<Line Number="1271"><![CDATA[K6_BST_Sequence := 109;]]></Line>
+<Line Number="1272"><![CDATA[K6_RCV_Sequence := 109;]]></Line>
+<Line Number="1273"><![CDATA[K6_RCV_TK01_Volume := 5109.000000;]]></Line>
+<Line Number="1274"><![CDATA[K6_RCV_TK01_Level := 25.545000;]]></Line>
+<Line Number="1275"><![CDATA[K6_RCV_Meter_Total := 109.000000;]]></Line>
+<Line Number="1276"><![CDATA[K6_Transfer_InletTotal := 109.000000;]]></Line>
+<Line Number="1277"><![CDATA[110:]]></Line>
+<Line Number="1278"><![CDATA[K6_ORG_Sequence := 110;]]></Line>
+<Line Number="1279"><![CDATA[K6_ORG_TK01_Volume := 12390.000000;]]></Line>
+<Line Number="1280"><![CDATA[K6_ORG_TK01_Level := 61.950000;]]></Line>
+<Line Number="1281"><![CDATA[K6_ORG_Meter_Total := 110.000000;]]></Line>
+<Line Number="1282"><![CDATA[K6_BST_Sequence := 110;]]></Line>
+<Line Number="1283"><![CDATA[K6_RCV_Sequence := 110;]]></Line>
+<Line Number="1284"><![CDATA[K6_RCV_TK01_Volume := 5110.000000;]]></Line>
+<Line Number="1285"><![CDATA[K6_RCV_TK01_Level := 25.550000;]]></Line>
+<Line Number="1286"><![CDATA[K6_RCV_Meter_Total := 110.000000;]]></Line>
+<Line Number="1287"><![CDATA[K6_Transfer_InletTotal := 110.000000;]]></Line>
+<Line Number="1288"><![CDATA[111:]]></Line>
+<Line Number="1289"><![CDATA[K6_ORG_Sequence := 111;]]></Line>
+<Line Number="1290"><![CDATA[K6_ORG_TK01_Volume := 12389.000000;]]></Line>
+<Line Number="1291"><![CDATA[K6_ORG_TK01_Level := 61.945000;]]></Line>
+<Line Number="1292"><![CDATA[K6_ORG_Meter_Total := 111.000000;]]></Line>
+<Line Number="1293"><![CDATA[K6_BST_Sequence := 111;]]></Line>
+<Line Number="1294"><![CDATA[K6_RCV_Sequence := 111;]]></Line>
+<Line Number="1295"><![CDATA[K6_RCV_TK01_Volume := 5111.000000;]]></Line>
+<Line Number="1296"><![CDATA[K6_RCV_TK01_Level := 25.555000;]]></Line>
+<Line Number="1297"><![CDATA[K6_RCV_Meter_Total := 111.000000;]]></Line>
+<Line Number="1298"><![CDATA[K6_Transfer_InletTotal := 111.000000;]]></Line>
+<Line Number="1299"><![CDATA[112:]]></Line>
+<Line Number="1300"><![CDATA[K6_ORG_Sequence := 112;]]></Line>
+<Line Number="1301"><![CDATA[K6_ORG_TK01_Volume := 12388.000000;]]></Line>
+<Line Number="1302"><![CDATA[K6_ORG_TK01_Level := 61.940000;]]></Line>
+<Line Number="1303"><![CDATA[K6_ORG_Meter_Total := 112.000000;]]></Line>
+<Line Number="1304"><![CDATA[K6_BST_Sequence := 112;]]></Line>
+<Line Number="1305"><![CDATA[K6_RCV_Sequence := 112;]]></Line>
+<Line Number="1306"><![CDATA[K6_RCV_TK01_Volume := 5112.000000;]]></Line>
+<Line Number="1307"><![CDATA[K6_RCV_TK01_Level := 25.560000;]]></Line>
+<Line Number="1308"><![CDATA[K6_RCV_Meter_Total := 112.000000;]]></Line>
+<Line Number="1309"><![CDATA[K6_Transfer_InletTotal := 112.000000;]]></Line>
+<Line Number="1310"><![CDATA[113:]]></Line>
+<Line Number="1311"><![CDATA[K6_ORG_Sequence := 113;]]></Line>
+<Line Number="1312"><![CDATA[K6_ORG_TK01_Volume := 12387.000000;]]></Line>
+<Line Number="1313"><![CDATA[K6_ORG_TK01_Level := 61.935000;]]></Line>
+<Line Number="1314"><![CDATA[K6_ORG_Meter_Total := 113.000000;]]></Line>
+<Line Number="1315"><![CDATA[K6_BST_Sequence := 113;]]></Line>
+<Line Number="1316"><![CDATA[K6_RCV_Sequence := 113;]]></Line>
+<Line Number="1317"><![CDATA[K6_RCV_TK01_Volume := 5113.000000;]]></Line>
+<Line Number="1318"><![CDATA[K6_RCV_TK01_Level := 25.565000;]]></Line>
+<Line Number="1319"><![CDATA[K6_RCV_Meter_Total := 113.000000;]]></Line>
+<Line Number="1320"><![CDATA[K6_Transfer_InletTotal := 113.000000;]]></Line>
+<Line Number="1321"><![CDATA[114:]]></Line>
+<Line Number="1322"><![CDATA[K6_ORG_Sequence := 114;]]></Line>
+<Line Number="1323"><![CDATA[K6_ORG_TK01_Volume := 12386.000000;]]></Line>
+<Line Number="1324"><![CDATA[K6_ORG_TK01_Level := 61.930000;]]></Line>
+<Line Number="1325"><![CDATA[K6_ORG_Meter_Total := 114.000000;]]></Line>
+<Line Number="1326"><![CDATA[K6_BST_Sequence := 114;]]></Line>
+<Line Number="1327"><![CDATA[K6_RCV_Sequence := 114;]]></Line>
+<Line Number="1328"><![CDATA[K6_RCV_TK01_Volume := 5114.000000;]]></Line>
+<Line Number="1329"><![CDATA[K6_RCV_TK01_Level := 25.570000;]]></Line>
+<Line Number="1330"><![CDATA[K6_RCV_Meter_Total := 114.000000;]]></Line>
+<Line Number="1331"><![CDATA[K6_Transfer_InletTotal := 114.000000;]]></Line>
+<Line Number="1332"><![CDATA[115:]]></Line>
+<Line Number="1333"><![CDATA[K6_ORG_Sequence := 115;]]></Line>
+<Line Number="1334"><![CDATA[K6_ORG_TK01_Volume := 12385.000000;]]></Line>
+<Line Number="1335"><![CDATA[K6_ORG_TK01_Level := 61.925000;]]></Line>
+<Line Number="1336"><![CDATA[K6_ORG_Meter_Total := 115.000000;]]></Line>
+<Line Number="1337"><![CDATA[K6_BST_Sequence := 115;]]></Line>
+<Line Number="1338"><![CDATA[K6_RCV_Sequence := 115;]]></Line>
+<Line Number="1339"><![CDATA[K6_RCV_TK01_Volume := 5115.000000;]]></Line>
+<Line Number="1340"><![CDATA[K6_RCV_TK01_Level := 25.575000;]]></Line>
+<Line Number="1341"><![CDATA[K6_RCV_Meter_Total := 115.000000;]]></Line>
+<Line Number="1342"><![CDATA[K6_Transfer_InletTotal := 115.000000;]]></Line>
+<Line Number="1343"><![CDATA[116:]]></Line>
+<Line Number="1344"><![CDATA[K6_ORG_Sequence := 116;]]></Line>
+<Line Number="1345"><![CDATA[K6_ORG_TK01_Volume := 12384.000000;]]></Line>
+<Line Number="1346"><![CDATA[K6_ORG_TK01_Level := 61.920000;]]></Line>
+<Line Number="1347"><![CDATA[K6_ORG_Meter_Total := 116.000000;]]></Line>
+<Line Number="1348"><![CDATA[K6_BST_Sequence := 116;]]></Line>
+<Line Number="1349"><![CDATA[K6_RCV_Sequence := 116;]]></Line>
+<Line Number="1350"><![CDATA[K6_RCV_TK01_Volume := 5116.000000;]]></Line>
+<Line Number="1351"><![CDATA[K6_RCV_TK01_Level := 25.580000;]]></Line>
+<Line Number="1352"><![CDATA[K6_RCV_Meter_Total := 116.000000;]]></Line>
+<Line Number="1353"><![CDATA[K6_Transfer_InletTotal := 116.000000;]]></Line>
+<Line Number="1354"><![CDATA[117:]]></Line>
+<Line Number="1355"><![CDATA[K6_ORG_Sequence := 117;]]></Line>
+<Line Number="1356"><![CDATA[K6_ORG_TK01_Volume := 12383.000000;]]></Line>
+<Line Number="1357"><![CDATA[K6_ORG_TK01_Level := 61.915000;]]></Line>
+<Line Number="1358"><![CDATA[K6_ORG_Meter_Total := 117.000000;]]></Line>
+<Line Number="1359"><![CDATA[K6_BST_Sequence := 117;]]></Line>
+<Line Number="1360"><![CDATA[K6_RCV_Sequence := 117;]]></Line>
+<Line Number="1361"><![CDATA[K6_RCV_TK01_Volume := 5117.000000;]]></Line>
+<Line Number="1362"><![CDATA[K6_RCV_TK01_Level := 25.585000;]]></Line>
+<Line Number="1363"><![CDATA[K6_RCV_Meter_Total := 117.000000;]]></Line>
+<Line Number="1364"><![CDATA[K6_Transfer_InletTotal := 117.000000;]]></Line>
+<Line Number="1365"><![CDATA[118:]]></Line>
+<Line Number="1366"><![CDATA[K6_ORG_Sequence := 118;]]></Line>
+<Line Number="1367"><![CDATA[K6_ORG_TK01_Volume := 12382.000000;]]></Line>
+<Line Number="1368"><![CDATA[K6_ORG_TK01_Level := 61.910000;]]></Line>
+<Line Number="1369"><![CDATA[K6_ORG_Meter_Total := 118.000000;]]></Line>
+<Line Number="1370"><![CDATA[K6_BST_Sequence := 118;]]></Line>
+<Line Number="1371"><![CDATA[K6_RCV_Sequence := 118;]]></Line>
+<Line Number="1372"><![CDATA[K6_RCV_TK01_Volume := 5118.000000;]]></Line>
+<Line Number="1373"><![CDATA[K6_RCV_TK01_Level := 25.590000;]]></Line>
+<Line Number="1374"><![CDATA[K6_RCV_Meter_Total := 118.000000;]]></Line>
+<Line Number="1375"><![CDATA[K6_Transfer_InletTotal := 118.000000;]]></Line>
+<Line Number="1376"><![CDATA[119:]]></Line>
+<Line Number="1377"><![CDATA[K6_ORG_Sequence := 119;]]></Line>
+<Line Number="1378"><![CDATA[K6_ORG_TK01_Volume := 12381.000000;]]></Line>
+<Line Number="1379"><![CDATA[K6_ORG_TK01_Level := 61.905000;]]></Line>
+<Line Number="1380"><![CDATA[K6_ORG_Meter_Total := 119.000000;]]></Line>
+<Line Number="1381"><![CDATA[K6_BST_Sequence := 119;]]></Line>
+<Line Number="1382"><![CDATA[K6_RCV_Sequence := 119;]]></Line>
+<Line Number="1383"><![CDATA[K6_RCV_TK01_Volume := 5119.000000;]]></Line>
+<Line Number="1384"><![CDATA[K6_RCV_TK01_Level := 25.595000;]]></Line>
+<Line Number="1385"><![CDATA[K6_RCV_Meter_Total := 119.000000;]]></Line>
+<Line Number="1386"><![CDATA[K6_Transfer_InletTotal := 119.000000;]]></Line>
+<Line Number="1387"><![CDATA[120:]]></Line>
+<Line Number="1388"><![CDATA[K6_ORG_Sequence := 120;]]></Line>
+<Line Number="1389"><![CDATA[K6_ORG_TK01_Volume := 12380.000000;]]></Line>
+<Line Number="1390"><![CDATA[K6_ORG_TK01_Level := 61.900000;]]></Line>
+<Line Number="1391"><![CDATA[K6_ORG_Meter_Total := 120.000000;]]></Line>
+<Line Number="1392"><![CDATA[K6_BST_Sequence := 120;]]></Line>
+<Line Number="1393"><![CDATA[K6_RCV_Sequence := 120;]]></Line>
+<Line Number="1394"><![CDATA[K6_RCV_TK01_Volume := 5120.000000;]]></Line>
+<Line Number="1395"><![CDATA[K6_RCV_TK01_Level := 25.600000;]]></Line>
+<Line Number="1396"><![CDATA[K6_RCV_Meter_Total := 120.000000;]]></Line>
+<Line Number="1397"><![CDATA[K6_Transfer_InletTotal := 120.000000;]]></Line>
+<Line Number="1398"><![CDATA[END_CASE;]]></Line>
+</STContent></Routine></Routines></Program></Programs>
+<Tasks><Task Name="DemoTask" Type="PERIODIC" Rate="1000" Priority="10" Watchdog="500" DisableUpdateOutputs="true" InhibitTask="false"><ScheduledPrograms><ScheduledProgram Name="Replay"/></ScheduledPrograms></Task></Tasks>
+<CST MasterID="0"/>
+<WallClockTime LocalTimeAdjustment="0" TimeZone="0"/>
+<Trends/>
+<DataLogs/>
+<TimeSynchronize Priority1="128" Priority2="128" PTPEnable="false"/>
+<EthernetPorts>
+<EthernetPort Port="1" Label="A1" PortEnabled="true"/>
+<EthernetPort Port="2" Label="A2" PortEnabled="true"/>
+</EthernetPorts>
+<OpcUaInfo EnabledPorts=""/>
+</Controller>
+</RSLogix5000Content>

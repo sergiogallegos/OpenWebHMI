@@ -66,5 +66,13 @@ logs/
 /apps/website/public/cnc/
 /apps/website/public/downloads/cnc-opcua.zip
 /apps/website/public/downloads/packml-ads.zip
+/apps/website/public/arroyo/
+/apps/website/public/downloads/arroyo-link.zip
+/apps/website/public/mesa/
+/apps/website/public/downloads/mesa-compute.zip
 /apps/website/public/cooling/
 /apps/website/public/downloads/cooling-plant.zip
+/apps/website/public/rio/
+/apps/website/public/luma/
+/apps/website/public/downloads/rio-claro.zip
+/apps/website/public/downloads/luma-batch.zip

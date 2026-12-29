@@ -50,7 +50,7 @@ const commands = [
         <li><b>Configure the web server.</b> Serve <code>apps/runtime-web/dist</code> over HTTPS. Configure the reverse proxy to forward WebSocket upgrades from <code>/ws</code> to <code>http://127.0.0.1:8080/</code>. The loopback address belongs to the server.</li>
         <li><b>Check a second screen.</b> On a wired PC, open <code>https://hmi.example.com/?project=cell-01&amp;view=machine</code> with your project and view IDs. Sign in as a Viewer and compare a changing tag and its quality with the local display. Repeat on an authorized Wi-Fi device and check that the view fits its screen.</li>
       </ol>
-      <p>These are reference layouts for a pre-alpha build. The <a href="/demo/">downloadable kits</a> use local launchers. Validate your network, permissions and target devices separately before commissioning.</p>
+      <p>These are reference layouts for a pre-alpha build. The <a href="/demo/">downloadable kits</a> use local launchers. For a read-only loopback exercise, try <a href="/demo/#mesa">EtherNet/IP</a>, <a href="/demo/#rio">Modbus TCP</a> or <a href="/demo/#luma">OPC UA with a separate MES record service</a>. Validate your network, permissions and target devices separately before commissioning.</p>
       <a href={`${docs}/deployment/raspberry-pi.md`}>Explore the Raspberry Pi service example →</a>
     </section>
   </div>

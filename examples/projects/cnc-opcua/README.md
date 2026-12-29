@@ -1,6 +1,6 @@
 # Orbit 03 · Three-axis virtual mill
 
-Open the extracted `index.html` to try the simulation without a controller. In a checkout, run `pnpm --dir apps/runtime-web exec vite --host 127.0.0.1` and open `/cnc.html`. The CNC Graphite panel starts mid-cut. All controls in this preview act locally. The connected Viewer has no motion controls.
+Open the extracted `index.html` to try the simulation without a controller. In a checkout, run `pnpm --dir apps/runtime-web exec vite --host 127.0.0.1` and open `/cnc.html`. The silver console starts mid-cut. Blue marks the active program block and selected keys. The status strip identifies a running pass, a hold or a fault. All controls in this preview act locally. The connected Viewer has no motion controls.
 
 ## Try a part in the simulator
 
@@ -13,9 +13,9 @@ Open the extracted `index.html` to try the simulation without a controller. In a
 
 ## Make the display your own
 
-Trace X from the read-only symbol in `PLC_PRG.st` to the address in `project.toml`, then the `mill/Xmm` binding in `views/overview.json`. This JSON is the gateway view for access and tag bindings. The custom panel lives in [runtime-web/src/cnc](https://github.com/sergiogallegos/OpenWebHMI/tree/main/apps/runtime-web/src/cnc). The Viewer in main.tsx subscribes through GatewayClient. motion.ts rejects invalid frames, Console.tsx displays them and Mill.tsx projects millimeters onto the stock. controller.ts handles browser interactions only.
+Trace X from the read-only symbol in `PLC_PRG.st` to the address in `project.toml`, then the `mill/Xmm` binding in `views/overview.json`. This JSON is the gateway view for access and tag bindings. Find the matching panel source in `source/apps/runtime-web/src/cnc/` in the extracted kit or `apps/runtime-web/src/cnc/` in the checkout. The silver surfaces, selection states and key colors are defined in `orbit.css`. The Viewer in main.tsx subscribes through GatewayClient. motion.ts rejects invalid frames, Console.tsx displays them and Mill.tsx projects millimeters onto the stock. controller.ts handles browser interactions only.
 
-For a first exercise add a radius readout using `Math.hypot(frame.Xmm - 55, frame.Ymm - 40)`. Show a dash for missing data. Verify all four quadrants in motion.test.ts, then run `pnpm --dir apps/runtime-web exec vitest run src/cnc` and `pnpm --dir apps/runtime-web build:cnc`. A derived display value needs no new PLC tag. If changing the underlying profile, update the PLC, preview, independent simulator, program labels, limits and tests together.
+For a first exercise add a radius readout using `Math.hypot(frame.Xmm - 55, frame.Ymm - 40)`. Show a dash for missing data. Verify all four quadrants in motion.test.ts, then run `pnpm --dir apps/runtime-web exec vitest run src/cnc` and `pnpm --dir apps/runtime-web build:cnc`. After building the website demos, run `node scripts/check_orbit_light.ts` with Chrome installed to verify the offline preview at six screen widths and refresh the two simulator screenshots. A derived display value needs no new PLC tag. If changing the underlying profile, update the PLC, preview, independent simulator, program labels, limits and tests together.
 
 ## Build the CODESYS application
 
@@ -74,6 +74,8 @@ The connected display uses measured coordinates and estimates feed and the highl
 ## Local verification · 2026-12-22
 
 CODESYS Control Win V3 x64 3.5.22.60 ran the virtual program on an isolated Windows laptop. The OpenWebHMI driver authenticated with a Watch user over Basic256Sha256 and SignAndEncrypt after mutual certificate verification. All seven sample NodeIds matched this instance. The driver observed Parts advance from 33 to 34. The gateway Viewer showed N30 at X53.979 Y64.979 Z−2.000, 6,000 rpm and 34 completed parts. This test used no servos, physical I/O or PLC writes. The loss-of-source check used the independent OPC UA simulator.
+
+The Control Win capture below shows the earlier dark panel. The silver panel shares the same read-only mapping.
 
 ![OpenWebHMI Viewer during the Control Win test](https://openwebhmi.com/screenshots/cnc-codesys.png)
 

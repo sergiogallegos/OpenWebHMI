@@ -44,8 +44,8 @@ export function Mill({ frame, radius, top, dry, coolant, reverse }: MillProps) {
             "#374654",
           ],
           brass: ["#99530b", "#ffda74", "#fff5b5", "#bd7409", "#f5b940"],
-          face: ["#677c8c", "#dbe4eb", "#96acbc", "#cedce5"],
-          bed: ["#1b2835", "#344451", "#18232d"],
+          face: ["#9cabb6", "#f7fafc", "#afbdc8", "#e2e9ee"],
+          bed: ["#798894", "#c8d0d7", "#778795"],
         }).map(([id, colors]) => (
           <linearGradient
             key={id}
@@ -69,8 +69,8 @@ export function Mill({ frame, radius, top, dry, coolant, reverse }: MillProps) {
           patternUnits="userSpaceOnUse"
         >
           <rect width="200" height="22" fill="url(#bed)" />
-          <rect width="200" height="3" fill="#091018" />
-          <path d="M0 3.2H200" stroke="#647887" strokeWidth=".4" />
+          <rect width="200" height="3" fill="#404d59" />
+          <path d="M0 3.2H200" stroke="#fafcff" strokeWidth=".4" />
         </pattern>
         <pattern id="grain" width="2" height=".8" patternUnits="userSpaceOnUse">
           <path d="M0 0H2" stroke="white" opacity=".2" strokeWidth=".22" />
@@ -131,7 +131,7 @@ export function Mill({ frame, radius, top, dry, coolant, reverse }: MillProps) {
             <circle
               r={radius}
               pathLength="100"
-              stroke={dry ? "#ffad32" : "#00fff0"}
+              stroke={dry ? "#8a3e00" : "#6de7ff"}
               strokeWidth="1.25"
             />
           </g>
@@ -210,18 +210,27 @@ export function Mill({ frame, radius, top, dry, coolant, reverse }: MillProps) {
         )}
       </g>
       <g transform="translate(40 309)" fontSize="12" fontWeight="700">
-        <path d="M0 0l32 -8" stroke="#ff8178" />
-        <text x="35" y="-5" fill="#ff8178">
+        <rect
+          x="-33"
+          y="-58"
+          width="86"
+          height="71"
+          rx="4"
+          fill="#f8fafc"
+          opacity=".94"
+        />
+        <path d="M0 0l32 -8" stroke="#a01e26" />
+        <text x="35" y="-5" fill="#a01e26">
           X
         </text>
-        <path d="M0 0l-17 -22" stroke="#84ebae" />
-        <text x="-25" y="-24" fill="#84ebae">
+        <path d="M0 0l-17 -22" stroke="#00653a" />
+        <text x="-25" y="-24" fill="#00653a">
           Y
         </text>
         {!top && (
           <>
-            <path d="M0 0v-40" stroke="#63baff" />
-            <text x="-4" y="-43" fill="#63baff">
+            <path d="M0 0v-40" stroke="#004e98" />
+            <text x="-4" y="-43" fill="#004e98">
               Z
             </text>
           </>

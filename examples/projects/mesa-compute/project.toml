@@ -1,0 +1,2482 @@
+schema_version = 1
+name = "mesa-compute"
+
+[[drivers]]
+id = "mesa"
+type = "rockwell"
+[drivers.config]
+host = "127.0.0.1"
+slot = 0
+poll_rate_ms = 1000
+max_operations_per_packet = 4
+
+[[tags]]
+path = "mesa/MC01_Site_ItPower"
+driver = "mesa"
+address = "MC01_Site_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_FacilityPower"
+driver = "mesa"
+address = "MC01_Site_FacilityPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_Overhead"
+driver = "mesa"
+address = "MC01_Site_Overhead"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_PowerRatio"
+driver = "mesa"
+address = "MC01_Site_PowerRatio"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_LiquidLoad"
+driver = "mesa"
+address = "MC01_Site_LiquidLoad"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_AirLoad"
+driver = "mesa"
+address = "MC01_Site_AirLoad"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_HottestInlet"
+driver = "mesa"
+address = "MC01_Site_HottestInlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_WorstRack"
+driver = "mesa"
+address = "MC01_Site_WorstRack"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Site_PumpReserve"
+driver = "mesa"
+address = "MC01_Site_PumpReserve"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Site_CoolingMargin"
+driver = "mesa"
+address = "MC01_Site_CoolingMargin"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_ActiveAlarms"
+driver = "mesa"
+address = "MC01_Site_ActiveAlarms"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_UnackedAlarms"
+driver = "mesa"
+address = "MC01_Site_UnackedAlarms"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Site_StalePoints"
+driver = "mesa"
+address = "MC01_Site_StalePoints"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Meters_Cooling"
+driver = "mesa"
+address = "MC01_Meters_Cooling"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Meters_Other"
+driver = "mesa"
+address = "MC01_Meters_Other"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Meters_ElectricalLosses"
+driver = "mesa"
+address = "MC01_Meters_ElectricalLosses"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Meters_ItEnergy"
+driver = "mesa"
+address = "MC01_Meters_ItEnergy"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Meters_FacilityEnergy"
+driver = "mesa"
+address = "MC01_Meters_FacilityEnergy"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Meters_WaterUsed"
+driver = "mesa"
+address = "MC01_Meters_WaterUsed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Meters_MakeupFlow"
+driver = "mesa"
+address = "MC01_Meters_MakeupFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Weather_DryBulb"
+driver = "mesa"
+address = "MC01_Weather_DryBulb"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Weather_Humidity"
+driver = "mesa"
+address = "MC01_Weather_Humidity"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_Supply"
+driver = "mesa"
+address = "MC01_FWS_Supply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_Return"
+driver = "mesa"
+address = "MC01_FWS_Return"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_Flow"
+driver = "mesa"
+address = "MC01_FWS_Flow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DeltaP"
+driver = "mesa"
+address = "MC01_FWS_DeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DeltaPSet"
+driver = "mesa"
+address = "MC01_FWS_DeltaPSet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_TempSet"
+driver = "mesa"
+address = "MC01_FWS_TempSet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_AvailableCapacity"
+driver = "mesa"
+address = "MC01_FWS_AvailableCapacity"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_RejectedHeat"
+driver = "mesa"
+address = "MC01_FWS_RejectedHeat"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_HeaderLeak"
+driver = "mesa"
+address = "MC01_FWS_HeaderLeak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_Mode"
+driver = "mesa"
+address = "MC01_FWS_P01_Mode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_Role"
+driver = "mesa"
+address = "MC01_FWS_P01_Role"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_RunRequest"
+driver = "mesa"
+address = "MC01_FWS_P01_RunRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_RunProof"
+driver = "mesa"
+address = "MC01_FWS_P01_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_Available"
+driver = "mesa"
+address = "MC01_FWS_P01_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_Trip"
+driver = "mesa"
+address = "MC01_FWS_P01_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_Speed"
+driver = "mesa"
+address = "MC01_FWS_P01_Speed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_Flow"
+driver = "mesa"
+address = "MC01_FWS_P01_Flow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_Power"
+driver = "mesa"
+address = "MC01_FWS_P01_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_RunHours"
+driver = "mesa"
+address = "MC01_FWS_P01_RunHours"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P01_Maintenance"
+driver = "mesa"
+address = "MC01_FWS_P01_Maintenance"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_RunProof"
+driver = "mesa"
+address = "MC01_FWS_DC01_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_Available"
+driver = "mesa"
+address = "MC01_FWS_DC01_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_Trip"
+driver = "mesa"
+address = "MC01_FWS_DC01_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_FanSpeed"
+driver = "mesa"
+address = "MC01_FWS_DC01_FanSpeed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_Power"
+driver = "mesa"
+address = "MC01_FWS_DC01_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_Heat"
+driver = "mesa"
+address = "MC01_FWS_DC01_Heat"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_AirIn"
+driver = "mesa"
+address = "MC01_FWS_DC01_AirIn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_WaterOut"
+driver = "mesa"
+address = "MC01_FWS_DC01_WaterOut"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC01_Capacity"
+driver = "mesa"
+address = "MC01_FWS_DC01_Capacity"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_Mode"
+driver = "mesa"
+address = "MC01_FWS_P02_Mode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_Role"
+driver = "mesa"
+address = "MC01_FWS_P02_Role"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_RunRequest"
+driver = "mesa"
+address = "MC01_FWS_P02_RunRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_RunProof"
+driver = "mesa"
+address = "MC01_FWS_P02_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_Available"
+driver = "mesa"
+address = "MC01_FWS_P02_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_Trip"
+driver = "mesa"
+address = "MC01_FWS_P02_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_Speed"
+driver = "mesa"
+address = "MC01_FWS_P02_Speed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_Flow"
+driver = "mesa"
+address = "MC01_FWS_P02_Flow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_Power"
+driver = "mesa"
+address = "MC01_FWS_P02_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_RunHours"
+driver = "mesa"
+address = "MC01_FWS_P02_RunHours"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P02_Maintenance"
+driver = "mesa"
+address = "MC01_FWS_P02_Maintenance"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_RunProof"
+driver = "mesa"
+address = "MC01_FWS_DC02_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_Available"
+driver = "mesa"
+address = "MC01_FWS_DC02_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_Trip"
+driver = "mesa"
+address = "MC01_FWS_DC02_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_FanSpeed"
+driver = "mesa"
+address = "MC01_FWS_DC02_FanSpeed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_Power"
+driver = "mesa"
+address = "MC01_FWS_DC02_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_Heat"
+driver = "mesa"
+address = "MC01_FWS_DC02_Heat"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_AirIn"
+driver = "mesa"
+address = "MC01_FWS_DC02_AirIn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_WaterOut"
+driver = "mesa"
+address = "MC01_FWS_DC02_WaterOut"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC02_Capacity"
+driver = "mesa"
+address = "MC01_FWS_DC02_Capacity"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_Mode"
+driver = "mesa"
+address = "MC01_FWS_P03_Mode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_Role"
+driver = "mesa"
+address = "MC01_FWS_P03_Role"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_RunRequest"
+driver = "mesa"
+address = "MC01_FWS_P03_RunRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_RunProof"
+driver = "mesa"
+address = "MC01_FWS_P03_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_Available"
+driver = "mesa"
+address = "MC01_FWS_P03_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_Trip"
+driver = "mesa"
+address = "MC01_FWS_P03_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_Speed"
+driver = "mesa"
+address = "MC01_FWS_P03_Speed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_Flow"
+driver = "mesa"
+address = "MC01_FWS_P03_Flow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_Power"
+driver = "mesa"
+address = "MC01_FWS_P03_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_RunHours"
+driver = "mesa"
+address = "MC01_FWS_P03_RunHours"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_P03_Maintenance"
+driver = "mesa"
+address = "MC01_FWS_P03_Maintenance"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_RunProof"
+driver = "mesa"
+address = "MC01_FWS_DC03_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_Available"
+driver = "mesa"
+address = "MC01_FWS_DC03_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_Trip"
+driver = "mesa"
+address = "MC01_FWS_DC03_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_FanSpeed"
+driver = "mesa"
+address = "MC01_FWS_DC03_FanSpeed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_Power"
+driver = "mesa"
+address = "MC01_FWS_DC03_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_Heat"
+driver = "mesa"
+address = "MC01_FWS_DC03_Heat"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_AirIn"
+driver = "mesa"
+address = "MC01_FWS_DC03_AirIn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_WaterOut"
+driver = "mesa"
+address = "MC01_FWS_DC03_WaterOut"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_FWS_DC03_Capacity"
+driver = "mesa"
+address = "MC01_FWS_DC03_Capacity"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_ItPower"
+driver = "mesa"
+address = "MC01_H01_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_HottestInlet"
+driver = "mesa"
+address = "MC01_H01_HottestInlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_LiquidLoad"
+driver = "mesa"
+address = "MC01_H01_LiquidLoad"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_AirLoad"
+driver = "mesa"
+address = "MC01_H01_AirLoad"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Telemetry"
+driver = "mesa"
+address = "MC01_H01_Telemetry"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_FwsIn"
+driver = "mesa"
+address = "MC01_H01_CDU_FwsIn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_FwsOut"
+driver = "mesa"
+address = "MC01_H01_CDU_FwsOut"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_FwsFlow"
+driver = "mesa"
+address = "MC01_H01_CDU_FwsFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_TcsSupply"
+driver = "mesa"
+address = "MC01_H01_CDU_TcsSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_TcsReturn"
+driver = "mesa"
+address = "MC01_H01_CDU_TcsReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_TcsFlow"
+driver = "mesa"
+address = "MC01_H01_CDU_TcsFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_TcsDeltaP"
+driver = "mesa"
+address = "MC01_H01_CDU_TcsDeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_FilterDeltaP"
+driver = "mesa"
+address = "MC01_H01_CDU_FilterDeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_ValveRequest"
+driver = "mesa"
+address = "MC01_H01_CDU_ValveRequest"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_ValveFeedback"
+driver = "mesa"
+address = "MC01_H01_CDU_ValveFeedback"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_PumpA"
+driver = "mesa"
+address = "MC01_H01_CDU_PumpA"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_PumpB"
+driver = "mesa"
+address = "MC01_H01_CDU_PumpB"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_PumpTrip"
+driver = "mesa"
+address = "MC01_H01_CDU_PumpTrip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_Leak"
+driver = "mesa"
+address = "MC01_H01_CDU_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_Heat"
+driver = "mesa"
+address = "MC01_H01_CDU_Heat"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_Power"
+driver = "mesa"
+address = "MC01_H01_CDU_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_CDU_Mode"
+driver = "mesa"
+address = "MC01_H01_CDU_Mode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_Air_Supply"
+driver = "mesa"
+address = "MC01_H01_Air_Supply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_Return"
+driver = "mesa"
+address = "MC01_H01_Air_Return"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_Humidity"
+driver = "mesa"
+address = "MC01_H01_Air_Humidity"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_DewPoint"
+driver = "mesa"
+address = "MC01_H01_Air_DewPoint"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_AisleDeltaP"
+driver = "mesa"
+address = "MC01_H01_Air_AisleDeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_AirFlow"
+driver = "mesa"
+address = "MC01_H01_Air_AirFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_FanSpeed"
+driver = "mesa"
+address = "MC01_H01_Air_FanSpeed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_FanProof"
+driver = "mesa"
+address = "MC01_H01_Air_FanProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_Air_Valve"
+driver = "mesa"
+address = "MC01_H01_Air_Valve"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_FilterDeltaP"
+driver = "mesa"
+address = "MC01_H01_Air_FilterDeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_Power"
+driver = "mesa"
+address = "MC01_H01_Air_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_Air_Trip"
+driver = "mesa"
+address = "MC01_H01_Air_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_R01_ItPower"
+driver = "mesa"
+address = "MC01_H01_R01_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R01_FeedA"
+driver = "mesa"
+address = "MC01_H01_R01_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R01_FeedB"
+driver = "mesa"
+address = "MC01_H01_R01_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R01_Inlet"
+driver = "mesa"
+address = "MC01_H01_R01_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R01_Outlet"
+driver = "mesa"
+address = "MC01_H01_R01_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R01_LiquidSupply"
+driver = "mesa"
+address = "MC01_H01_R01_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R01_LiquidReturn"
+driver = "mesa"
+address = "MC01_H01_R01_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R01_CoolantFlow"
+driver = "mesa"
+address = "MC01_H01_R01_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R01_Leak"
+driver = "mesa"
+address = "MC01_H01_R01_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_R02_ItPower"
+driver = "mesa"
+address = "MC01_H01_R02_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R02_FeedA"
+driver = "mesa"
+address = "MC01_H01_R02_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R02_FeedB"
+driver = "mesa"
+address = "MC01_H01_R02_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R02_Inlet"
+driver = "mesa"
+address = "MC01_H01_R02_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R02_Outlet"
+driver = "mesa"
+address = "MC01_H01_R02_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R02_LiquidSupply"
+driver = "mesa"
+address = "MC01_H01_R02_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R02_LiquidReturn"
+driver = "mesa"
+address = "MC01_H01_R02_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R02_CoolantFlow"
+driver = "mesa"
+address = "MC01_H01_R02_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R02_Leak"
+driver = "mesa"
+address = "MC01_H01_R02_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_R03_ItPower"
+driver = "mesa"
+address = "MC01_H01_R03_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R03_FeedA"
+driver = "mesa"
+address = "MC01_H01_R03_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R03_FeedB"
+driver = "mesa"
+address = "MC01_H01_R03_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R03_Inlet"
+driver = "mesa"
+address = "MC01_H01_R03_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R03_Outlet"
+driver = "mesa"
+address = "MC01_H01_R03_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R03_LiquidSupply"
+driver = "mesa"
+address = "MC01_H01_R03_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R03_LiquidReturn"
+driver = "mesa"
+address = "MC01_H01_R03_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R03_CoolantFlow"
+driver = "mesa"
+address = "MC01_H01_R03_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R03_Leak"
+driver = "mesa"
+address = "MC01_H01_R03_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_R04_ItPower"
+driver = "mesa"
+address = "MC01_H01_R04_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R04_FeedA"
+driver = "mesa"
+address = "MC01_H01_R04_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R04_FeedB"
+driver = "mesa"
+address = "MC01_H01_R04_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R04_Inlet"
+driver = "mesa"
+address = "MC01_H01_R04_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R04_Outlet"
+driver = "mesa"
+address = "MC01_H01_R04_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R04_LiquidSupply"
+driver = "mesa"
+address = "MC01_H01_R04_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R04_LiquidReturn"
+driver = "mesa"
+address = "MC01_H01_R04_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R04_CoolantFlow"
+driver = "mesa"
+address = "MC01_H01_R04_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R04_Leak"
+driver = "mesa"
+address = "MC01_H01_R04_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_R05_ItPower"
+driver = "mesa"
+address = "MC01_H01_R05_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R05_FeedA"
+driver = "mesa"
+address = "MC01_H01_R05_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R05_FeedB"
+driver = "mesa"
+address = "MC01_H01_R05_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R05_Inlet"
+driver = "mesa"
+address = "MC01_H01_R05_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R05_Outlet"
+driver = "mesa"
+address = "MC01_H01_R05_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R05_LiquidSupply"
+driver = "mesa"
+address = "MC01_H01_R05_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R05_LiquidReturn"
+driver = "mesa"
+address = "MC01_H01_R05_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R05_CoolantFlow"
+driver = "mesa"
+address = "MC01_H01_R05_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R05_Leak"
+driver = "mesa"
+address = "MC01_H01_R05_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_R06_ItPower"
+driver = "mesa"
+address = "MC01_H01_R06_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R06_FeedA"
+driver = "mesa"
+address = "MC01_H01_R06_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R06_FeedB"
+driver = "mesa"
+address = "MC01_H01_R06_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R06_Inlet"
+driver = "mesa"
+address = "MC01_H01_R06_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R06_Outlet"
+driver = "mesa"
+address = "MC01_H01_R06_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R06_LiquidSupply"
+driver = "mesa"
+address = "MC01_H01_R06_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R06_LiquidReturn"
+driver = "mesa"
+address = "MC01_H01_R06_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R06_CoolantFlow"
+driver = "mesa"
+address = "MC01_H01_R06_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R06_Leak"
+driver = "mesa"
+address = "MC01_H01_R06_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_R07_ItPower"
+driver = "mesa"
+address = "MC01_H01_R07_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R07_FeedA"
+driver = "mesa"
+address = "MC01_H01_R07_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R07_FeedB"
+driver = "mesa"
+address = "MC01_H01_R07_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R07_Inlet"
+driver = "mesa"
+address = "MC01_H01_R07_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R07_Outlet"
+driver = "mesa"
+address = "MC01_H01_R07_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R07_LiquidSupply"
+driver = "mesa"
+address = "MC01_H01_R07_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R07_LiquidReturn"
+driver = "mesa"
+address = "MC01_H01_R07_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R07_CoolantFlow"
+driver = "mesa"
+address = "MC01_H01_R07_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R07_Leak"
+driver = "mesa"
+address = "MC01_H01_R07_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H01_R08_ItPower"
+driver = "mesa"
+address = "MC01_H01_R08_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R08_FeedA"
+driver = "mesa"
+address = "MC01_H01_R08_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R08_FeedB"
+driver = "mesa"
+address = "MC01_H01_R08_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R08_Inlet"
+driver = "mesa"
+address = "MC01_H01_R08_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R08_Outlet"
+driver = "mesa"
+address = "MC01_H01_R08_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R08_LiquidSupply"
+driver = "mesa"
+address = "MC01_H01_R08_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R08_LiquidReturn"
+driver = "mesa"
+address = "MC01_H01_R08_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R08_CoolantFlow"
+driver = "mesa"
+address = "MC01_H01_R08_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H01_R08_Leak"
+driver = "mesa"
+address = "MC01_H01_R08_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_ItPower"
+driver = "mesa"
+address = "MC01_H02_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_HottestInlet"
+driver = "mesa"
+address = "MC01_H02_HottestInlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_LiquidLoad"
+driver = "mesa"
+address = "MC01_H02_LiquidLoad"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_AirLoad"
+driver = "mesa"
+address = "MC01_H02_AirLoad"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Telemetry"
+driver = "mesa"
+address = "MC01_H02_Telemetry"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_FwsIn"
+driver = "mesa"
+address = "MC01_H02_CDU_FwsIn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_FwsOut"
+driver = "mesa"
+address = "MC01_H02_CDU_FwsOut"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_FwsFlow"
+driver = "mesa"
+address = "MC01_H02_CDU_FwsFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_TcsSupply"
+driver = "mesa"
+address = "MC01_H02_CDU_TcsSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_TcsReturn"
+driver = "mesa"
+address = "MC01_H02_CDU_TcsReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_TcsFlow"
+driver = "mesa"
+address = "MC01_H02_CDU_TcsFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_TcsDeltaP"
+driver = "mesa"
+address = "MC01_H02_CDU_TcsDeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_FilterDeltaP"
+driver = "mesa"
+address = "MC01_H02_CDU_FilterDeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_ValveRequest"
+driver = "mesa"
+address = "MC01_H02_CDU_ValveRequest"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_ValveFeedback"
+driver = "mesa"
+address = "MC01_H02_CDU_ValveFeedback"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_PumpA"
+driver = "mesa"
+address = "MC01_H02_CDU_PumpA"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_PumpB"
+driver = "mesa"
+address = "MC01_H02_CDU_PumpB"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_PumpTrip"
+driver = "mesa"
+address = "MC01_H02_CDU_PumpTrip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_Leak"
+driver = "mesa"
+address = "MC01_H02_CDU_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_Heat"
+driver = "mesa"
+address = "MC01_H02_CDU_Heat"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_Power"
+driver = "mesa"
+address = "MC01_H02_CDU_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_CDU_Mode"
+driver = "mesa"
+address = "MC01_H02_CDU_Mode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_Air_Supply"
+driver = "mesa"
+address = "MC01_H02_Air_Supply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_Return"
+driver = "mesa"
+address = "MC01_H02_Air_Return"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_Humidity"
+driver = "mesa"
+address = "MC01_H02_Air_Humidity"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_DewPoint"
+driver = "mesa"
+address = "MC01_H02_Air_DewPoint"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_AisleDeltaP"
+driver = "mesa"
+address = "MC01_H02_Air_AisleDeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_AirFlow"
+driver = "mesa"
+address = "MC01_H02_Air_AirFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_FanSpeed"
+driver = "mesa"
+address = "MC01_H02_Air_FanSpeed"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_FanProof"
+driver = "mesa"
+address = "MC01_H02_Air_FanProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_Air_Valve"
+driver = "mesa"
+address = "MC01_H02_Air_Valve"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_FilterDeltaP"
+driver = "mesa"
+address = "MC01_H02_Air_FilterDeltaP"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_Power"
+driver = "mesa"
+address = "MC01_H02_Air_Power"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_Air_Trip"
+driver = "mesa"
+address = "MC01_H02_Air_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_R01_ItPower"
+driver = "mesa"
+address = "MC01_H02_R01_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R01_FeedA"
+driver = "mesa"
+address = "MC01_H02_R01_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R01_FeedB"
+driver = "mesa"
+address = "MC01_H02_R01_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R01_Inlet"
+driver = "mesa"
+address = "MC01_H02_R01_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R01_Outlet"
+driver = "mesa"
+address = "MC01_H02_R01_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R01_LiquidSupply"
+driver = "mesa"
+address = "MC01_H02_R01_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R01_LiquidReturn"
+driver = "mesa"
+address = "MC01_H02_R01_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R01_CoolantFlow"
+driver = "mesa"
+address = "MC01_H02_R01_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R01_Leak"
+driver = "mesa"
+address = "MC01_H02_R01_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_R02_ItPower"
+driver = "mesa"
+address = "MC01_H02_R02_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R02_FeedA"
+driver = "mesa"
+address = "MC01_H02_R02_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R02_FeedB"
+driver = "mesa"
+address = "MC01_H02_R02_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R02_Inlet"
+driver = "mesa"
+address = "MC01_H02_R02_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R02_Outlet"
+driver = "mesa"
+address = "MC01_H02_R02_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R02_LiquidSupply"
+driver = "mesa"
+address = "MC01_H02_R02_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R02_LiquidReturn"
+driver = "mesa"
+address = "MC01_H02_R02_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R02_CoolantFlow"
+driver = "mesa"
+address = "MC01_H02_R02_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R02_Leak"
+driver = "mesa"
+address = "MC01_H02_R02_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_R03_ItPower"
+driver = "mesa"
+address = "MC01_H02_R03_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R03_FeedA"
+driver = "mesa"
+address = "MC01_H02_R03_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R03_FeedB"
+driver = "mesa"
+address = "MC01_H02_R03_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R03_Inlet"
+driver = "mesa"
+address = "MC01_H02_R03_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R03_Outlet"
+driver = "mesa"
+address = "MC01_H02_R03_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R03_LiquidSupply"
+driver = "mesa"
+address = "MC01_H02_R03_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R03_LiquidReturn"
+driver = "mesa"
+address = "MC01_H02_R03_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R03_CoolantFlow"
+driver = "mesa"
+address = "MC01_H02_R03_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R03_Leak"
+driver = "mesa"
+address = "MC01_H02_R03_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_R04_ItPower"
+driver = "mesa"
+address = "MC01_H02_R04_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R04_FeedA"
+driver = "mesa"
+address = "MC01_H02_R04_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R04_FeedB"
+driver = "mesa"
+address = "MC01_H02_R04_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R04_Inlet"
+driver = "mesa"
+address = "MC01_H02_R04_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R04_Outlet"
+driver = "mesa"
+address = "MC01_H02_R04_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R04_LiquidSupply"
+driver = "mesa"
+address = "MC01_H02_R04_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R04_LiquidReturn"
+driver = "mesa"
+address = "MC01_H02_R04_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R04_CoolantFlow"
+driver = "mesa"
+address = "MC01_H02_R04_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R04_Leak"
+driver = "mesa"
+address = "MC01_H02_R04_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_R05_ItPower"
+driver = "mesa"
+address = "MC01_H02_R05_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R05_FeedA"
+driver = "mesa"
+address = "MC01_H02_R05_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R05_FeedB"
+driver = "mesa"
+address = "MC01_H02_R05_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R05_Inlet"
+driver = "mesa"
+address = "MC01_H02_R05_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R05_Outlet"
+driver = "mesa"
+address = "MC01_H02_R05_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R05_LiquidSupply"
+driver = "mesa"
+address = "MC01_H02_R05_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R05_LiquidReturn"
+driver = "mesa"
+address = "MC01_H02_R05_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R05_CoolantFlow"
+driver = "mesa"
+address = "MC01_H02_R05_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R05_Leak"
+driver = "mesa"
+address = "MC01_H02_R05_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_R06_ItPower"
+driver = "mesa"
+address = "MC01_H02_R06_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R06_FeedA"
+driver = "mesa"
+address = "MC01_H02_R06_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R06_FeedB"
+driver = "mesa"
+address = "MC01_H02_R06_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R06_Inlet"
+driver = "mesa"
+address = "MC01_H02_R06_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R06_Outlet"
+driver = "mesa"
+address = "MC01_H02_R06_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R06_LiquidSupply"
+driver = "mesa"
+address = "MC01_H02_R06_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R06_LiquidReturn"
+driver = "mesa"
+address = "MC01_H02_R06_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R06_CoolantFlow"
+driver = "mesa"
+address = "MC01_H02_R06_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R06_Leak"
+driver = "mesa"
+address = "MC01_H02_R06_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_R07_ItPower"
+driver = "mesa"
+address = "MC01_H02_R07_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R07_FeedA"
+driver = "mesa"
+address = "MC01_H02_R07_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R07_FeedB"
+driver = "mesa"
+address = "MC01_H02_R07_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R07_Inlet"
+driver = "mesa"
+address = "MC01_H02_R07_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R07_Outlet"
+driver = "mesa"
+address = "MC01_H02_R07_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R07_LiquidSupply"
+driver = "mesa"
+address = "MC01_H02_R07_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R07_LiquidReturn"
+driver = "mesa"
+address = "MC01_H02_R07_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R07_CoolantFlow"
+driver = "mesa"
+address = "MC01_H02_R07_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R07_Leak"
+driver = "mesa"
+address = "MC01_H02_R07_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_H02_R08_ItPower"
+driver = "mesa"
+address = "MC01_H02_R08_ItPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R08_FeedA"
+driver = "mesa"
+address = "MC01_H02_R08_FeedA"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R08_FeedB"
+driver = "mesa"
+address = "MC01_H02_R08_FeedB"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R08_Inlet"
+driver = "mesa"
+address = "MC01_H02_R08_Inlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R08_Outlet"
+driver = "mesa"
+address = "MC01_H02_R08_Outlet"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R08_LiquidSupply"
+driver = "mesa"
+address = "MC01_H02_R08_LiquidSupply"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R08_LiquidReturn"
+driver = "mesa"
+address = "MC01_H02_R08_LiquidReturn"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R08_CoolantFlow"
+driver = "mesa"
+address = "MC01_H02_R08_CoolantFlow"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_H02_R08_Leak"
+driver = "mesa"
+address = "MC01_H02_R08_Leak"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_A_Utility"
+driver = "mesa"
+address = "MC01_Power_A_Utility"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_A_Source"
+driver = "mesa"
+address = "MC01_Power_A_Source"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_A_Bus"
+driver = "mesa"
+address = "MC01_Power_A_Bus"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_A_BusVoltage"
+driver = "mesa"
+address = "MC01_Power_A_BusVoltage"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_A_Frequency"
+driver = "mesa"
+address = "MC01_Power_A_Frequency"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_A_Breaker"
+driver = "mesa"
+address = "MC01_Power_A_Breaker"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_A_Generator"
+driver = "mesa"
+address = "MC01_Power_A_Generator"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_A_GeneratorPower"
+driver = "mesa"
+address = "MC01_Power_A_GeneratorPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_A_UpsMode"
+driver = "mesa"
+address = "MC01_Power_A_UpsMode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_A_Battery"
+driver = "mesa"
+address = "MC01_Power_A_Battery"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_A_UpsOutput"
+driver = "mesa"
+address = "MC01_Power_A_UpsOutput"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_A_UpsLoad"
+driver = "mesa"
+address = "MC01_Power_A_UpsLoad"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_A_PduOutput"
+driver = "mesa"
+address = "MC01_Power_A_PduOutput"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_A_PathAvailable"
+driver = "mesa"
+address = "MC01_Power_A_PathAvailable"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_A_PowerFactor"
+driver = "mesa"
+address = "MC01_Power_A_PowerFactor"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_B_Utility"
+driver = "mesa"
+address = "MC01_Power_B_Utility"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_B_Source"
+driver = "mesa"
+address = "MC01_Power_B_Source"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_B_Bus"
+driver = "mesa"
+address = "MC01_Power_B_Bus"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_B_BusVoltage"
+driver = "mesa"
+address = "MC01_Power_B_BusVoltage"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_B_Frequency"
+driver = "mesa"
+address = "MC01_Power_B_Frequency"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_B_Breaker"
+driver = "mesa"
+address = "MC01_Power_B_Breaker"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_B_Generator"
+driver = "mesa"
+address = "MC01_Power_B_Generator"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_B_GeneratorPower"
+driver = "mesa"
+address = "MC01_Power_B_GeneratorPower"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_B_UpsMode"
+driver = "mesa"
+address = "MC01_Power_B_UpsMode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_B_Battery"
+driver = "mesa"
+address = "MC01_Power_B_Battery"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_B_UpsOutput"
+driver = "mesa"
+address = "MC01_Power_B_UpsOutput"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_B_UpsLoad"
+driver = "mesa"
+address = "MC01_Power_B_UpsLoad"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_B_PduOutput"
+driver = "mesa"
+address = "MC01_Power_B_PduOutput"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Power_B_PathAvailable"
+driver = "mesa"
+address = "MC01_Power_B_PathAvailable"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Power_B_PowerFactor"
+driver = "mesa"
+address = "MC01_Power_B_PowerFactor"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_BMS_Status"
+driver = "mesa"
+address = "MC01_Comms_BMS_Status"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Comms_BMS_Age"
+driver = "mesa"
+address = "MC01_Comms_BMS_Age"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_BMS_Latency"
+driver = "mesa"
+address = "MC01_Comms_BMS_Latency"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_BMS_Reconnects"
+driver = "mesa"
+address = "MC01_Comms_BMS_Reconnects"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_CDU_Status"
+driver = "mesa"
+address = "MC01_Comms_CDU_Status"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Comms_CDU_Age"
+driver = "mesa"
+address = "MC01_Comms_CDU_Age"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_CDU_Latency"
+driver = "mesa"
+address = "MC01_Comms_CDU_Latency"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_CDU_Reconnects"
+driver = "mesa"
+address = "MC01_Comms_CDU_Reconnects"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_EPMS_Status"
+driver = "mesa"
+address = "MC01_Comms_EPMS_Status"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Comms_EPMS_Age"
+driver = "mesa"
+address = "MC01_Comms_EPMS_Age"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_EPMS_Latency"
+driver = "mesa"
+address = "MC01_Comms_EPMS_Latency"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_EPMS_Reconnects"
+driver = "mesa"
+address = "MC01_Comms_EPMS_Reconnects"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_RACK_Status"
+driver = "mesa"
+address = "MC01_Comms_RACK_Status"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Comms_RACK_Age"
+driver = "mesa"
+address = "MC01_Comms_RACK_Age"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_RACK_Latency"
+driver = "mesa"
+address = "MC01_Comms_RACK_Latency"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_RACK_Reconnects"
+driver = "mesa"
+address = "MC01_Comms_RACK_Reconnects"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_METER_Status"
+driver = "mesa"
+address = "MC01_Comms_METER_Status"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "mesa/MC01_Comms_METER_Age"
+driver = "mesa"
+address = "MC01_Comms_METER_Age"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_METER_Latency"
+driver = "mesa"
+address = "MC01_Comms_METER_Latency"
+[tags.history]
+rate_ms = 5000
+
+[[tags]]
+path = "mesa/MC01_Comms_METER_Reconnects"
+driver = "mesa"
+address = "MC01_Comms_METER_Reconnects"
+[tags.history]
+rate_ms = 5000

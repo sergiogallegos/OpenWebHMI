@@ -1,0 +1,118 @@
+{
+  "tags": {
+    "Batch.Done": "luma/Batch_Done",
+    "Batch.Held": "luma/Batch_Held",
+    "Batch.LogicalTime": "luma/Batch_LogicalTime",
+    "Batch.Operation": "luma/Batch_Operation",
+    "Batch.Phase": "luma/Batch_Phase",
+    "Batch.Procedure": "luma/Batch_Procedure",
+    "Batch.Progress": "luma/Batch_Progress",
+    "Batch.Reason": "luma/Batch_Reason",
+    "Batch.State": "luma/Batch_State",
+    "Batch.UnitProcedure": "luma/Batch_UnitProcedure",
+    "Blend.Available": "luma/Blend_Available",
+    "Blend.Busy": "luma/Blend_Busy",
+    "Blend.Load": "luma/Blend_Load",
+    "Blend.MixProof": "luma/Blend_MixProof",
+    "Blend.TransferProof": "luma/Blend_TransferProof",
+    "Blend.TransferTotal": "luma/Blend_TransferTotal",
+    "Blend.Unit": "luma/Blend_Unit",
+    "Checks.Clearance": "luma/Checks_Clearance",
+    "Checks.Deviation": "luma/Checks_Deviation",
+    "Checks.EquipmentReady": "luma/Checks_EquipmentReady",
+    "Checks.MaterialMatch": "luma/Checks_MaterialMatch",
+    "Checks.RevisionMatch": "luma/Checks_RevisionMatch",
+    "MES.DuplicateReceipts": "luma/MES_DuplicateReceipts",
+    "MES.LastAck": "luma/MES_LastAck",
+    "MES.LinkUp": "luma/MES_LinkUp",
+    "MES.QueueDepth": "luma/MES_QueueDepth",
+    "MES.Received": "luma/MES_Received",
+    "MES.RecordState": "luma/MES_RecordState",
+    "MES.Retries": "luma/MES_Retries",
+    "MES.SentComplete": "luma/MES_SentComplete",
+    "Material.CartonLot": "luma/Material_CartonLot",
+    "Material.IssuedA": "luma/Material_IssuedA",
+    "Material.IssuedB": "luma/Material_IssuedB",
+    "Material.LotA": "luma/Material_LotA",
+    "Material.LotB": "luma/Material_LotB",
+    "Material.TotalIssued": "luma/Material_TotalIssued",
+    "Order.Batch": "luma/Order_Batch",
+    "Order.Id": "luma/Order_Id",
+    "Order.Planned": "luma/Order_Planned",
+    "Order.Product": "luma/Order_Product",
+    "Order.RecipeId": "luma/Order_RecipeId",
+    "Order.Revision": "luma/Order_Revision",
+    "Order.Status": "luma/Order_Status",
+    "Pack.Accepted": "luma/Pack_Accepted",
+    "Pack.Buffer": "luma/Pack_Buffer",
+    "Pack.Busy": "luma/Pack_Busy",
+    "Pack.InspectionValid": "luma/Pack_InspectionValid",
+    "Pack.LastCase": "luma/Pack_LastCase",
+    "Pack.LastResult": "luma/Pack_LastResult",
+    "Pack.LastSerial": "luma/Pack_LastSerial",
+    "Pack.Processed": "luma/Pack_Processed",
+    "Pack.Ready": "luma/Pack_Ready",
+    "Pack.Rejected": "luma/Pack_Rejected",
+    "Pack.Unit": "luma/Pack_Unit",
+    "Quality.Credited": "luma/Quality_Credited",
+    "Quality.Difference": "luma/Quality_Difference",
+    "Quality.Loss": "luma/Quality_Loss",
+    "Quality.Reconciled": "luma/Quality_Reconciled",
+    "Quality.ReviewRequired": "luma/Quality_ReviewRequired",
+    "Quality.Status": "luma/Quality_Status",
+    "Sim.Scenario": "luma/Sim_Scenario",
+    "Sim.Sequence": "luma/Sim_Sequence",
+    "Sim.Tick": "luma/Sim_Tick",
+    "Sim.Training": "luma/Sim_Training"
+  },
+  "orphan": [],
+  "pages": {
+    "Desk": [
+      "Batch.State",
+      "Batch.Done",
+      "Quality.Status",
+      "MES.QueueDepth",
+      "Pack.Accepted",
+      "Pack.Rejected"
+    ],
+    "Order": [
+      "Order.",
+      "Checks."
+    ],
+    "Recipe": [
+      "Batch."
+    ],
+    "Materials": [
+      "Material."
+    ],
+    "Blend": [
+      "Blend.",
+      "Pack.Buffer"
+    ],
+    "Packaging": [
+      "Pack."
+    ],
+    "Genealogy": [
+      "Material.Lot",
+      "Material.Carton"
+    ],
+    "Balance": [
+      "Quality.",
+      "Material.TotalIssued"
+    ],
+    "Quality": [
+      "Quality.",
+      "Checks."
+    ],
+    "MES": [
+      "MES."
+    ],
+    "Record": [
+      "MES.RecordState",
+      "Order.Batch"
+    ],
+    "Diagnostics": [
+      "Sim."
+    ]
+  }
+}

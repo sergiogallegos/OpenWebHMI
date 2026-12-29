@@ -511,7 +511,7 @@ export function Monitor({ frame, source, children, controls }: MonitorProps) {
         </div>
       )}
       <div className="caption">
-        OpenWebHMI　 /　 CNC Graphite{" "}
+        OpenWebHMI　 /　 Orbit 03{" "}
         <span>
           {controls
             ? "Mode changes reset the virtual cycle · No PLC writes"

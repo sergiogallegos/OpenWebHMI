@@ -1,0 +1,3568 @@
+{
+  "schema": "mesa-compute.training.v1",
+  "purpose": "Fictional simulator input. Translate into native OpenWebHMI format. No field addresses.",
+  "seed": 427,
+  "step_ms": 1000,
+  "points": [
+    {
+      "id": "MC01.Site.ItPower",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 1600,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.FacilityPower",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 1800,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.Overhead",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 200,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.PowerRatio",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "ratio",
+      "initial": 1.125,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.LiquidLoad",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 1280,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.AirLoad",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 320,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.HottestInlet",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 25,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.WorstRack",
+      "source": "derived",
+      "kind": "enum",
+      "unit": "",
+      "initial": "H02.R08",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.PumpReserve",
+      "source": "derived",
+      "kind": "enum",
+      "unit": "",
+      "initial": "N_PLUS_1",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.CoolingMargin",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 1020,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.ActiveAlarms",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "count",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.UnackedAlarms",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "count",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Site.StalePoints",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "count",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Meters.Cooling",
+      "source": "meter",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 120,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Meters.Other",
+      "source": "meter",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 40,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Meters.ElectricalLosses",
+      "source": "meter",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 40,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Meters.ItEnergy",
+      "source": "meter",
+      "kind": "float64",
+      "unit": "kWh",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Meters.FacilityEnergy",
+      "source": "meter",
+      "kind": "float64",
+      "unit": "kWh",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Meters.WaterUsed",
+      "source": "meter",
+      "kind": "float64",
+      "unit": "L",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Meters.MakeupFlow",
+      "source": "meter",
+      "kind": "float64",
+      "unit": "L/min",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Weather.DryBulb",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 15,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Weather.Humidity",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 35,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.Supply",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.Return",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.Flow",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 66.9856,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DeltaP",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kPa",
+      "initial": 135,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DeltaPSet",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kPa",
+      "initial": 135,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.TempSet",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.AvailableCapacity",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 2700,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.RejectedHeat",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 1680,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.HeaderLeak",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.Mode",
+      "source": "bms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "AUTO",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.Role",
+      "source": "bms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "LEAD",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.RunRequest",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.RunProof",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.Available",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.Trip",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.Speed",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 84,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.Flow",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 33.4928,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.Power",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 15,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.RunHours",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "h",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P01.Maintenance",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.RunProof",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.Available",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.Trip",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.FanSpeed",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 70,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.Power",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 10,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.Heat",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 560,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.AirIn",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 15,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.WaterOut",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC01.Capacity",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 900,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.Mode",
+      "source": "bms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "AUTO",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.Role",
+      "source": "bms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "LAG",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.RunRequest",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.RunProof",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.Available",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.Trip",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.Speed",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 84,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.Flow",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 33.4928,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.Power",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 15,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.RunHours",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "h",
+      "initial": 200,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P02.Maintenance",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.RunProof",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.Available",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.Trip",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.FanSpeed",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 70,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.Power",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 10,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.Heat",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 560,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.AirIn",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 15,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.WaterOut",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC02.Capacity",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 900,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.Mode",
+      "source": "bms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "AUTO",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.Role",
+      "source": "bms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "STANDBY",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.RunRequest",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.RunProof",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.Available",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.Trip",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.Speed",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.Flow",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 0.0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.Power",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.RunHours",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "h",
+      "initial": 300,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.P03.Maintenance",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.RunProof",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.Available",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.Trip",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.FanSpeed",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 70,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.Power",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 10,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.Heat",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 560,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.AirIn",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 15,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.WaterOut",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.FWS.DC03.Capacity",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 900,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.ItPower",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 800,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.HottestInlet",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.5,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.LiquidLoad",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 640,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.AirLoad",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 160,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Telemetry",
+      "source": "derived",
+      "kind": "enum",
+      "unit": "",
+      "initial": "GOOD",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.FwsIn",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.FwsOut",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.FwsFlow",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 25.5183,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.TcsSupply",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.TcsReturn",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.TcsFlow",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 19.1388,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.TcsDeltaP",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "kPa",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.FilterDeltaP",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "kPa",
+      "initial": 12,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.ValveRequest",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 55,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.ValveFeedback",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 55,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.PumpA",
+      "source": "cdu",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.PumpB",
+      "source": "cdu",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.PumpTrip",
+      "source": "cdu",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.Leak",
+      "source": "cdu",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.Heat",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 640,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.Power",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 10,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.CDU.Mode",
+      "source": "cdu",
+      "kind": "enum",
+      "unit": "",
+      "initial": "AUTO",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.Supply",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 23,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.Return",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.Humidity",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 45,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.DewPoint",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 10.4,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.AisleDeltaP",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "Pa",
+      "initial": 9,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.AirFlow",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "m3/s",
+      "initial": 12.06,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.FanSpeed",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 68,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.FanProof",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.Valve",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 40,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.FilterDeltaP",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "Pa",
+      "initial": 95,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.Power",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.Air.Trip",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 23.625,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R01.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 23.75,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R02.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 23.875,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R03.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R04.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.125,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R05.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.25,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R06.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.375,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R07.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.5,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H01.R08.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.ItPower",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 800,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.HottestInlet",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 25.0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.LiquidLoad",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 640,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.AirLoad",
+      "source": "derived",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 160,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Telemetry",
+      "source": "derived",
+      "kind": "enum",
+      "unit": "",
+      "initial": "GOOD",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.FwsIn",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.FwsOut",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.FwsFlow",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 25.5183,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.TcsSupply",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.TcsReturn",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.TcsFlow",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 19.1388,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.TcsDeltaP",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "kPa",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.FilterDeltaP",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "kPa",
+      "initial": 12,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.ValveRequest",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 55,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.ValveFeedback",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 55,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.PumpA",
+      "source": "cdu",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.PumpB",
+      "source": "cdu",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.PumpTrip",
+      "source": "cdu",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.Leak",
+      "source": "cdu",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.Heat",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 640,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.Power",
+      "source": "cdu",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 10,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.CDU.Mode",
+      "source": "cdu",
+      "kind": "enum",
+      "unit": "",
+      "initial": "AUTO",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.Supply",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 23,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.Return",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.Humidity",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 45,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.DewPoint",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 10.4,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.AisleDeltaP",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "Pa",
+      "initial": 9,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.AirFlow",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "m3/s",
+      "initial": 12.06,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.FanSpeed",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 68,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.FanProof",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.Valve",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 40,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.FilterDeltaP",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "Pa",
+      "initial": 95,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.Power",
+      "source": "bms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.Air.Trip",
+      "source": "bms",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.125,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R01.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.25,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R02.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.375,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R03.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.5,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R04.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.625,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R05.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.75,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R06.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 24.875,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R07.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.ItPower",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.FeedA",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.FeedB",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 50,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.Inlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 25.0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.Outlet",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.LiquidSupply",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 26,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.LiquidReturn",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "degC",
+      "initial": 34,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.CoolantFlow",
+      "source": "rack",
+      "kind": "float64",
+      "unit": "L/s",
+      "initial": 2.3923,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.H02.R08.Leak",
+      "source": "rack",
+      "kind": "bool",
+      "unit": "",
+      "initial": false,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.Utility",
+      "source": "epms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.Source",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "UTILITY",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.Bus",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "ENERGIZED",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.BusVoltage",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "V",
+      "initial": 480,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.Frequency",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "Hz",
+      "initial": 60,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.Breaker",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "CLOSED",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.Generator",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "READY",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.GeneratorPower",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.UpsMode",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "ONLINE",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.Battery",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.UpsOutput",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 800,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.UpsLoad",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 40,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.PduOutput",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 800,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.PathAvailable",
+      "source": "epms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.A.PowerFactor",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "ratio",
+      "initial": 0.98,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.Utility",
+      "source": "epms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.Source",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "UTILITY",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.Bus",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "ENERGIZED",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.BusVoltage",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "V",
+      "initial": 480,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.Frequency",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "Hz",
+      "initial": 60,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.Breaker",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "CLOSED",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.Generator",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "READY",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.GeneratorPower",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.UpsMode",
+      "source": "epms",
+      "kind": "enum",
+      "unit": "",
+      "initial": "ONLINE",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.Battery",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 100,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.UpsOutput",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 800,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.UpsLoad",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "%",
+      "initial": 40,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.PduOutput",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "kW",
+      "initial": 800,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.PathAvailable",
+      "source": "epms",
+      "kind": "bool",
+      "unit": "",
+      "initial": true,
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Power.B.PowerFactor",
+      "source": "epms",
+      "kind": "float64",
+      "unit": "ratio",
+      "initial": 0.98,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.BMS.Status",
+      "source": "diagnostics",
+      "kind": "enum",
+      "unit": "",
+      "initial": "GOOD",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.BMS.Age",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "s",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.BMS.Latency",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "ms",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.BMS.Reconnects",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "count",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.CDU.Status",
+      "source": "diagnostics",
+      "kind": "enum",
+      "unit": "",
+      "initial": "GOOD",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.CDU.Age",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "s",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.CDU.Latency",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "ms",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.CDU.Reconnects",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "count",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.EPMS.Status",
+      "source": "diagnostics",
+      "kind": "enum",
+      "unit": "",
+      "initial": "GOOD",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.EPMS.Age",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "s",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.EPMS.Latency",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "ms",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.EPMS.Reconnects",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "count",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.RACK.Status",
+      "source": "diagnostics",
+      "kind": "enum",
+      "unit": "",
+      "initial": "GOOD",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.RACK.Age",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "s",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.RACK.Latency",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "ms",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.RACK.Reconnects",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "count",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.METER.Status",
+      "source": "diagnostics",
+      "kind": "enum",
+      "unit": "",
+      "initial": "GOOD",
+      "period_ms": 1000,
+      "history": "change",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.METER.Age",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "s",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.METER.Latency",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "ms",
+      "initial": 20,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    },
+    {
+      "id": "MC01.Comms.METER.Reconnects",
+      "source": "diagnostics",
+      "kind": "float64",
+      "unit": "count",
+      "initial": 0,
+      "period_ms": 1000,
+      "history": "5s",
+      "access": "read"
+    }
+  ],
+  "script": [
+    {
+      "second": 0,
+      "event": "RESET_BASELINE"
+    },
+    {
+      "second": 10,
+      "event": "P01_TRIP"
+    },
+    {
+      "second": 12,
+      "event": "P03_REQUEST"
+    },
+    {
+      "second": 15,
+      "event": "P03_PROOF"
+    },
+    {
+      "second": 25,
+      "event": "RECOVERED_FLOW_CHECK"
+    },
+    {
+      "second": 40,
+      "event": "CLEAR_SIMULATED_TRIP"
+    },
+    {
+      "second": 45,
+      "event": "P01_AVAILABLE_AS_SPARE"
+    }
+  ]
+}

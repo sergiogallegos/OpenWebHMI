@@ -1,0 +1,732 @@
+{
+  "schema": "openwebhmi.luma.training.v1",
+  "kit": 8,
+  "scope": "Synthetic accounting credits and empty training cartons only. No medicinal ingredients or real process parameters.",
+  "opcua": {
+    "uri": "urn:openwebhmi:training:luma:8",
+    "url": "opc.tcp://127.0.0.1:48480/luma/",
+    "security": "NoSecurity, loopback fixture only",
+    "period_ms": 1000
+  },
+  "mes": {
+    "base": "http://127.0.0.1:18088",
+    "paths": [
+      "/v1/order",
+      "/v1/state",
+      "/v1/events",
+      "/v1/ebr",
+      "/v1/health",
+      "/v1/dispatch"
+    ]
+  },
+  "recipe": {
+    "id": "TRAIN-BLEND",
+    "revision": 3,
+    "procedure": "Make training batch",
+    "inputs": {
+      "LotA": "SIM-A17",
+      "LotB": "SIM-B23",
+      "CartonLot": "PK-04"
+    },
+    "target": 100,
+    "unit": "training item",
+    "per_item_credits": 10,
+    "reject_items": [
+      7,
+      28,
+      54,
+      90
+    ],
+    "phases": [
+      {
+        "name": "VERIFY",
+        "start": 0,
+        "unit_procedure": "Preparation",
+        "operation": "Check prerequisites",
+        "unit": "BLD01"
+      },
+      {
+        "name": "ISSUE",
+        "start": 10,
+        "unit_procedure": "Preparation",
+        "operation": "Allocate materials",
+        "unit": "BLD01"
+      },
+      {
+        "name": "BLEND",
+        "start": 20,
+        "unit_procedure": "Preparation",
+        "operation": "Combine virtual lots",
+        "unit": "BLD01"
+      },
+      {
+        "name": "TRANSFER",
+        "start": 30,
+        "unit_procedure": "Preparation",
+        "operation": "Move accounting units",
+        "unit": "BLD01"
+      },
+      {
+        "name": "PACK",
+        "start": 40,
+        "unit_procedure": "Packaging",
+        "operation": "Inspect and serialize",
+        "unit": "PKG01"
+      },
+      {
+        "name": "RECONCILE",
+        "start": 140,
+        "unit_procedure": "Packaging",
+        "operation": "Reconcile quantities",
+        "unit": "PKG01"
+      },
+      {
+        "name": "COMPLETE",
+        "start": 150,
+        "unit_procedure": "Closed",
+        "operation": "Record completion",
+        "unit": "NONE"
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "B00",
+      "title": "Normal batch",
+      "expected": "100 processed, 96 accepted, 4 rejected. Await review."
+    },
+    {
+      "id": "B01",
+      "title": "Wrong material scan",
+      "expected": "Observed lot does not match. Block before issuance."
+    },
+    {
+      "id": "B02",
+      "title": "Recipe revision mismatch",
+      "expected": "Order references revision 2 instead of 3. Block at dispatch."
+    },
+    {
+      "id": "B03",
+      "title": "Line clearance missing",
+      "expected": "No clearance evidence. Block before issuance."
+    },
+    {
+      "id": "B04",
+      "title": "Equipment hold",
+      "expected": "Hold at ticks 65\u201379, resume at 80 with no duplicate serial."
+    },
+    {
+      "id": "B05",
+      "title": "Inspection signal invalid",
+      "expected": "Hold at 85\u201394. Preserve counts until feedback returns."
+    },
+    {
+      "id": "B06",
+      "title": "MES offline",
+      "expected": "Pause delivery at ticks 55\u2013164 inclusive. Replay on recovery."
+    },
+    {
+      "id": "B07",
+      "title": "Lost acknowledgment",
+      "expected": "One committed item event is retried. Identical event ID counts once."
+    },
+    {
+      "id": "B08",
+      "title": "Accounting difference",
+      "expected": "Five extra virtual credits recorded on input A, unresolved difference."
+    },
+    {
+      "id": "B09",
+      "title": "Aborted run",
+      "expected": "Abort at tick 70 after 30 items. Preserve incomplete record."
+    },
+    {
+      "id": "B10",
+      "title": "Quality exception",
+      "expected": "Eight extra rejects. Require exception review."
+    },
+    {
+      "id": "B11",
+      "title": "Combined recovery",
+      "expected": "Hold at 65\u201379, offline at 55\u2013179, lose one ACK after recovery."
+    }
+  ],
+  "points": [
+    {
+      "id": "Sim.Tick",
+      "node": 8001,
+      "type": "Int32",
+      "unit": "s",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Sim.Tick"
+    },
+    {
+      "id": "Sim.Sequence",
+      "node": 8002,
+      "type": "Int32",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Sim.Sequence"
+    },
+    {
+      "id": "Sim.Scenario",
+      "node": 8003,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Sim.Scenario"
+    },
+    {
+      "id": "Sim.Training",
+      "node": 8004,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Sim.Training"
+    },
+    {
+      "id": "Order.Id",
+      "node": 8005,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Order.Id"
+    },
+    {
+      "id": "Order.Batch",
+      "node": 8006,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Order.Batch"
+    },
+    {
+      "id": "Order.Product",
+      "node": 8007,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Order.Product"
+    },
+    {
+      "id": "Order.RecipeId",
+      "node": 8008,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Order.RecipeId"
+    },
+    {
+      "id": "Order.Revision",
+      "node": 8009,
+      "type": "Int32",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Order.Revision"
+    },
+    {
+      "id": "Order.Planned",
+      "node": 8010,
+      "type": "Int32",
+      "unit": "items",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Order.Planned"
+    },
+    {
+      "id": "Order.Status",
+      "node": 8011,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Order.Status"
+    },
+    {
+      "id": "Batch.State",
+      "node": 8012,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.State"
+    },
+    {
+      "id": "Batch.Procedure",
+      "node": 8013,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.Procedure"
+    },
+    {
+      "id": "Batch.UnitProcedure",
+      "node": 8014,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.UnitProcedure"
+    },
+    {
+      "id": "Batch.Operation",
+      "node": 8015,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.Operation"
+    },
+    {
+      "id": "Batch.Phase",
+      "node": 8016,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.Phase"
+    },
+    {
+      "id": "Batch.LogicalTime",
+      "node": 8017,
+      "type": "Int32",
+      "unit": "s",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.LogicalTime"
+    },
+    {
+      "id": "Batch.Progress",
+      "node": 8018,
+      "type": "Double",
+      "unit": "pct",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.Progress"
+    },
+    {
+      "id": "Batch.Held",
+      "node": 8019,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.Held"
+    },
+    {
+      "id": "Batch.Reason",
+      "node": 8020,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.Reason"
+    },
+    {
+      "id": "Batch.Done",
+      "node": 8021,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Batch.Done"
+    },
+    {
+      "id": "Checks.Clearance",
+      "node": 8022,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Checks.Clearance"
+    },
+    {
+      "id": "Checks.MaterialMatch",
+      "node": 8023,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Checks.MaterialMatch"
+    },
+    {
+      "id": "Checks.RevisionMatch",
+      "node": 8024,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Checks.RevisionMatch"
+    },
+    {
+      "id": "Checks.EquipmentReady",
+      "node": 8025,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Checks.EquipmentReady"
+    },
+    {
+      "id": "Checks.Deviation",
+      "node": 8026,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Checks.Deviation"
+    },
+    {
+      "id": "Material.LotA",
+      "node": 8027,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Material.LotA"
+    },
+    {
+      "id": "Material.LotB",
+      "node": 8028,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Material.LotB"
+    },
+    {
+      "id": "Material.CartonLot",
+      "node": 8029,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Material.CartonLot"
+    },
+    {
+      "id": "Material.IssuedA",
+      "node": 8030,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Material.IssuedA"
+    },
+    {
+      "id": "Material.IssuedB",
+      "node": 8031,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Material.IssuedB"
+    },
+    {
+      "id": "Material.TotalIssued",
+      "node": 8032,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Material.TotalIssued"
+    },
+    {
+      "id": "Blend.Unit",
+      "node": 8033,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Blend.Unit"
+    },
+    {
+      "id": "Blend.Busy",
+      "node": 8034,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Blend.Busy"
+    },
+    {
+      "id": "Blend.Available",
+      "node": 8035,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Blend.Available"
+    },
+    {
+      "id": "Blend.Load",
+      "node": 8036,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Blend.Load"
+    },
+    {
+      "id": "Blend.MixProof",
+      "node": 8037,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Blend.MixProof"
+    },
+    {
+      "id": "Blend.TransferProof",
+      "node": 8038,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Blend.TransferProof"
+    },
+    {
+      "id": "Blend.TransferTotal",
+      "node": 8039,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Blend.TransferTotal"
+    },
+    {
+      "id": "Pack.Unit",
+      "node": 8040,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.Unit"
+    },
+    {
+      "id": "Pack.Ready",
+      "node": 8041,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.Ready"
+    },
+    {
+      "id": "Pack.Busy",
+      "node": 8042,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.Busy"
+    },
+    {
+      "id": "Pack.InspectionValid",
+      "node": 8043,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.InspectionValid"
+    },
+    {
+      "id": "Pack.Buffer",
+      "node": 8044,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.Buffer"
+    },
+    {
+      "id": "Pack.Processed",
+      "node": 8045,
+      "type": "Int32",
+      "unit": "items",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.Processed"
+    },
+    {
+      "id": "Pack.Accepted",
+      "node": 8046,
+      "type": "Int32",
+      "unit": "items",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.Accepted"
+    },
+    {
+      "id": "Pack.Rejected",
+      "node": 8047,
+      "type": "Int32",
+      "unit": "items",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.Rejected"
+    },
+    {
+      "id": "Pack.LastSerial",
+      "node": 8048,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.LastSerial"
+    },
+    {
+      "id": "Pack.LastResult",
+      "node": 8049,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.LastResult"
+    },
+    {
+      "id": "Pack.LastCase",
+      "node": 8050,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Pack.LastCase"
+    },
+    {
+      "id": "Quality.Status",
+      "node": 8051,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Quality.Status"
+    },
+    {
+      "id": "Quality.ReviewRequired",
+      "node": 8052,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Quality.ReviewRequired"
+    },
+    {
+      "id": "Quality.Loss",
+      "node": 8053,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Quality.Loss"
+    },
+    {
+      "id": "Quality.Credited",
+      "node": 8054,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Quality.Credited"
+    },
+    {
+      "id": "Quality.Difference",
+      "node": 8055,
+      "type": "Int32",
+      "unit": "credits",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Quality.Difference"
+    },
+    {
+      "id": "Quality.Reconciled",
+      "node": 8056,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "fixture",
+      "symbol": "DB_Kit08.Quality.Reconciled"
+    },
+    {
+      "id": "MES.LinkUp",
+      "node": 8057,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "MES mirror",
+      "symbol": "DB_Kit08.MES.LinkUp"
+    },
+    {
+      "id": "MES.QueueDepth",
+      "node": 8058,
+      "type": "Int32",
+      "unit": "events",
+      "access": "read",
+      "origin": "MES mirror",
+      "symbol": "DB_Kit08.MES.QueueDepth"
+    },
+    {
+      "id": "MES.Received",
+      "node": 8059,
+      "type": "Int32",
+      "unit": "events",
+      "access": "read",
+      "origin": "MES mirror",
+      "symbol": "DB_Kit08.MES.Received"
+    },
+    {
+      "id": "MES.LastAck",
+      "node": 8060,
+      "type": "Int32",
+      "unit": "",
+      "access": "read",
+      "origin": "MES mirror",
+      "symbol": "DB_Kit08.MES.LastAck"
+    },
+    {
+      "id": "MES.Retries",
+      "node": 8061,
+      "type": "Int32",
+      "unit": "",
+      "access": "read",
+      "origin": "MES mirror",
+      "symbol": "DB_Kit08.MES.Retries"
+    },
+    {
+      "id": "MES.DuplicateReceipts",
+      "node": 8062,
+      "type": "Int32",
+      "unit": "",
+      "access": "read",
+      "origin": "MES mirror",
+      "symbol": "DB_Kit08.MES.DuplicateReceipts"
+    },
+    {
+      "id": "MES.SentComplete",
+      "node": 8063,
+      "type": "Boolean",
+      "unit": "",
+      "access": "read",
+      "origin": "MES mirror",
+      "symbol": "DB_Kit08.MES.SentComplete"
+    },
+    {
+      "id": "MES.RecordState",
+      "node": 8064,
+      "type": "String",
+      "unit": "",
+      "access": "read",
+      "origin": "MES mirror",
+      "symbol": "DB_Kit08.MES.RecordState"
+    }
+  ]
+}

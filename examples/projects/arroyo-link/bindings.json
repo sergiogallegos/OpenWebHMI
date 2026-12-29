@@ -1,0 +1,95 @@
+{
+  "mapped": 153,
+  "orphan": [],
+  "local": [
+    "Health.ORG.Age",
+    "Health.ORG.QualityCode",
+    "Health.ORG.Missed",
+    "Health.BST.Age",
+    "Health.BST.QualityCode",
+    "Health.BST.Missed",
+    "Health.RCV.Age",
+    "Health.RCV.QualityCode",
+    "Health.RCV.Missed",
+    "Profile.S1.PressureDrop",
+    "Profile.S2.PressureDrop",
+    "Summary.Confidence",
+    "Summary.ActiveAlarms",
+    "Summary.Unacked",
+    "Summary.ServiceCode",
+    "Summary.Power",
+    "Summary.SpecificEnergy",
+    "Balance.Valid",
+    "Balance.Window",
+    "Balance.Coverage",
+    "Balance.Inlet",
+    "Balance.Outlet",
+    "Balance.InventoryChange",
+    "Balance.Residual",
+    "Balance.Advisory",
+    "Batch.Percent",
+    "Batch.Remaining",
+    "Batch.Eta",
+    "Batch.Front"
+  ],
+  "pages": {
+    "Overview": [
+      "ORG.Flow",
+      "BST.Flow",
+      "RCV.Flow",
+      "ORG.Meter.Total",
+      "RCV.Meter.Total",
+      "Transfer.BatchId"
+    ],
+    "Profile": [
+      "ORG.OutletPressure",
+      "SEG01.MidPressure",
+      "BST.InletPressure",
+      "BST.OutletPressure",
+      "SEG02.MidPressure",
+      "RCV.InletPressure"
+    ],
+    "Origin": [
+      "ORG."
+    ],
+    "Booster": [
+      "BST."
+    ],
+    "Receipt": [
+      "RCV."
+    ],
+    "Inventory": [
+      "ORG.TK",
+      "RCV.TK"
+    ],
+    "Batch": [
+      "Transfer."
+    ],
+    "Balance": [
+      "ORG.Meter.",
+      "RCV.Meter.",
+      "SEG01.",
+      "SEG02."
+    ],
+    "Alarms": [
+      "RCV.Meter.Valid",
+      "ORG.Meter.Valid",
+      "RCV.TK01.LevelValid"
+    ],
+    "Trends": [
+      "ORG.Flow",
+      "RCV.Meter.Rate",
+      "SEG02.Inventory"
+    ],
+    "Diagnostics": [
+      "ORG.Sequence",
+      "BST.Sequence",
+      "RCV.Sequence"
+    ],
+    "Shift": [
+      "Transfer.BatchId",
+      "Transfer.Phase",
+      "Transfer.InletTotal"
+    ]
+  }
+}

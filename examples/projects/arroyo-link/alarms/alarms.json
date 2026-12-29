@@ -1,0 +1,28 @@
+[
+  {
+    "id": "ORG-invalid",
+    "tag_path": "arroyo/K6_ORG_Meter_Valid",
+    "condition": {
+      "kind": "digital",
+      "active_when": false
+    },
+    "label": "ORG meter invalid",
+    "priority": 2,
+    "enabled": true,
+    "require_ack": false,
+    "message": "Training meter invalid"
+  },
+  {
+    "id": "RCV-invalid",
+    "tag_path": "arroyo/K6_RCV_Meter_Valid",
+    "condition": {
+      "kind": "digital",
+      "active_when": false
+    },
+    "label": "RCV meter invalid",
+    "priority": 2,
+    "enabled": true,
+    "require_ack": false,
+    "message": "Training meter invalid"
+  }
+]

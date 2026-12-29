@@ -1,0 +1,72 @@
+{
+  "mapped": 353,
+  "orphan": [],
+  "enumCodesFromZero": {
+    "Status": [
+      "GOOD",
+      "UNCERTAIN",
+      "STALE",
+      "BAD"
+    ],
+    "Telemetry": [
+      "GOOD",
+      "UNCERTAIN",
+      "STALE",
+      "BAD"
+    ],
+    "Mode": [
+      "AUTO"
+    ],
+    "Role": [
+      "LEAD",
+      "LAG",
+      "STANDBY",
+      "EXCLUDED"
+    ],
+    "WorstRack": [
+      "H01.R01",
+      "H01.R02",
+      "H01.R03",
+      "H01.R04",
+      "H01.R05",
+      "H01.R06",
+      "H01.R07",
+      "H01.R08",
+      "H02.R01",
+      "H02.R02",
+      "H02.R03",
+      "H02.R04",
+      "H02.R05",
+      "H02.R06",
+      "H02.R07",
+      "H02.R08"
+    ],
+    "PumpReserve": [
+      "N_PLUS_1",
+      "NO_SPARE",
+      "DEFICIT"
+    ],
+    "Source": [
+      "UTILITY",
+      "BATTERY"
+    ],
+    "Bus": [
+      "ENERGIZED",
+      "DEENERGIZED"
+    ],
+    "Breaker": [
+      "CLOSED",
+      "OPEN"
+    ],
+    "Generator": [
+      "READY"
+    ],
+    "UpsMode": [
+      "ONLINE",
+      "BATTERY",
+      "OFFLINE"
+    ]
+  },
+  "nativeHistory": "rate gate on received updates. Browser discrete history is change-only.",
+  "cycleSeconds": 60
+}

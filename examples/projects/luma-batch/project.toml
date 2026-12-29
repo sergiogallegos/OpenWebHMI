@@ -1,0 +1,459 @@
+schema_version = 1
+name = "luma-batch"
+[[drivers]]
+id = "luma"
+type = "opcua"
+[drivers.config]
+endpoint = "opc.tcp://127.0.0.1:0/luma/"
+security_policy = "None"
+message_security_mode = "None"
+sampling_interval_ms = 100
+pki_dir = "./luma-pki"
+
+[[tags]]
+path = "luma/Sim_Tick"
+driver = "luma"
+address = "ns=0;i=8001"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Sim_Sequence"
+driver = "luma"
+address = "ns=0;i=8002"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Sim_Scenario"
+driver = "luma"
+address = "ns=0;i=8003"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Sim_Training"
+driver = "luma"
+address = "ns=0;i=8004"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Order_Id"
+driver = "luma"
+address = "ns=0;i=8005"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Order_Batch"
+driver = "luma"
+address = "ns=0;i=8006"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Order_Product"
+driver = "luma"
+address = "ns=0;i=8007"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Order_RecipeId"
+driver = "luma"
+address = "ns=0;i=8008"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Order_Revision"
+driver = "luma"
+address = "ns=0;i=8009"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Order_Planned"
+driver = "luma"
+address = "ns=0;i=8010"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Order_Status"
+driver = "luma"
+address = "ns=0;i=8011"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_State"
+driver = "luma"
+address = "ns=0;i=8012"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_Procedure"
+driver = "luma"
+address = "ns=0;i=8013"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_UnitProcedure"
+driver = "luma"
+address = "ns=0;i=8014"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_Operation"
+driver = "luma"
+address = "ns=0;i=8015"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_Phase"
+driver = "luma"
+address = "ns=0;i=8016"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_LogicalTime"
+driver = "luma"
+address = "ns=0;i=8017"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_Progress"
+driver = "luma"
+address = "ns=0;i=8018"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_Held"
+driver = "luma"
+address = "ns=0;i=8019"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_Reason"
+driver = "luma"
+address = "ns=0;i=8020"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Batch_Done"
+driver = "luma"
+address = "ns=0;i=8021"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Checks_Clearance"
+driver = "luma"
+address = "ns=0;i=8022"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Checks_MaterialMatch"
+driver = "luma"
+address = "ns=0;i=8023"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Checks_RevisionMatch"
+driver = "luma"
+address = "ns=0;i=8024"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Checks_EquipmentReady"
+driver = "luma"
+address = "ns=0;i=8025"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Checks_Deviation"
+driver = "luma"
+address = "ns=0;i=8026"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Material_LotA"
+driver = "luma"
+address = "ns=0;i=8027"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Material_LotB"
+driver = "luma"
+address = "ns=0;i=8028"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Material_CartonLot"
+driver = "luma"
+address = "ns=0;i=8029"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Material_IssuedA"
+driver = "luma"
+address = "ns=0;i=8030"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Material_IssuedB"
+driver = "luma"
+address = "ns=0;i=8031"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Material_TotalIssued"
+driver = "luma"
+address = "ns=0;i=8032"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Blend_Unit"
+driver = "luma"
+address = "ns=0;i=8033"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Blend_Busy"
+driver = "luma"
+address = "ns=0;i=8034"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Blend_Available"
+driver = "luma"
+address = "ns=0;i=8035"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Blend_Load"
+driver = "luma"
+address = "ns=0;i=8036"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Blend_MixProof"
+driver = "luma"
+address = "ns=0;i=8037"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Blend_TransferProof"
+driver = "luma"
+address = "ns=0;i=8038"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Blend_TransferTotal"
+driver = "luma"
+address = "ns=0;i=8039"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_Unit"
+driver = "luma"
+address = "ns=0;i=8040"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_Ready"
+driver = "luma"
+address = "ns=0;i=8041"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_Busy"
+driver = "luma"
+address = "ns=0;i=8042"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_InspectionValid"
+driver = "luma"
+address = "ns=0;i=8043"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_Buffer"
+driver = "luma"
+address = "ns=0;i=8044"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_Processed"
+driver = "luma"
+address = "ns=0;i=8045"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_Accepted"
+driver = "luma"
+address = "ns=0;i=8046"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_Rejected"
+driver = "luma"
+address = "ns=0;i=8047"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_LastSerial"
+driver = "luma"
+address = "ns=0;i=8048"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_LastResult"
+driver = "luma"
+address = "ns=0;i=8049"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Pack_LastCase"
+driver = "luma"
+address = "ns=0;i=8050"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Quality_Status"
+driver = "luma"
+address = "ns=0;i=8051"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Quality_ReviewRequired"
+driver = "luma"
+address = "ns=0;i=8052"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Quality_Loss"
+driver = "luma"
+address = "ns=0;i=8053"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Quality_Credited"
+driver = "luma"
+address = "ns=0;i=8054"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Quality_Difference"
+driver = "luma"
+address = "ns=0;i=8055"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/Quality_Reconciled"
+driver = "luma"
+address = "ns=0;i=8056"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/MES_LinkUp"
+driver = "luma"
+address = "ns=0;i=8057"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/MES_QueueDepth"
+driver = "luma"
+address = "ns=0;i=8058"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/MES_Received"
+driver = "luma"
+address = "ns=0;i=8059"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/MES_LastAck"
+driver = "luma"
+address = "ns=0;i=8060"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/MES_Retries"
+driver = "luma"
+address = "ns=0;i=8061"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/MES_DuplicateReceipts"
+driver = "luma"
+address = "ns=0;i=8062"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/MES_SentComplete"
+driver = "luma"
+address = "ns=0;i=8063"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "luma/MES_RecordState"
+driver = "luma"
+address = "ns=0;i=8064"
+[tags.history]
+rate_ms = 0

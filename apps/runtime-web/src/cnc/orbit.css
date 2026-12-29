@@ -1,13 +1,26 @@
 body {
   margin: 0;
-  background: #0a0f15;
+  background: #adb5bd;
 }
 .orbit {
-  --line: #344250;
-  --muted: #a3b5c6;
-  --cyan: #59e1e1;
-  color: #e6f0fb;
-  background: #101720;
+  --line: #828d98;
+  --ink: #132133;
+  --muted: #354657;
+  --active: #054e94;
+  --key: linear-gradient(#fff, #f2f4f6 46%, #e1e5e9 52%, #d9dee4);
+  --bezel: linear-gradient(#eef1f4, #c4cbd1);
+  color-scheme: light;
+  color: var(--ink);
+  background:
+    repeating-linear-gradient(#fff2 0 1px, transparent 1px 3px),
+    linear-gradient(
+      112deg,
+      #d0d5da,
+      #f1f3f4 30%,
+      #c6ccd2 58%,
+      #e1e4e6 85%,
+      #bdc5cc
+    );
   font:
     14px "Segoe UI",
     Arial,
@@ -51,7 +64,7 @@ body {
 .brand svg,
 .model b,
 .orbit a {
-  color: var(--cyan);
+  color: var(--active);
 }
 .model,
 .source,
@@ -76,32 +89,43 @@ body {
 .orbit input {
   font: inherit;
   color: inherit;
-  border-radius: 5px;
-  background: #263441;
-  border: 1px solid #44525f;
+  border-radius: 4px;
+  background: var(--key);
+  border: 1px solid var(--line);
+  box-shadow:
+    inset 0 1px 0 white,
+    0 1px 1px #22334630;
   padding: 8px 12px;
   cursor: pointer;
 }
 .orbit button:hover:enabled {
-  border-color: var(--cyan);
-  filter: brightness(1.2);
+  border-color: var(--active);
+  box-shadow: inset 0 0 0 1px var(--active);
+}
+.orbit :focus-visible {
+  outline: 3px solid #094982;
+  outline-offset: 2px;
 }
 .orbit button:disabled {
   cursor: default;
-  opacity: 0.54;
+  opacity: 0.62;
+  filter: saturate(0.45);
 }
 .orbit button[aria-pressed="true"],
 .orbit header button:first-of-type {
-  background: #10383e;
-  color: #7af4ea;
-  border-color: #298683;
+  background: linear-gradient(#1664a1, #06407c);
+  color: white;
+  border-color: #00396c;
+  box-shadow: inset 0 1px 3px #00172c70;
 }
 .ribbon {
-  background: #14262a;
-  border: 1px solid #225052;
-  border-radius: 5px;
+  background: #e6f4eb;
+  border: 1px solid #7d9987;
+  border-left: 6px solid currentColor;
+  border-radius: 3px;
   padding: 11px 16px;
-  color: #70e8c0;
+  box-shadow: inset 0 1px 3px #24354626;
+  color: #085438;
 }
 .ribbon strong {
   font-size: 16px;
@@ -112,18 +136,18 @@ body {
   width: 9px;
   height: 9px;
   background: currentColor;
-  box-shadow: 0 0 10px currentColor;
+  box-shadow: inset 0 1px 2px #0004;
   border-radius: 50%;
   margin-right: 12px;
 }
 .ribbon.held {
-  background: #29261e;
-  color: #ffce72;
-  border-color: #594831;
+  background: #fff3cc;
+  color: #704003;
+  border-color: #ac8136;
 }
 .ribbon.fault {
-  color: #ff8379;
-  background: #371d20;
+  color: #8f1717;
+  background: #ffe9e9;
 }
 .ribbon span:last-child {
   margin-left: auto;
@@ -136,16 +160,27 @@ body {
   margin-top: 14px;
 }
 .screen {
+  --block-height: clamp(25px, 3.55vh, 39px);
   grid-template-columns: minmax(265px, 26fr) minmax(340px, 47fr) minmax(
       260px,
       27fr
     );
 }
+@media (min-width: 911px) {
+  /* Reserve the eleven program lines so mode changes keep the deck in place. */
+  .screen {
+    min-height: max(410px, 114px + 11 * var(--block-height));
+  }
+}
 .orbit section,
 .orbit dialog {
   border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #141e29;
+  border-radius: 4px;
+  background: #fbfcfd;
+  box-shadow:
+    0 1px 0 white,
+    0 2px 5px #20344926,
+    inset 0 0 3px #53647144;
   overflow: hidden;
 }
 .orbit h2,
@@ -158,7 +193,7 @@ body {
   font-weight: 650;
 }
 .orbit h2 {
-  background: #212c38;
+  background: var(--bezel);
   height: 45px;
   padding: 0 16px;
   margin: 0;
@@ -184,9 +219,6 @@ body {
 .orbit h2 button + button {
   margin-left: 5px;
 }
-.nc {
-  background: #101822 !important;
-}
 .code,
 .info,
 .orbit form,
@@ -200,23 +232,23 @@ body {
 }
 .code div {
   padding: 0 12px;
-  line-height: clamp(25px, 3.55vh, 39px);
+  line-height: var(--block-height);
   white-space: pre;
 }
 .code div:first-child {
-  color: #82b79e;
+  color: #286344;
   font-size: 0.87em;
 }
 .code i {
   font-style: normal;
-  color: #8099ae;
+  color: #536378;
   display: inline-block;
   width: 4ch;
 }
 .code .active {
-  background: #114249;
-  box-shadow: inset 4px 0 var(--cyan);
-  color: #86fff7;
+  background: var(--active);
+  box-shadow: inset 5px 0 #f2ba30;
+  color: white;
 }
 .code .active i {
   color: inherit;
@@ -226,7 +258,7 @@ body {
   padding: 14px;
 }
 .info b {
-  color: white;
+  color: var(--ink);
 }
 .info label {
   display: block;
@@ -235,7 +267,12 @@ body {
 }
 .orbit input {
   width: 100%;
-  accent-color: var(--cyan);
+  background: white;
+  box-shadow: inset 0 1px 4px #1826352b;
+  accent-color: var(--active);
+}
+.orbit input:focus {
+  background: #fffae6;
 }
 .digits {
   display: grid;
@@ -258,7 +295,7 @@ body {
   place-items: center;
   position: relative;
   min-height: 290px;
-  background: #182530;
+  background: #bfc9d1;
 }
 .mill {
   width: 100%;
@@ -277,14 +314,14 @@ body {
   font:
     bold 22px Consolas,
     monospace;
-  color: #7ce5ec;
-  border-bottom: 1px solid #2c3b49;
+  color: var(--active);
+  border-bottom: 1px solid #bbc4cb;
   min-height: 52px;
 }
 .axis output {
   font-size: clamp(30px, 2.65vw, 46px);
-  color: white;
-  font-weight: 400;
+  color: var(--ink);
+  font-weight: 600;
 }
 .gauges {
   padding: 0 6% 16px;
@@ -296,33 +333,33 @@ body {
 }
 .gauges output {
   margin-left: auto;
-  color: white;
+  color: var(--ink);
   font-size: 21px;
 }
 .orbit progress {
   width: 100%;
   height: 7px;
   display: block;
-  accent-color: var(--cyan);
+  accent-color: var(--active);
   border: none;
 }
 .orbit progress::-webkit-progress-bar {
-  background: #344150;
+  background: #d3dae0;
 }
 .orbit progress::-webkit-progress-value {
-  background: var(--cyan);
+  background: var(--active);
 }
 .gauges > div + div progress::-webkit-progress-value {
-  background: #8ba9ff;
+  background: #007267;
 }
 .readout footer {
-  background: #192431;
+  background: #e7ebef;
   padding: 14px 6%;
 }
 .readout footer output {
   display: block;
   font-size: 21px;
-  color: white;
+  color: var(--ink);
   margin-top: 4px;
 }
 .deck {
@@ -330,7 +367,7 @@ body {
 }
 .deck section {
   padding: 12px;
-  background: linear-gradient(#27323f, #1b252f);
+  background: var(--bezel);
 }
 .orbit h3 {
   margin: 0 0 10px;
@@ -338,6 +375,7 @@ body {
   min-height: 23px;
 }
 .orbit select {
+  background-color: white;
   padding: 1px 6px;
 }
 .keys,
@@ -352,43 +390,46 @@ body {
 .keys button,
 .percent {
   flex: 1;
-  min-height: 46px;
+  min-height: 48px;
   font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
   padding: 5px;
 }
-.keys button {
-  background: linear-gradient(#405061, #2c3946);
-  border-color: #536170;
+.keys button,
+.digits button {
+  border-color: #7b8792;
   box-shadow:
-    0 3px 0 #0a1018,
-    inset 0 1px 0 #ffffff18;
+    0 2px 0 #677381,
+    0 3px 3px #1729364d,
+    inset 0 1px 0 #ffffff87;
 }
-.keys button:active:enabled {
+.keys button:active:enabled,
+.digits button:active:enabled {
   transform: translateY(2px);
+  box-shadow: inset 0 2px 4px #1729364d;
 }
-.keys .go,
-.keys .go:disabled {
-  background: #116043;
-  border-color: #32a776;
-  color: #b1ffdb;
-  opacity: 1;
+.keys .go {
+  background: linear-gradient(#14754c, #085437);
+  border-color: #105538;
+  color: white;
 }
 .keys .hold {
-  color: #ffda84;
-  border-color: #927546;
-  background: #463927;
+  color: #412600;
+  border-color: #896113;
+  background: linear-gradient(#ffdc6a, #e9ae28);
 }
 .keys .reset {
-  color: #ffaca8;
-  border-color: #905358;
-  background: #4b2d33;
+  color: white;
+  border-color: #821517;
+  background: linear-gradient(#c63234, #98181b);
 }
 .percent {
   font-size: 24px;
-  color: var(--cyan);
-  background: #111a23;
+  color: var(--active);
+  background: #f8fafc;
+  border: 1px solid #939ea8;
+  box-shadow: inset 0 1px 4px #16273835;
   padding: 8px 12px;
   border-radius: 4px;
 }
@@ -402,7 +443,7 @@ body {
   letter-spacing: 1px;
 }
 .orbit dialog {
-  color: white;
+  color: var(--ink);
   width: min(550px, 95vw);
   padding: 24px;
   overflow: auto;
@@ -415,7 +456,7 @@ body {
   float: right;
 }
 .orbit dialog h3 {
-  color: var(--cyan);
+  color: var(--active);
 }
 @media (max-width: 1100px) {
   .deck {

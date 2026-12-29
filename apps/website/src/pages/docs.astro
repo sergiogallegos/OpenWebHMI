@@ -1,4 +1,5 @@
 ---
+import { training } from "../training";
 import BaseLayout from "../layouts/BaseLayout.astro";
 
 const REPO = "https://github.com/sergiogallegos/OpenWebHMI";
@@ -24,6 +25,7 @@ const sections: { name: string; description: string; docs: DocLink[] }[] = [
       { title: "Rockwell agent runbook", description: "Create or map 18 Logix tags and validate, stage and verify the monitoring project.", href: `${BLOB}/docs/rockwell-cell.md`, audience: "everyone" },
       { title: "Browser preview and form editing", description: "Browse graphics, start an offline machine and edit a test project by hand.", href: `${BLOB}/docs/graphics-catalog.md`, audience: "everyone" },
       { title: "Automated Cell 1", description: "Interactive demo, offline ZIP, screenshots, agent setup and Rockwell limitations.", href: "/demo/#cell", audience: "everyone" },
+      ...training.map(kit => ({ title: kit.name, description: kit.task, href: kit.guide, audience: "everyone" as const })),
       { title: "North Loop cooling plant", description: "Inspect process trends, test an alarm and verify the OPC UA Viewer.", href: "/demo/#cooling", audience: "everyone" },
       { title: "PackML Carton Cell", description: "Trace a carton across five stations, test a reject and review the TwinCAT ADS setup.", href: "/demo/#packml", audience: "everyone" },
       { title: "Orbit 03 virtual mill", description: "Simulate a circular cut and prepare seven CODESYS OPC UA signals.", href: "/demo/#cnc", audience: "everyone" },

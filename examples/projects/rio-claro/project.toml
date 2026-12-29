@@ -1,0 +1,986 @@
+schema_version = 1
+name = "rio-claro"
+
+[[drivers]]
+id = "rio"
+type = "modbus"
+[drivers.config]
+transport = "tcp"
+host = "127.0.0.1"
+port = 15027
+connection_timeout_ms = 5000
+request_timeout_ms = 2000
+poll_rate_ms = 1000
+
+[[tags]]
+path = "rio/WTP_Sequence"
+driver = "rio"
+address = "1/holding/0:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WTP_Auto"
+driver = "rio"
+address = "1/holding/1:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WTP_SourceValid"
+driver = "rio"
+address = "1/holding/2:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Raw_Flow"
+driver = "rio"
+address = "1/holding/3:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Raw_Temperature"
+driver = "rio"
+address = "1/holding/4:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Raw_Turbidity"
+driver = "rio"
+address = "1/holding/5:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Raw_PH"
+driver = "rio"
+address = "1/holding/6:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Raw_AnalyzerValid"
+driver = "rio"
+address = "1/holding/7:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Clarifier_MixProof"
+driver = "rio"
+address = "1/holding/8:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Clarifier_FlocProof"
+driver = "rio"
+address = "1/holding/9:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Clarifier_SettledTurbidity"
+driver = "rio"
+address = "1/holding/10:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Clarifier_SludgeFlow"
+driver = "rio"
+address = "1/holding/11:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterA_Flow"
+driver = "rio"
+address = "1/holding/12:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterA_HeadLoss"
+driver = "rio"
+address = "1/holding/13:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterA_Turbidity"
+driver = "rio"
+address = "1/holding/14:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterA_InService"
+driver = "rio"
+address = "1/holding/15:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterA_WashActive"
+driver = "rio"
+address = "1/holding/16:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterA_QualityValid"
+driver = "rio"
+address = "1/holding/17:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterB_Flow"
+driver = "rio"
+address = "1/holding/18:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterB_HeadLoss"
+driver = "rio"
+address = "1/holding/19:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterB_Turbidity"
+driver = "rio"
+address = "1/holding/20:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterB_InService"
+driver = "rio"
+address = "1/holding/21:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterB_WashActive"
+driver = "rio"
+address = "1/holding/22:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/FilterB_QualityValid"
+driver = "rio"
+address = "1/holding/23:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Finished_Flow"
+driver = "rio"
+address = "1/holding/24:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Finished_Turbidity"
+driver = "rio"
+address = "1/holding/25:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Finished_AnalyzerValid"
+driver = "rio"
+address = "1/holding/26:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Finished_DisinfectionIndicated"
+driver = "rio"
+address = "1/holding/27:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Finished_PH"
+driver = "rio"
+address = "1/holding/28:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake01_Request"
+driver = "rio"
+address = "1/holding/29:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake01_RunProof"
+driver = "rio"
+address = "1/holding/30:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake01_Available"
+driver = "rio"
+address = "1/holding/31:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake01_Fault"
+driver = "rio"
+address = "1/holding/32:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake01_Speed"
+driver = "rio"
+address = "1/holding/33:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake01_Power"
+driver = "rio"
+address = "1/holding/34:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake01_Hours"
+driver = "rio"
+address = "1/holding/35:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake02_Request"
+driver = "rio"
+address = "1/holding/36:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake02_RunProof"
+driver = "rio"
+address = "1/holding/37:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake02_Available"
+driver = "rio"
+address = "1/holding/38:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake02_Fault"
+driver = "rio"
+address = "1/holding/39:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake02_Speed"
+driver = "rio"
+address = "1/holding/40:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake02_Power"
+driver = "rio"
+address = "1/holding/41:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Intake02_Hours"
+driver = "rio"
+address = "1/holding/42:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/DIST_Sequence"
+driver = "rio"
+address = "1/holding/100:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/DIST_Auto"
+driver = "rio"
+address = "1/holding/101:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/DIST_SourceValid"
+driver = "rio"
+address = "1/holding/102:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reservoir_Volume"
+driver = "rio"
+address = "1/holding/103:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reservoir_Capacity"
+driver = "rio"
+address = "1/holding/104:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reservoir_Level"
+driver = "rio"
+address = "1/holding/105:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reservoir_LevelValid"
+driver = "rio"
+address = "1/holding/106:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reservoir_Inflow"
+driver = "rio"
+address = "1/holding/107:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reservoir_Demand"
+driver = "rio"
+address = "1/holding/108:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reservoir_WashDraw"
+driver = "rio"
+address = "1/holding/109:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Zone_Flow"
+driver = "rio"
+address = "1/holding/110:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Zone_Pressure"
+driver = "rio"
+address = "1/holding/111:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Zone_ReferencePressure"
+driver = "rio"
+address = "1/holding/112:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Zone_MeterValid"
+driver = "rio"
+address = "1/holding/113:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift01_Request"
+driver = "rio"
+address = "1/holding/114:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift01_RunProof"
+driver = "rio"
+address = "1/holding/115:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift01_Available"
+driver = "rio"
+address = "1/holding/116:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift01_Fault"
+driver = "rio"
+address = "1/holding/117:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift01_Speed"
+driver = "rio"
+address = "1/holding/118:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift01_Power"
+driver = "rio"
+address = "1/holding/119:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift01_Hours"
+driver = "rio"
+address = "1/holding/120:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift02_Request"
+driver = "rio"
+address = "1/holding/121:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift02_RunProof"
+driver = "rio"
+address = "1/holding/122:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift02_Available"
+driver = "rio"
+address = "1/holding/123:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift02_Fault"
+driver = "rio"
+address = "1/holding/124:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift02_Speed"
+driver = "rio"
+address = "1/holding/125:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift02_Power"
+driver = "rio"
+address = "1/holding/126:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/HighLift02_Hours"
+driver = "rio"
+address = "1/holding/127:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/LIFT_Sequence"
+driver = "rio"
+address = "1/holding/200:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/LIFT_Auto"
+driver = "rio"
+address = "1/holding/201:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/LIFT_SourceValid"
+driver = "rio"
+address = "1/holding/202:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WetWell_Volume"
+driver = "rio"
+address = "1/holding/203:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WetWell_Capacity"
+driver = "rio"
+address = "1/holding/204:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WetWell_Level"
+driver = "rio"
+address = "1/holding/205:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WetWell_LevelValid"
+driver = "rio"
+address = "1/holding/206:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WetWell_Inflow"
+driver = "rio"
+address = "1/holding/207:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WetWell_Discharge"
+driver = "rio"
+address = "1/holding/208:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WetWell_FloatIndication"
+driver = "rio"
+address = "1/holding/209:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift01_Request"
+driver = "rio"
+address = "1/holding/210:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift01_RunProof"
+driver = "rio"
+address = "1/holding/211:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift01_Available"
+driver = "rio"
+address = "1/holding/212:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift01_Fault"
+driver = "rio"
+address = "1/holding/213:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift01_Speed"
+driver = "rio"
+address = "1/holding/214:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift01_Power"
+driver = "rio"
+address = "1/holding/215:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift01_Hours"
+driver = "rio"
+address = "1/holding/216:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift01_Flow"
+driver = "rio"
+address = "1/holding/217:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift02_Request"
+driver = "rio"
+address = "1/holding/218:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift02_RunProof"
+driver = "rio"
+address = "1/holding/219:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift02_Available"
+driver = "rio"
+address = "1/holding/220:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift02_Fault"
+driver = "rio"
+address = "1/holding/221:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift02_Speed"
+driver = "rio"
+address = "1/holding/222:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift02_Power"
+driver = "rio"
+address = "1/holding/223:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift02_Hours"
+driver = "rio"
+address = "1/holding/224:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Lift02_Flow"
+driver = "rio"
+address = "1/holding/225:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WWTP_Sequence"
+driver = "rio"
+address = "1/holding/300:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WWTP_Auto"
+driver = "rio"
+address = "1/holding/301:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/WWTP_SourceValid"
+driver = "rio"
+address = "1/holding/302:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Headworks_Inflow"
+driver = "rio"
+address = "1/holding/303:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Headworks_ScreenProof"
+driver = "rio"
+address = "1/holding/304:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Headworks_GritProof"
+driver = "rio"
+address = "1/holding/305:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Headworks_ScreenDelta"
+driver = "rio"
+address = "1/holding/306:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Equalization_Volume"
+driver = "rio"
+address = "1/holding/307:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Equalization_Capacity"
+driver = "rio"
+address = "1/holding/308:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Equalization_Level"
+driver = "rio"
+address = "1/holding/309:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Equalization_Outflow"
+driver = "rio"
+address = "1/holding/310:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Primary_ScraperProof"
+driver = "rio"
+address = "1/holding/311:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Primary_Blanket"
+driver = "rio"
+address = "1/holding/312:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Aeration_DO"
+driver = "rio"
+address = "1/holding/313:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Aeration_ProbeValid"
+driver = "rio"
+address = "1/holding/314:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Aeration_AirFlow"
+driver = "rio"
+address = "1/holding/315:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Aeration_Temperature"
+driver = "rio"
+address = "1/holding/316:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower01_Request"
+driver = "rio"
+address = "1/holding/317:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower01_RunProof"
+driver = "rio"
+address = "1/holding/318:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower01_Available"
+driver = "rio"
+address = "1/holding/319:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower01_Fault"
+driver = "rio"
+address = "1/holding/320:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower01_Speed"
+driver = "rio"
+address = "1/holding/321:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower01_Power"
+driver = "rio"
+address = "1/holding/322:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower01_Hours"
+driver = "rio"
+address = "1/holding/323:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower02_Request"
+driver = "rio"
+address = "1/holding/324:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower02_RunProof"
+driver = "rio"
+address = "1/holding/325:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower02_Available"
+driver = "rio"
+address = "1/holding/326:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower02_Fault"
+driver = "rio"
+address = "1/holding/327:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower02_Speed"
+driver = "rio"
+address = "1/holding/328:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower02_Power"
+driver = "rio"
+address = "1/holding/329:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Blower02_Hours"
+driver = "rio"
+address = "1/holding/330:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Secondary_Blanket"
+driver = "rio"
+address = "1/holding/331:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Secondary_ReturnFlow"
+driver = "rio"
+address = "1/holding/332:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Secondary_SolidsBranch"
+driver = "rio"
+address = "1/holding/333:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Secondary_BlanketValid"
+driver = "rio"
+address = "1/holding/334:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Effluent_Flow"
+driver = "rio"
+address = "1/holding/335:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Effluent_Turbidity"
+driver = "rio"
+address = "1/holding/336:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Effluent_AnalyzerValid"
+driver = "rio"
+address = "1/holding/337:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Effluent_DisinfectionIndicated"
+driver = "rio"
+address = "1/holding/338:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reuse_Flow"
+driver = "rio"
+address = "1/holding/339:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reuse_OtherOutflow"
+driver = "rio"
+address = "1/holding/340:u16"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "rio/Reuse_MeterValid"
+driver = "rio"
+address = "1/holding/341:u16"
+[tags.history]
+rate_ms = 1000

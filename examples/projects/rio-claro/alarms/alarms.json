@@ -1,0 +1,41 @@
+[
+  {
+    "id": "Zone-MeterValid",
+    "tag_path": "rio/Zone_MeterValid",
+    "priority": 2,
+    "label": "Zone.MeterValid invalid",
+    "message": "Training validity flag low",
+    "enabled": true,
+    "require_ack": false,
+    "condition": {
+      "kind": "low_limit",
+      "threshold": 0.5
+    }
+  },
+  {
+    "id": "Finished-AnalyzerValid",
+    "tag_path": "rio/Finished_AnalyzerValid",
+    "priority": 2,
+    "label": "Finished.AnalyzerValid invalid",
+    "message": "Training validity flag low",
+    "enabled": true,
+    "require_ack": false,
+    "condition": {
+      "kind": "low_limit",
+      "threshold": 0.5
+    }
+  },
+  {
+    "id": "Aeration-ProbeValid",
+    "tag_path": "rio/Aeration_ProbeValid",
+    "priority": 2,
+    "label": "Aeration.ProbeValid invalid",
+    "message": "Training validity flag low",
+    "enabled": true,
+    "require_ack": false,
+    "condition": {
+      "kind": "low_limit",
+      "threshold": 0.5
+    }
+  }
+]

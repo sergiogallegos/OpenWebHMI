@@ -1,4 +1,5 @@
 ---
+import { training } from "../training";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import DemoChoices from "../components/DemoChoices.astro";
 
@@ -8,7 +9,7 @@ const BLOB = `${REPO}/blob/main`;
 
 <BaseLayout
   title="Download"
-  description="Download Automated Cell 1, North Loop, PackML Carton Cell or Orbit 03. Each kit includes a web runtime, offline preview and setup instructions."
+  description="Download eight HMI and SCADA kits for machines, facilities, pipelines, utilities and batch records. Each kit includes a web runtime, offline preview and setup instructions."
 >
   <div class="container download">
     <header class="download-header">
@@ -26,6 +27,12 @@ const BLOB = `${REPO}/blob/main`;
       <p>Use the <a href="/demo/#packml">illustrated walkthrough</a> to simulate a missing seal or loss of air without TwinCAT. The kit includes PLC source and a separate read-only ADS Viewer.</p>
       <p>For an isolated Windows lab, follow the <a href={BLOB+"/examples/projects/packml-ads/README.md"}>TwinCAT setup guide</a>. The Viewer requires the ADS router and 64-bit <code>TcAdsDll.dll</code>. Building and running the supplied PLC project requires TwinCAT 3 XAE, a licensed runtime or trial and the libraries listed in the guide. Obtain these separately.</p>
     </section>
+    {training.map(kit => (
+      <section class="download-section">
+        <h2>{kit.name} · {kit.type}</h2>
+        <p>{kit.gateway} <a href={kit.guide}>Follow the investigation →</a></p>
+      </section>
+    ))}
     <section class="download-section">
       <h2>North Loop cooling plant</h2>
       <p>Follow the <a href={BLOB+"/examples/projects/cooling-plant/README.md"}>North Loop source guide</a> for the gateway and OPC UA simulator. The loopback setup needs no PLC. A separate OPC UA server must support all 13 numeric mappings and the security profile in the guide. This ZIP includes NorthLoop.ACD and its L5X source. The packaged Viewer received 13 read-only signals and a temperature alarm cycle from an isolated CompactLogix 5069-L330ERM/A v37.11 running simulated plant logic.</p>
@@ -57,7 +64,7 @@ const BLOB = `${REPO}/blob/main`;
           <a href="https://pnpm.io/installation" target="_blank" rel="noopener noreferrer">pnpm install instructions ↗</a>
         </li>
         <li>
-          <strong>Python 3.11+</strong> for the Cell 1 recorder, North Loop hardware mapping and the scripting host.
+          <strong>Python 3.11+</strong> for the Cell 1 recorder, North Loop hardware mapping, Rio Claro simulator, Luma Batch and the scripting host. Luma’s local OPC UA simulator also needs its isolated Python dependencies.
         </li>
         <li>
           <strong>Tauri prerequisites</strong> only for the optional desktop designer shell.

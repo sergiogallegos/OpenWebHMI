@@ -1,0 +1,163 @@
+id,group,binding,offset,proposed_word,divisor,unit,access,history
+WTP.Sequence,WTP,rio/WTP_Sequence,0,%MW0,1,,read,raw 1s
+WTP.Auto,WTP,rio/WTP_Auto,1,%MW1,1,,read,raw 1s
+WTP.SourceValid,WTP,rio/WTP_SourceValid,2,%MW2,1,,read,raw 1s
+Raw.Flow,WTP,rio/Raw_Flow,3,%MW3,10,L/s,read,raw 1s
+Raw.Temperature,WTP,rio/Raw_Temperature,4,%MW4,10,degC,read,raw 1s
+Raw.Turbidity,WTP,rio/Raw_Turbidity,5,%MW5,10,NTU,read,raw 1s
+Raw.PH,WTP,rio/Raw_PH,6,%MW6,100,pH,read,raw 1s
+Raw.AnalyzerValid,WTP,rio/Raw_AnalyzerValid,7,%MW7,1,,read,raw 1s
+Clarifier.MixProof,WTP,rio/Clarifier_MixProof,8,%MW8,1,,read,raw 1s
+Clarifier.FlocProof,WTP,rio/Clarifier_FlocProof,9,%MW9,1,,read,raw 1s
+Clarifier.SettledTurbidity,WTP,rio/Clarifier_SettledTurbidity,10,%MW10,100,NTU,read,raw 1s
+Clarifier.SludgeFlow,WTP,rio/Clarifier_SludgeFlow,11,%MW11,10,L/s,read,raw 1s
+FilterA.Flow,WTP,rio/FilterA_Flow,12,%MW12,10,L/s,read,raw 1s
+FilterA.HeadLoss,WTP,rio/FilterA_HeadLoss,13,%MW13,10,kPa,read,raw 1s
+FilterA.Turbidity,WTP,rio/FilterA_Turbidity,14,%MW14,100,NTU,read,raw 1s
+FilterA.InService,WTP,rio/FilterA_InService,15,%MW15,1,,read,raw 1s
+FilterA.WashActive,WTP,rio/FilterA_WashActive,16,%MW16,1,,read,raw 1s
+FilterA.QualityValid,WTP,rio/FilterA_QualityValid,17,%MW17,1,,read,raw 1s
+FilterB.Flow,WTP,rio/FilterB_Flow,18,%MW18,10,L/s,read,raw 1s
+FilterB.HeadLoss,WTP,rio/FilterB_HeadLoss,19,%MW19,10,kPa,read,raw 1s
+FilterB.Turbidity,WTP,rio/FilterB_Turbidity,20,%MW20,100,NTU,read,raw 1s
+FilterB.InService,WTP,rio/FilterB_InService,21,%MW21,1,,read,raw 1s
+FilterB.WashActive,WTP,rio/FilterB_WashActive,22,%MW22,1,,read,raw 1s
+FilterB.QualityValid,WTP,rio/FilterB_QualityValid,23,%MW23,1,,read,raw 1s
+Finished.Flow,WTP,rio/Finished_Flow,24,%MW24,10,L/s,read,raw 1s
+Finished.Turbidity,WTP,rio/Finished_Turbidity,25,%MW25,100,NTU,read,raw 1s
+Finished.AnalyzerValid,WTP,rio/Finished_AnalyzerValid,26,%MW26,1,,read,raw 1s
+Finished.DisinfectionIndicated,WTP,rio/Finished_DisinfectionIndicated,27,%MW27,1,,read,raw 1s
+Finished.PH,WTP,rio/Finished_PH,28,%MW28,100,pH,read,raw 1s
+Intake01.Request,WTP,rio/Intake01_Request,29,%MW29,1,,read,raw 1s
+Intake01.RunProof,WTP,rio/Intake01_RunProof,30,%MW30,1,,read,raw 1s
+Intake01.Available,WTP,rio/Intake01_Available,31,%MW31,1,,read,raw 1s
+Intake01.Fault,WTP,rio/Intake01_Fault,32,%MW32,1,,read,raw 1s
+Intake01.Speed,WTP,rio/Intake01_Speed,33,%MW33,10,%,read,raw 1s
+Intake01.Power,WTP,rio/Intake01_Power,34,%MW34,10,kW,read,raw 1s
+Intake01.Hours,WTP,rio/Intake01_Hours,35,%MW35,1,h,read,raw 1s
+Intake02.Request,WTP,rio/Intake02_Request,36,%MW36,1,,read,raw 1s
+Intake02.RunProof,WTP,rio/Intake02_RunProof,37,%MW37,1,,read,raw 1s
+Intake02.Available,WTP,rio/Intake02_Available,38,%MW38,1,,read,raw 1s
+Intake02.Fault,WTP,rio/Intake02_Fault,39,%MW39,1,,read,raw 1s
+Intake02.Speed,WTP,rio/Intake02_Speed,40,%MW40,10,%,read,raw 1s
+Intake02.Power,WTP,rio/Intake02_Power,41,%MW41,10,kW,read,raw 1s
+Intake02.Hours,WTP,rio/Intake02_Hours,42,%MW42,1,h,read,raw 1s
+DIST.Sequence,DIST,rio/DIST_Sequence,100,%MW100,1,,read,raw 1s
+DIST.Auto,DIST,rio/DIST_Auto,101,%MW101,1,,read,raw 1s
+DIST.SourceValid,DIST,rio/DIST_SourceValid,102,%MW102,1,,read,raw 1s
+Reservoir.Volume,DIST,rio/Reservoir_Volume,103,%MW103,100,m3,read,raw 1s
+Reservoir.Capacity,DIST,rio/Reservoir_Capacity,104,%MW104,100,m3,read,raw 1s
+Reservoir.Level,DIST,rio/Reservoir_Level,105,%MW105,10,%,read,raw 1s
+Reservoir.LevelValid,DIST,rio/Reservoir_LevelValid,106,%MW106,1,,read,raw 1s
+Reservoir.Inflow,DIST,rio/Reservoir_Inflow,107,%MW107,10,L/s,read,raw 1s
+Reservoir.Demand,DIST,rio/Reservoir_Demand,108,%MW108,10,L/s,read,raw 1s
+Reservoir.WashDraw,DIST,rio/Reservoir_WashDraw,109,%MW109,10,L/s,read,raw 1s
+Zone.Flow,DIST,rio/Zone_Flow,110,%MW110,10,L/s,read,raw 1s
+Zone.Pressure,DIST,rio/Zone_Pressure,111,%MW111,10,kPa,read,raw 1s
+Zone.ReferencePressure,DIST,rio/Zone_ReferencePressure,112,%MW112,10,kPa,read,raw 1s
+Zone.MeterValid,DIST,rio/Zone_MeterValid,113,%MW113,1,,read,raw 1s
+HighLift01.Request,DIST,rio/HighLift01_Request,114,%MW114,1,,read,raw 1s
+HighLift01.RunProof,DIST,rio/HighLift01_RunProof,115,%MW115,1,,read,raw 1s
+HighLift01.Available,DIST,rio/HighLift01_Available,116,%MW116,1,,read,raw 1s
+HighLift01.Fault,DIST,rio/HighLift01_Fault,117,%MW117,1,,read,raw 1s
+HighLift01.Speed,DIST,rio/HighLift01_Speed,118,%MW118,10,%,read,raw 1s
+HighLift01.Power,DIST,rio/HighLift01_Power,119,%MW119,10,kW,read,raw 1s
+HighLift01.Hours,DIST,rio/HighLift01_Hours,120,%MW120,1,h,read,raw 1s
+HighLift02.Request,DIST,rio/HighLift02_Request,121,%MW121,1,,read,raw 1s
+HighLift02.RunProof,DIST,rio/HighLift02_RunProof,122,%MW122,1,,read,raw 1s
+HighLift02.Available,DIST,rio/HighLift02_Available,123,%MW123,1,,read,raw 1s
+HighLift02.Fault,DIST,rio/HighLift02_Fault,124,%MW124,1,,read,raw 1s
+HighLift02.Speed,DIST,rio/HighLift02_Speed,125,%MW125,10,%,read,raw 1s
+HighLift02.Power,DIST,rio/HighLift02_Power,126,%MW126,10,kW,read,raw 1s
+HighLift02.Hours,DIST,rio/HighLift02_Hours,127,%MW127,1,h,read,raw 1s
+LIFT.Sequence,LIFT,rio/LIFT_Sequence,200,%MW200,1,,read,raw 1s
+LIFT.Auto,LIFT,rio/LIFT_Auto,201,%MW201,1,,read,raw 1s
+LIFT.SourceValid,LIFT,rio/LIFT_SourceValid,202,%MW202,1,,read,raw 1s
+WetWell.Volume,LIFT,rio/WetWell_Volume,203,%MW203,100,m3,read,raw 1s
+WetWell.Capacity,LIFT,rio/WetWell_Capacity,204,%MW204,100,m3,read,raw 1s
+WetWell.Level,LIFT,rio/WetWell_Level,205,%MW205,10,%,read,raw 1s
+WetWell.LevelValid,LIFT,rio/WetWell_LevelValid,206,%MW206,1,,read,raw 1s
+WetWell.Inflow,LIFT,rio/WetWell_Inflow,207,%MW207,10,L/s,read,raw 1s
+WetWell.Discharge,LIFT,rio/WetWell_Discharge,208,%MW208,10,L/s,read,raw 1s
+WetWell.FloatIndication,LIFT,rio/WetWell_FloatIndication,209,%MW209,1,,read,raw 1s
+Lift01.Request,LIFT,rio/Lift01_Request,210,%MW210,1,,read,raw 1s
+Lift01.RunProof,LIFT,rio/Lift01_RunProof,211,%MW211,1,,read,raw 1s
+Lift01.Available,LIFT,rio/Lift01_Available,212,%MW212,1,,read,raw 1s
+Lift01.Fault,LIFT,rio/Lift01_Fault,213,%MW213,1,,read,raw 1s
+Lift01.Speed,LIFT,rio/Lift01_Speed,214,%MW214,10,%,read,raw 1s
+Lift01.Power,LIFT,rio/Lift01_Power,215,%MW215,10,kW,read,raw 1s
+Lift01.Hours,LIFT,rio/Lift01_Hours,216,%MW216,1,h,read,raw 1s
+Lift01.Flow,LIFT,rio/Lift01_Flow,217,%MW217,10,L/s,read,raw 1s
+Lift02.Request,LIFT,rio/Lift02_Request,218,%MW218,1,,read,raw 1s
+Lift02.RunProof,LIFT,rio/Lift02_RunProof,219,%MW219,1,,read,raw 1s
+Lift02.Available,LIFT,rio/Lift02_Available,220,%MW220,1,,read,raw 1s
+Lift02.Fault,LIFT,rio/Lift02_Fault,221,%MW221,1,,read,raw 1s
+Lift02.Speed,LIFT,rio/Lift02_Speed,222,%MW222,10,%,read,raw 1s
+Lift02.Power,LIFT,rio/Lift02_Power,223,%MW223,10,kW,read,raw 1s
+Lift02.Hours,LIFT,rio/Lift02_Hours,224,%MW224,1,h,read,raw 1s
+Lift02.Flow,LIFT,rio/Lift02_Flow,225,%MW225,10,L/s,read,raw 1s
+WWTP.Sequence,WWTP,rio/WWTP_Sequence,300,%MW300,1,,read,raw 1s
+WWTP.Auto,WWTP,rio/WWTP_Auto,301,%MW301,1,,read,raw 1s
+WWTP.SourceValid,WWTP,rio/WWTP_SourceValid,302,%MW302,1,,read,raw 1s
+Headworks.Inflow,WWTP,rio/Headworks_Inflow,303,%MW303,10,L/s,read,raw 1s
+Headworks.ScreenProof,WWTP,rio/Headworks_ScreenProof,304,%MW304,1,,read,raw 1s
+Headworks.GritProof,WWTP,rio/Headworks_GritProof,305,%MW305,1,,read,raw 1s
+Headworks.ScreenDelta,WWTP,rio/Headworks_ScreenDelta,306,%MW306,10,cm,read,raw 1s
+Equalization.Volume,WWTP,rio/Equalization_Volume,307,%MW307,100,m3,read,raw 1s
+Equalization.Capacity,WWTP,rio/Equalization_Capacity,308,%MW308,100,m3,read,raw 1s
+Equalization.Level,WWTP,rio/Equalization_Level,309,%MW309,10,%,read,raw 1s
+Equalization.Outflow,WWTP,rio/Equalization_Outflow,310,%MW310,10,L/s,read,raw 1s
+Primary.ScraperProof,WWTP,rio/Primary_ScraperProof,311,%MW311,1,,read,raw 1s
+Primary.Blanket,WWTP,rio/Primary_Blanket,312,%MW312,100,m,read,raw 1s
+Aeration.DO,WWTP,rio/Aeration_DO,313,%MW313,100,mg/L,read,raw 1s
+Aeration.ProbeValid,WWTP,rio/Aeration_ProbeValid,314,%MW314,1,,read,raw 1s
+Aeration.AirFlow,WWTP,rio/Aeration_AirFlow,315,%MW315,1,m3/h,read,raw 1s
+Aeration.Temperature,WWTP,rio/Aeration_Temperature,316,%MW316,10,degC,read,raw 1s
+Blower01.Request,WWTP,rio/Blower01_Request,317,%MW317,1,,read,raw 1s
+Blower01.RunProof,WWTP,rio/Blower01_RunProof,318,%MW318,1,,read,raw 1s
+Blower01.Available,WWTP,rio/Blower01_Available,319,%MW319,1,,read,raw 1s
+Blower01.Fault,WWTP,rio/Blower01_Fault,320,%MW320,1,,read,raw 1s
+Blower01.Speed,WWTP,rio/Blower01_Speed,321,%MW321,10,%,read,raw 1s
+Blower01.Power,WWTP,rio/Blower01_Power,322,%MW322,10,kW,read,raw 1s
+Blower01.Hours,WWTP,rio/Blower01_Hours,323,%MW323,1,h,read,raw 1s
+Blower02.Request,WWTP,rio/Blower02_Request,324,%MW324,1,,read,raw 1s
+Blower02.RunProof,WWTP,rio/Blower02_RunProof,325,%MW325,1,,read,raw 1s
+Blower02.Available,WWTP,rio/Blower02_Available,326,%MW326,1,,read,raw 1s
+Blower02.Fault,WWTP,rio/Blower02_Fault,327,%MW327,1,,read,raw 1s
+Blower02.Speed,WWTP,rio/Blower02_Speed,328,%MW328,10,%,read,raw 1s
+Blower02.Power,WWTP,rio/Blower02_Power,329,%MW329,10,kW,read,raw 1s
+Blower02.Hours,WWTP,rio/Blower02_Hours,330,%MW330,1,h,read,raw 1s
+Secondary.Blanket,WWTP,rio/Secondary_Blanket,331,%MW331,100,m,read,raw 1s
+Secondary.ReturnFlow,WWTP,rio/Secondary_ReturnFlow,332,%MW332,10,L/s,read,raw 1s
+Secondary.SolidsBranch,WWTP,rio/Secondary_SolidsBranch,333,%MW333,10,L/s,read,raw 1s
+Secondary.BlanketValid,WWTP,rio/Secondary_BlanketValid,334,%MW334,1,,read,raw 1s
+Effluent.Flow,WWTP,rio/Effluent_Flow,335,%MW335,10,L/s,read,raw 1s
+Effluent.Turbidity,WWTP,rio/Effluent_Turbidity,336,%MW336,100,NTU,read,raw 1s
+Effluent.AnalyzerValid,WWTP,rio/Effluent_AnalyzerValid,337,%MW337,1,,read,raw 1s
+Effluent.DisinfectionIndicated,WWTP,rio/Effluent_DisinfectionIndicated,338,%MW338,1,,read,raw 1s
+Reuse.Flow,WWTP,rio/Reuse_Flow,339,%MW339,10,L/s,read,raw 1s
+Reuse.OtherOutflow,WWTP,rio/Reuse_OtherOutflow,340,%MW340,10,L/s,read,raw 1s
+Reuse.MeterValid,WWTP,rio/Reuse_MeterValid,341,%MW341,1,,read,raw 1s
+Health.WTP.Age,LOCAL,,,,,s,read,session
+Health.WTP.QualityCode,LOCAL,,,,,,read,session
+Health.DIST.Age,LOCAL,,,,,s,read,session
+Health.DIST.QualityCode,LOCAL,,,,,,read,session
+Health.LIFT.Age,LOCAL,,,,,s,read,session
+Health.LIFT.QualityCode,LOCAL,,,,,,read,session
+Health.WWTP.Age,LOCAL,,,,,s,read,session
+Health.WWTP.QualityCode,LOCAL,,,,,,read,session
+KPI.WaterPower,LOCAL,,,,,kW,read,session
+KPI.WastePower,LOCAL,,,,,kW,read,session
+KPI.TotalPower,LOCAL,,,,,kW,read,session
+KPI.WaterEnergy,LOCAL,,,,,kWh,read,session
+KPI.WasteEnergy,LOCAL,,,,,kWh,read,session
+KPI.WaterDelivered,LOCAL,,,,,m3,read,session
+KPI.WasteTreated,LOCAL,,,,,m3,read,session
+KPI.WaterIntensity,LOCAL,,,,,kWh/m3,read,session
+KPI.WasteIntensity,LOCAL,,,,,kWh/m3,read,session
+KPI.ReuseShare,LOCAL,,,,,%,read,session
+KPI.WetStorageChange,LOCAL,,,,,m3,read,session
+KPI.EqStorageChange,LOCAL,,,,,m3,read,session
+KPI.WaterStorageChange,LOCAL,,,,,m3,read,session
+KPI.PressureDifference,LOCAL,,,,,kPa,read,session
+KPI.FilteredFlow,LOCAL,,,,,L/s,read,session

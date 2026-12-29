@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-29",
+  "fixture": "S01",
+  "source": "Isolated 5069-L330ERM/A 37.11 synthetic replay",
+  "transport": "Rust Rockwell driver and gateway Viewer",
+  "project": "mesa-compute",
+  "l5x_sha256": "df96ab325ef7217b93101e6dea7137708a8880058f1917c9b6bc6147675b40a6",
+  "acd_sha256": "aae5dd254b5025e07465fec542b17cc4f8bf92782617028a15a0293473e52c57",
+  "good_unique_paths": 353,
+  "non_good_updates": 0,
+  "observed": {
+    "trip": true,
+    "normal": true,
+    "returned": true,
+    "healthy": true
+  },
+  "edge_columns": [
+    "seconds_since_viewer_check_started",
+    "signal_suffix",
+    "observed_value"
+  ],
+  "note": "Selected changes only. Times are elapsed client receipts, not PLC timestamps. Polling may skip intermediate states.",
+  "edges": [
+    [
+      0.038,
+      "Site_PumpReserve",
+      0
+    ],
+    [
+      0.038,
+      "FWS_Flow",
+      66.98564910888672
+    ],
+    [
+      0.039,
+      "FWS_P01_Trip",
+      false
+    ],
+    [
+      0.041,
+      "FWS_P03_RunRequest",
+      false
+    ],
+    [
+      0.042,
+      "FWS_P03_RunProof",
+      false
+    ],
+    [
+      5.212,
+      "Site_PumpReserve",
+      1
+    ],
+    [
+      5.213,
+      "FWS_Flow",
+      33.49282455444336
+    ],
+    [
+      5.214,
+      "FWS_P01_Trip",
+      true
+    ],
+    [
+      7.529,
+      "FWS_P03_RunRequest",
+      true
+    ],
+    [
+      10.977,
+      "FWS_Flow",
+      36.842105865478516
+    ],
+    [
+      10.98,
+      "FWS_P03_RunProof",
+      true
+    ],
+    [
+      12.127,
+      "FWS_Flow",
+      43.54066848754883
+    ],
+    [
+      13.275,
+      "FWS_Flow",
+      46.88995361328125
+    ],
+    [
+      14.427,
+      "FWS_Flow",
+      50.239234924316406
+    ],
+    [
+      15.583,
+      "FWS_Flow",
+      53.58851623535156
+    ],
+    [
+      16.729,
+      "FWS_Flow",
+      56.93779754638672
+    ],
+    [
+      17.88,
+      "FWS_Flow",
+      60.28708267211914
+    ],
+    [
+      19.041,
+      "FWS_Flow",
+      66.98564910888672
+    ],
+    [
+      35.144,
+      "FWS_P01_Trip",
+      false
+    ],
+    [
+      40.89,
+      "Site_PumpReserve",
+      0
+    ]
+  ]
+}

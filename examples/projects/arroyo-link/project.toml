@@ -1,0 +1,1082 @@
+schema_version = 1
+name = "arroyo-link"
+
+[[drivers]]
+id = "arroyo"
+type = "rockwell"
+[drivers.config]
+host = "127.0.0.1"
+slot = 0
+poll_rate_ms = 1000
+max_operations_per_packet = 4
+
+[[tags]]
+path = "arroyo/K6_ORG_Sequence"
+driver = "arroyo"
+address = "K6_ORG_Sequence"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_Online"
+driver = "arroyo"
+address = "K6_ORG_Online"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_Auto"
+driver = "arroyo"
+address = "K6_ORG_Auto"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_Permissive"
+driver = "arroyo"
+address = "K6_ORG_Permissive"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_Running"
+driver = "arroyo"
+address = "K6_ORG_Running"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_InletPressure"
+driver = "arroyo"
+address = "K6_ORG_InletPressure"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_OutletPressure"
+driver = "arroyo"
+address = "K6_ORG_OutletPressure"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_Flow"
+driver = "arroyo"
+address = "K6_ORG_Flow"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_Temperature"
+driver = "arroyo"
+address = "K6_ORG_Temperature"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_FlowTarget"
+driver = "arroyo"
+address = "K6_ORG_FlowTarget"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_BatchCode"
+driver = "arroyo"
+address = "K6_ORG_BatchCode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV01_OpenRequest"
+driver = "arroyo"
+address = "K6_ORG_XV01_OpenRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV01_OpenProof"
+driver = "arroyo"
+address = "K6_ORG_XV01_OpenProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV01_ClosedProof"
+driver = "arroyo"
+address = "K6_ORG_XV01_ClosedProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV01_Traveling"
+driver = "arroyo"
+address = "K6_ORG_XV01_Traveling"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV01_Fault"
+driver = "arroyo"
+address = "K6_ORG_XV01_Fault"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV01_Position"
+driver = "arroyo"
+address = "K6_ORG_XV01_Position"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_XV02_OpenRequest"
+driver = "arroyo"
+address = "K6_ORG_XV02_OpenRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV02_OpenProof"
+driver = "arroyo"
+address = "K6_ORG_XV02_OpenProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV02_ClosedProof"
+driver = "arroyo"
+address = "K6_ORG_XV02_ClosedProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV02_Traveling"
+driver = "arroyo"
+address = "K6_ORG_XV02_Traveling"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV02_Fault"
+driver = "arroyo"
+address = "K6_ORG_XV02_Fault"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_XV02_Position"
+driver = "arroyo"
+address = "K6_ORG_XV02_Position"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_RunRequest"
+driver = "arroyo"
+address = "K6_ORG_P01_RunRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_RunProof"
+driver = "arroyo"
+address = "K6_ORG_P01_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_Auto"
+driver = "arroyo"
+address = "K6_ORG_P01_Auto"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_Available"
+driver = "arroyo"
+address = "K6_ORG_P01_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_Trip"
+driver = "arroyo"
+address = "K6_ORG_P01_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_Speed"
+driver = "arroyo"
+address = "K6_ORG_P01_Speed"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_Power"
+driver = "arroyo"
+address = "K6_ORG_P01_Power"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_RunHours"
+driver = "arroyo"
+address = "K6_ORG_P01_RunHours"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_P01_Maintenance"
+driver = "arroyo"
+address = "K6_ORG_P01_Maintenance"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_RunRequest"
+driver = "arroyo"
+address = "K6_ORG_P02_RunRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_RunProof"
+driver = "arroyo"
+address = "K6_ORG_P02_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_Auto"
+driver = "arroyo"
+address = "K6_ORG_P02_Auto"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_Available"
+driver = "arroyo"
+address = "K6_ORG_P02_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_Trip"
+driver = "arroyo"
+address = "K6_ORG_P02_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_Speed"
+driver = "arroyo"
+address = "K6_ORG_P02_Speed"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_Power"
+driver = "arroyo"
+address = "K6_ORG_P02_Power"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_RunHours"
+driver = "arroyo"
+address = "K6_ORG_P02_RunHours"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_P02_Maintenance"
+driver = "arroyo"
+address = "K6_ORG_P02_Maintenance"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_TK01_Volume"
+driver = "arroyo"
+address = "K6_ORG_TK01_Volume"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_TK01_Capacity"
+driver = "arroyo"
+address = "K6_ORG_TK01_Capacity"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_TK01_Level"
+driver = "arroyo"
+address = "K6_ORG_TK01_Level"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_TK01_Temperature"
+driver = "arroyo"
+address = "K6_ORG_TK01_Temperature"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_TK01_Selected"
+driver = "arroyo"
+address = "K6_ORG_TK01_Selected"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_TK01_LevelValid"
+driver = "arroyo"
+address = "K6_ORG_TK01_LevelValid"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_TK01_ProductCode"
+driver = "arroyo"
+address = "K6_ORG_TK01_ProductCode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_TK02_Volume"
+driver = "arroyo"
+address = "K6_ORG_TK02_Volume"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_TK02_Capacity"
+driver = "arroyo"
+address = "K6_ORG_TK02_Capacity"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_TK02_Level"
+driver = "arroyo"
+address = "K6_ORG_TK02_Level"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_TK02_Temperature"
+driver = "arroyo"
+address = "K6_ORG_TK02_Temperature"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_TK02_Selected"
+driver = "arroyo"
+address = "K6_ORG_TK02_Selected"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_TK02_LevelValid"
+driver = "arroyo"
+address = "K6_ORG_TK02_LevelValid"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_TK02_ProductCode"
+driver = "arroyo"
+address = "K6_ORG_TK02_ProductCode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_Meter_Valid"
+driver = "arroyo"
+address = "K6_ORG_Meter_Valid"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_ORG_Meter_Rate"
+driver = "arroyo"
+address = "K6_ORG_Meter_Rate"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_Meter_Total"
+driver = "arroyo"
+address = "K6_ORG_Meter_Total"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_ORG_Meter_Epoch"
+driver = "arroyo"
+address = "K6_ORG_Meter_Epoch"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_Sequence"
+driver = "arroyo"
+address = "K6_BST_Sequence"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_Online"
+driver = "arroyo"
+address = "K6_BST_Online"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_Auto"
+driver = "arroyo"
+address = "K6_BST_Auto"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_Permissive"
+driver = "arroyo"
+address = "K6_BST_Permissive"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_Running"
+driver = "arroyo"
+address = "K6_BST_Running"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_InletPressure"
+driver = "arroyo"
+address = "K6_BST_InletPressure"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_OutletPressure"
+driver = "arroyo"
+address = "K6_BST_OutletPressure"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_Flow"
+driver = "arroyo"
+address = "K6_BST_Flow"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_Temperature"
+driver = "arroyo"
+address = "K6_BST_Temperature"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_FlowTarget"
+driver = "arroyo"
+address = "K6_BST_FlowTarget"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_BatchCode"
+driver = "arroyo"
+address = "K6_BST_BatchCode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV01_OpenRequest"
+driver = "arroyo"
+address = "K6_BST_XV01_OpenRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV01_OpenProof"
+driver = "arroyo"
+address = "K6_BST_XV01_OpenProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV01_ClosedProof"
+driver = "arroyo"
+address = "K6_BST_XV01_ClosedProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV01_Traveling"
+driver = "arroyo"
+address = "K6_BST_XV01_Traveling"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV01_Fault"
+driver = "arroyo"
+address = "K6_BST_XV01_Fault"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV01_Position"
+driver = "arroyo"
+address = "K6_BST_XV01_Position"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_XV02_OpenRequest"
+driver = "arroyo"
+address = "K6_BST_XV02_OpenRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV02_OpenProof"
+driver = "arroyo"
+address = "K6_BST_XV02_OpenProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV02_ClosedProof"
+driver = "arroyo"
+address = "K6_BST_XV02_ClosedProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV02_Traveling"
+driver = "arroyo"
+address = "K6_BST_XV02_Traveling"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV02_Fault"
+driver = "arroyo"
+address = "K6_BST_XV02_Fault"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_XV02_Position"
+driver = "arroyo"
+address = "K6_BST_XV02_Position"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_P01_RunRequest"
+driver = "arroyo"
+address = "K6_BST_P01_RunRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P01_RunProof"
+driver = "arroyo"
+address = "K6_BST_P01_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P01_Auto"
+driver = "arroyo"
+address = "K6_BST_P01_Auto"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P01_Available"
+driver = "arroyo"
+address = "K6_BST_P01_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P01_Trip"
+driver = "arroyo"
+address = "K6_BST_P01_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P01_Speed"
+driver = "arroyo"
+address = "K6_BST_P01_Speed"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_P01_Power"
+driver = "arroyo"
+address = "K6_BST_P01_Power"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_P01_RunHours"
+driver = "arroyo"
+address = "K6_BST_P01_RunHours"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_P01_Maintenance"
+driver = "arroyo"
+address = "K6_BST_P01_Maintenance"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P02_RunRequest"
+driver = "arroyo"
+address = "K6_BST_P02_RunRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P02_RunProof"
+driver = "arroyo"
+address = "K6_BST_P02_RunProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P02_Auto"
+driver = "arroyo"
+address = "K6_BST_P02_Auto"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P02_Available"
+driver = "arroyo"
+address = "K6_BST_P02_Available"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P02_Trip"
+driver = "arroyo"
+address = "K6_BST_P02_Trip"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_BST_P02_Speed"
+driver = "arroyo"
+address = "K6_BST_P02_Speed"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_P02_Power"
+driver = "arroyo"
+address = "K6_BST_P02_Power"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_P02_RunHours"
+driver = "arroyo"
+address = "K6_BST_P02_RunHours"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_BST_P02_Maintenance"
+driver = "arroyo"
+address = "K6_BST_P02_Maintenance"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_Sequence"
+driver = "arroyo"
+address = "K6_RCV_Sequence"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_Online"
+driver = "arroyo"
+address = "K6_RCV_Online"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_Auto"
+driver = "arroyo"
+address = "K6_RCV_Auto"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_Permissive"
+driver = "arroyo"
+address = "K6_RCV_Permissive"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_Running"
+driver = "arroyo"
+address = "K6_RCV_Running"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_InletPressure"
+driver = "arroyo"
+address = "K6_RCV_InletPressure"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_OutletPressure"
+driver = "arroyo"
+address = "K6_RCV_OutletPressure"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_Flow"
+driver = "arroyo"
+address = "K6_RCV_Flow"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_Temperature"
+driver = "arroyo"
+address = "K6_RCV_Temperature"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_FlowTarget"
+driver = "arroyo"
+address = "K6_RCV_FlowTarget"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_BatchCode"
+driver = "arroyo"
+address = "K6_RCV_BatchCode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV01_OpenRequest"
+driver = "arroyo"
+address = "K6_RCV_XV01_OpenRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV01_OpenProof"
+driver = "arroyo"
+address = "K6_RCV_XV01_OpenProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV01_ClosedProof"
+driver = "arroyo"
+address = "K6_RCV_XV01_ClosedProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV01_Traveling"
+driver = "arroyo"
+address = "K6_RCV_XV01_Traveling"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV01_Fault"
+driver = "arroyo"
+address = "K6_RCV_XV01_Fault"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV01_Position"
+driver = "arroyo"
+address = "K6_RCV_XV01_Position"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_XV02_OpenRequest"
+driver = "arroyo"
+address = "K6_RCV_XV02_OpenRequest"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV02_OpenProof"
+driver = "arroyo"
+address = "K6_RCV_XV02_OpenProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV02_ClosedProof"
+driver = "arroyo"
+address = "K6_RCV_XV02_ClosedProof"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV02_Traveling"
+driver = "arroyo"
+address = "K6_RCV_XV02_Traveling"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV02_Fault"
+driver = "arroyo"
+address = "K6_RCV_XV02_Fault"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_XV02_Position"
+driver = "arroyo"
+address = "K6_RCV_XV02_Position"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_Density_Reading"
+driver = "arroyo"
+address = "K6_RCV_Density_Reading"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_Density_Valid"
+driver = "arroyo"
+address = "K6_RCV_Density_Valid"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_TK01_Volume"
+driver = "arroyo"
+address = "K6_RCV_TK01_Volume"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_TK01_Capacity"
+driver = "arroyo"
+address = "K6_RCV_TK01_Capacity"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_TK01_Level"
+driver = "arroyo"
+address = "K6_RCV_TK01_Level"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_TK01_Temperature"
+driver = "arroyo"
+address = "K6_RCV_TK01_Temperature"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_TK01_Selected"
+driver = "arroyo"
+address = "K6_RCV_TK01_Selected"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_TK01_LevelValid"
+driver = "arroyo"
+address = "K6_RCV_TK01_LevelValid"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_TK01_ProductCode"
+driver = "arroyo"
+address = "K6_RCV_TK01_ProductCode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_TK02_Volume"
+driver = "arroyo"
+address = "K6_RCV_TK02_Volume"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_TK02_Capacity"
+driver = "arroyo"
+address = "K6_RCV_TK02_Capacity"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_TK02_Level"
+driver = "arroyo"
+address = "K6_RCV_TK02_Level"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_TK02_Temperature"
+driver = "arroyo"
+address = "K6_RCV_TK02_Temperature"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_TK02_Selected"
+driver = "arroyo"
+address = "K6_RCV_TK02_Selected"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_TK02_LevelValid"
+driver = "arroyo"
+address = "K6_RCV_TK02_LevelValid"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_TK02_ProductCode"
+driver = "arroyo"
+address = "K6_RCV_TK02_ProductCode"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_Meter_Valid"
+driver = "arroyo"
+address = "K6_RCV_Meter_Valid"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_RCV_Meter_Rate"
+driver = "arroyo"
+address = "K6_RCV_Meter_Rate"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_Meter_Total"
+driver = "arroyo"
+address = "K6_RCV_Meter_Total"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_RCV_Meter_Epoch"
+driver = "arroyo"
+address = "K6_RCV_Meter_Epoch"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_SEG01_Inventory"
+driver = "arroyo"
+address = "K6_SEG01_Inventory"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_SEG01_MidPressure"
+driver = "arroyo"
+address = "K6_SEG01_MidPressure"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_SEG01_Temp"
+driver = "arroyo"
+address = "K6_SEG01_Temp"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_SEG02_Inventory"
+driver = "arroyo"
+address = "K6_SEG02_Inventory"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_SEG02_MidPressure"
+driver = "arroyo"
+address = "K6_SEG02_MidPressure"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_SEG02_Temp"
+driver = "arroyo"
+address = "K6_SEG02_Temp"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_Transfer_BatchId"
+driver = "arroyo"
+address = "K6_Transfer_BatchId"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_Transfer_Target"
+driver = "arroyo"
+address = "K6_Transfer_Target"
+[tags.history]
+rate_ms = 1000
+
+[[tags]]
+path = "arroyo/K6_Transfer_Phase"
+driver = "arroyo"
+address = "K6_Transfer_Phase"
+[tags.history]
+rate_ms = 0
+
+[[tags]]
+path = "arroyo/K6_Transfer_InletTotal"
+driver = "arroyo"
+address = "K6_Transfer_InletTotal"
+[tags.history]
+rate_ms = 1000

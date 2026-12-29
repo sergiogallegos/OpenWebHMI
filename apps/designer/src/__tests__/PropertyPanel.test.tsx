@@ -1,13 +1,22 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { View } from "@openwebhmi/protocol";
+import { collectTagPaths, type TabsProps } from "@openwebhmi/component-library";
+import { isView, type ComponentNode, type View } from "@openwebhmi/protocol";
+import mesa from "../../../../examples/projects/mesa-compute/views/overview.json?raw";
+import mesaProject from "../../../../examples/projects/mesa-compute/project.toml?raw";
+import arroyo from "../../../../examples/projects/arroyo-link/views/overview.json?raw";
+import arroyoProject from "../../../../examples/projects/arroyo-link/project.toml?raw";
+import rio from "../../../../examples/projects/rio-claro/views/overview.json?raw";
+import rioProject from "../../../../examples/projects/rio-claro/project.toml?raw";
+import luma from "../../../../examples/projects/luma-batch/views/overview.json?raw";
+import lumaProject from "../../../../examples/projects/luma-batch/project.toml?raw";
 import { App } from "../App";
 import { DesignerClient, type DesignerProject } from "../lib/designerClient";
 import { setProp } from "../lib/viewMutations";
 import { PropertyPanel } from "../modules/PropertyPanel";
 import { useViewDrafts } from "../modules/ViewDrafts";
-import { exportWidgetJson } from "../modules/widget-io";
+import { exportWidgetJson, importWidget } from "../modules/widget-io";
 
 afterEach(() => {
   cleanup();
@@ -40,6 +49,80 @@ function openProject(initialView = view) {
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
   return { project, other, load, save };
 }
+
+describe("deployment kit editing", () => {
+  function nodes(node: ComponentNode): ComponentNode[] {
+    return [node, ...node.children.flatMap(nodes)];
+  }
+
+  it.each([
+    ["Mesa Compute", mesa, mesaProject, 353, 9],
+    ["Arroyo Link", arroyo, arroyoProject, 153, 12],
+    ["Rio Claro", rio, rioProject, 139, 12],
+    ["Luma Batch", luma, lumaProject, 64, 12],
+  ] as const)(
+    "edits %s without losing native pages or tag bindings",
+    (_, source, config, count, pages) => {
+      const original: unknown = JSON.parse(source);
+      if (!isView(original)) throw Error("Invalid view");
+      expect(original.schema_version).toBe(1);
+      const all = nodes(original.root);
+      expect(new Set(all.map((node) => node.id)).size).toBe(all.length);
+      const tabs = all.find((node) => node.kind === "Tabs")!;
+      expect(tabs.children).toHaveLength(pages);
+      const navigation = tabs.props as TabsProps;
+      const pageIds = navigation.tabs.map((tab) => tab.id);
+      expect(pageIds).toHaveLength(pages);
+      expect(new Set(pageIds).size).toBe(pages);
+      expect(pageIds).toContain(navigation.activeTab);
+      if (original.root === tabs) {
+        expect(tabs.children.map((child) => child.id)).toEqual(pageIds);
+      }
+      const tagPaths = Array.from(
+        config.matchAll(/^path = "([^"]+)"/gm),
+        (match) => match[1],
+      ).sort();
+      expect(tagPaths).toHaveLength(count);
+      expect(collectTagPaths(original)).toEqual(tagPaths);
+
+      const label = all.find((node) => node.kind === "Label")!;
+      const onChange = vi.fn<(updated: View) => void>();
+      render(
+        <PropertyPanel
+          view={original}
+          selectedComponentId={label.id}
+          selectedTag={null}
+          tagPaths={tagPaths}
+          debounceMs={0}
+          onChange={onChange}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText("Text"), {
+        target: { value: "Training desk" },
+      });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      const edited = JSON.parse(JSON.stringify(onChange.mock.calls[0][0]));
+      if (!isView(edited)) throw Error("Invalid edited view");
+      const expected: View = JSON.parse(source);
+      const changed = nodes(expected.root).find(
+        (node) => node.id === label.id,
+      )!;
+      changed.props = { ...(changed.props as object), text: "Training desk" };
+      expect(edited).toEqual(expected);
+      expect(original).toEqual(JSON.parse(source));
+
+      // Widget imports assign new IDs. The portable representation must still retain every page and binding.
+      const options = { now: () => 0 };
+      const widgetFile = exportWidgetJson(edited.root, options);
+      const { widget, warnings } = importWidget(widgetFile, { tagPaths });
+      expect(warnings).toEqual([]);
+      expect(exportWidgetJson(widget, options)).toBe(widgetFile);
+      expect(
+        importWidget(widgetFile, { tagPaths: tagPaths.slice(1) }).warnings,
+      ).toEqual([expect.stringContaining(tagPaths[0])]);
+    },
+  );
+});
 
 describe("PropertyPanel", () => {
   it("places an installed PressureBadge with its pinned defaults", async () => {

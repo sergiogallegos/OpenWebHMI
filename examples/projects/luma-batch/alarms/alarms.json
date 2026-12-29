@@ -1,0 +1,15 @@
+[
+  {
+    "id": "batch-held",
+    "tag_path": "luma/Batch_Held",
+    "priority": 2,
+    "label": "Training hold",
+    "message": "Inspect phase evidence",
+    "enabled": true,
+    "require_ack": false,
+    "condition": {
+      "kind": "digital",
+      "active_when": true
+    }
+  }
+]

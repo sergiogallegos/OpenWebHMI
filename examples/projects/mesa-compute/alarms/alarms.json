@@ -1,0 +1,41 @@
+[
+  {
+    "id": "trip-P01",
+    "label": "P01 trip",
+    "priority": 2,
+    "tag_path": "mesa/MC01_FWS_P01_Trip",
+    "condition": {
+      "kind": "digital",
+      "active_when": true
+    },
+    "message": "SIMULATION • MC01 · P01 trip",
+    "enabled": true,
+    "require_ack": false
+  },
+  {
+    "id": "trip-P02",
+    "label": "P02 trip",
+    "priority": 2,
+    "tag_path": "mesa/MC01_FWS_P02_Trip",
+    "condition": {
+      "kind": "digital",
+      "active_when": true
+    },
+    "message": "SIMULATION • MC01 · P02 trip",
+    "enabled": true,
+    "require_ack": false
+  },
+  {
+    "id": "trip-P03",
+    "label": "P03 trip",
+    "priority": 2,
+    "tag_path": "mesa/MC01_FWS_P03_Trip",
+    "condition": {
+      "kind": "digital",
+      "active_when": true
+    },
+    "message": "SIMULATION • MC01 · P03 trip",
+    "enabled": true,
+    "require_ack": false
+  }
+]

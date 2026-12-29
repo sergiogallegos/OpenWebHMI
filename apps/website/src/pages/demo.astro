@@ -1,4 +1,5 @@
 ---
+import { training } from "../training";
 import BaseLayout from "../layouts/BaseLayout.astro";
 import DemoChoices from "../components/DemoChoices.astro";
 import DeploymentWalkthrough from "../components/DeploymentWalkthrough.astro";
@@ -19,7 +20,7 @@ const photos = [
 ];
 const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
 ---
-<BaseLayout title="Machine HMI and process SCADA deployment kits" description="Download Automated Cell 1, North Loop cooling plant or PackML Carton Cell. Try each offline preview and review the EtherNet/IP, OPC UA and TwinCAT ADS deployment guides.">
+<BaseLayout title="Machine HMI and process SCADA deployment kits" description="Explore eight offline kits for machine HMI, facility operations, pipelines, water and batch traceability. Compare local gateway options and equipment requirements.">
 <div class="container tour">
   <span class="badge">Local deployment · Pre-alpha</span>
   <h1>Choose a deployment kit</h1>
@@ -28,6 +29,7 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
   <nav aria-label="Deployment guides">
     <a href="#deployment">Local setup</a>
     <a href="#cooling">North Loop</a>
+    {training.map(kit => <a href={"#" + kit.id}>{kit.name}</a>)}
     <a href="#cell">Cell 1</a>
     <a href="#packml">PackML</a>
     <a href="#cnc">CNC</a>
@@ -39,6 +41,15 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
     <p>For gateway use, install Node.js 24.22.1 and build the gateway from a matching checkout using the <a href={repo+"/blob/main/rust-toolchain.toml"}>pinned Rust toolchain</a>. The ZIPs contain no gateway executable. Cell 1 and North Loop include local simulator instructions. PackML uses a separate TwinCAT runtime for ADS. <a href="/download#build">Build prerequisites →</a></p>
     <p><strong>Before any PLC download</strong>, confirm the target and backup with the responsible controls engineer. Use an authorized, isolated bench without field equipment. Each ACD replaces the running program, including any other demo on that controller.</p>
   </section>
+  {training.map(kit => (
+    <section id={kit.id}>
+      <h2>{kit.name} · {kit.type}</h2>
+      <p><a href={kit.run}>Open the simulation →</a> · <a href={kit.zip} download>Download {kit.name} ZIP ↓</a></p>
+      <p>{kit.investigate}</p>
+      <p>{kit.gateway} See <code>DEPLOY.md</code> for the read-only loopback Viewer and <code>STATUS.md</code> for verification limits.</p>
+      <a href={kit.screen}><img loading="lazy" src={kit.screen} alt={kit.alt} /></a>
+    </section>
+  ))}
   <section id="cooling">
     <h2>North Loop cooling plant</h2>
     <p><a href="/downloads/cooling-plant.zip" download>Download North Loop ZIP ↓</a> · <a href={repo+"/blob/main/examples/projects/cooling-plant/README.md"}>OPC UA deployment guide ↗</a></p>
@@ -67,9 +78,9 @@ const shot=(id:string)=>"/screenshots/automated-cell-1-"+id+".png";
   <section id="cnc">
     <h2>Orbit 03 · Virtual CNC mill</h2>
     <p><a href="/cnc/">Run the simulation →</a> · <a href="/downloads/cnc-opcua.zip" download>Download CNC ZIP ↓</a> · <a href={repo+"/blob/main/examples/projects/cnc-opcua/README.md"}>CODESYS setup ↗</a></p>
-    <p>Kit 4 runs the operator controls entirely in your browser. Use the separate Viewer to monitor a virtual PLC through the OpenWebHMI gateway.</p>
+    <p>The silver operator console runs virtual motion entirely in your browser. Use the separate Viewer to monitor a virtual PLC through the OpenWebHMI gateway.</p>
     <DeploymentWalkthrough project="cnc" />
-    <p>In a <a href="/screenshots/cnc-codesys.png">local Control Win test</a>, the OpenWebHMI Viewer displayed the circular cut at 6,000 rpm and 34 completed parts. The kit includes the CODESYS project builder and seven read-only OPC UA mappings. No servos are required.</p>
+    <p>In a <a href="/screenshots/cnc-codesys.png">previous Control Win test with the earlier theme</a>, the OpenWebHMI Viewer displayed the circular cut at 6,000 rpm and 34 completed parts. The kit includes the CODESYS project builder and seven read-only OPC UA mappings. No servos are required.</p>
   </section>
 
   <section id="packml">

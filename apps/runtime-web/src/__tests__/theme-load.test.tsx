@@ -255,7 +255,7 @@ it("activates process rules from a saved theme and clears them on switch", () =>
 it("keeps demo projects light even with a saved dark preference", () => {
   localStorage.setItem("openwebhmi.themeMode", "dark");
   try {
-    for (const project of ["portable-demo", "cell1-station", "cell1-opcua", "automated-cell-1", "cooling-plant"]) {
+    for (const project of ["portable-demo", "cell1-station", "cell1-opcua", "automated-cell-1", "cooling-plant", "mesa-compute", "arroyo-link", "rio-claro", "luma-batch"]) {
       applyRuntimeTheme(projectPalettes.Process, project);
       expect(document.documentElement.style.getPropertyValue("--background")).toBe(projectPalettes.Process.light.background);
     }

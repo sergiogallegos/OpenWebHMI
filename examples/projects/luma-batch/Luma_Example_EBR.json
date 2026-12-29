@@ -1,0 +1,2144 @@
+{
+  "training": true,
+  "order": {
+    "batch_id": "LOT-08-B11",
+    "lots": {
+      "CartonLot": "PK-04",
+      "LotA": "SIM-A17",
+      "LotB": "SIM-B23"
+    },
+    "order_id": "WO-08-B11",
+    "planned": 100,
+    "product": "PLACEBO-DEMO",
+    "recipe": "TRAIN-BLEND",
+    "revision": 3,
+    "scenario": "B11"
+  },
+  "master_recipe": {
+    "id": "TRAIN-BLEND",
+    "revision": 3,
+    "procedure": "Make training batch",
+    "inputs": {
+      "LotA": "SIM-A17",
+      "LotB": "SIM-B23",
+      "CartonLot": "PK-04"
+    },
+    "target": 100,
+    "unit": "training item",
+    "per_item_credits": 10,
+    "reject_items": [
+      7,
+      28,
+      54,
+      90
+    ],
+    "phases": [
+      {
+        "name": "VERIFY",
+        "start": 0,
+        "unit_procedure": "Preparation",
+        "operation": "Check prerequisites",
+        "unit": "BLD01"
+      },
+      {
+        "name": "ISSUE",
+        "start": 10,
+        "unit_procedure": "Preparation",
+        "operation": "Allocate materials",
+        "unit": "BLD01"
+      },
+      {
+        "name": "BLEND",
+        "start": 20,
+        "unit_procedure": "Preparation",
+        "operation": "Combine virtual lots",
+        "unit": "BLD01"
+      },
+      {
+        "name": "TRANSFER",
+        "start": 30,
+        "unit_procedure": "Preparation",
+        "operation": "Move accounting units",
+        "unit": "BLD01"
+      },
+      {
+        "name": "PACK",
+        "start": 40,
+        "unit_procedure": "Packaging",
+        "operation": "Inspect and serialize",
+        "unit": "PKG01"
+      },
+      {
+        "name": "RECONCILE",
+        "start": 140,
+        "unit_procedure": "Packaging",
+        "operation": "Reconcile quantities",
+        "unit": "PKG01"
+      },
+      {
+        "name": "COMPLETE",
+        "start": 150,
+        "unit_procedure": "Closed",
+        "operation": "Record completion",
+        "unit": "NONE"
+      }
+    ]
+  },
+  "received_items": 100,
+  "accepted": 96,
+  "rejected": 4,
+  "report": {
+    "accepted": 96,
+    "processed": 100,
+    "rejected": 4,
+    "status": "AWAITING_REVIEW"
+  },
+  "delivery": "AWAITING_REVIEW",
+  "disposition": "TRAINING ONLY - NO RELEASE",
+  "events": [
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "batch_id": "LOT-08-B11",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "order_id": "WO-08-B11",
+        "planned": 100,
+        "product": "PLACEBO-DEMO",
+        "recipe": "TRAIN-BLEND",
+        "revision": 3,
+        "scenario": "B11"
+      },
+      "id": "LOT-08-B11:0001",
+      "kind": "ORDER",
+      "order": "WO-08-B11",
+      "sequence": 1,
+      "tick": 0
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "Checks.Clearance": true,
+        "Checks.MaterialMatch": true,
+        "Checks.RevisionMatch": true,
+        "Material.CartonLot": "PK-04",
+        "Material.LotA": "SIM-A17",
+        "Material.LotB": "SIM-B23"
+      },
+      "id": "LOT-08-B11:0002",
+      "kind": "LOT_CHECK",
+      "order": "WO-08-B11",
+      "sequence": 2,
+      "tick": 0
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "reason": "",
+        "state": "RUNNING"
+      },
+      "id": "LOT-08-B11:0003",
+      "kind": "STATE",
+      "order": "WO-08-B11",
+      "sequence": 3,
+      "tick": 0
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "operation": "Check prerequisites",
+        "phase": "VERIFY",
+        "unit_procedure": "Preparation"
+      },
+      "id": "LOT-08-B11:0004",
+      "kind": "PHASE",
+      "order": "WO-08-B11",
+      "sequence": 4,
+      "tick": 0
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "status": "IN_PROCESS"
+      },
+      "id": "LOT-08-B11:0005",
+      "kind": "QUALITY",
+      "order": "WO-08-B11",
+      "sequence": 5,
+      "tick": 0
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "operation": "Allocate materials",
+        "phase": "ISSUE",
+        "unit_procedure": "Preparation"
+      },
+      "id": "LOT-08-B11:0006",
+      "kind": "PHASE",
+      "order": "WO-08-B11",
+      "sequence": 6,
+      "tick": 10
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "a": 600,
+        "b": 400,
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        }
+      },
+      "id": "LOT-08-B11:0007",
+      "kind": "ISSUE",
+      "order": "WO-08-B11",
+      "sequence": 7,
+      "tick": 10
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "operation": "Combine virtual lots",
+        "phase": "BLEND",
+        "unit_procedure": "Preparation"
+      },
+      "id": "LOT-08-B11:0008",
+      "kind": "PHASE",
+      "order": "WO-08-B11",
+      "sequence": 8,
+      "tick": 20
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "operation": "Move accounting units",
+        "phase": "TRANSFER",
+        "unit_procedure": "Preparation"
+      },
+      "id": "LOT-08-B11:0009",
+      "kind": "PHASE",
+      "order": "WO-08-B11",
+      "sequence": 9,
+      "tick": 30
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "operation": "Inspect and serialize",
+        "phase": "PACK",
+        "unit_procedure": "Packaging"
+      },
+      "id": "LOT-08-B11:0010",
+      "kind": "PHASE",
+      "order": "WO-08-B11",
+      "sequence": 10,
+      "tick": 40
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-001"
+      },
+      "id": "LOT-08-B11:0011",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 11,
+      "tick": 41
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-002"
+      },
+      "id": "LOT-08-B11:0012",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 12,
+      "tick": 42
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-003"
+      },
+      "id": "LOT-08-B11:0013",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 13,
+      "tick": 43
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-004"
+      },
+      "id": "LOT-08-B11:0014",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 14,
+      "tick": 44
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-005"
+      },
+      "id": "LOT-08-B11:0015",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 15,
+      "tick": 45
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-006"
+      },
+      "id": "LOT-08-B11:0016",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 16,
+      "tick": 46
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": null,
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "REJECT",
+        "serial": "LOT-08-B11-007"
+      },
+      "id": "LOT-08-B11:0017",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 17,
+      "tick": 47
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-008"
+      },
+      "id": "LOT-08-B11:0018",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 18,
+      "tick": 48
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-009"
+      },
+      "id": "LOT-08-B11:0019",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 19,
+      "tick": 49
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-010"
+      },
+      "id": "LOT-08-B11:0020",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 20,
+      "tick": 50
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-011"
+      },
+      "id": "LOT-08-B11:0021",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 21,
+      "tick": 51
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-012"
+      },
+      "id": "LOT-08-B11:0022",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 22,
+      "tick": 52
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-01",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-013"
+      },
+      "id": "LOT-08-B11:0023",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 23,
+      "tick": 53
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-014"
+      },
+      "id": "LOT-08-B11:0024",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 24,
+      "tick": 54
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-015"
+      },
+      "id": "LOT-08-B11:0025",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 25,
+      "tick": 55
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-016"
+      },
+      "id": "LOT-08-B11:0026",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 26,
+      "tick": 56
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-017"
+      },
+      "id": "LOT-08-B11:0027",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 27,
+      "tick": 57
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-018"
+      },
+      "id": "LOT-08-B11:0028",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 28,
+      "tick": 58
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-019"
+      },
+      "id": "LOT-08-B11:0029",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 29,
+      "tick": 59
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-020"
+      },
+      "id": "LOT-08-B11:0030",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 30,
+      "tick": 60
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-021"
+      },
+      "id": "LOT-08-B11:0031",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 31,
+      "tick": 61
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-022"
+      },
+      "id": "LOT-08-B11:0032",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 32,
+      "tick": 62
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-023"
+      },
+      "id": "LOT-08-B11:0033",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 33,
+      "tick": 63
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-024"
+      },
+      "id": "LOT-08-B11:0034",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 34,
+      "tick": 64
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "reason": "EQUIPMENT_HOLD",
+        "state": "HELD"
+      },
+      "id": "LOT-08-B11:0035",
+      "kind": "STATE",
+      "order": "WO-08-B11",
+      "sequence": 35,
+      "tick": 65
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-02",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-025"
+      },
+      "id": "LOT-08-B11:0036",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 36,
+      "tick": 65
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "reason": "",
+        "state": "RUNNING"
+      },
+      "id": "LOT-08-B11:0037",
+      "kind": "STATE",
+      "order": "WO-08-B11",
+      "sequence": 37,
+      "tick": 80
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-026"
+      },
+      "id": "LOT-08-B11:0038",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 38,
+      "tick": 81
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-027"
+      },
+      "id": "LOT-08-B11:0039",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 39,
+      "tick": 82
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": null,
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "REJECT",
+        "serial": "LOT-08-B11-028"
+      },
+      "id": "LOT-08-B11:0040",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 40,
+      "tick": 83
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-029"
+      },
+      "id": "LOT-08-B11:0041",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 41,
+      "tick": 84
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-030"
+      },
+      "id": "LOT-08-B11:0042",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 42,
+      "tick": 85
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-031"
+      },
+      "id": "LOT-08-B11:0043",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 43,
+      "tick": 86
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-032"
+      },
+      "id": "LOT-08-B11:0044",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 44,
+      "tick": 87
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-033"
+      },
+      "id": "LOT-08-B11:0045",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 45,
+      "tick": 88
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-034"
+      },
+      "id": "LOT-08-B11:0046",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 46,
+      "tick": 89
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-035"
+      },
+      "id": "LOT-08-B11:0047",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 47,
+      "tick": 90
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-036"
+      },
+      "id": "LOT-08-B11:0048",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 48,
+      "tick": 91
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-037"
+      },
+      "id": "LOT-08-B11:0049",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 49,
+      "tick": 92
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-03",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-038"
+      },
+      "id": "LOT-08-B11:0050",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 50,
+      "tick": 93
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-039"
+      },
+      "id": "LOT-08-B11:0051",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 51,
+      "tick": 94
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-040"
+      },
+      "id": "LOT-08-B11:0052",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 52,
+      "tick": 95
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-041"
+      },
+      "id": "LOT-08-B11:0053",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 53,
+      "tick": 96
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-042"
+      },
+      "id": "LOT-08-B11:0054",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 54,
+      "tick": 97
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-043"
+      },
+      "id": "LOT-08-B11:0055",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 55,
+      "tick": 98
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-044"
+      },
+      "id": "LOT-08-B11:0056",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 56,
+      "tick": 99
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-045"
+      },
+      "id": "LOT-08-B11:0057",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 57,
+      "tick": 100
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-046"
+      },
+      "id": "LOT-08-B11:0058",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 58,
+      "tick": 101
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-047"
+      },
+      "id": "LOT-08-B11:0059",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 59,
+      "tick": 102
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-048"
+      },
+      "id": "LOT-08-B11:0060",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 60,
+      "tick": 103
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-049"
+      },
+      "id": "LOT-08-B11:0061",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 61,
+      "tick": 104
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-04",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-050"
+      },
+      "id": "LOT-08-B11:0062",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 62,
+      "tick": 105
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-051"
+      },
+      "id": "LOT-08-B11:0063",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 63,
+      "tick": 106
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-052"
+      },
+      "id": "LOT-08-B11:0064",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 64,
+      "tick": 107
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-053"
+      },
+      "id": "LOT-08-B11:0065",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 65,
+      "tick": 108
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": null,
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "REJECT",
+        "serial": "LOT-08-B11-054"
+      },
+      "id": "LOT-08-B11:0066",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 66,
+      "tick": 109
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-055"
+      },
+      "id": "LOT-08-B11:0067",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 67,
+      "tick": 110
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-056"
+      },
+      "id": "LOT-08-B11:0068",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 68,
+      "tick": 111
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-057"
+      },
+      "id": "LOT-08-B11:0069",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 69,
+      "tick": 112
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-058"
+      },
+      "id": "LOT-08-B11:0070",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 70,
+      "tick": 113
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-059"
+      },
+      "id": "LOT-08-B11:0071",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 71,
+      "tick": 114
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-060"
+      },
+      "id": "LOT-08-B11:0072",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 72,
+      "tick": 115
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-061"
+      },
+      "id": "LOT-08-B11:0073",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 73,
+      "tick": 116
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-062"
+      },
+      "id": "LOT-08-B11:0074",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 74,
+      "tick": 117
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-05",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-063"
+      },
+      "id": "LOT-08-B11:0075",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 75,
+      "tick": 118
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-064"
+      },
+      "id": "LOT-08-B11:0076",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 76,
+      "tick": 119
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-065"
+      },
+      "id": "LOT-08-B11:0077",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 77,
+      "tick": 120
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-066"
+      },
+      "id": "LOT-08-B11:0078",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 78,
+      "tick": 121
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-067"
+      },
+      "id": "LOT-08-B11:0079",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 79,
+      "tick": 122
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-068"
+      },
+      "id": "LOT-08-B11:0080",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 80,
+      "tick": 123
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-069"
+      },
+      "id": "LOT-08-B11:0081",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 81,
+      "tick": 124
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-070"
+      },
+      "id": "LOT-08-B11:0082",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 82,
+      "tick": 125
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-071"
+      },
+      "id": "LOT-08-B11:0083",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 83,
+      "tick": 126
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-072"
+      },
+      "id": "LOT-08-B11:0084",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 84,
+      "tick": 127
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-073"
+      },
+      "id": "LOT-08-B11:0085",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 85,
+      "tick": 128
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-074"
+      },
+      "id": "LOT-08-B11:0086",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 86,
+      "tick": 129
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-06",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-075"
+      },
+      "id": "LOT-08-B11:0087",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 87,
+      "tick": 130
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-076"
+      },
+      "id": "LOT-08-B11:0088",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 88,
+      "tick": 131
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-077"
+      },
+      "id": "LOT-08-B11:0089",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 89,
+      "tick": 132
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-078"
+      },
+      "id": "LOT-08-B11:0090",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 90,
+      "tick": 133
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-079"
+      },
+      "id": "LOT-08-B11:0091",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 91,
+      "tick": 134
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-080"
+      },
+      "id": "LOT-08-B11:0092",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 92,
+      "tick": 135
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-081"
+      },
+      "id": "LOT-08-B11:0093",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 93,
+      "tick": 136
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-082"
+      },
+      "id": "LOT-08-B11:0094",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 94,
+      "tick": 137
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-083"
+      },
+      "id": "LOT-08-B11:0095",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 95,
+      "tick": 138
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-084"
+      },
+      "id": "LOT-08-B11:0096",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 96,
+      "tick": 139
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-085"
+      },
+      "id": "LOT-08-B11:0097",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 97,
+      "tick": 140
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-086"
+      },
+      "id": "LOT-08-B11:0098",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 98,
+      "tick": 141
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-07",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-087"
+      },
+      "id": "LOT-08-B11:0099",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 99,
+      "tick": 142
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-088"
+      },
+      "id": "LOT-08-B11:0100",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 100,
+      "tick": 143
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-089"
+      },
+      "id": "LOT-08-B11:0101",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 101,
+      "tick": 144
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": null,
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "REJECT",
+        "serial": "LOT-08-B11-090"
+      },
+      "id": "LOT-08-B11:0102",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 102,
+      "tick": 145
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-091"
+      },
+      "id": "LOT-08-B11:0103",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 103,
+      "tick": 146
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-092"
+      },
+      "id": "LOT-08-B11:0104",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 104,
+      "tick": 147
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-093"
+      },
+      "id": "LOT-08-B11:0105",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 105,
+      "tick": 148
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-094"
+      },
+      "id": "LOT-08-B11:0106",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 106,
+      "tick": 149
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-095"
+      },
+      "id": "LOT-08-B11:0107",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 107,
+      "tick": 150
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-096"
+      },
+      "id": "LOT-08-B11:0108",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 108,
+      "tick": 151
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-097"
+      },
+      "id": "LOT-08-B11:0109",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 109,
+      "tick": 152
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-098"
+      },
+      "id": "LOT-08-B11:0110",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 110,
+      "tick": 153
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-099"
+      },
+      "id": "LOT-08-B11:0111",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 111,
+      "tick": 154
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "operation": "Reconcile quantities",
+        "phase": "RECONCILE",
+        "unit_procedure": "Packaging"
+      },
+      "id": "LOT-08-B11:0112",
+      "kind": "PHASE",
+      "order": "WO-08-B11",
+      "sequence": 112,
+      "tick": 155
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "case": "CASE-08",
+        "lots": {
+          "CartonLot": "PK-04",
+          "LotA": "SIM-A17",
+          "LotB": "SIM-B23"
+        },
+        "result": "ACCEPT",
+        "serial": "LOT-08-B11-100"
+      },
+      "id": "LOT-08-B11:0113",
+      "kind": "ITEM",
+      "order": "WO-08-B11",
+      "sequence": 113,
+      "tick": 155
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "accepted": 960,
+        "difference": 0,
+        "issued": 1000,
+        "reject": 40
+      },
+      "id": "LOT-08-B11:0114",
+      "kind": "BALANCE",
+      "order": "WO-08-B11",
+      "sequence": 114,
+      "tick": 155
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "reason": "",
+        "state": "COMPLETE"
+      },
+      "id": "LOT-08-B11:0115",
+      "kind": "STATE",
+      "order": "WO-08-B11",
+      "sequence": 115,
+      "tick": 165
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "operation": "Record completion",
+        "phase": "COMPLETE",
+        "unit_procedure": "Closed"
+      },
+      "id": "LOT-08-B11:0116",
+      "kind": "PHASE",
+      "order": "WO-08-B11",
+      "sequence": 116,
+      "tick": 165
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "status": "AWAITING_REVIEW"
+      },
+      "id": "LOT-08-B11:0117",
+      "kind": "QUALITY",
+      "order": "WO-08-B11",
+      "sequence": 117,
+      "tick": 165
+    },
+    {
+      "batch": "LOT-08-B11",
+      "data": {
+        "accepted": 96,
+        "processed": 100,
+        "rejected": 4,
+        "status": "AWAITING_REVIEW"
+      },
+      "id": "LOT-08-B11:0118",
+      "kind": "REPORT",
+      "order": "WO-08-B11",
+      "sequence": 118,
+      "tick": 165
+    }
+  ]
+}

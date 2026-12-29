@@ -1,0 +1,4037 @@
+{
+  "id": "overview",
+  "schema_version": 1,
+  "title": "Rio Claro",
+  "root": {
+    "id": "rio242",
+    "kind": "Tabs",
+    "props": {
+      "tabs": [
+        {
+          "id": "Desk",
+          "label": "Desk"
+        },
+        {
+          "id": "Intake",
+          "label": "Intake"
+        },
+        {
+          "id": "Filters",
+          "label": "Filters"
+        },
+        {
+          "id": "Storage",
+          "label": "Storage"
+        },
+        {
+          "id": "Lift",
+          "label": "Lift"
+        },
+        {
+          "id": "Headworks",
+          "label": "Headworks"
+        },
+        {
+          "id": "Aeration",
+          "label": "Aeration"
+        },
+        {
+          "id": "Reuse",
+          "label": "Reuse"
+        },
+        {
+          "id": "Energy",
+          "label": "Energy"
+        },
+        {
+          "id": "Alarms",
+          "label": "Alarms"
+        },
+        {
+          "id": "History",
+          "label": "History"
+        },
+        {
+          "id": "Training",
+          "label": "Training"
+        }
+      ],
+      "activeTab": "Desk",
+      "tabPosition": "left"
+    },
+    "children": [
+      {
+        "id": "Desk",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio1",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Desk   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio8",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio2",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Finished.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Finished_Flow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio3",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reservoir.Volume",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reservoir_Volume"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio4",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Zone.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Zone_Flow"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio9",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio5",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.Discharge",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_Discharge"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio6",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Headworks.Inflow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Headworks_Inflow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio7",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Effluent.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Effluent_Flow"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Intake",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio11",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Intake   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio35",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio12",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Raw.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Raw_Flow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio13",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Raw.Temperature",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Raw_Temperature"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio14",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Raw.Turbidity",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Raw_Turbidity"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio36",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio15",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Raw.PH",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Raw_PH"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio16",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Raw.AnalyzerValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Raw_AnalyzerValid"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio17",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Clarifier.MixProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Clarifier_MixProof"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio37",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio18",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Clarifier.FlocProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Clarifier_FlocProof"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio19",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Clarifier.SettledTurbidity",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Clarifier_SettledTurbidity"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio20",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Clarifier.SludgeFlow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Clarifier_SludgeFlow"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio38",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio21",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake01.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake01_Request"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio22",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake01.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake01_RunProof"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio23",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake01.Available",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake01_Available"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio39",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio24",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake01.Fault",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake01_Fault"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio25",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake01.Speed",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake01_Speed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio26",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake01.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake01_Power"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio40",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio27",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake01.Hours",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake01_Hours"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio28",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake02.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake02_Request"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio29",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake02.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake02_RunProof"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio41",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio30",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake02.Available",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake02_Available"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio31",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake02.Fault",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake02_Fault"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio32",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake02.Speed",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake02_Speed"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio42",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio33",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake02.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake02_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio34",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake02.Hours",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake02_Hours"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Filters",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio44",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Filters   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio62",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio45",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterA.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterA_Flow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio46",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterA.HeadLoss",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterA_HeadLoss"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio47",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterA.Turbidity",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterA_Turbidity"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio63",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio48",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterA.InService",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterA_InService"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio49",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterA.WashActive",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterA_WashActive"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio50",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterA.QualityValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterA_QualityValid"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio64",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio51",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterB.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterB_Flow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio52",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterB.HeadLoss",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterB_HeadLoss"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio53",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterB.Turbidity",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterB_Turbidity"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio65",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio54",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterB.InService",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterB_InService"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio55",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterB.WashActive",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterB_WashActive"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio56",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "FilterB.QualityValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/FilterB_QualityValid"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio66",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio57",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Finished.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Finished_Flow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio58",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Finished.Turbidity",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Finished_Turbidity"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio59",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Finished.AnalyzerValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Finished_AnalyzerValid"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio67",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio60",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Finished.DisinfectionIndicated",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Finished_DisinfectionIndicated"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio61",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Finished.PH",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Finished_PH"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Storage",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio69",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Storage   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio95",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio70",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reservoir.Volume",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reservoir_Volume"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio71",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reservoir.Capacity",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reservoir_Capacity"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio72",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reservoir.Level",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reservoir_Level"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio96",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio73",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reservoir.LevelValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reservoir_LevelValid"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio74",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reservoir.Inflow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reservoir_Inflow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio75",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reservoir.Demand",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reservoir_Demand"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio97",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio76",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reservoir.WashDraw",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reservoir_WashDraw"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio77",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Zone.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Zone_Flow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio78",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Zone.Pressure",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Zone_Pressure"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio98",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio79",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Zone.ReferencePressure",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Zone_ReferencePressure"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio80",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Zone.MeterValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Zone_MeterValid"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio81",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift01.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift01_Request"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio99",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio82",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift01.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift01_RunProof"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio83",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift01.Available",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift01_Available"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio84",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift01.Fault",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift01_Fault"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio100",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio85",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift01.Speed",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift01_Speed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio86",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift01.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift01_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio87",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift01.Hours",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift01_Hours"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio101",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio88",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift02.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift02_Request"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio89",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift02.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift02_RunProof"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio90",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift02.Available",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift02_Available"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio102",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio91",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift02.Fault",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift02_Fault"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio92",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift02.Speed",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift02_Speed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio93",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift02.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift02_Power"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio103",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio94",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift02.Hours",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift02_Hours"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Lift",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio105",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Lift   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio130",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio106",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.Volume",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_Volume"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio107",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.Capacity",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_Capacity"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio108",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.Level",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_Level"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio131",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio109",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.LevelValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_LevelValid"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio110",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.Inflow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_Inflow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio111",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.Discharge",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_Discharge"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio132",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio112",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.FloatIndication",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_FloatIndication"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio113",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_Request"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio114",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_RunProof"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio133",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio115",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.Available",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_Available"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio116",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.Fault",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_Fault"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio117",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.Speed",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_Speed"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio134",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio118",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio119",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.Hours",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_Hours"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio120",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_Flow"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio135",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio121",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Request"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio122",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_RunProof"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio123",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Available",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Available"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio136",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio124",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Fault",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Fault"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio125",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Speed",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Speed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio126",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Power"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio137",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio127",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Hours",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Hours"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio128",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Flow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio129",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Headworks.Inflow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Headworks_Inflow"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Headworks",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio139",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Headworks   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio150",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio140",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Headworks.Inflow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Headworks_Inflow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio141",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Headworks.ScreenProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Headworks_ScreenProof"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio142",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Headworks.GritProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Headworks_GritProof"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio151",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio143",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Headworks.ScreenDelta",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Headworks_ScreenDelta"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio144",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Equalization.Volume",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Equalization_Volume"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio145",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Equalization.Capacity",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Equalization_Capacity"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio152",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio146",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Equalization.Level",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Equalization_Level"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio147",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Equalization.Outflow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Equalization_Outflow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio148",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Primary.ScraperProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Primary_ScraperProof"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio153",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio149",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Primary.Blanket",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Primary_Blanket"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Aeration",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio155",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Aeration   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio174",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio156",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Aeration.DO",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Aeration_DO"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio157",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Aeration.ProbeValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Aeration_ProbeValid"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio158",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Aeration.AirFlow",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Aeration_AirFlow"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio175",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio159",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Aeration.Temperature",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Aeration_Temperature"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio160",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower01.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower01_Request"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio161",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower01.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower01_RunProof"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio176",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio162",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower01.Available",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower01_Available"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio163",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower01.Fault",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower01_Fault"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio164",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower01.Speed",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower01_Speed"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio177",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio165",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower01.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower01_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio166",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower01.Hours",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower01_Hours"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio167",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower02.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower02_Request"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio178",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio168",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower02.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower02_RunProof"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio169",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower02.Available",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower02_Available"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio170",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower02.Fault",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower02_Fault"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio179",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio171",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower02.Speed",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower02_Speed"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio172",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower02.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower02_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio173",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower02.Hours",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower02_Hours"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Reuse",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio181",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Reuse   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio193",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio182",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Secondary.Blanket",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Secondary_Blanket"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio183",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Secondary.ReturnFlow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Secondary_ReturnFlow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio184",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Secondary.SolidsBranch",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Secondary_SolidsBranch"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio194",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio185",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Secondary.BlanketValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Secondary_BlanketValid"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio186",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Effluent.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Effluent_Flow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio187",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Effluent.Turbidity",
+                  "unit": "raw ÷ 100",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Effluent_Turbidity"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio195",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio188",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Effluent.AnalyzerValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Effluent_AnalyzerValid"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio189",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Effluent.DisinfectionIndicated",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Effluent_DisinfectionIndicated"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio190",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reuse.Flow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reuse_Flow"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio196",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio191",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reuse.OtherOutflow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reuse_OtherOutflow"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio192",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Reuse.MeterValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Reuse_MeterValid"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Energy",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio198",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Energy   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio207",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio199",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake01.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake01_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio200",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Intake02.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Intake02_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio201",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift01.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift01_Power"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio208",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio202",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "HighLift02.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/HighLift02_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio203",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift01.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift01_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio204",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Power"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio209",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio205",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower01.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower01_Power"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio206",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Blower02.Power",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Blower02_Power"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Alarms",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio211",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Alarms   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio212",
+            "kind": "AlarmTable",
+            "props": {
+              "projectId": "rio-claro",
+              "title": "Gateway validity alarms",
+              "stateFilter": "all"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio216",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio213",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Zone.MeterValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Zone_MeterValid"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio214",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.Request",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_Request"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio215",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Lift02.RunProof",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Lift02_RunProof"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "History",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio218",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   History   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio219",
+            "kind": "Trend",
+            "props": {
+              "tagPaths": [
+                "rio/WetWell_Discharge",
+                "rio/Headworks_Inflow"
+              ],
+              "windowSeconds": 180,
+              "maxPoints": 181,
+              "showLegend": true
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio222",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio220",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WetWell.Discharge",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WetWell_Discharge"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio221",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "Headworks.Inflow",
+                  "unit": "raw ÷ 10",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/Headworks_Inflow"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      },
+      {
+        "id": "Training",
+        "kind": "Container",
+        "props": {
+          "direction": "column",
+          "gap": 8,
+          "padding": 4
+        },
+        "children": [
+          {
+            "id": "rio224",
+            "kind": "Label",
+            "props": {
+              "text": "TRAINING • SYNTHETIC DATA   /   Training   /   FC03 raw words"
+            },
+            "children": [],
+            "bindings": []
+          },
+          {
+            "id": "rio237",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio225",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WTP.Sequence",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WTP_Sequence"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio226",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WTP.Auto",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WTP_Auto"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio227",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WTP.SourceValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WTP_SourceValid"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio238",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio228",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "DIST.Sequence",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/DIST_Sequence"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio229",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "DIST.Auto",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/DIST_Auto"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio230",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "DIST.SourceValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/DIST_SourceValid"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio239",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio231",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "LIFT.Sequence",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/LIFT_Sequence"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio232",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "LIFT.Auto",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/LIFT_Auto"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio233",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "LIFT.SourceValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/LIFT_SourceValid"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          },
+          {
+            "id": "rio240",
+            "kind": "Container",
+            "props": {
+              "direction": "row",
+              "padding": 4,
+              "gap": 8
+            },
+            "children": [
+              {
+                "id": "rio234",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WWTP.Sequence",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WWTP_Sequence"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio235",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WWTP.Auto",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WWTP_Auto"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "rio236",
+                "kind": "KpiCard",
+                "props": {
+                  "label": "WWTP.SourceValid",
+                  "unit": "raw ÷ 1",
+                  "decimals": 0
+                },
+                "children": [],
+                "bindings": [
+                  {
+                    "prop": "value",
+                    "source": {
+                      "kind": "tag",
+                      "path": "rio/WWTP_SourceValid"
+                    }
+                  }
+                ]
+              }
+            ],
+            "bindings": []
+          }
+        ],
+        "bindings": []
+      }
+    ],
+    "bindings": []
+  }
+}

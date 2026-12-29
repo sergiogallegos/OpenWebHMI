@@ -77,6 +77,8 @@ changes, checks run, unresolved risks and decisions needed. The architect review
 the integrated result, updates the board and brings decisions to the maintainer.
 Record simulator, browser and hardware evidence separately.
 
+**Kit integration · 2026-12-29** — The four roles reviewed [Kits 05–08 and Orbit 03](../training-kits.md). Backend verified four read-only simulator paths. Frontend refreshed the CNC console and checked Designer edits. QA verified offline exercises and Viewer recovery. Integration covers the Runtime, shared station panels, offline packaging and the eight-kit website. Mesa and Arroyo passed isolated CompactLogix S01 replays. Rio and Luma hardware checks remain open. This work does not change formal brief counts or the historian queue.
+
 **Recommended sequence for authoring**
 
 1. **Finish DY with DQ and DZ.** The offline CLI can plan, generate, validate, inspect, compare, merge, export and check observations. Read-only file following passed same-tab recovery in Windows Chrome with an automated picker. The local CLI service passed host, origin, session, project boundary and same-tab recovery checks. Screen text now supports concurrent review and authenticated staging. Test revision-aware undo, native file selection and broader project synchronization.
