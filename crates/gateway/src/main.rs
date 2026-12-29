@@ -1,12 +1,13 @@
 use std::collections::BTreeMap;
 use std::io::IsTerminal;
 use std::net::SocketAddr;
+use std::num::NonZeroU64;
 #[cfg(unix)]
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
 use clap::{CommandFactory, FromArgMatches, Parser, parser::ValueSource};
@@ -15,7 +16,7 @@ use openwebhmi_audit_log::{AuditLog, validate_audit_key};
 use openwebhmi_auth::{SessionManager, UserStore};
 use openwebhmi_gateway::script_writes::GatewayTagWriteSink;
 use openwebhmi_gateway::{project, reports, server, sim_provider};
-use openwebhmi_historian::{HistorianStore, spawn_recorder};
+use openwebhmi_historian::{HistorianStore, spawn_recorder, store::HistoryPolicy};
 use openwebhmi_project_store::ProjectStore;
 use openwebhmi_protocol::ArtifactKind;
 use openwebhmi_scripting::{ScriptHost, ScriptHostOptions};
@@ -46,6 +47,7 @@ enum LogFormat {
 
 #[derive(Parser)]
 #[command(author, version, about)]
+#[command(group(clap::ArgGroup::new("history_source").args(["project", "python_release"])))]
 struct Args {
     /// Print license and corresponding-source information, then exit.
     #[arg(long)]
@@ -113,6 +115,15 @@ struct Args {
     /// Override the historian path (default: openwebhmi-history.sqlite under --data-dir).
     #[arg(long)]
     history_db: Option<PathBuf>,
+    /// Delete process history older than this many days (disabled by default).
+    #[arg(long, requires = "history_source")]
+    history_retention_days: Option<NonZeroU64>,
+    /// Keep this many newest process samples per tag (disabled by default).
+    #[arg(long, requires = "history_source")]
+    history_max_rows_per_tag: Option<NonZeroU64>,
+    /// Pause historian writes and pruning below this many free bytes.
+    #[arg(long, requires = "history_source")]
+    history_min_free_bytes: Option<NonZeroU64>,
     /// Audit event retention window in days.
     #[arg(long, default_value_t = 90)]
     audit_retention_days: u64,
@@ -499,6 +510,7 @@ async fn run_gateway(
     if args.python_release.is_some() {
         project_store = project_store.map(ProjectStore::pin_release);
     }
+    let mut maintenance = None;
     let mut script_host = None;
     let mut monitor_health = None;
     let driver_handles = if let Some(path) = args.project.as_ref() {
@@ -575,14 +587,28 @@ async fn run_gateway(
         let project_databases = databases
             .project
             .context("missing project database paths")?;
+        let policy = HistoryPolicy {
+            retention_days: args.history_retention_days,
+            max_rows_per_tag: args.history_max_rows_per_tag,
+            min_free_bytes: args.history_min_free_bytes,
+        };
+        let path = project_databases.history;
+        let historian = tokio::task::spawn_blocking(move || {
+            HistorianStore::open_with_policy(&path, policy)
+                .with_context(|| format!("failed to open history db {path:?}"))
+        })
+        .await??;
+        if policy != HistoryPolicy::default() {
+            maintenance = Some((historian.clone(), policy));
+        }
         spawn_history_recorder(
-            &project_databases.history,
+            historian,
             &mut tasks,
             shutdown.clone(),
             store.clone(),
             project_store.clone(),
             &project,
-        )?;
+        );
         spawn_alarm_runtime(
             &project_databases.alarm,
             &mut tasks,
@@ -708,6 +734,11 @@ async fn run_gateway(
                 Err(error) => warn!(%bind, %error, "failed to bind observability HTTP"),
             }
         });
+    }
+    // A failed project startup must not trigger retention deletions.
+    if let Some((historian, policy)) = maintenance {
+        info!(?policy, "historian maintenance enabled");
+        tasks.spawn(history_maintenance(historian, shutdown.clone()));
     }
     let result = tokio::select! {
         result = server::serve_websocket_observed(
@@ -931,18 +962,60 @@ fn spawn_alarm_runtime(
     Ok(())
 }
 
+fn history_pass(store: &HistorianStore, cancellation: &CancellationToken) -> anyhow::Result<bool> {
+    let now = u64::try_from(SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis())?;
+    let mut cursor = 0;
+    let mut more = false;
+    while !cancellation.is_cancelled()
+        && let Some(step) = store.maintain_next(now, cursor)?
+    {
+        cursor = step.tag_id;
+        more |= step.more;
+        if step.deleted > 0 {
+            info!(
+                tag_id = cursor,
+                deleted = step.deleted,
+                "historian retention removed samples"
+            );
+        }
+    }
+    Ok(more)
+}
+
+async fn history_maintenance(historian: HistorianStore, shutdown: CancellationToken) {
+    while !shutdown.is_cancelled() {
+        let store = historian.clone();
+        let cancellation = shutdown.clone();
+        let pass = tokio::task::spawn_blocking(move || history_pass(&store, &cancellation)).await;
+        let delay = match pass {
+            Ok(Ok(true)) => Duration::from_secs(1),
+            Ok(Ok(false)) => Duration::from_secs(60),
+            Ok(Err(error)) => {
+                warn!(%error, "historian maintenance paused, retrying in one minute");
+                Duration::from_secs(60)
+            }
+            Err(error) => {
+                warn!(%error, "historian maintenance worker failed");
+                Duration::from_secs(60)
+            }
+        };
+        tokio::select! {
+            _ = shutdown.cancelled() => break,
+            _ = tokio::time::sleep(delay) => {}
+        }
+    }
+}
+
 /// Cancel-safe: the project-change receiver uses Tokio broadcast `recv`, and
 /// shutdown stops subscriptions before draining admitted history batches.
 fn spawn_history_recorder(
-    path: &Path,
+    historian: HistorianStore,
     tasks: &mut JoinSet<()>,
     shutdown: CancellationToken,
     store: TagStore,
     project_store: Option<ProjectStore>,
     project: &openwebhmi_project_store::Project,
-) -> anyhow::Result<()> {
-    let historian = HistorianStore::open(path)
-        .with_context(|| format!("failed to open history db {path:?}"))?;
+) {
     server::set_default_historian(historian.clone());
 
     let mut recorder = spawn_recorder(store, historian, project::history_configs(project));
@@ -953,7 +1026,7 @@ fn spawn_history_recorder(
                 warn!(%error, "historian writer stopped unexpectedly");
             }
         });
-        return Ok(());
+        return;
     };
 
     let project_id = project.id.clone();
@@ -983,7 +1056,6 @@ fn spawn_history_recorder(
             warn!(%error, "historian writer stopped unexpectedly");
         }
     });
-    Ok(())
 }
 
 fn init_auth(
@@ -1115,6 +1187,60 @@ mod tests {
     use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
     use super::*;
+
+    #[test]
+    fn history_pass_respects_cancellation_and_visits_inactive_tags() {
+        let directory = tempfile::tempdir().unwrap();
+        let store = HistorianStore::open_with_policy(
+            directory.path().join("history.sqlite"),
+            HistoryPolicy {
+                retention_days: NonZeroU64::new(30),
+                ..HistoryPolicy::default()
+            },
+        )
+        .unwrap();
+        for tag in ["a", "b"] {
+            store
+                .write_sample(
+                    tag,
+                    1,
+                    &openwebhmi_protocol::TagValue::Int(1),
+                    openwebhmi_protocol::Quality::Good,
+                )
+                .unwrap();
+        }
+        let cancelled = CancellationToken::new();
+        cancelled.cancel();
+        assert!(!history_pass(&store, &cancelled).unwrap());
+        let count = |tag: &str| {
+            store
+                .read(tag, 0, 10, openwebhmi_historian::Aggregation::Raw, 10)
+                .unwrap()
+                .len()
+        };
+        assert_eq!(count("a"), 1);
+        assert!(!history_pass(&store, &CancellationToken::new()).unwrap());
+        assert_eq!(count("a"), 0);
+        assert_eq!(count("b"), 0);
+    }
+
+    #[test]
+    fn history_policy_requires_a_project_and_positive_limits() {
+        let project = "--project=demo/project.toml";
+        for name in [
+            "--history-retention-days",
+            "--history-max-rows-per-tag",
+            "--history-min-free-bytes",
+        ] {
+            assert!(
+                Args::try_parse_from(["gateway", project, name, "1"]).is_ok(),
+                "{name}"
+            );
+            assert!(Args::try_parse_from(["gateway", project, name, "0"]).is_err());
+            assert!(Args::try_parse_from(["gateway", name, "1"]).is_err());
+            assert!(Args::try_parse_from(["gateway", "--portable", name, "1"]).is_err());
+        }
+    }
 
     #[test]
     fn observability_defaults_to_disabled_then_loopback() {
@@ -1433,6 +1559,9 @@ mod tests {
             audit_db: None,
             alarm_db: None,
             history_db: None,
+            history_retention_days: None,
+            history_max_rows_per_tag: None,
+            history_min_free_bytes: None,
             audit_retention_days: 90,
             jwt_secret: Some("test-secret".to_string()),
             audit_hmac_key: Some("shutdown-test-only-persistent-audit-key".into()),
@@ -1592,6 +1721,9 @@ mod tests {
             audit_db: Some(root.join("audit.sqlite")),
             alarm_db: None,
             history_db: None,
+            history_retention_days: None,
+            history_max_rows_per_tag: None,
+            history_min_free_bytes: None,
             audit_retention_days: 90,
             jwt_secret: Some("test-secret".to_string()),
             audit_hmac_key: Some("shutdown-test-only-persistent-audit-key".into()),

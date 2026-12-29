@@ -1,9 +1,11 @@
 //! SQLite store for historical tag samples.
 
-use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::num::NonZeroU64;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use anyhow::Context as AnyhowContext;
 use openwebhmi_protocol::{Quality, TagPath, TagValue};
 use openwebhmi_tag_engine::TagSnapshot;
 use rusqlite::backup::{Backup, StepResult};
@@ -24,12 +26,72 @@ pub struct HistoryPoint {
     pub quality: Quality,
 }
 
+/// Optional limits for process history. All limits are disabled by default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HistoryPolicy {
+    /// Retain samples at or after this many complete days before the maintenance time.
+    pub retention_days: Option<NonZeroU64>,
+    /// Maximum number of newest rows to keep for each tag.
+    pub max_rows_per_tag: Option<NonZeroU64>,
+    /// Stop new historian writes and maintenance below this available byte count.
+    pub min_free_bytes: Option<NonZeroU64>,
+}
+
+/// One maintenance transaction. Resume with the returned tag identifier.
+#[derive(Debug)]
+pub struct RetentionStep {
+    /// Last inspected dictionary identifier.
+    pub tag_id: i64,
+    /// Samples removed from this tag.
+    pub deleted: usize,
+    /// Another pass may find more eligible samples.
+    pub more: bool,
+}
+
 /// SQLite-backed historian store.
 #[derive(Clone)]
 pub struct HistorianStore {
     // Drop read-only handles first so SQLite can checkpoint on final writer close.
     readers: Option<Arc<Readers>>,
     conn: Arc<Mutex<Connection>>,
+    policy: HistoryPolicy,
+    reserve: Option<Arc<SpaceReserve>>,
+}
+
+const PRUNE_LIMIT: usize = 4096;
+
+struct SpaceReserve {
+    directory: PathBuf,
+    minimum: NonZeroU64,
+    paused: AtomicBool,
+}
+
+impl SpaceReserve {
+    fn check(&self) -> anyhow::Result<()> {
+        let available = fs2::available_space(&self.directory)
+            .with_context(|| format!("checking historian space at {}", self.directory.display()));
+        self.check_available(available)
+    }
+
+    fn check_available(&self, available: anyhow::Result<u64>) -> anyhow::Result<()> {
+        let minimum = self.minimum.get();
+        let result = available.and_then(|bytes| {
+            anyhow::ensure!(
+                bytes >= minimum,
+                "historian free space {bytes} bytes below minimum {minimum}"
+            );
+            Ok(())
+        });
+        let was_paused = self.paused.swap(result.is_err(), Ordering::Relaxed);
+        match (&result, was_paused) {
+            (Err(error), false) => {
+                tracing::warn!(%error, minimum, "historian writes and pruning paused")
+            }
+            (Ok(()), true) => tracing::info!(minimum, "historian writes and pruning resumed"),
+            _ => {}
+        }
+        result
+    }
 }
 
 const MAX_READERS: usize = 8;
@@ -57,12 +119,98 @@ impl Readers {
 }
 
 impl HistorianStore {
+    fn check_space(&self) -> anyhow::Result<()> {
+        if let Some(reserve) = &self.reserve {
+            reserve.check()?;
+        }
+        Ok(())
+    }
+
+    /// Inspect the next tag after the cursor, starting at zero. Each call checks
+    /// the disk reserve and releases the writer lock before returning. A pass
+    /// ends at `None`. Use the same gateway time for the entire pass.
+    pub fn maintain_next(&self, now_ms: u64, after: i64) -> anyhow::Result<Option<RetentionStep>> {
+        let mut connection = self.lock()?;
+        self.check_space()?;
+        if self.policy.retention_days.is_none() && self.policy.max_rows_per_tag.is_none() {
+            return Ok(None);
+        }
+        let transaction = connection.transaction()?;
+        let Some(tag_id) = transaction
+            .query_row(
+                "SELECT tag_id FROM tag_dictionary WHERE tag_id > ?1 ORDER BY tag_id LIMIT 1",
+                [after],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()?
+        else {
+            return Ok(None);
+        };
+        let age_cutoff = self.policy.retention_days.map(|days| {
+            let age = days.get().saturating_mul(86_400_000);
+            (millis_to_i64(now_ms.saturating_sub(age)), 0_i64)
+        });
+        let count_cutoff = if let Some(limit) = self.policy.max_rows_per_tag {
+            transaction
+                .query_row(
+                    "SELECT ts_ms, sequence FROM tag_history WHERE tag_id = ?1
+                 ORDER BY ts_ms DESC, sequence DESC LIMIT 1 OFFSET ?2",
+                    params![tag_id, millis_to_i64(limit.get() - 1)],
+                    |row| Ok((row.get::<_, i64>(0)?, row.get::<_, i64>(1)?)),
+                )
+                .optional()?
+        } else {
+            None
+        };
+        // Keep the boundary row itself. The later boundary enforces both limits.
+        let deleted = if let Some((timestamp, sequence)) = age_cutoff.max(count_cutoff) {
+            transaction.execute(
+                "DELETE FROM tag_history WHERE (tag_id, ts_ms, sequence) IN (
+                     SELECT tag_id, ts_ms, sequence FROM tag_history
+                     WHERE tag_id = ?1 AND (ts_ms, sequence) < (?2, ?3)
+                     ORDER BY ts_ms, sequence LIMIT ?4)",
+                params![tag_id, timestamp, sequence, PRUNE_LIMIT as i64],
+            )?
+        } else {
+            0
+        };
+        transaction.commit()?;
+        Ok(Some(RetentionStep {
+            tag_id,
+            deleted,
+            more: deleted == PRUNE_LIMIT,
+        }))
+    }
+
     /// Open a historian database and create the schema if needed.
     ///
     /// File-backed stores use SQLite WAL on local storage. The database directory
     /// must allow SQLite to create and maintain its shared memory and journal files.
     pub fn open(path: impl AsRef<Path>) -> anyhow::Result<Self> {
+        Self::open_with_policy(path, HistoryPolicy::default())
+    }
+
+    /// Open with a shared file-space guard. The caller schedules maintenance.
+    pub fn open_with_policy(path: impl AsRef<Path>, policy: HistoryPolicy) -> anyhow::Result<Self> {
         let conn = Connection::open(path)?;
+        let reserve = if let Some(minimum) = policy.min_free_bytes {
+            let directory = conn
+                .path()
+                .and_then(|filename| Path::new(filename).parent())
+                .context("historian free-space monitoring requires a file database")?
+                .to_owned();
+            let reserve = SpaceReserve {
+                directory,
+                minimum,
+                paused: AtomicBool::new(false),
+            };
+            if conn.table_exists(None, "tag_history")? && !has_sequence(&conn, "main")? {
+                reserve.check()?;
+            }
+            Some(Arc::new(reserve))
+        } else {
+            None
+        };
         init_schema(&conn)?;
         let readers = if let Some(filename) = conn.path().filter(|name| !name.is_empty()) {
             let mode: String = conn.query_row("PRAGMA journal_mode=WAL", [], |row| row.get(0))?;
@@ -88,6 +236,8 @@ impl HistorianStore {
         };
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
+            policy,
+            reserve,
             readers,
         })
     }
@@ -120,6 +270,7 @@ impl HistorianStore {
             return Ok(());
         }
         let mut connection = self.lock()?;
+        self.check_space()?;
         let transaction = connection.transaction()?;
         {
             let mut insert = transaction.prepare_cached(
@@ -258,12 +409,14 @@ impl HistorianStore {
             &staged
         };
         let mut connection = self.lock()?;
+        self.check_space()?;
         copy_database(snapshot, &mut connection)
     }
 
     /// Merge samples by tag, timestamp and sequence, preferring existing rows.
     pub fn merge_from_path(&self, path: impl AsRef<Path>) -> anyhow::Result<()> {
         let mut connection = self.lock()?;
+        self.check_space()?;
         connection.execute(
             "ATTACH DATABASE ? AS source_history",
             [path.as_ref().to_string_lossy()],
@@ -300,6 +453,7 @@ impl HistorianStore {
     ) -> anyhow::Result<usize> {
         let tag_path = tag_path.into();
         let conn = self.lock()?;
+        self.check_space()?;
         let Some(tag_id) = tag_id(&conn, &tag_path)? else {
             return Ok(0);
         };
@@ -318,6 +472,7 @@ impl HistorianStore {
     ) -> anyhow::Result<usize> {
         let tag_path = tag_path.into();
         let conn = self.lock()?;
+        self.check_space()?;
         let Some(tag_id) = tag_id(&conn, &tag_path)? else {
             return Ok(0);
         };
@@ -578,6 +733,27 @@ thread_local! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reserve_recovers_on_the_next_successful_probe() {
+        let reserve = SpaceReserve {
+            minimum: NonZeroU64::new(100).unwrap(),
+            directory: PathBuf::new(),
+            paused: AtomicBool::new(false),
+        };
+        assert!(reserve.check_available(Ok(99)).is_err());
+        assert!(reserve.paused.load(Ordering::Relaxed));
+        reserve.check_available(Ok(100)).unwrap();
+        assert!(!reserve.paused.load(Ordering::Relaxed));
+        assert!(
+            reserve
+                .check_available(Err(anyhow::anyhow!("probe unavailable")))
+                .is_err()
+        );
+        assert!(reserve.paused.load(Ordering::Relaxed));
+        reserve.check_available(Ok(101)).unwrap();
+        assert!(!reserve.paused.load(Ordering::Relaxed));
+    }
 
     #[test]
     fn sqlite_full_aborts_entire_batch() {

@@ -81,6 +81,35 @@ testing. The eight-pen fixture is much smaller than the 6.48 billion-row
 Medium dataset. No physical power loss, hardware, browser or cross-platform
 validation in this step.
 
+### 2026-12-29 11:16 codex [GPT-6]
+
+Added [gateway retention controls](../../historian.md#retention) for age,
+rows per tag and minimum free bytes. All default to disabled. Each
+transaction removes at most 4,096 rows per tag and shares the writer lock
+with backup and restore. Large row limits can still require long index
+scans. The volume probe uses fs2 0.4.3 (MIT or Apache-2.0) with the existing
+libc and winapi versions. The final lockfile change only adds fs2 and its
+historian reference.
+
+Before implementation the CLI rejected the age flag, a low-space write
+succeeded and the policy test deleted zero of two eligible samples. Three
+runs of the historian, backup and focused gateway tests passed after the
+changes. Tests cover cancellation, inactive tags, age equality, same-time
+ordering, multiple cleanup passes, snapshot recovery, probe failure and
+automatic recovery at the threshold.
+
+The built gateway started three times on a disposable Windows project with
+no devices. Age pruning kept two of three rows. An intentionally impossible
+reserve paused row pruning. Restarting with an attainable reserve kept only
+the newest row. No production database was opened. Physical disk exhaustion,
+Linux, sustained live recording during backup and the full Medium workload
+remain unverified. Logs flag missed samples. There is no durable gap journal.
+
+Rust workspace formatting, all-feature build, strict Clippy, tests and
+documentation passed with Python 3.12 selected for script workers. The
+workspace run passed 435 tests. Both ignored CLI tests passed separately.
+The isolated Rockwell hardware test was not run.
+
 ## Claude review
 
 ## Verdict

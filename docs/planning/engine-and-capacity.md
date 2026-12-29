@@ -125,8 +125,9 @@ reference host while ingestion continues, with warm/cold results reported separa
 If SQLite cannot satisfy durability, retention, bounded memory and query budgets,
 record the result and open a backend decision before claiming Medium support. No
 QuestDB, custom storage engine or mandatory external database is selected by this
-plan. No automatic pruning is claimed today: existing primitives still need policy
-wiring, operator controls, safe backups and disk-pressure behavior.
+plan. The [opt-in historian policy](../historian.md#retention) now supports age and
+row limits and a free-space guard. Measure pruning, backup and write latency
+together on the reference host before qualifying a profile.
 
 ## Engine architecture and public contract
 

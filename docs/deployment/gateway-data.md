@@ -38,6 +38,13 @@ For a Linux service with an existing audit file, keep its explicit path.
 openwebhmi-gateway --data-dir /var/lib/openwebhmi --audit-db /var/lib/openwebhmi/audit.sqlite --project /var/lib/openwebhmi/projects/line1/project.toml
 ```
 
+## Historian maintenance
+
+[Process history limits](../historian.md#retention) are optional. Use
+`--history-retention-days`, `--history-max-rows-per-tag` and
+`--history-min-free-bytes` to set them independently. Verify the history
+path and backup before enabling deletion. The first pass runs at startup.
+
 ## Defaults and overrides
 
 | Platform | Default directory for the account running the gateway |

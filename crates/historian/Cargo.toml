@@ -9,6 +9,7 @@ authors.workspace = true
 
 [dependencies]
 anyhow.workspace = true
+fs2.workspace = true
 openwebhmi-protocol = { path = "../protocol" }
 openwebhmi-project-store = { path = "../project-store" }
 openwebhmi-tag-engine = { path = "../tag-engine" }

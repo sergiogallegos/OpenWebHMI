@@ -83,12 +83,65 @@ archives disagree on the value. Repeated imports preserve this behavior.
 
 ## Retention
 
-The store exposes two explicit pruning primitives:
+Automatic pruning and the free-space guard are **off by default**. The
+following flags apply to the entire process historian selected for a gateway
+project, including tags that are no longer recorded. Each requires a positive
+integer and either `--project` or `--python-release`. Alarm and audit records
+have independent policies.
 
-- `HistorianStore::prune_older_than(tag_path, cutoff_ms)`
-- `HistorianStore::prune_to_max_rows(tag_path, max_rows)`
+| Gateway option | Effect |
+|---|---|
+| `--history-retention-days 30` | Remove samples strictly older than 30 × 24 hours, using gateway publication time. Keep the exact cutoff. |
+| `--history-max-rows-per-tag 2592000` | Keep the newest 2,592,000 samples of each tag. Within a millisecond, later sequence numbers take precedence. |
+| `--history-min-free-bytes 10737418240` | Pause writes and pruning when available space on the historian volume falls below 10 GiB or the space check fails. |
 
-They are opt-in engine primitives. Default behavior remains no automatic pruning. Runtime policy wiring in the recorder and a Designer retention UI are separate follow-ups; regulated deployments should configure pruning conservatively and keep retention age at least twice the backup interval.
+When both deletion limits are active, a row must satisfy both to survive.
+A row count limits samples rather than file bytes. At rates above 1 Hz or
+during frequent quality changes, the example row cap can discard data less
+than 30 days old. Omit the cap when the required retention period is fixed.
+
+**Before enabling deletion**, verify a recoverable backup, the gateway clock
+and the selected history path. A forward clock jump can expire samples early.
+Restored rows are subject to the active policy on the next pass. Disable
+retention before restoring older records that must remain available.
+
+With the [gateway credentials](deployment/gateway-data.md#audit-key-and-session-secret)
+already configured, this example enables a 30-day age limit and a free-space
+guard without a row cap.
+
+```powershell
+openwebhmi-gateway --project "D:\Projects\line1\project.toml" --data-dir "C:\ProgramData\OpenWebHMI\Line1" --history-retention-days 30 --history-min-free-bytes 10737418240
+```
+
+The gateway starts its first pass after project initialization. A pass
+uses one cutoff time and visits every tag in dictionary order. Each tag
+transaction removes up to 4,096 oldest eligible samples. The writer lock
+serializes that transaction with commits, backup and restore. It is released
+between tags. A full deletion batch schedules another pass after one second.
+Otherwise the next pass starts after one minute. Limits take effect gradually.
+Finding a row boundary can scan the configured number of rows for that tag.
+Measure write latency before using large row caps on busy installations.
+
+### Low disk space and recovery
+
+The guard checks available space before each write batch and maintenance
+step. It also guards explicit pruning, merge and replacement, and checks
+before migrating an existing legacy table. It does not reserve physical
+blocks. Leave headroom for WAL, temporary files, backups and other processes.
+Deleting rows can itself require WAL space. SQLite normally reuses freed
+pages internally and the database file may stay the same size.
+
+1. Watch for the gateway warning `historian writes and pruning paused`.
+   Failed batches receive errors. Recording can have gaps, and rejected
+   samples are not replayed. Reads and online backup remain available
+   subject to underlying storage health.
+2. Check the storage volume, permissions and available space. Restore free
+   space independently. Never delete live SQLite journal or shared-memory
+   files. Do not rely on pruning to clear the low-space condition.
+3. At or above the threshold, the next successful check resumes operation
+   automatically. Look for `historian writes and pruning resumed` at info
+   level and verify new timestamps. Preserve the affected time interval
+   for investigation.
 
 ## Backup
 

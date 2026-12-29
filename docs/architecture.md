@@ -298,7 +298,7 @@ A replacement restore loads outstanding state on engine startup. Restart the gat
 ### 4.6 Historian (`crates/historian`)
 
 - Subscribes to a configurable subset of tags ("logged" tags).
-- Writes `(tag_id, ts, value, quality)` rows to SQLite, indexed by `(tag_id, ts)`.
+- Writes ordered batches to SQLite with key `(tag_id, ts_ms, sequence)`, optional driver timestamp, value and quality. [Optional gateway limits](historian.md#retention) apply to process history independently of alarm and audit retention.
 - Read API: `read_history(tag, start, end, aggregation, max_points)` — aggregations: `raw, avg, min, max, sum, count, first, last`.
 - Capacity planning is documented in [`historian.md`](historian.md). SQLite's file-format ceiling is 281 TB, but operational sizing should use the bytes/sample table, backup interval, and explicit retention policy.
 - Downsampling: query-time only in v1. Continuous downsampling tables in v2.
